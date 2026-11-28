@@ -415,6 +415,48 @@ def join_split_lines(docx_path: Path, pdf_path: Path) -> int:
     return merged
 
 
+def join_cell_pieces(cell, lines: set) -> int:
+    """格子里两段字连起来正好是原 PDF 的一行、各自却都不是一整行的（讲义第 28 页证明表「⇒Elim 1,」
+    「2」：pdf2docx 把行尾的「2」另放了一段，排到这一格最后）：后一段的字接回前一段。lines 是原 PDF
+    这一页每一行去掉空白的文字。不在同一格的不并（真值表一格一个 T、F）。返回并了几处。"""
+    joined = 0
+    texts = _texts(cell)
+    keys = {id(paragraph): _key(paragraph) for paragraph in texts}
+    for first in list(texts):
+        head = keys[id(first)]
+        if first.getparent() is None or head in lines:
+            continue
+        rests = {line[len(head):] for line in lines if len(line) > len(head) and line.startswith(head)}
+        found = [p for p in texts if p is not first and p.getparent() is not None
+                 and keys[id(p)] in rests and keys[id(p)] not in lines]
+        if len(found) != 1:
+            continue
+        second = found[0]
+        for run in second.findall(f"{_W}r"):
+            first.append(run)
+        second.getparent().remove(second)
+        keys[id(first)] = head + keys[id(second)]
+        joined += 1
+    return joined
+
+
+def join_line_pieces(docx_path: Path, pdf_path: Path) -> int:
+    """原 PDF 的一行在同一格里被拆成两段的，接回一段（join_cell_pieces）。放在一行一段重排
+    （core.pdf_word_lines.restore_line_order）之后：「2」是在那里切出来的。"""
+    def work(_body, group, page) -> int:
+        # PyMuPDF 认的一行（不按上沿接：证明表左边的式子和右边的依据同高，接起来就不是一格里的字了）
+        lines = {_SPACE.sub("", "".join(span.get("text", "") for span in line.get("spans", [])))
+                 for block in page.get_text("dict").get("blocks", []) if block.get("type") == 0
+                 for line in block.get("lines") or []}
+        return sum(join_cell_pieces(cell, lines) for element in group if element.tag == f"{_W}tbl"
+                   for cell in element.iter(f"{_W}tc"))
+
+    joined = _each_page(docx_path, pdf_path, work)
+    if joined:
+        logger.info(f"[PDF] {joined} 处原文一行在格子里被拆成两段，接回一段")
+    return joined
+
+
 def join_box_lines(docx_path: Path, pdf_path: Path) -> int:
     """对照原 PDF，框里一行一张表的：排乱的按原文排回去，同一段折下来的几行并进同一格；返回改了几处。"""
     from docx.text.paragraph import Paragraph

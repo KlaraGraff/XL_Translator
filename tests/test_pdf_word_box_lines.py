@@ -168,7 +168,7 @@ class CjkRoomTests(unittest.TestCase):
         paragraph = self._paragraph("the definitions in various different ways.")
         self.assertIsNone(pdf_gap_below(paragraph, self._LINES, [(72, 400, 500, 400)]))
 
-    def test_room_is_written_after_the_paragraph_and_pictures_follow(self):
+    def test_room_is_written_after_the_paragraph(self):
         import pymupdf
 
         tmp = tempfile.TemporaryDirectory()
@@ -193,8 +193,9 @@ class CjkRoomTests(unittest.TestCase):
         body = Document(str(docx_path)).element.body
         after = int(body.find(f"{qn('w:p')}/{qn('w:pPr')}/{qn('w:spacing')}").get(qn("w:after")))
         self.assertTrue(100 < after < 300, after)  # 原文最后一行到那条线空着几磅
+        # 图不在这里挪：译完转回 PDF 后量着挪（core.pdf_word_follow）
         offset = next(node for node in body.iter() if node.tag.endswith("}posOffset"))
-        self.assertEqual(int(offset.text), 1000 + after * 635)
+        self.assertEqual(int(offset.text), 1000)
 
 
 class _Page:
