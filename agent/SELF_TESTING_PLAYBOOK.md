@@ -39,7 +39,7 @@ powershell -ExecutionPolicy Bypass -File ./agent/testing/Run-IsolatedVenvPython.
 
 1. 在 `ui/` 运行 `npm run check && npm run build`。
 2. 在 `src-tauri/` 运行 `cargo test && cargo check`。
-3. 人工测试壳默认先复制当时正式软件的配置（含 API 密钥）到隔离目录，再启动 `tauri dev`；macOS 使用 `scripts/start_tauri_macos.command`，它会自动刷新配置副本。直接启动时先执行 `agent/testing/seed_user_config.py --target <隔离目录>`。测试中的修改只落在副本，自动化单元测试继续使用合成配置。
+3. 云端线程启动开发壳时只用隔离目录和合成配置：要接真模型时用 `agent/testing/seed_test_model.py`，密钥从环境变量读，不复制 maple 正式软件的配置。maple 自己在 Mac 上手动开测试壳时，`scripts/start_tauri_macos.command` 仍会把他的正式配置复制到隔离副本；这一步只在他的电脑上做，代理不调用 `seed_user_config.py`。自动化测试一律用合成配置。分层验证（云端容器、GitHub 云端机器、交给 maple 的验证单）见根目录 `AGENTS.md` 的 Verification tiers。
 4. 验证 sidecar 随机 loopback 健康检查、页面导航、主题、配置面板持久化和相关页面关键状态。
 
 完成后关闭旧的 `Translator`、`tauri dev` 和 `api.launcher` 进程；确认新进程 PID、启动路径和 `/health`，避免用户测到旧安装包或旧内存进程。
