@@ -163,17 +163,11 @@ jobs:
           cache: npm
           cache-dependency-path: ui/package-lock.json
       - uses: dtolnay/rust-toolchain@stable
-      # Rust 编译缓存（AGENTS.md Verification tiers）：只给手动的测试包构建用。
-      # 正式发版（打标签，或 release.yml 打开 release 开关）既不读也不存，发版产物照旧从头编。
-      - uses: Swatinem/rust-cache@v2.8.2
-        if: github.event_name == 'workflow_dispatch' && !inputs.release
+      # 手动跑的测试包才用 cargo 缓存；正式发布（tag）照旧从头编译，发版产物不受缓存影响。
+      - uses: Swatinem/rust-cache@v2
+        if: needs.validate-release.outputs.formal_release != '1' && needs.validate-release.outputs.temporary_signing != '1'
         with:
-          workspaces: src-tauri -> target
-          key: ${{ matrix.architecture || 'x64' }}
-      - name: Drop installers left in the restored Rust cache
-        if: github.event_name == 'workflow_dispatch' && !inputs.release
-        shell: bash
-        run: rm -rf src-tauri/target/*/bundle src-tauri/target/*/*/bundle
+          workspaces: src-tauri
       - name: Configure Developer ID and notarization for an official tag
         if: needs.validate-release.outputs.formal_release == '1'
         env:
@@ -302,17 +296,11 @@ jobs:
       - uses: dtolnay/rust-toolchain@stable
         with:
           targets: x86_64-pc-windows-msvc
-      # Rust 编译缓存（AGENTS.md Verification tiers）：只给手动的测试包构建用。
-      # 正式发版（打标签，或 release.yml 打开 release 开关）既不读也不存，发版产物照旧从头编。
-      - uses: Swatinem/rust-cache@v2.8.2
-        if: github.event_name == 'workflow_dispatch' && !inputs.release
+      # 手动跑的测试包才用 cargo 缓存；正式发布（tag）照旧从头编译，发版产物不受缓存影响。
+      - uses: Swatinem/rust-cache@v2
+        if: needs.validate-release.outputs.formal_release != '1' && needs.validate-release.outputs.temporary_signing != '1'
         with:
-          workspaces: src-tauri -> target
-          key: ${{ matrix.architecture || 'x64' }}
-      - name: Drop installers left in the restored Rust cache
-        if: github.event_name == 'workflow_dispatch' && !inputs.release
-        shell: bash
-        run: rm -rf src-tauri/target/*/bundle src-tauri/target/*/*/bundle
+          workspaces: src-tauri
       - name: Install Windows release dependencies
         shell: bash
         run: |

@@ -104,10 +104,36 @@ def through_lines(page, dpi: float) -> list[tuple[float, float, float, float]]:
     return out
 
 
-def ink_count_beside_lines(gray: Image.Image, box, light: bool, lines) -> int:
-    """Ink in the box, leaving out straight strokes that run on past the box: a frame
-    edge crossing a line of text is not that text's ink, and it stays when the text goes
-    (the device-manual screen boxes: their top edge runs through the label's box)."""
+def text_ink_levels(gray: Image.Image, box, color) -> tuple[int, int, int]:
+    """Gray levels counted as a row's ink when checking that its source text is gone:
+    at least ``255 - INK_GRAY`` levels away from the ground it sits on (the most common
+    level in a thin ring around the box: inside a tight box bold letters may outnumber the
+    ground), on the side of the text colour.  On white paper this is the usual
+    ``< INK_GRAY``; white text on an orange or mid-gray band counts only the bright
+    letters, not the band (ICAO cover: both title lines were taken for "can't be removed").
+    Returns (lowest, highest, ground)."""
+    b = clamp_box(box, gray)
+    if b[2] <= b[0] or b[3] <= b[1]:
+        return 0, -1, 255
+    pad = max(2, round(0.25 * (b[3] - b[1])))
+    outer = clamp_box((b[0] - pad, b[1] - pad, b[2] + pad, b[3] + pad), gray)
+    ring = [around - inside for around, inside in zip(gray.crop(outer).histogram(), gray.crop(b).histogram())]
+    if not any(ring):
+        ring = gray.crop(b).histogram()  # the box fills the whole page
+    ground = max(range(256), key=lambda level: ring[level])
+    r, g, bl = (list(color or (0, 0, 0)) + [0, 0, 0])[:3]
+    text = 255 * (0.299 * r + 0.587 * g + 0.114 * bl)
+    margin = 255 - INK_GRAY
+    if text > ground:
+        return ground + margin + 1, 255, ground
+    return 0, ground - margin - 1, ground
+
+
+def ink_count_beside_lines(gray: Image.Image, box, levels: tuple[int, int], lines, ground: int = 255) -> int:
+    """Ink (gray levels within ``levels``) in the box, leaving out straight strokes that
+    run on past the box: a frame edge crossing a line of text is not that text's ink, and
+    it stays when the text goes (the device-manual screen boxes: their top edge runs
+    through the label's box).  Masked strokes are painted with ``ground``."""
     b = clamp_box(box, gray)
     if b[2] <= b[0] or b[3] <= b[1]:
         return 0
@@ -123,23 +149,10 @@ def ink_count_beside_lines(gray: Image.Image, box, light: bool, lines) -> int:
         if draw is None:
             from PIL import ImageDraw
             draw = ImageDraw.Draw(crop)
-        draw.rectangle([x0 - b[0], y0 - b[1], x1 - b[0], y1 - b[1]], fill=0 if light else 255)
+        draw.rectangle([x0 - b[0], y0 - b[1], x1 - b[0], y1 - b[1]], fill=ground)
+    lo, hi = levels
     hist = crop.histogram()
-    return sum(hist[256 - (256 - INK_GRAY) // 2:]) if light else sum(hist[:INK_GRAY])
-
-
-def dark_ground(gray: Image.Image, box) -> bool:
-    b = clamp_box(box, gray)
-    if b[2] <= b[0] or b[3] <= b[1]:
-        return False
-    hist = gray.crop(b).histogram()
-    total = sum(hist)
-    return sum(hist[:128]) > total * 0.5
-
-
-def is_light(color) -> bool:
-    r, g, b = (list(color or (0, 0, 0)) + [0, 0, 0])[:3]
-    return 0.299 * r + 0.587 * g + 0.114 * b > 0.7
+    return sum(hist[max(0, lo):min(255, hi) + 1]) if lo <= hi else 0
 
 
 def sample_color(rgb: Image.Image, box) -> tuple[float, float, float]:
@@ -1036,10 +1049,15 @@ def run(source: Path, manifest: Path, output: Path, preview: Path, report: Path,
     for r in active:
         # 亮色字只在深色底上按亮墨迹算（深色标题栏里的白字）；白底上的黄字、青字
         # （CAD 常见）照常按深色墨迹算，否则整片白底都会被当成残留。
-        light = is_light(r["_color"]) and dark_ground(src_gray, r["display_box"])
+        # 墨迹按这一行原文所在的底色算：白纸上的黑字、深色标题栏里的白字、橙色色条上的白字
+        # 都只数字本身，不把整条色带当成删不掉的字。
         boxes = r.get("line_boxes") or [r["display_box"]]
-        si = sum(ink_count_beside_lines(src_gray, b, light, kept_lines) for b in boxes)
-        ti = sum(ink_count_beside_lines(trial_gray, b, light, kept_lines) for b in boxes)
+        si = ti = 0
+        for b in boxes:
+            lo, hi, ground = text_ink_levels(src_gray, b, r["_color"])
+            levels = (lo, hi)
+            si += ink_count_beside_lines(src_gray, b, levels, kept_lines, ground)
+            ti += ink_count_beside_lines(trial_gray, b, levels, kept_lines, ground)
         r["_residual"] = (ti / si) if si else 0.0
         if si and ti / si > RESIDUAL_LIMIT:
             skipped[r["id"]] = "source_not_removable"

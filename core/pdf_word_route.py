@@ -27,7 +27,7 @@ from typing import TypedDict
 from loguru import logger
 
 from core.pdf_word_bars import trim_bar_padding
-from core.pdf_word_box_lines import join_box_lines, join_split_lines
+from core.pdf_word_box_lines import join_box_lines, join_line_pieces, join_split_lines
 from core.pdf_word_cjk_room import make_room_above_tables
 from core.pdf_word_columns import columns_to_tables
 from core.pdf_word_guard import REASON_BROKEN_PAGE, BrokenPagesError, broken_docx_pages
@@ -1107,6 +1107,8 @@ def convert_pdf_to_docx(
     # 一行一行摆的表格按原文一行一段重排：放在合并折行之后，不然拆开的一行一段又被并回去
     # （「Premise」「Premise」「Assumption」字体一样、没有句末标点，看着像一句话折了行）
     _try_fix(restore_line_order, docx_path, pdf_path)
+    # 重排时原文一行在格子里被切成两段的（证明表「⇒Elim 1,」「2」），接回一段（core.pdf_word_box_lines）
+    _try_fix(join_line_pieces, docx_path, pdf_path)
     split_glued_bullets(docx_path)
     sync_table_grids(docx_path)
     move_running_footers(docx_path)

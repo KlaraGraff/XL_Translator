@@ -70,6 +70,16 @@ jobs:
         with:
           node-version: "24"
 
+      # npx 下载的 wrangler 按版本号缓存。
+      - name: Cache wrangler download
+        if: steps.gate.outputs.ready == 'true'
+        uses: actions/cache@v5
+        with:
+          path: ~/.npm
+          key: npm-wrangler-${{ runner.os }}-${{ env.WRANGLER_VERSION }}
+          restore-keys: |
+            npm-wrangler-${{ runner.os }}-
+
       - name: Relay behaviour tests
         if: steps.gate.outputs.ready == 'true'
         run: node tests/feedback_relay.test.mjs

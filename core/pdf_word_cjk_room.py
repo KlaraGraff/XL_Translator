@@ -11,7 +11,7 @@ ways.」到表格上边框、定义 6.6 最后一行到注记标题条）。pdf2
 
 做法：不估字高，照原文。译文是中日韩文时，紧挨着表格（中间只隔空段）的段落，到原 PDF 上找它最后
 一行和下面紧挨着的线、色块（表格边框、标题条）之间空多少，减去中间空段已经占着的高度，写成段后距。
-行距不动，别处不受影响。
+行距不动，别处不受影响。下面摆在页面固定位置的图，译完转回 PDF 后由 core.pdf_word_follow 量着挪。
 找不到对应的那一行、或者下面没有紧挨着的线和色块时不动。
 """
 from __future__ import annotations
@@ -118,31 +118,6 @@ def _page_rules(page) -> list:
     return rules
 
 
-_WP = "{http://schemas.openxmlformats.org/drawingml/2006/wordprocessingDrawing}"
-#: 1/20 磅合多少 EMU。
-_EMU_PER_TWIP = 635
-
-
-def _follow_pictures(group: list, added: dict) -> None:
-    """摆在「离页顶多少」固定位置的图，跟着它上面多留出的空当一起往下挪：图上的标签在正文里，
-    往下移了，图不动就对不上（讲义第 66 页图 28）。离段落定位的图本来就跟着段落走。"""
-    if not added:
-        return
-    shift = 0
-    for element in group:
-        for node in element.iter():
-            if node in added:
-                shift += added[node]
-            elif node.tag == f"{_WP}positionV" and node.get("relativeFrom") == "page" and shift:
-                offset = node.find(f"{_WP}posOffset")
-                if offset is None or offset.text is None:
-                    continue
-                try:
-                    offset.text = str(int(offset.text) + shift * _EMU_PER_TWIP)
-                except ValueError:
-                    continue
-
-
 def make_room_above_tables(docx_path: Path, pdf_path: Path) -> int:
     """紧挨着表格的段落，段后距照原 PDF 上最后一行到表格的空当；返回改了几段。"""
     try:
@@ -165,7 +140,6 @@ def make_room_above_tables(docx_path: Path, pdf_path: Path) -> int:
         for group, page in zip(groups, pdf):
             lines = [line for block in visual_lines(page) for line in block]
             rules = _page_rules(page)
-            added: dict = {}
             for paragraph, spacers in _above_tables(group):
                 gap = pdf_gap_below(paragraph, lines, rules)
                 if gap is None:
@@ -189,9 +163,7 @@ def make_room_above_tables(docx_path: Path, pdf_path: Path) -> int:
                 wanted = round(gap * 20)
                 if wanted > current:
                     spacing.set(f"{_W}after", str(wanted))
-                    added[paragraph] = round(wanted - current)
                     changed += 1
-            _follow_pictures(group, added)
     if changed:
         doc.save(str(docx_path))
         logger.info(f"[PDF] {changed} 段紧挨着表格的段落，照原文留出到表格的空当，中文字不压表格边框")

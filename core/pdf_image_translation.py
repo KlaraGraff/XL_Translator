@@ -123,6 +123,7 @@ from core.task_runner import (
 )
 from core.process_artifacts import ProcessArtifacts, find_process_dirs
 from settings import AppSettings, provider_key_overrides  # noqa: F401
+from core.pdf_shared_objects import merge_identical_objects
 
 # 数据模型与结果整理已拆到独立模块，这里原样再导出，保持旧的导入路径可用。
 from core.pdf_routes import (
@@ -4724,6 +4725,8 @@ class PdfImageTranslationRunner(
         # 每页都开一次；大多数文件根本没有大幅面页，绝大多数情况下这个文档
         # 永远不会被打开。
         source_doc = None
+        # 有页是整页导入的（矢量页）：pdfium 每导入一页都把它用到的字体复制一份，存完要合并。
+        vector_imported = False
         try:
             with tempfile.TemporaryDirectory(prefix="xl-translator-pdf-") as tmp_dir:
                 temp_dir = Path(tmp_dir)
@@ -4742,6 +4745,7 @@ class PdfImageTranslationRunner(
                                 out_doc.import_pages(seg_doc)
                             finally:
                                 seg_doc.close()
+                            vector_imported = True
                         continue
                     if page.babeldoc_status == "done" and page.babeldoc_pdf_path and Path(page.babeldoc_pdf_path).exists():
                         # 段落重排译好、通过检查的单页：和原位替换一样矢量导入，压缩版也不做有损处理。
@@ -4750,6 +4754,7 @@ class PdfImageTranslationRunner(
                             out_doc.import_pages(babeldoc_doc, pages=[0])
                         finally:
                             babeldoc_doc.close()
+                        vector_imported = True
                         continue
                     if page.skipped_oversize:
                         # 装订顺序靠的是这个循环本身按页码顺序、逐页 append——
@@ -4763,10 +4768,12 @@ class PdfImageTranslationRunner(
                                 out_doc.import_pages(inplace_doc, pages=[0])
                             finally:
                                 inplace_doc.close()
+                            vector_imported = True
                             continue
                         if source_doc is None:
                             source_doc = _open_pdf_document(Path(record.source_copy_path))
                         out_doc.import_pages(source_doc, pages=[page.page_number - 1])
+                        vector_imported = True
                         continue
                     if not page.translated_image_path:
                         raise RuntimeError(f"第 {page.page_number} 页缺少译后页图像")
@@ -4792,6 +4799,9 @@ class PdfImageTranslationRunner(
                         page_height_pt=page.page_height_pt,
                     )
                 out_doc.save(temp_pdf)
+            if vector_imported:
+                out_doc.close()
+                merge_identical_objects(temp_pdf)
         except BaseException:
             # 半成品不能留在输出目录里：它既不是产物，也会被下一次装配当成旧文件。
             try:

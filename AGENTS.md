@@ -80,10 +80,8 @@ Cloud threads cannot reach maple's Mac, so there is no local-machine tier.
   list first, however short, and build (`release.yml` `step=tag`) only after every item has passed.
 - Test data is public or synthetic. maple's own and client files never go to the runners, to a model API or into the repository;
   samples such as `fb28_notes.pdf` stay in the thread's container and are never committed.
-- CI caches every download or build it repeats (packages, the Rust build, Playwright browsers), keyed by runner OS plus the hash of
-  the lock file or tool version, with restore keys. A check whose purpose is the download itself (the one-click component installs)
-  is not cached. Formal release builds neither restore nor save build caches. A new cache is accepted after two runs where the
-  second hits the cache, with both times in the PR.
+- CI caches follow "CI download caching" below. A new cache is accepted after two runs where the second hits the cache, with
+  both times in the PR.
 
 Wrap-up for local Tauri UI testing (only for a session the owner starts on their own Mac; cloud threads verify by the tiers below):
 - Whenever you've locally modified `ui/`, `src-tauri/`, the Tauri startup path, or code that affects UI state, after self-testing you must proactively shut down old `Translator` / `tauri dev` / `api.launcher` processes, then start a fresh process from the current source.
@@ -97,6 +95,15 @@ Legacy data compatibility rules (in effect since V9.2.1):
 - Before release, run an upgrade check against the previous version's real data directory.
 - Scope: `settings.json`, `keys.json`, `tm.db`, task history, and any persisted data later written into `APP_DATA_DIR`.
 - This rule supersedes the pre-V9.2.1 convention of "not distributed, so no legacy compatibility at all."
+
+CI download caching (maple, 2026-11-28):
+- Anything a workflow downloads again on every run is cached: pip / npm (setup-python / setup-node `cache:`), cargo
+  (`Swatinem/rust-cache`), the Playwright browser (`actions/cache`, key = OS + Playwright version), test assets and datasets.
+- Key = OS + lockfile hash (assets: version number or URL hash), with `restore-keys` as a fallback. Fixed large assets go
+  in our own Release or `actions/cache`, not fetched from the internet each run.
+- When you add a commonly used asset or tool download to a workflow, add its cache in the same PR.
+- Not cached on purpose: the one-click install checks (`oda-install`, `component-install`), whose job is to test the real
+  download; and formal release builds (tag), which always compile from scratch.
 
 Where new code goes (maple, 2026-10-31):
 - Some files are large: `core/pdf_image_translation.py`, `core/word_task_runner.py`, `settings.py`, `core/task_runner.py`, `core/word_document.py`.

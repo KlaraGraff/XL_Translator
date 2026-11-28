@@ -148,6 +148,7 @@ _REASON_TEXT = {
     "numeric_mismatch": "译文里的数字和原文不一致",
     "operator_mismatch": "译文里的比较符号和原文不一致",
     "source_not_removable": "原文删不干净（可能在图片里）",
+    "graphics_nearby": "擦掉原文会连带擦掉旁边的图形",
     "no_fit": "空间不够，放不下译文",
     "overflow": "空间不够，仍写入译文，需复核",
     "term_not_applied": "未采用记忆库中的设定译法",
@@ -257,6 +258,19 @@ def translate_page_inplace(
     )
     tell("write", 1, 2)
     check = qa.run(page_pdf, out_pdf, manifest, report_path, work_dir / "qa.json", work_dir / "ledger.csv")
+    harmful = _rows_that_removed_graphics(page_pdf, rows, rep, check, float(info.get("dpi", 200)))
+    if harmful:
+        # 擦线条字时连带擦掉了旁边的图形（封面徽标上一圈弯着的字）：这几处保留原文、重写一遍，
+        # 不为一两处让整页退回原文。
+        for r in rows:
+            if r["id"] in harmful:
+                r.update(decision="keep_source", decision_reason="graphics_nearby", translation=r["source_text"])
+        write_json(manifest, {**info, "rows": rows, "summary": summary})
+        rep = writeback.run(
+            page_pdf, manifest, out_pdf, work_dir / "preview.png", report_path,
+            fonts=fonts, fit=fit, overflow_policy=overflow_policy,
+        )
+        check = qa.run(page_pdf, out_pdf, manifest, report_path, work_dir / "qa.json", work_dir / "ledger.csv")
     tell("write", 2, 2)
 
     decided_write = {r["id"] for r in rows if r["decision"] == "write"}
@@ -270,6 +284,7 @@ def translate_page_inplace(
          **({"detail": r["review_note"]} if r["decision"] == "review" and r.get("review_note") else {})}
         for r in rows
         if r["decision"] == "review" or (r["id"] in decided_write and r["id"] not in written_ids)
+        or r["id"] in harmful
     ]
     # 译文已写入、但没用上记忆库里设定的译法（重译后仍不符）：同样列给用户复核。
     review_items += [
@@ -312,6 +327,32 @@ def translate_page_inplace(
         result.error = "自检没有通过，这一页保留原样"
         say("WARN", f"原位替换：第 {page_index + 1} 页自检没有通过（{_qa_reason(check)}），保留原页。")
     return result
+
+
+def _rows_that_removed_graphics(page_pdf: Path, rows: list[dict], rep: dict, check: dict, dpi: float) -> set[str]:
+    """自检只因「删掉了文字以外的线条」没过时，是哪几处画成线条的字擦的：被擦掉的图形落在它
+    擦除范围外一个字高以内。别的检查也没过、或找不到是哪处时返回空集（整页照旧退回）。"""
+    vector = check.get("vector_paths") or {}
+    if (check.get("status") == "pass" or not vector.get("removed_outside_written_rects")
+            or not check.get("page", {}).get("same", True) or not check.get("images", {}).get("identical", True)
+            or (check.get("numbers") or {}).get("failures") or check.get("unexpected_written_collisions")):
+        return set()
+    written = {w["id"] for w in rep.get("written") or []}
+    damaged = [fitz.Rect(example["rect"]) for example in vector.get("examples") or []]
+    found: set[str] = set()
+    with fitz.open(page_pdf) as doc:
+        page = doc[0]
+        for r in rows:
+            if r["id"] not in written or r.get("origin") != "ocr":
+                continue  # 文字层的字只删文字，不碰图形
+            for box in r.get("line_boxes") or [r["display_box"]]:
+                area = writeback.redaction_rect(dict(r, display_box=box), page, dpi)[1]
+                reach = min(area.width, area.height)  # 一个字高（竖排的行就是宽）
+                near = fitz.Rect(area.x0 - reach, area.y0 - reach, area.x1 + reach, area.y1 + reach)
+                if any(near.intersects(rect) for rect in damaged):
+                    found.add(r["id"])
+                    break
+    return found
 
 
 def _qa_reason(check: dict) -> str:

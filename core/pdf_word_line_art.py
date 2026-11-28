@@ -129,6 +129,10 @@ def _next_id(body) -> int:
     return max(ids) + 1
 
 
+#: 这里画的竖线图的名字开头（core.pdf_word_fit 缩字时认它：竖线的高度跟着行距一起缩）。
+LINE_ART_NAME = "Lines"
+
+
 def place(document, paragraph, png: bytes, where: tuple) -> None:
     """把图放进 paragraph：浮在字上面，按页面定位到 where（x0, y0, x1, y1，PDF 坐标，磅）。
     和 pdf2docx 自己放的图一样，挂在表格外面的正文段上、上下左右都按页面定位：挂在格子里时，
@@ -148,7 +152,7 @@ def place(document, paragraph, png: bytes, where: tuple) -> None:
         f'<wp:positionH relativeFrom="page"><wp:posOffset>{left}</wp:posOffset></wp:positionH>'
         f'<wp:positionV relativeFrom="page"><wp:posOffset>{top}</wp:posOffset></wp:positionV>'
         f'<wp:extent cx="{width}" cy="{height}"/><wp:effectExtent l="0" t="0" r="0" b="0"/><wp:wrapNone/>'
-        f'<wp:docPr id="{number}" name="Lines {number}"/>'
+        f'<wp:docPr id="{number}" name="{LINE_ART_NAME} {number}"/>'
         f'<wp:cNvGraphicFramePr><a:graphicFrameLocks noChangeAspect="1"/></wp:cNvGraphicFramePr>'
         f'<a:graphic><a:graphicData uri="{_PIC_NS}"><pic:pic>'
         f'<pic:nvPicPr><pic:cNvPr id="0" name="lines.png"/><pic:cNvPicPr/></pic:nvPicPr>'

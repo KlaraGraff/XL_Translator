@@ -57,6 +57,10 @@ jobs:
         with:
           python-version: "3.11"
       - uses: dtolnay/rust-toolchain@stable
+      # cargo 下载的依赖和编译好的依赖按 系统 + Cargo.lock + 工具链版本 缓存。
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: src-tauri
       - uses: actions/setup-node@v6
         with:
           node-version: "24"
