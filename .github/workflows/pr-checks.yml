@@ -42,6 +42,7 @@ jobs:
           cache: pip
           cache-dependency-path: |
             requirements.txt
+            requirements-test.txt
             constraints-release-py311.txt
       - name: Install dependencies
         run: |
@@ -75,6 +76,7 @@ jobs:
           cache: pip
           cache-dependency-path: |
             requirements.txt
+            requirements-test.txt
             constraints-release-py311.txt
       - name: Install dependencies
         run: python -m pip install --constraint constraints-release-py311.txt --requirement requirements.txt --requirement requirements-test.txt
@@ -116,6 +118,8 @@ jobs:
     name: UI text fit (${{ matrix.name }})
     runs-on: ubuntu-latest
     timeout-minutes: 30
+    env:
+      PLAYWRIGHT_VERSION: 1.63.0
     # 按语言拆成几份同时跑，最慢的一份约是原来的三分之一。
     strategy:
       fail-fast: false
@@ -167,12 +171,21 @@ jobs:
           node-version: "24"
           cache: npm
           cache-dependency-path: ui/package-lock.json
+      # 浏览器（约 170 MB）按 系统 + Playwright 版本 缓存；命中时 install 只补系统依赖，不再下载。
+      - name: Cache Playwright browser
+        if: steps.scope.outputs.run == 'true'
+        uses: actions/cache@v5
+        with:
+          path: ~/.cache/ms-playwright
+          key: playwright-${{ runner.os }}-${{ env.PLAYWRIGHT_VERSION }}-chromium
+          restore-keys: |
+            playwright-${{ runner.os }}-
       - name: Install UI dependencies and Playwright
         if: steps.scope.outputs.run == 'true'
         working-directory: ui
         run: |
           npm ci
-          npm install --no-save playwright@1.63.0
+          npm install --no-save "playwright@$PLAYWRIGHT_VERSION"
           npx playwright install --with-deps chromium
       - name: Fonts (Inter for Latin text, WenQuanYi Zen Hei for Chinese)
         if: steps.scope.outputs.run == 'true'
