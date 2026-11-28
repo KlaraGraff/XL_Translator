@@ -256,6 +256,9 @@ class PdfWordSegmentsMixin:
                     translated_pdf = work / f"{stem}_p{first}-{last}_translated.pdf"
                     engine = docx_to_pdf(Path(result.output_path), translated_pdf)
                     output_pages = _pdf_page_count(translated_pdf)
+                    # 摆在页面固定位置的图跟着旁边的字挪（core.pdf_word_follow）；之后放不下的页缩字时图再一起挪
+                    output_pages = self._follow_word_pictures(seg_pdf, Path(result.output_path),
+                                                              translated_pdf, output_pages)
                     starts: list[int] | None = None
                     if output_pages > len(seg):
                         output_pages, starts = self._fit_word_segment(record, seg, Path(result.output_path),
@@ -340,6 +343,28 @@ class PdfWordSegmentsMixin:
         if fallback_route(oversized=False, image_available=not missing) == ROUTE_IMAGE:
             return "这几页改用图像翻译。"
         return f"图像翻译也用不了（{missing}），这几页保留原文。"
+
+    def _follow_word_pictures(self, seg_pdf: Path, docx_path: Path, pdf_path: Path, output_pages: int) -> int:
+        """图挪过就重新转 PDF；返回转回的页数。挪不成按原样。"""
+        from core.pdf_word_follow import follow_pictures
+        from core.pdf_word_route import _pdf_page_count, docx_to_pdf
+
+        # 挪到一半出错时（Word 转 PDF 失败会先删掉旧 PDF）换回挪之前的两份文件
+        backups = [(path, path.with_name(f"{path.stem}.before_follow{path.suffix}")) for path in (docx_path, pdf_path)]
+        for path, backup in backups:
+            shutil.copy2(path, backup)
+        try:
+            if follow_pictures(docx_path, seg_pdf, pdf_path):
+                docx_to_pdf(docx_path, pdf_path)
+                output_pages = _pdf_page_count(pdf_path)
+        except Exception as exc:  # noqa: BLE001 - moving pictures is cosmetic; the PDF as rendered still stands
+            logger.opt(exception=exc).warning("[PDF] 转 Word 段的图没能跟着字挪")
+            for path, backup in backups:
+                shutil.copy2(backup, path)
+        finally:
+            for _path, backup in backups:
+                backup.unlink(missing_ok=True)
+        return output_pages
 
     def _fit_word_segment(self, record: PdfFileRecord, seg: list[int], docx_path: Path,
                           pdf_path: Path, output_pages: int) -> tuple[int, list[int] | None]:
