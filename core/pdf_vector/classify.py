@@ -301,10 +301,30 @@ def target_language_name(target_lang: str) -> str:
     return get_target_lang_prompt_name(code)
 
 
+_OPEN, _CLOSE = "(（[［", ")）]］"
+
+
+def glosses_source(source: str, translation: str) -> bool:
+    """译文是「译名(整条原文)」或「整条原文(译名)」：整条原文一字不差地留着，旁边括号里加注。"""
+    src = norm_text(source).casefold()
+    dst = norm_text(translation).casefold()
+    if not src or not any(ch.isalpha() for ch in src) or src == dst:
+        return False
+    quoted = re.escape(src)
+    wrapped = rf"[{re.escape(_OPEN)}]\s*{quoted}\s*[{re.escape(_CLOSE)}]"
+    if re.search(rf"^.*\S.*?\s*{wrapped}\s*$", dst):
+        return True
+    return bool(re.search(rf"^{quoted}\s*[{re.escape(_OPEN)}].*\S.*[{re.escape(_CLOSE)}]$", dst))
+
+
 def translation_problem(source: str, translation: str, target_lang: str) -> str:
     """译文能不能写回：空串可以；``retained_by_model`` 是模型原样退回或没译成目标语言的
     文字（保留原文），``residual_source`` 是译文里还夹着原文的文字（列进复核）。"""
     if norm_text(translation).casefold() == norm_text(source).casefold():
+        return "retained_by_model"
+    if glosses_source(source, translation):
+        # 「玛丽安娜·路易丝(MARIANNE LOUISE)」：模型自己也觉得这是要原样留下的名字、代码，
+        # 只是旁边加了个译名。示例数据里的人名照规矩不译，按原文保留（ICAO 第 87 页）。
         return "retained_by_model"
     pattern = target_script_pattern(target_lang)
     if pattern is not None:

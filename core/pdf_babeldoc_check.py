@@ -4,10 +4,11 @@ BabelDOC 没有自检：模型改了数字、把清单并成一段、字缩到�
 看不出来。这里逐页拿原文页和译文页比（2026-11-27 Mac 上用 4 份样本实测过的规则，见
 scripts/gate.py 的来历，阈值没改）：
 
-- 数字：原文和译文的数字字符逐个数，少了 1 个、或多了 2 个及以上就挡（ICAO 页脚 14/6/24 被改成
-  「2024年6月14日」、示例数据被「本地化」，都是这样挡下的）。少一个也挡：ICAO 第 19 页表题
-  「Table 6.」整个没了、第 85 页表格里「Visa record authorization bit b3」整句没了，都只少一个数字。
-  多出来的可以是把「two」写成「2」，留一个的余地；
+- 数字：原文里的每个数（连在一起的一串数字）都要在译文里原样找到，少一个就挡；译文多出来的
+  数字字符到 2 个才挡（可以是把「two」写成「2」）。ICAO 页脚 14/6/24 被改成「2024年6月14日」、
+  示例数据被「本地化」、第 19 页表题「Table 6.」整个没了，都是少了数；讲义目录几行并成一行、
+  页码和下一节的编号粘成「31.2」，算法几行并成一段、「q ← 0」和行号「4:」粘成「04:」，数字一个
+  没少，但原来的数没了，也挡；ICAO 第 102 页「02」被折成两行同样算少了；
 - 缩字：译文里字号小于 max(5pt, 全文正文字号 × 0.6) 的字比原文这一页多出 3% 以上；
 - 残留标记：``<style id='1'>``、``{v1}`` 这类排版标记漏进了正文（原文本来就有的不算）；
 - 列表合并：原文行首有 3 个以上列表标记，译文剩下不到 60%；
@@ -37,13 +38,14 @@ REASON_SHORT = "译文明显比原文少"
 
 _CJK = re.compile(r"[\u3040-\u30ff\u3400-\u4dbf\u4e00-\u9fff\uac00-\ud7af\uf900-\ufaff]")
 _WORD = re.compile(r"[A-Za-zÀ-ÖØ-öø-ÿĀ-ſА-я]{2,}")
-_MARKUP = re.compile(r"<\s*/?\s*(?:style|b\d*|i|span|font|sup|sub)\b[^>]*>|\{\s*v\s*\d+\s*\}|<\|", re.I)
+# 公式占位符 {v1}：模型有时把右括号写错（讲义第 47 页漏出「{v38>」），只认左半边。
+_MARKUP = re.compile(r"<\s*/?\s*(?:style|b\d*|i|span|font|sup|sub)\b[^>]*>|\{\s*v\s*\d+|<\|", re.I)
 _LIST_MARK = re.compile(r"^\s*(?:[-•–▪◦●]\s|\(?[ivx]{1,4}\)\s|\(?\d{1,2}[.)]\s|\([a-h]\)\s)")
 _ZERO_WIDTH = re.compile(r"[\u200b-\u200d\u2060\ufeff]")
 _SPACE = re.compile(r"\s+")
 
 _CJK_TARGETS = ("zh", "ja", "ko")
-_DIGITS_LOST_LIMIT = 1
+_NUMBER = re.compile(r"\d+")
 _DIGITS_ADDED_LIMIT = 2
 _TINY_SHARE = 0.03
 _TINY_FLOOR_PT = 5.0
@@ -101,6 +103,10 @@ def _lines(page) -> list[_Line]:
 
 def _letters(text: str) -> int:
     return sum(1 for ch in text if ch.isalpha())
+
+
+def _numbers(text: str) -> collections.Counter:
+    return collections.Counter(_NUMBER.findall(text))
 
 
 def _digits(text: str) -> collections.Counter:
@@ -199,10 +205,10 @@ def check_pages(source_pdf: Path, output_pdf: Path, pages: list[int], *, target_
             verdict = verdicts[number]
             src_text = _ZERO_WIDTH.sub("", source[number - 1].get_text())
             out_text = output_texts[number]
-            lost = sum((_digits(src_text) - _digits(out_text)).values())
+            lost = sorted((_numbers(src_text) - _numbers(out_text)).elements())
             added = sum((_digits(out_text) - _digits(src_text)).values())
-            if lost >= _DIGITS_LOST_LIMIT or added >= _DIGITS_ADDED_LIMIT:
-                verdict.add(REASON_NUMBERS, f"digits lost {lost}, added {added}")
+            if lost or added >= _DIGITS_ADDED_LIMIT:
+                verdict.add(REASON_NUMBERS, f"numbers lost {lost[:12]}, digits added {added}")
             src_tiny, _ = _tiny_share(source_lines[number], tiny_limit)
             out_tiny, smallest = _tiny_share(output_lines[number], tiny_limit)
             if out_tiny - src_tiny > _TINY_SHARE:

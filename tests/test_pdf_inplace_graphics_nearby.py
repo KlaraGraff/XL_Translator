@@ -86,5 +86,34 @@ class LiteralValuesPromptTests(unittest.TestCase):
             self.assertIn(phrase, LITERAL_RULES)
 
 
+class GlossedSourceTests(unittest.TestCase):
+    """模型把整条原文留着、旁边加个译名：按原文保留（ICAO 第 87 页 Mac 复查：示例人名还有 2 格加了中文）。"""
+
+    def test_a_name_with_a_gloss_keeps_the_source(self):
+        from core.pdf_vector.classify import translation_problem
+
+        for translation in ("玛丽安娜·路易丝(MARIANNE LOUISE)", "玛丽安娜·路易丝 （MARIANNE LOUISE）",
+                            "MARIANNE LOUISE（玛丽安娜·路易丝）"):
+            self.assertEqual(translation_problem("MARIANNE LOUISE", translation, "zh"), "retained_by_model",
+                             translation)
+
+    def test_ordinary_translations_are_untouched(self):
+        from core.pdf_vector.classify import translation_problem
+
+        self.assertEqual(translation_problem("Name of holder (full name)", "持有人姓名（全名）", "zh"), "")
+        self.assertEqual(translation_problem("Logical Data Structure (LDS)", "逻辑数据结构（LDS）", "zh"), "")
+        self.assertEqual(translation_problem("Place of issuance", "签发地点", "zh"), "")
+
+    def test_the_row_is_written_as_its_source(self):
+        from core.pdf_vector.classify import classify_and_translate
+
+        rows = [{"id": "R1", "origin": "native", "source_text": "MARIANNE LOUISE", "display_box": [0, 0, 100, 20],
+                 "display_rotation": 0}]
+        classify_and_translate(rows, translate=lambda texts, _p, **_k: {t: f"玛丽安娜·路易丝({t})" for t in texts},
+                               source_lang="en", target_lang="zh")
+        self.assertEqual(rows[0]["decision"], "keep_source")
+        self.assertEqual(rows[0]["translation"], "MARIANNE LOUISE")
+
+
 if __name__ == "__main__":
     unittest.main()

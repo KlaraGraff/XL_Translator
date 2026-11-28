@@ -497,12 +497,35 @@ def test_one_lost_digit_is_enough_to_send_the_page_back(tmp_path):
 
     source = _lines(["Table 6. READ BINARY Command Format When Offset is Greater than 32 767 Bytes"])
     lost = _check(tmp_path, [source], [_lines(["偏移量大于 32 767 字节时的 READ BINARY 命令格式"])])[1]
-    assert REASON_NUMBERS in lost.reasons and "digits lost 1" in lost.details[0]
+    assert REASON_NUMBERS in lost.reasons and "numbers lost ['6']" in lost.details[0]
     kept = _check(tmp_path, [source], [_lines(["表 6. 偏移量大于 32 767 字节时的 READ BINARY 命令格式"])])[1]
     assert kept.ok, kept
     # 多出一个（「two」写成了「2」）还放行
     one_more = _check(tmp_path, [_lines(["Use two keys for table 6."])], [_lines(["表 6 使用 2 把钥匙。"])])[1]
     assert one_more.ok, one_more
+
+
+def test_numbers_glued_together_send_the_page_back(tmp_path):
+    # 讲义目录：几行并成一行，页码 3 和下一节编号 1.2 粘成「31.2」，数字字符一个没少
+    from core.pdf_babeldoc_check import REASON_NUMBERS
+
+    source = _lines(["1.1 The maximum-matching problem 3", "1.2 A naive approach 5"])
+    glued = _check(tmp_path, [source], [_lines(["1.1 最大匹配问题 .31.2 朴素方法 .5"])])[1]
+    assert REASON_NUMBERS in glued.reasons, glued
+    kept = _check(tmp_path, [source], [_lines(["1.1 最大匹配问题 3", "1.2 朴素方法 5"])])[1]
+    assert kept.ok, kept
+    # ICAO 第 102 页：「(SFID 02)」的 02 被折成两行
+    wrapped = _check(tmp_path, [_lines(["The template is stored in EF.DG2 (SFID 02)."])],
+                     [_lines(["模板存储在 EF.DG2（SFID 0", "2）中。"])])[1]
+    assert REASON_NUMBERS in wrapped.reasons, wrapped
+
+
+def test_a_formula_placeholder_with_a_broken_bracket_is_markup(tmp_path):
+    # 讲义第 47 页：「{v38>」漏进正文，以前只有数字检查碰巧挡住
+    from core.pdf_babeldoc_check import REASON_MARKUP
+
+    verdict = _check(tmp_path, [_lines(SOURCE_LINES)], [_lines([GOOD_LINES[0] + " {v38>", GOOD_LINES[1]])])[1]
+    assert REASON_MARKUP in verdict.reasons, verdict
 
 
 def test_a_list_merged_into_one_paragraph_fails(tmp_path):
