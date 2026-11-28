@@ -496,7 +496,11 @@ def classify_and_translate(rows: list[dict], *, translate: TranslateFn | None, p
     scene, retried, res = "", 0, {}
     session, from_memory = None, {}
     if to_model and translate is not None:
-        prompt = PROMPT.format(src=SOURCE_LANG_NAMES.get(source_lang, "外文"), dst=target_language_name(target_lang))
+        from core.babeldoc_component import LITERAL_RULES
+
+        # 字面值（人名地名、示例数据、日期、代码）的规矩和段落重排是同一条：原位替换也不许改。
+        prompt = (PROMPT.format(src=SOURCE_LANG_NAMES.get(source_lang, "外文"), dst=target_language_name(target_lang))
+                  + LITERAL_RULES)
         if profile is not None:
             try:
                 scene = profile([r["source_text"] for r in rows if any(ch.isalpha() for ch in r["source_text"])]) or ""

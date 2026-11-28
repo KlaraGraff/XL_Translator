@@ -491,6 +491,20 @@ def test_each_problem_has_its_own_reason(tmp_path):
         assert verdict.details
 
 
+def test_one_lost_digit_is_enough_to_send_the_page_back(tmp_path):
+    # ICAO 第 19 页：表题「Table 6.」整个没了，只少一个数字，原来放过了
+    from core.pdf_babeldoc_check import REASON_NUMBERS
+
+    source = _lines(["Table 6. READ BINARY Command Format When Offset is Greater than 32 767 Bytes"])
+    lost = _check(tmp_path, [source], [_lines(["偏移量大于 32 767 字节时的 READ BINARY 命令格式"])])[1]
+    assert REASON_NUMBERS in lost.reasons and "digits lost 1" in lost.details[0]
+    kept = _check(tmp_path, [source], [_lines(["表 6. 偏移量大于 32 767 字节时的 READ BINARY 命令格式"])])[1]
+    assert kept.ok, kept
+    # 多出一个（「two」写成了「2」）还放行
+    one_more = _check(tmp_path, [_lines(["Use two keys for table 6."])], [_lines(["表 6 使用 2 把钥匙。"])])[1]
+    assert one_more.ok, one_more
+
+
 def test_a_list_merged_into_one_paragraph_fails(tmp_path):
     from core.pdf_babeldoc_check import REASON_LIST
 
@@ -704,6 +718,43 @@ def test_all_pages_passing_means_no_word_conversion(tmp_path):
     assert all(page.babeldoc_status == "done" for page in record.pages)
     with fitz.open(record.translated_pdf_path) as out:
         assert all("BABELDOC" in page.get_text() for page in out)
+
+
+class _RunsWithEmbeddedFont(_Runs):
+    """像真的 BabelDOC 一样：整份结果共用一套嵌入的中文字体。"""
+
+    def __call__(self, source, work_dir, **kwargs):
+        result = super().__call__(source, work_dir, **kwargs)
+        from tests.test_pdf_shared_objects import _font
+
+        output = Path(result.output_pdf)
+        doc = fitz.open()
+        text = "".join(chr(code) for code in range(0x4E00, 0x4E00 + 1200))
+        with fitz.open(str(source)) as src:
+            for index in range(src.page_count):
+                page = doc.new_page(width=A4[0], height=A4[1])
+                page.insert_font(fontname="cjk", fontfile=str(_font()))
+                page.insert_textbox(fitz.Rect(50, 50, 550, 800), text[index * 60:(index + 1) * 60],
+                                    fontname="cjk", fontsize=9)
+        doc.subset_fonts()
+        doc.save(str(output), garbage=4, deflate=True)
+        doc.close()
+        return result
+
+
+def test_reflowed_pages_share_one_copy_of_the_font(tmp_path):
+    # ICAO：每页各带一整套中文字体，1.7 MB 的原文拼出 105 MB，压缩版也一样大
+    from tests.test_pdf_shared_objects import _font
+
+    if _font() is None:
+        pytest.skip("no CJK font on this machine")
+    fake = _RunsWithEmbeddedFont(good_pages=set())
+    _runner, record, _client, _logs, _chats, word = _run_task(tmp_path, fake_babeldoc=fake, pages=8)
+    assert word == [] and all(page.babeldoc_status == "done" for page in record.pages)
+    reflowed = next(Path(tmp_path).rglob("mono.pdf")).stat().st_size
+    assert Path(record.translated_pdf_path).stat().st_size < 1.5 * reflowed
+    with fitz.open(record.translated_pdf_path) as out:
+        assert out.page_count == 8
 
 
 # ── 设置与扩展页 ──────────────────────────────────────────────────────────
