@@ -11,7 +11,7 @@ from docx.oxml.ns import nsdecls, qn
 from docx.text.paragraph import Paragraph
 
 from core.pdf_word_box_lines import join_box_rows, join_split_cells, order_box_rows
-from core.pdf_word_cjk_room import make_room_above_tables
+from core.pdf_word_cjk_room import make_room_above_tables, pdf_gap_below
 from core.pdf_word_full_lines import full_lines
 from core.pdf_word_route import merge_wrapped_lines, paragraph_continues
 
@@ -149,25 +149,52 @@ class SplitAndOrderTests(unittest.TestCase):
 
 
 class CjkRoomTests(unittest.TestCase):
-    def test_paragraph_right_above_a_table_gets_room_for_cjk_glyphs(self):
-        # 讲义第 59 页：固定行距 10.9 磅装得下英文字，装不下中文字，表的上边框压字
-        doc = Document()
-        body = doc.element.body
-        above = (f'<w:p {nsdecls("w")}><w:pPr><w:spacing w:before="100" w:after="0" w:line="218" '
-                 f'w:lineRule="exact"/></w:pPr><w:r><w:rPr><w:sz w:val="22"/></w:rPr><w:t>The table below</w:t></w:r></w:p>')
-        elsewhere = above.replace("The table below", "Plain text")
-        for element in (elsewhere, above, _SPACER, _row("cell")):
-            body[-1].addprevious(parse_xml(element))
+    _LINES = [("Itiseasytobecomemuddled.Thenexttablesummarises", (72, 227, 523, 238)),
+              ("thedefinitionsinvariousdifferentways.", (72, 241, 400, 252)),
+              ("thatf(a)=b.", (90, 600, 200, 611))]
+
+    def _paragraph(self, text: str):
+        return parse_xml(f'<w:p {nsdecls("w")}><w:r><w:rPr><w:sz w:val="22"/></w:rPr><w:t>{text}</w:t></w:r></w:p>')
+
+    def test_gap_to_the_table_below_is_read_from_the_pdf(self):
+        # 讲义第 59 页：原文最后一行下沿 252，表格上边框 265，空 13 磅；pdf2docx 转出来这段空当没了
+        paragraph = self._paragraph("It is easy to become muddled. The next table summarises "
+                                    "the definitions in various different ways.")
+        rules = [(100, 265, 480, 265), (100, 300, 480, 300), (600, 255, 700, 255)]
+        self.assertAlmostEqual(pdf_gap_below(paragraph, self._LINES, rules), 13)
+
+    def test_no_line_or_rule_found_leaves_it_alone(self):
+        self.assertIsNone(pdf_gap_below(self._paragraph("Text that is not in the PDF."), self._LINES, [(72, 260, 500, 260)]))
+        paragraph = self._paragraph("the definitions in various different ways.")
+        self.assertIsNone(pdf_gap_below(paragraph, self._LINES, [(72, 400, 500, 400)]))
+
+    def test_room_is_written_after_the_paragraph_and_pictures_follow(self):
+        import pymupdf
+
         tmp = tempfile.TemporaryDirectory()
         self.addCleanup(tmp.cleanup)
-        path = Path(tmp.name) / "room.docx"
-        doc.save(str(path))
-        self.assertEqual(make_room_above_tables(path), 1)
-        spacings = [p.find(f"{qn('w:pPr')}/{qn('w:spacing')}") for p in Document(str(path)).element.body.findall(qn("w:p"))]
-        self.assertEqual(spacings[0].get(qn("w:lineRule")), "exact")
-        # 行距数值不变，改成最小值：中文字比它高时这一行跟着撑高
-        self.assertEqual(spacings[1].get(qn("w:lineRule")), "atLeast")
-        self.assertEqual(spacings[1].get(qn("w:line")), "218")
+        pdf_path = Path(tmp.name) / "page.pdf"
+        with pymupdf.open() as pdf:
+            page = pdf.new_page()
+            page.insert_text((72, 100), "The next table summarises the definitions.", fontsize=11)
+            page.draw_line((72, 115), (500, 115))
+            pdf.save(str(pdf_path))
+        doc = Document()
+        body = doc.element.body
+        anchor = ('<w:p {ns} xmlns:wp="http://schemas.openxmlformats.org/drawingml/2006/wordprocessingDrawing">'
+                  '<w:r><w:drawing><wp:anchor><wp:positionV relativeFrom="page"><wp:posOffset>1000</wp:posOffset>'
+                  '</wp:positionV></wp:anchor></w:drawing></w:r></w:p>').format(ns=nsdecls("w"))
+        for element in (self._paragraph("The next table summarises the definitions."), parse_xml(_row("cell")),
+                        parse_xml(anchor)):
+            body[-1].addprevious(element)
+        docx_path = Path(tmp.name) / "room.docx"
+        doc.save(str(docx_path))
+        self.assertEqual(make_room_above_tables(docx_path, pdf_path), 1)
+        body = Document(str(docx_path)).element.body
+        after = int(body.find(f"{qn('w:p')}/{qn('w:pPr')}/{qn('w:spacing')}").get(qn("w:after")))
+        self.assertTrue(100 < after < 300, after)  # 原文最后一行到那条线空着几磅
+        offset = next(node for node in body.iter() if node.tag.endswith("}posOffset"))
+        self.assertEqual(int(offset.text), 1000 + after * 635)
 
 
 class _Page:

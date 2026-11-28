@@ -1115,8 +1115,8 @@ def convert_pdf_to_docx(
     # 两端对齐的每页最后一段：分节符挪到自己的空段，Word 不再把最后一行拉满（core.pdf_word_section_marks）
     split_justified_section_marks(docx_path)
     if east_asian_locale(target_lang):
-        # 译成中日韩文：紧挨着表格的段落行距改成最小值，中文字高时行跟着撑高，表格边框不压字（core.pdf_word_cjk_room）
-        make_room_above_tables(docx_path)
+        # 译成中日韩文：紧挨着表格的段落照原文留出到表格的空当，中文字不压表格边框（core.pdf_word_cjk_room）
+        _try_fix(make_room_above_tables, docx_path, pdf_path)
 
 
 def translate_pdf_via_word(
