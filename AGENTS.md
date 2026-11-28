@@ -68,6 +68,15 @@ Legacy data compatibility rules (in effect since V9.2.1):
 - Scope: `settings.json`, `keys.json`, `tm.db`, task history, and any persisted data later written into `APP_DATA_DIR`.
 - This rule supersedes the pre-V9.2.1 convention of "not distributed, so no legacy compatibility at all."
 
+CI download caching (maple, 2026-11-28):
+- Anything a workflow downloads again on every run is cached: pip / npm (setup-python / setup-node `cache:`), cargo
+  (`Swatinem/rust-cache`), the Playwright browser (`actions/cache`, key = OS + Playwright version), test assets and datasets.
+- Key = OS + lockfile hash (assets: version number or URL hash), with `restore-keys` as a fallback. Fixed large assets go
+  in our own Release or `actions/cache`, not fetched from the internet each run.
+- When you add a commonly used asset or tool download to a workflow, add its cache in the same PR.
+- Not cached on purpose: the one-click install checks (`oda-install`, `component-install`), whose job is to test the real
+  download; and formal release builds (tag), which always compile from scratch.
+
 Where new code goes (maple, 2026-10-31):
 - Some files are large: `core/pdf_image_translation.py`, `core/word_task_runner.py`, `settings.py`, `core/task_runner.py`, `core/word_document.py`.
   There is no separate "split the big files" task. Splitting is worth it only for two things: a thread reading a huge file misses related code, and parallel threads collide on the same file.

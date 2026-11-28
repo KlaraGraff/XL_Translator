@@ -163,6 +163,11 @@ jobs:
           cache: npm
           cache-dependency-path: ui/package-lock.json
       - uses: dtolnay/rust-toolchain@stable
+      # 手动跑的测试包才用 cargo 缓存；正式发布（tag）照旧从头编译，发版产物不受缓存影响。
+      - uses: Swatinem/rust-cache@v2
+        if: needs.validate-release.outputs.formal_release != '1' && needs.validate-release.outputs.temporary_signing != '1'
+        with:
+          workspaces: src-tauri
       - name: Configure Developer ID and notarization for an official tag
         if: needs.validate-release.outputs.formal_release == '1'
         env:
@@ -291,6 +296,11 @@ jobs:
       - uses: dtolnay/rust-toolchain@stable
         with:
           targets: x86_64-pc-windows-msvc
+      # 手动跑的测试包才用 cargo 缓存；正式发布（tag）照旧从头编译，发版产物不受缓存影响。
+      - uses: Swatinem/rust-cache@v2
+        if: needs.validate-release.outputs.formal_release != '1' && needs.validate-release.outputs.temporary_signing != '1'
+        with:
+          workspaces: src-tauri
       - name: Install Windows release dependencies
         shell: bash
         run: |
