@@ -164,8 +164,10 @@ class CjkRoomTests(unittest.TestCase):
         doc.save(str(path))
         self.assertEqual(make_room_above_tables(path), 1)
         spacings = [p.find(f"{qn('w:pPr')}/{qn('w:spacing')}") for p in Document(str(path)).element.body.findall(qn("w:p"))]
-        self.assertEqual(spacings[0].get(qn("w:after")), "0")
-        self.assertEqual(spacings[1].get(qn("w:after")), str(round(1.3 * 220 - 218)))
+        self.assertEqual(spacings[0].get(qn("w:lineRule")), "exact")
+        # 行距数值不变，改成最小值：中文字比它高时这一行跟着撑高
+        self.assertEqual(spacings[1].get(qn("w:lineRule")), "atLeast")
+        self.assertEqual(spacings[1].get(qn("w:line")), "218")
 
 
 class _Page:

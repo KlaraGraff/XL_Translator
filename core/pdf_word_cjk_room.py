@@ -1,12 +1,15 @@
-"""PDF 转 Word 译成中日韩文时，紧挨着表格的那一段下面留出中文字多出来的高度（反馈 #28 讲义第 59 页）。
+"""PDF 转 Word 译成中日韩文时，紧挨着表格的那一段按中文字的高度排，表格边框不压字（反馈 #28 讲义第 59 页）。
 
-pdf2docx 的固定行距是照原文的英文字定的：11 号字行距 10.9 磅，英文字装得下。中文字（雅黑、苹方）
-比英文字高，上下合起来约 1.3 个字号，固定行距装不下的部分伸到行外。段落和段落之间都一样伸出去，
-看不出来；下面紧挨着一张表时，表的上边框、标题条的底色就压在字上（讲义第 59 页「下表以几种不同的
-方式总结了这些定义」压着表格上边框、定义 6.6 最后一行贴着注记标题条）。
+pdf2docx 的行距是固定值（exact），照原文的英文字定：讲义正文 11 号字，行距 13.6 磅。中文字（雅黑、
+苹方）连上下留白比英文字高，固定行距装不下的那一截伸到行外。段落和段落之间都一样伸出去，看不出来；
+下面紧挨着一张表时，表的上边框、标题条的底色就压在字上（讲义第 59 页「下表以几种不同的方式总结了
+这些定义」压着表格上边框、定义 6.6 最后一行贴着注记标题条）。
 
-做法：译文是中日韩文时，固定行距比 1.3 个字号小、下面紧挨着表格（中间只隔空段）的段落，段后加上
-差的那一截。别的段落不动，页面不会因此整体变长。
+以前按「1.3 个字号」估中文字多高，补在段后：第 59 页那段行距 13.6 磅已经比估的 14.3 磅只差 0.7 磅，
+补了等于没补，Mac 上照样压字。字到底多高要看用户电脑上的字体和排版软件，估不准。
+
+做法：译文是中日韩文时，紧挨着表格（中间只隔空段）、行距是固定值的段落，行距改成「最小值」
+（atLeast）：数值不变，字比它高时 Word 自己把这一行撑高，字一定在行里。别的段落不动。
 """
 from __future__ import annotations
 
@@ -15,18 +18,6 @@ from pathlib import Path
 from loguru import logger
 
 _W = "{http://schemas.openxmlformats.org/wordprocessingml/2006/main}"
-
-#: 中日韩字体上下合起来大约占几个字号（雅黑 1.29、苹方 1.32）。
-_CJK_HEIGHT = 1.3
-#: 没写字号时按 11 号算（1/2 磅）。
-_DEFAULT_SIZE = 22
-
-
-def _number(value) -> float:
-    try:
-        return float(value)
-    except (TypeError, ValueError):
-        return 0.0
 
 
 def _text(element) -> str:
@@ -38,21 +29,8 @@ def _spacer(element) -> bool:
             and next(element.iter(f"{_W}drawing", f"{_W}pict", f"{_W}sectPr"), None) is None)
 
 
-def _size(paragraph) -> float:
-    """段落里最大的字号，1/20 磅。"""
-    sizes = [_number(node.get(f"{_W}val")) for node in paragraph.iter(f"{_W}sz")]
-    return max([size for size in sizes if size > 0] or [_DEFAULT_SIZE]) * 10
-
-
-def _needs_room(paragraph) -> float:
-    spacing = paragraph.find(f"{_W}pPr/{_W}spacing")
-    if spacing is None or spacing.get(f"{_W}lineRule") != "exact" or not _text(paragraph).strip():
-        return 0.0
-    return max(0.0, _CJK_HEIGHT * _size(paragraph) - _number(spacing.get(f"{_W}line")))
-
-
 def make_room_above_tables(docx_path: Path) -> int:
-    """紧挨着表格的那一段，段后加上中文字伸出固定行距的那一截；返回加了几段。"""
+    """紧挨着表格、行距固定的段落改成最小行距；返回改了几段。"""
     from docx import Document
 
     doc = Document(str(docx_path))
@@ -67,13 +45,12 @@ def make_room_above_tables(docx_path: Path) -> int:
                 after += 1
             if after >= len(children) or children[after].tag != f"{_W}tbl":
                 continue
-            room = _needs_room(element)
-            if room <= 0:
-                continue
             spacing = element.find(f"{_W}pPr/{_W}spacing")
-            spacing.set(f"{_W}after", str(round(_number(spacing.get(f"{_W}after")) + room)))
+            if spacing is None or spacing.get(f"{_W}lineRule") != "exact":
+                continue
+            spacing.set(f"{_W}lineRule", "atLeast")
             changed += 1
     if changed:
         doc.save(str(docx_path))
-        logger.info(f"[PDF] {changed} 段紧挨着表格的段落，段后留出中文字比固定行距高出的那一截")
+        logger.info(f"[PDF] {changed} 段紧挨着表格的段落改成最小行距，中文字比固定行距高时行跟着撑高，表格边框不压字")
     return changed
