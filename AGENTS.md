@@ -9,6 +9,7 @@ Read the entry points first:
 
 Hard rules:
 1. Before delivering any code change, you must run `powershell -ExecutionPolicy Bypass -File .\quality_gate.ps1`.
+   In a Linux cloud container without PowerShell, install `pwsh`, or run the same `python -m ruff check` command on the targets the PR checks use.
 2. After static checks pass, you must also run at least 1 dynamic test directly related to this change.
 3. Always prefer `./.venv/bin/python3`; don't mix in the system Python. The first-time bootstrap may only be used to create `.venv`.
 4. Tests involving `settings.json`, `keys.json`, the TM database, temp directories, or the user directory must be isolated first.
@@ -35,7 +36,7 @@ Hard rules:
      ID` step in the macOS job was skipped or success) — never copied from the previous version. The old notes for V8.1.0 and V8.0.1
      said `formal-release`, but the actual builds were neither signed nor notarized.
 10. Tagging and formal publishing both use `.github/workflows/release.yml` (workflow_dispatch);
-   don't ask a local machine to push tags or run `gh release edit` on your behalf anymore. Cloud sessions can't push tags or edit
+   don't ask a local machine to push tags or run `gh release edit` on your behalf anymore. `step=tag` waits until the handover list is empty (see Verification tiers). Cloud sessions can't push tags or edit
    Releases, but they can trigger this workflow; every step requires maple's confirmation in the conversation first.
    - `step=tag`: tags `v{version}` on main and triggers the formal build. It requires the PR checks for main's current commit
      to have passed (Python 3.11 + locked dependencies, no Office — the cloud equivalent of item 8);
@@ -55,7 +56,34 @@ Hard rules:
      maple's confirmation.
    - Step details are in the 「发版步骤」 ("Release steps") section of `docs/TAURI_DISTRIBUTION_WORKFLOW.md`.
 
-Wrap-up for local Tauri UI testing:
+Verification tiers (maple, 2026-11-28):
+Every check runs in the cheapest, fastest place that can prove it, and moves to a later tier only when the earlier one truly cannot.
+Cloud threads cannot reach maple's Mac, so there is no local-machine tier.
+1. The thread's own cloud container (default, no queue): `quality_gate.ps1` (or its ruff command), pytest with isolated app data,
+   the fake-model end-to-end CLI tests (`tests/fixtures/cli_engine.py`), the `ui/` type check and build, the Node tests,
+   the UI text fit check (Playwright), and `cargo test` / `cargo check` in `src-tauri/`. Word, Excel and PDF output can be
+   pre-checked by converting it with headless LibreOffice and reading the result.
+2. GitHub hosted runners, on demand, for the shipped platforms (macOS on Apple silicon, Windows x64): packaging and the frozen
+   smoke test (a manual run of `build-distributions.yml` builds an unsigned test package and never touches a Release),
+   the one-click component installs, the SOCKS proxy check and the Windows file-name tests. The real-model check
+   (`live-model` in `pr-checks.yml`) translates a tiny synthetic workbook and document with a real model; it reads the
+   `ANTHROPIC_API_KEY` Actions secret, never runs for pull requests from forks, and skips with a notice when the secret is missing.
+3. maple's handover list (only what no runner can do): real Microsoft Word and Excel behaviour (accepting or rejecting revisions,
+   updating a table of contents, column alignment and images as Word draws them), maple's own files and drawings, installing the
+   signed and notarized release and updating to it from the previous installed version, and the upgrade check against the previous
+   version's real data directory. Before an item goes on the list, try a substitute (synthetic data, a runner, LibreOffice);
+   it goes on the list only when none can prove it.
+- The handover list goes to maple through the coordinator in batches, once five items are waiting, not one at a time.
+  Each entry says what tiers 1 and 2 already verified, with a link to the run or PR as evidence; the check itself, written so maple
+  can mark it pass or fail; and where any file it needs is. A PR that leaves items for the list keeps the `needs-mac-check` label.
+- **A release build never starts while any handover item is pending:** when maple asks for a new release, send the whole pending
+  list first, however short, and build (`release.yml` `step=tag`) only after every item has passed.
+- Test data is public or synthetic. maple's own and client files never go to the runners, to a model API or into the repository;
+  samples such as `fb28_notes.pdf` stay in the thread's container and are never committed.
+- CI caches follow "CI download caching" below. A new cache is accepted after two runs where the second hits the cache, with
+  both times in the PR.
+
+Wrap-up for local Tauri UI testing (only for a session the owner starts on their own Mac; cloud threads verify by the tiers below):
 - Whenever you've locally modified `ui/`, `src-tauri/`, the Tauri startup path, or code that affects UI state, after self-testing you must proactively shut down old `Translator` / `tauri dev` / `api.launcher` processes, then start a fresh process from the current source.
 - On macOS, from the repo root run `cd src-tauri && ../ui/node_modules/.bin/tauri dev` with an isolated `TRANSLATOR_APP_DATA_DIR` set.
 - After launch you must confirm the new process's PID, start time, launch path, and sidecar health check, to make sure it isn't the old `/Applications/Translator.app` install or a stale in-memory process.

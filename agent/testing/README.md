@@ -29,7 +29,7 @@ powershell -ExecutionPolicy Bypass -File ./agent/testing/Run-IsolatedVenvPython.
 
 ## 人工测试壳复用当前配置
 
-人工打开开发壳时默认复用当时正式软件的配置（包括 API 配置），每次启动前刷新隔离副本。macOS 可直接运行 `scripts/start_tauri_macos.command`，脚本会自动完成复制。手动启动时使用：
+maple 在自己的 Mac 上人工打开开发壳时，默认复用当时正式软件的配置（包括 API 配置），每次启动前刷新隔离副本。云端线程不用这一节，改用 `seed_test_model.py` 和合成配置。macOS 可直接运行 `scripts/start_tauri_macos.command`，脚本会自动完成复制。手动启动时使用：
 
 ```bash
 ./.venv/bin/python3 agent/testing/seed_user_config.py --target "$PWD/.runtime/manual-shell-data"
