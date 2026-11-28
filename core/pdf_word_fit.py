@@ -20,6 +20,7 @@ from loguru import logger
 
 _W = "{http://schemas.openxmlformats.org/wordprocessingml/2006/main}"
 _WP = "{http://schemas.openxmlformats.org/drawingml/2006/wordprocessingDrawing}"
+_A = "{http://schemas.openxmlformats.org/drawingml/2006/main}"
 _EMU_PER_TWIP = 635
 
 #: 每轮在上一轮基础上再缩这么多；三轮后约为原来的 73%。
@@ -315,6 +316,23 @@ def _move_floating_pictures(group: list, ratio: float) -> None:
             else:
                 value = value * ratio
             offset.text = str(round(value))
+    _shrink_line_art(group, ratio)
+
+
+def _shrink_line_art(group: list, ratio: float) -> None:
+    """证明表左边的竖线（core.pdf_word_line_art 画的图）高度也乘 ratio：竖线一格对一行，行距缩了、
+    竖线不缩，往下越拖越长（讲义第 33 页缩到 90% 后，第 10–15 行那条竖线伸到第 16 行、穿过「16.」）。
+    别的图（插图）大小不动。"""
+    from core.pdf_word_line_art import LINE_ART_NAME
+
+    for element in group:
+        for anchor in element.iter(f"{_WP}anchor"):
+            name = anchor.find(f"{_WP}docPr")
+            if name is None or not (name.get("name") or "").startswith(f"{LINE_ART_NAME} "):
+                continue
+            for node in [anchor.find(f"{_WP}extent"), *anchor.iter(f"{_A}ext")]:
+                if node is not None and node.get("cy"):
+                    _scale_value(node, "cy", ratio, minimum=1)
 
 
 def _has_picture(table) -> bool:

@@ -199,6 +199,27 @@ class PdfWordFitTests(unittest.TestCase):
         self.assertEqual(anchor.find(f"{{{wp}}}positionV/{{{wp}}}posOffset").text, str(635 * (1000 + 5400)))
         self.assertEqual(anchor.find(f"{{{wp}}}positionH/{{{wp}}}posOffset").text, "2000000")
 
+    def test_proof_bars_shrink_with_the_rows_but_figures_keep_their_size(self):
+        # 讲义第 33 页缩到 90%：证明表的行距缩了，左边的竖线（core.pdf_word_line_art 画的图）不缩，
+        # 往下越拖越长，穿过「16.」。竖线的高度跟着乘比例；插图的大小不动
+        doc = Document()
+        body = doc.element.body
+        wp = "http://schemas.openxmlformats.org/drawingml/2006/wordprocessingDrawing"
+        a = "http://schemas.openxmlformats.org/drawingml/2006/main"
+        for name in ("Lines 82", "Picture 54"):
+            body[-1].addprevious(parse_xml(
+                f'<w:p {nsdecls("w")} xmlns:wp="{wp}" xmlns:a="{a}"><w:r><w:drawing><wp:anchor>'
+                '<wp:positionV relativeFrom="page"><wp:posOffset>0</wp:posOffset></wp:positionV>'
+                f'<wp:extent cx="595376" cy="3724656"/><wp:docPr id="1" name="{name}"/>'
+                '<a:graphic><a:xfrm><a:ext cx="595376" cy="3724656"/></a:xfrm></a:graphic>'
+                '</wp:anchor></w:drawing></w:r></w:p>'))
+        shrink_group(list(body)[:-1], 0.9, default_size=22)
+        bars, figure = body.findall(f".//{{{wp}}}anchor")
+        self.assertEqual(bars.find(f"{{{wp}}}extent").get("cy"), str(round(3724656 * 0.9)))
+        self.assertEqual(bars.find(f".//{{{a}}}ext").get("cy"), str(round(3724656 * 0.9)))
+        self.assertEqual(bars.find(f"{{{wp}}}extent").get("cx"), "595376")
+        self.assertEqual(figure.find(f"{{{wp}}}extent").get("cy"), "3724656")
+
     def test_fit_shrinks_only_the_overflowing_page(self):
         doc = self._doc([["第一页开头独有的一句话"], ["第二页开头独有的一句话"]])
         path = self._save(doc)
