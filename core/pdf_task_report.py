@@ -490,8 +490,10 @@ def _real_generated_page_count(record: PdfFileRecord) -> int:
     「已生成页面 14/14」和「失败占位页 2」并排的自相矛盾。
     """
     finished = _finished_page_count(record)
-    # 原页照搬的页（按设定保留、没有图像模型、原位替换没成功）都不是译文
+    # 原页照搬的页（按设定保留、没有图像模型、原位替换没成功）都不是译文；空白页没有要翻的
+    # 内容，原样放进去就是做完了（ICAO 132 页里 11 页空白，报告写成「已生成页面 120/132」）
     copied = sum(1 for page in record.pages if page.skipped_oversize and page.inplace_status != "done"
+                 and not page.blank_page
                  and getattr(page, "word_status", "") != "done" and getattr(page, "babeldoc_status", "") != "done")
     not_translated = max(0, int(record.placeholder_page_count or 0)) + max(
         copied, max(0, int(record.skipped_oversize_page_count or 0))

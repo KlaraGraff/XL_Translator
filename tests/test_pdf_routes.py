@@ -233,14 +233,12 @@ class WritebackGeometryTests(unittest.TestCase):
     def test_white_text_on_a_dark_band_counts_as_ink(self) -> None:
         from PIL import Image, ImageDraw
 
-        from core.pdf_vector.writeback import ink_count, is_light
+        from core.pdf_vector.writeback import ink_count
 
         im = Image.new("L", (100, 20), 30)            # dark title bar
         ImageDraw.Draw(im).rectangle((10, 5, 40, 14), fill=255)  # white "text"
         self.assertGreater(ink_count(im, (0, 0, 100, 20), light=True)[0], 200)
         self.assertEqual(ink_count(Image.new("L", (100, 20), 30), (0, 0, 100, 20), light=True)[0], 0)
-        self.assertTrue(is_light((1.0, 1.0, 1.0)))
-        self.assertFalse(is_light((0.0, 0.2, 0.5)))
 
     def test_content_box_is_the_outermost_ink(self) -> None:
         from PIL import Image, ImageDraw
@@ -256,14 +254,57 @@ class WritebackGeometryTests(unittest.TestCase):
         self.assertFalse(layout.blank((500, 200, 560, 220)))  # would run into the margin
 
 
-class LightTextGroundTests(unittest.TestCase):
-    def test_light_ink_only_on_a_dark_ground(self) -> None:
+class TextInkGroundTests(unittest.TestCase):
+    """删没删干净按原文所在的底色数墨迹：只数字，不数色带。"""
+
+    def _count(self, im, color, lines=()):
+        from core.pdf_vector.writeback import ink_count_beside_lines, text_ink_levels
+
+        box = (0, 0, im.width, im.height)
+        lo, hi, ground = text_ink_levels(im, box, color)
+        return ink_count_beside_lines(im, box, (lo, hi), list(lines), ground)
+
+    def _band(self, ground, text):
+        from PIL import Image, ImageDraw
+
+        im = Image.new("L", (100, 20), ground)
+        ImageDraw.Draw(im).rectangle((10, 5, 40, 14), fill=text)  # 31×10 = 310 px of "text"
+        return im
+
+    def test_dark_text_on_white_paper(self) -> None:
+        self.assertEqual(self._count(self._band(255, 0), (0, 0, 0)), 310)
+
+    def test_white_text_on_a_dark_band(self) -> None:
+        self.assertEqual(self._count(self._band(30, 255), (1, 1, 1)), 310)
+
+    def test_white_text_on_a_mid_tone_band_counts_only_the_letters(self) -> None:
+        # ICAO 封面：橙色色条（灰度约 150）上的白字；以前整条色带都算成「删不掉的字」
+        self.assertEqual(self._count(self._band(150, 255), (1, 1, 1)), 310)
         from PIL import Image
 
-        from core.pdf_vector.writeback import dark_ground
+        self.assertEqual(self._count(Image.new("L", (100, 20), 150), (1, 1, 1)), 0)  # 字删掉后只剩色带
 
-        self.assertTrue(dark_ground(Image.new("L", (50, 20), 30), (0, 0, 50, 20)))
-        self.assertFalse(dark_ground(Image.new("L", (50, 20), 250), (0, 0, 50, 20)))  # yellow text on white paper
+    def test_bold_letters_filling_a_tight_box_still_count(self) -> None:
+        from PIL import Image, ImageDraw
+
+        from core.pdf_vector.writeback import ink_count_beside_lines, text_ink_levels
+
+        im = Image.new("L", (120, 40), 255)
+        ImageDraw.Draw(im).rectangle((10, 10, 109, 29), fill=0)  # the letters cover the whole box
+        box = (10, 10, 110, 30)
+        lo, hi, ground = text_ink_levels(im, box, (0, 0, 0))
+        self.assertEqual(ground, 255)
+        self.assertEqual(ink_count_beside_lines(im, box, (lo, hi), [], ground), 2000)
+
+    def test_yellow_text_on_white_paper_is_not_ink(self) -> None:
+        self.assertEqual(self._count(self._band(255, 225), (1, 1, 0)), 0)
+
+    def test_a_frame_edge_running_past_the_box_is_painted_with_the_ground(self) -> None:
+        from PIL import ImageDraw
+
+        im = self._band(150, 255)
+        ImageDraw.Draw(im).line((0, 2, 99, 2), fill=255)
+        self.assertEqual(self._count(im, (1, 1, 1), lines=[(-5, 1, 120, 3)]), 310)
 
 
 class WordConversionCleanupTests(unittest.TestCase):

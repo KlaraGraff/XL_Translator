@@ -4,8 +4,10 @@ BabelDOC 没有自检：模型改了数字、把清单并成一段、字缩到�
 看不出来。这里逐页拿原文页和译文页比（2026-11-27 Mac 上用 4 份样本实测过的规则，见
 scripts/gate.py 的来历，阈值没改）：
 
-- 数字：原文和译文的数字字符逐个数，少了或多了 2 个及以上就挡（ICAO 页脚 14/6/24 被改成
-  「2024年6月14日」、示例数据被「本地化」，都是这样挡下的）；
+- 数字：原文和译文的数字字符逐个数，少了 1 个、或多了 2 个及以上就挡（ICAO 页脚 14/6/24 被改成
+  「2024年6月14日」、示例数据被「本地化」，都是这样挡下的）。少一个也挡：ICAO 第 19 页表题
+  「Table 6.」整个没了、第 85 页表格里「Visa record authorization bit b3」整句没了，都只少一个数字。
+  多出来的可以是把「two」写成「2」，留一个的余地；
 - 缩字：译文里字号小于 max(5pt, 全文正文字号 × 0.6) 的字比原文这一页多出 3% 以上；
 - 残留标记：``<style id='1'>``、``{v1}`` 这类排版标记漏进了正文（原文本来就有的不算）；
 - 列表合并：原文行首有 3 个以上列表标记，译文剩下不到 60%；
@@ -41,7 +43,8 @@ _ZERO_WIDTH = re.compile(r"[\u200b-\u200d\u2060\ufeff]")
 _SPACE = re.compile(r"\s+")
 
 _CJK_TARGETS = ("zh", "ja", "ko")
-_DIGIT_TOLERANCE = 2
+_DIGITS_LOST_LIMIT = 1
+_DIGITS_ADDED_LIMIT = 2
 _TINY_SHARE = 0.03
 _TINY_FLOOR_PT = 5.0
 _TINY_FACTOR = 0.6
@@ -198,7 +201,7 @@ def check_pages(source_pdf: Path, output_pdf: Path, pages: list[int], *, target_
             out_text = output_texts[number]
             lost = sum((_digits(src_text) - _digits(out_text)).values())
             added = sum((_digits(out_text) - _digits(src_text)).values())
-            if lost >= _DIGIT_TOLERANCE or added >= _DIGIT_TOLERANCE:
+            if lost >= _DIGITS_LOST_LIMIT or added >= _DIGITS_ADDED_LIMIT:
                 verdict.add(REASON_NUMBERS, f"digits lost {lost}, added {added}")
             src_tiny, _ = _tiny_share(source_lines[number], tiny_limit)
             out_tiny, smallest = _tiny_share(output_lines[number], tiny_limit)
