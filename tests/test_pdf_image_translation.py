@@ -1047,6 +1047,24 @@ class PdfImageTranslationTests(unittest.TestCase):
         self.assertEqual(_real_generated_page_count(record), 2)
         self.assertEqual(_unstarted_page_count(record), 0)
 
+    def test_blank_pages_count_as_done(self) -> None:
+        # 空白页没有要翻的内容：原样放进去就是做完了，不能让「已生成页面」少算（ICAO 120/132）
+        record = PdfFileRecord(
+            name="doc.pdf", source_path="/tmp/doc.pdf", relative_path="doc.pdf", source_type="pdf",
+            page_count=3, translated_pdf_path="/out/doc.pdf",
+            pages=[
+                PdfPageRecord(page_number=1, source_image_path="", translated_image_path="",
+                              status=PDF_PAGE_STATUS_SKIPPED_OVERSIZE, skipped_oversize=True,
+                              babeldoc_status="done"),
+                PdfPageRecord(page_number=2, source_image_path="", translated_image_path="",
+                              status=PDF_PAGE_STATUS_SKIPPED_OVERSIZE, skipped_oversize=True, blank_page=True),
+                PdfPageRecord(page_number=3, source_image_path="", translated_image_path="",
+                              status=PDF_PAGE_STATUS_SKIPPED_OVERSIZE, skipped_oversize=True,
+                              inplace_requested=True, inplace_status="kept_original"),
+            ],
+        )
+        self.assertEqual(_real_generated_page_count(record), 2)
+
     def test_manifest_report_and_status_values(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
             output_dir = Path(tmp)
