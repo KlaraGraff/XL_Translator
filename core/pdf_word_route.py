@@ -26,12 +26,14 @@ from typing import TypedDict
 
 from loguru import logger
 
+from core.math_words import TEX_MATH_FONT
 from core.pdf_word_bars import trim_bar_padding
 from core.pdf_word_box_lines import join_box_lines, join_line_pieces, join_split_lines
 from core.pdf_word_cjk_room import make_room_above_tables
 from core.pdf_word_columns import columns_to_tables
 from core.pdf_word_guard import REASON_BROKEN_PAGE, BrokenPagesError, broken_docx_pages
 from core.pdf_word_figures import uncover_pictures
+from core.pdf_word_formulas import picture_formulas
 from core.pdf_word_full_lines import justify_full_lines
 from core.pdf_word_grid import refine_tables_from_pdf
 from core.pdf_word_lines import restore_line_order
@@ -41,7 +43,7 @@ from core.pdf_word_rules import restore_rules_from_pdf
 from core.pdf_word_scripts import restore_scripts_from_pdf
 from core.pdf_word_shading import recolor_cells_from_pdf
 from core.pdf_word_stacked_rows import unstack_rows
-from core.pdf_word_symbols import MATH_FONT, math_symbols_in_math_font, tex_glyphs_to_unicode
+from core.pdf_word_symbols import MATH_FONT, math_symbols_in_math_font, tex_glyphs_to_unicode, upright_tex_symbols
 
 LogFn = Callable[[str, str], None]
 # progress(done, total)：整段 Word 翻译做完了多少（按 Word 各阶段的权重折算好，千分之一）。
@@ -66,10 +68,7 @@ EAST_ASIAN_TRADITIONAL_FONT = "Microsoft JhengHei"
 # PDF 里嵌了它们的子集，转成 Word 后字体名还是 CMSY10，可用户电脑上一般没有，Word 换成
 # 别的字体又缺这些字形，就显示成方框（反馈 #28，Mac 上的 Word）。Office 在 Windows 和
 # macOS 上都带 Cambria Math，它有全部数学符号。译文里新写出来的符号见 core.pdf_word_symbols。
-_TEX_MATH_FONT = re.compile(
-    r"(?:CMSY|CMBSY|CMMI|CMMIB|CMEX|MSAM|MSBM|EUFM|EUFB|EUSM|EUSB|EUEX|RSFS|STMARY|LASY|WASY"
-    r"|LMMathSymbols|LMMathItalic|LMMathExtension)\d*(?:-\w+)?"
-)
+_TEX_MATH_FONT = TEX_MATH_FONT
 
 
 class WordRouteStopped(Exception):
@@ -1083,6 +1082,11 @@ def _tex_glyphs(docx_path: Path, _pdf_path: Path) -> int:
     return tex_glyphs_to_unicode(docx_path)
 
 
+def _upright_tex_symbols(docx_path: Path, _pdf_path: Path) -> int:
+    """TeX 符号字体的字去掉斜体（| 不再斜成 /）；要在 _tex_glyphs 和 normalize_docx_fonts 改掉字体名之前做。"""
+    return upright_tex_symbols(docx_path)
+
+
 def _try_fix(fix: Callable[[Path, Path], int], docx_path: Path, pdf_path: Path) -> None:
     try:
         fix(docx_path, pdf_path)
@@ -1120,7 +1124,7 @@ def convert_pdf_to_docx(
     # 框里一行一张表、行高从框顶累加的，先改回每行自己的高度，再按原文收标题条的空白（core.pdf_word_stacked_rows）；
     # 原文排满的正文行不再标成居中（core.pdf_word_full_lines），框里同一段折下来的几行并进同一格（core.pdf_word_box_lines）
     for fix in (refine_tables_from_pdf, recolor_cells_from_pdf, uncover_pictures, join_split_lines, justify_full_lines,
-                unstack_rows, trim_bar_padding, join_box_lines, restore_scripts_from_pdf, _tex_glyphs,
+                unstack_rows, trim_bar_padding, join_box_lines, restore_scripts_from_pdf, _upright_tex_symbols, _tex_glyphs,
                 restore_rules_from_pdf):
         _try_fix(fix, docx_path, pdf_path)
     normalize_docx_fonts(docx_path, east_asian_locale(target_lang))
@@ -1138,6 +1142,9 @@ def convert_pdf_to_docx(
     columns_to_tables(docx_path)
     # 两端对齐的每页最后一段：分节符挪到自己的空段，Word 不再把最后一行拉满（core.pdf_word_section_marks）
     split_justified_section_marks(docx_path)
+    # 整行都是公式、没有要翻译的字的那几处换成原文的图：pdf2docx 拆散了它们，也不该送去翻译
+    # （core.pdf_word_formulas）。放在分段、并段都做完之后，换下的就是最后排出来的那几段
+    _try_fix(picture_formulas, docx_path, pdf_path)
     if east_asian_locale(target_lang):
         # 译成中日韩文：紧挨着表格的段落照原文留出到表格的空当，中文字不压表格边框（core.pdf_word_cjk_room）
         _try_fix(make_room_above_tables, docx_path, pdf_path)

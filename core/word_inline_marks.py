@@ -28,9 +28,11 @@ import re
 import threading
 from copy import deepcopy
 from dataclasses import dataclass, field, replace
+from typing import Any
 
 from docx.oxml import OxmlElement
 from docx.oxml.ns import qn
+from loguru import logger
 
 from core.prompt_cache import append_batch_block
 
@@ -118,6 +120,7 @@ class Placeholder:
         """只有制表符、软换行这类版式（不含分页、分栏）和公式，双语的译文段里可以再复制一份。"""
         return all(
             node.tag in MATH_TAGS
+            or node.tag == qn("w:t")  # 公式那几截字（_fold_formulas）
             or (
                 node.tag in _LAYOUT_SLOT_TAGS
                 and not (node.tag == qn("w:br") and (node.get(qn("w:type")) or "textWrapping") != "textWrapping")
@@ -288,9 +291,14 @@ def _content_items(runs) -> list[_Item]:
     return items
 
 
-def paragraph_marks(paragraph, *, start_id: int = 1, start_slot: int = 1) -> ParagraphMarks | None:
+def paragraph_marks(paragraph, *, start_id: int = 1, start_slot: int = 1, fold: bool = False) -> ParagraphMarks | None:
     """这一段能不能加标记：能就返回（is_marked 为 False 表示格式统一、中间也没有占位内容，
-    不需要标记），不能返回 None。"""
+    不需要标记），不能返回 None。
+
+    格式标记超过 MAX_GROUPS_PER_UNIT 对（fold=True 时一开始就这样）：公式那几截（上下标、数学字体、
+    只有数字符号的、和它们连着的单个字母）改成占位符随原文发出，写回时原样放回，再看放不放得下。
+    讲义里带上下标的长段落（第 87 页「Assume that (a_s a_{s−1} ⋯ a_1 a_0)_b …」有 25 对、第 91 页
+    「x^{2^i}」那段 24 对）以前超出 12 对就整段按一种格式写，上下标全压平成「x2i」「1bn−1」（反馈 #28）。"""
     runs = _content_runs(paragraph._p)
     if runs is None:
         return None
@@ -304,7 +312,27 @@ def paragraph_marks(paragraph, *, start_id: int = 1, start_slot: int = 1) -> Par
         or _SLOT_RE.search(plain)
     ):
         return None
+    base_look = _base_look(items)
+    if not fold:
+        try:
+            return _build_marks(items, base_look, plain_full, plain, start_id, start_slot)
+        except _TooManyMarks:
+            logger.debug("[Word] 段内格式超过上限，公式那几截改成占位符再试")
+    folded = _fold_formulas(items, base_look)
+    if folded is None:
+        return None
+    try:
+        return _build_marks(folded, base_look, plain_full, plain, start_id, start_slot)
+    except _TooManyMarks:
+        return None
 
+
+class _TooManyMarks(Exception):
+    """标记或占位符超出上限（_build_marks）。"""
+
+
+def _base_look(items: list[_Item]) -> tuple:
+    """这一段的主体格式：字数最多的那种（一样多取先出现的）。"""
     looks = [None if item.is_slot else _look_key(item.rpr) for item in items]
     weights: dict[tuple, int] = {}
     for item, look in zip(items, looks):
@@ -314,8 +342,132 @@ def paragraph_marks(paragraph, *, start_id: int = 1, start_slot: int = 1) -> Par
     for index, look in enumerate(looks):
         if look is not None:
             first_index.setdefault(look, index)
-    base_look = max(weights, key=lambda look: (weights[look], -first_index[look]))
-    base_rpr = items[first_index[base_look]].rpr
+    return max(weights, key=lambda look: (weights[look], -first_index[look]))
+
+
+def _math_piece(item: _Item, base_look: tuple) -> bool:
+    """这一截是不是公式里的一截：上下标、数学字体，或只有数字和符号（没有字母）。主体格式的不算。"""
+    from core.math_words import is_math_font
+
+    text = item.text.strip()
+    if item.is_slot or item.hyperlink is not None or not text or _look_key(item.rpr) == base_look:
+        return False
+    rpr: Any = item.rpr
+    vert = rpr.find(qn("w:vertAlign")) if rpr is not None else None
+    if vert is not None and str(vert.get(qn("w:val")) or "") in ("superscript", "subscript"):
+        return not _word_like(text)
+    fonts = rpr.find(qn("w:rFonts")) if rpr is not None else None
+    if fonts is not None and is_math_font(fonts.get(qn("w:ascii")) or fonts.get(qn("w:hAnsi")) or ""):
+        return True
+    return not any(char.isalpha() for char in text)
+
+
+def _word_like(text: str) -> bool:
+    from core.math_words import is_word
+
+    return is_word(text)
+
+
+def _glued_letter(item: _Item, base_look: tuple) -> bool:
+    """单个字母（变量），不是主体格式：和公式那几截紧挨着（中间没有空格）时一起当公式。"""
+    text = item.text.strip()
+    return (not item.is_slot and item.hyperlink is None and len(text) == 1 and text.isalpha()
+            and _look_key(item.rpr) != base_look)
+
+
+def _text_slot(item: _Item) -> _Item:
+    node = OxmlElement("w:t")
+    node.text = item.text
+    node.set("{http://www.w3.org/XML/1998/namespace}space", "preserve")
+    return _Item(item.text, item.rpr, None, [(node, item.rpr)])
+
+
+def _fold_formulas(items: list[_Item], base_look: tuple) -> list[_Item] | None:
+    """公式那几截改成占位符：每截前后的空白留在外面，相邻的并成一个占位符（和原有的制表符、
+    公式占位挨着的也并进去）。没有能改的返回 None。"""
+    math = [_math_piece(item, base_look) for item in items]
+    if not any(math):
+        return None
+    # 紧挨着公式那几截的单个字母（a′ 的 a、x² 的 x）一起算：往两边扩，直到碰到空白
+    changed = True
+    while changed:
+        changed = False
+        for index, item in enumerate(items):
+            if math[index] or not _glued_letter(item, base_look):
+                continue
+            left = index > 0 and math[index - 1] and not item.text[:1].isspace() \
+                and not items[index - 1].text[-1:].isspace()
+            right = index + 1 < len(items) and math[index + 1] and not item.text[-1:].isspace() \
+                and not items[index + 1].text[:1].isspace()
+            if left or right:
+                math[index] = changed = True
+    folded: list[_Item] = []
+    for item, is_math in zip(items, math):
+        if not is_math:
+            folded.append(item)
+            continue
+        core = item.text.strip()
+        start = item.text.index(core)
+        lead, trail = item.text[:start], item.text[start + len(core):]
+        if lead:
+            folded.append(_Item(lead, item.rpr, None))
+        slot = _text_slot(_Item(core, item.rpr, None))
+        if folded and folded[-1].is_slot:
+            folded[-1].text += slot.text
+            folded[-1].node_pairs.extend(slot.node_pairs)
+        else:
+            folded.append(slot)
+        if trail:
+            folded.append(_Item(trail, item.rpr, None))
+    return _join_slots(folded)
+
+
+_SENTENCE_PUNCT = re.compile(r"[.!?;:。！？；：]")
+
+
+def _glue(item: _Item) -> bool:
+    """夹在两个占位符中间、可以一起并进去的一截：只有空白，或不带空白、字母和句末标点的符号数字
+    （「a_s a_{s−1}」中间的空格、「a_1a_0)_b」的右括号）。并起来少几个占位符，也免得两个占位符只隔着
+    空格时分不清哪段字归哪个（placeholder_texts）。"""
+    text = item.text
+    if item.is_slot or item.hyperlink is not None or not text:
+        return False
+    if not text.strip():
+        return True
+    return not any(char.isspace() or char.isalpha() for char in text) and not _SENTENCE_PUNCT.search(text)
+
+
+def _join_slots(items: list[_Item]) -> list[_Item]:
+    joined: list[_Item] = []
+    index = 0
+    while index < len(items):
+        item = items[index]
+        if item.is_slot and joined and joined[-1].is_slot:
+            joined[-1].text += item.text
+            joined[-1].node_pairs.extend(item.node_pairs)
+            index += 1
+            continue
+        if joined and joined[-1].is_slot and _glue(item):
+            end = index
+            while end < len(items) and _glue(items[end]):
+                end += 1
+            if end < len(items) and items[end].is_slot:
+                for piece in items[index:end]:
+                    glue = _text_slot(piece)
+                    joined[-1].text += glue.text
+                    joined[-1].node_pairs.extend(glue.node_pairs)
+                index = end
+                continue
+        joined.append(item)
+        index += 1
+    return joined
+
+
+def _build_marks(items: list[_Item], base_look: tuple, plain_full: str, plain: str, start_id: int,
+                 start_slot: int) -> ParagraphMarks | None:
+    """按每截的格式加标记；超出上限抛 _TooManyMarks，读不准返回 None。"""
+    looks = [None if item.is_slot else _look_key(item.rpr) for item in items]
+    base_rpr = items[looks.index(base_look)].rpr
 
     # 每一截归到哪一组：和主体格式一样、又不在链接里的不加标记。只有空白的那截和占位符
     # 夹在同一组中间就并进去，否则归主体
@@ -386,7 +538,7 @@ def paragraph_marks(paragraph, *, start_id: int = 1, start_slot: int = 1) -> Par
     if current_key is not None:
         parts.append(f"</g{next_id - 1}>")
     if len(groups) > MAX_GROUPS_PER_UNIT or len(placeholders) > MAX_PLACEHOLDERS_PER_UNIT:
-        return None
+        raise _TooManyMarks
     marked = "".join(parts)
     texts = {key: item.text for key, item in placeholders.items()}
     if strip_marks(marked, texts) != plain or placeholder_texts(marked, plain) != texts:
@@ -422,12 +574,33 @@ _SLOT_HINT_NAMES = {
 def placeholder_hint(placeholder: Placeholder) -> str:
     """一处占位内容给模型看的说明：公式写成线性文字（「σ=M/W」「x_i^2」），其余写类别。"""
     parts = []
-    for node, _rpr in placeholder.nodes:
+    pieces: list[list[str]] = []  # 公式那几截字（_fold_formulas）：[上下标记号, 字]，同一种上下标连着的并起来
+
+    def flush() -> None:
+        formula = "".join(f"{mark}{_math_wrap(text)}" if mark else text for mark, text in pieces).strip()
+        if formula:
+            parts.append(f"公式 {formula}")
+        pieces.clear()
+
+    for node, rpr in placeholder.nodes:
+        if node.tag == qn("w:t"):
+            vert = rpr.find(qn("w:vertAlign")) if rpr is not None else None
+            mark = {"superscript": "^", "subscript": "_"}.get(str(vert.get(qn("w:val")) or "") if vert is not None else "", "")
+            text = node.text or ""
+            if mark and not text.strip():
+                mark = ""
+            if pieces and pieces[-1][0] == mark:
+                pieces[-1][1] += text
+            else:
+                pieces.append([mark, text])
+            continue
+        flush()
         if node.tag in MATH_TAGS:
             text = _math_linear(node).strip()
             parts.append(f"公式 {text}" if text else "公式")
         elif node.tag in _SLOT_HINT_NAMES:
             parts.append(_SLOT_HINT_NAMES[node.tag])
+    flush()
     hint = "、".join(dict.fromkeys(parts))
     return hint if len(hint) <= _HINT_LIMIT else hint[: _HINT_LIMIT - 1] + "…"
 
@@ -489,23 +662,24 @@ def _math_linear(node) -> str:
 def cell_marks(paragraphs: list) -> CellMarks | None:
     """单元格：各段原文用换行拼起来（同 word_document._cell_source_text），标记和占位符的
     编号跨段连续。"""
-    items: list[ParagraphMarks] = []
-    next_id = next_slot = 1
-    for paragraph in paragraphs:
-        marks = paragraph_marks(paragraph, start_id=next_id, start_slot=next_slot)
-        if marks is None:
+    for fold in (False, True):
+        items: list[ParagraphMarks] = []
+        next_id = next_slot = 1
+        for paragraph in paragraphs:
+            marks = paragraph_marks(paragraph, start_id=next_id, start_slot=next_slot, fold=fold)
+            if marks is None and fold:
+                # 这一段没有公式那几截可改：照不改的算
+                marks = paragraph_marks(paragraph, start_id=next_id, start_slot=next_slot)
+            if marks is None:
+                return None
+            items.append(marks)
+            next_id += len(marks.groups)
+            next_slot += len(marks.placeholders)
+        if not items or not any(item.is_marked for item in items):
             return None
-        items.append(marks)
-        next_id += len(marks.groups)
-        next_slot += len(marks.placeholders)
-    if (
-        not items
-        or not any(item.is_marked for item in items)
-        or next_id - 1 > MAX_GROUPS_PER_UNIT
-        or next_slot - 1 > MAX_PLACEHOLDERS_PER_UNIT
-    ):
-        return None
-    return CellMarks(marked_text="\n".join(item.marked_text for item in items), paragraphs=items)
+        if next_id - 1 <= MAX_GROUPS_PER_UNIT and next_slot - 1 <= MAX_PLACEHOLDERS_PER_UNIT:
+            return CellMarks(marked_text="\n".join(item.marked_text for item in items), paragraphs=items)
+    return None
 
 
 def strip_marks(text: str, placeholders: dict[int, str] | None = None) -> str:

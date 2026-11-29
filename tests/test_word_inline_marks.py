@@ -1098,3 +1098,64 @@ class WriteBackTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+def _subscripted_paragraph(doc, count: int = 14):
+    """「Let a_1, a_2, …, a_14 be digits of b.」：变量斜体、下标单独一个 run，格式 2×14 截，超过 12 对。"""
+    paragraph = doc.add_paragraph()
+    paragraph.add_run("Let ")
+    for number in range(1, count + 1):
+        paragraph.add_run("a").italic = True
+        script = paragraph.add_run(str(number))
+        script.italic = True
+        script.font.subscript = True
+        if number < count:
+            paragraph.add_run(", ")
+    paragraph.add_run(" be the digits of ")
+    paragraph.add_run("b").italic = True
+    paragraph.add_run(".")
+    return paragraph
+
+
+class FormulaFoldTests(unittest.TestCase):
+    """格式太碎（超过 12 对）的段落：公式那几截改成占位符原样放回，上下标不再压平（反馈 #28 讲义第 87、91 页）。"""
+
+    def test_over_the_cap_formula_pieces_become_placeholders(self) -> None:
+        paragraph = _subscripted_paragraph(Document())
+        marks = paragraph_marks(paragraph)
+        self.assertIsNotNone(marks)
+        self.assertLessEqual(len(marks.groups), 12)
+        # a 和它的下标连成一个占位符；「, 」带空格，留在外面照常翻译
+        self.assertEqual(marks.marked_text, "Let " + ", ".join(f"<x{n}/>" for n in range(1, 15))
+                         + " be the digits of <g1>b</g1>.")
+        self.assertEqual(marks.plain_text, paragraph.text.strip())
+        self.assertEqual(marks.slot_hints[14], "公式 a_(14)")
+
+    def test_under_the_cap_nothing_changes(self) -> None:
+        marks = paragraph_marks(_subscripted_paragraph(Document(), count=3))
+        self.assertEqual(marks.marked_text, "Let <g1>a</g1><g2>1</g2>, <g3>a</g3><g4>2</g4>, <g5>a</g5><g6>3</g6> "
+                                            "be the digits of <g7>b</g7>.")
+
+    def test_words_in_italics_are_not_folded(self) -> None:
+        doc = Document()
+        paragraph = doc.add_paragraph()
+        for number in range(13):
+            paragraph.add_run(f"word{number} ")
+            paragraph.add_run("I").italic = True  # 单独的斜体字母、不挨着公式：照旧是格式标记
+            paragraph.add_run(" agree ")
+        self.assertIsNone(paragraph_marks(paragraph))
+
+    def test_written_back_with_the_subscripts(self) -> None:
+        doc = Document()
+        paragraph = _subscripted_paragraph(doc)
+        source = paragraph.text.strip()
+        marked = paragraph_marks(paragraph).marked_text
+        translated = "设 " + "、".join(f"<x{n}/>" for n in range(1, 15)) + " 是 <g1>b</g1> 的各位数字。"
+        for translation_only in (True, False):
+            with self.subTest(translation_only=translation_only):
+                out = WriteBackTests._write(self, doc, {source: unmark(translated, marked, source)},
+                                            {source: (marked, translated)}, translation_only=translation_only)[0]
+                target = out.paragraphs[0 if translation_only else 1]
+                self.assertIn("设 a1、a2", target.text)
+                scripts = [run.text for run in target.runs if run.font.subscript]
+                self.assertEqual(scripts, [str(number) for number in range(1, 15)])
