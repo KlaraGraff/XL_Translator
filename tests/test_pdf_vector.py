@@ -223,3 +223,48 @@ def test_underline_stored_with_label_is_redrawn_letters_are_not():
     assert (50, 63, 90, 63) in segs                     # underline back
     assert any(s[2] == 250 or s[0] == 250 for s in segs)  # leader kept
     assert not any(s[0] == s[2] and 50 <= s[0] <= 86 and s[1] == 50 for s in segs)  # letters gone
+
+
+def test_hanging_indent_reference_is_one_paragraph():
+    # 反馈 #34 参考文献：编号那一行顶格、排满，折下来的一行缩进；以前不并，书名《Patterns of Metropolitan
+    # Policing》劈成两半各译一次
+    rows = [_r("120. Ostrom, Elinor and Roger B. Parks (1999), Neither Gargantua nor the", [100, 74, 791, 94], 0.9),
+            _r("Land of Lilliputs, Ann Arbor: University of Michigan Press, 284–305.", [142, 96, 640, 117], 0.9),
+            _r("121. Ostrom, Elinor, Roger B. Parks, and Gordon P. Whitaker (1978), Patterns of",
+               [100, 118, 790, 139], 0.9),
+            _r("Metropolitan Policing, Cambridge, MA: Ballinger.", [142, 140, 506, 161], 0.9)]
+    out = extract.group_paragraphs(rows, [], [])
+    assert [o["source_text"] for o in out] == [
+        "120. Ostrom, Elinor and Roger B. Parks (1999), Neither Gargantua nor the "
+        "Land of Lilliputs, Ann Arbor: University of Michigan Press, 284–305.",
+        "121. Ostrom, Elinor, Roger B. Parks, and Gordon P. Whitaker (1978), Patterns of "
+        "Metropolitan Policing, Cambridge, MA: Ballinger."]
+    # 第一行比折下来的行靠左，不算对齐方式：照样从左边起写
+    assert [o["line_align"] for o in out] == ["start", "start"]
+
+
+def test_indented_line_under_a_short_line_is_not_joined():
+    # 上一行没排满（标题、短的一条），下面缩进的一行不是它折下来的
+    rows = [_r("Bloc A : locaux techniques du rez", [100, 74, 420, 94], 0.9),
+            _r("Salle des machines et local de stockage des produits", [142, 96, 760, 117], 0.9),
+            _r("Deuxième ligne pour que la colonne ait trois lignes de texte au total ici", [100, 118, 791, 139], 0.9)]
+    out = extract.group_paragraphs(rows, [], [])
+    assert "Bloc A : locaux techniques du rez" in [o["source_text"] for o in out]
+
+
+def test_full_line_without_a_function_word_joins_the_next():
+    # 排满了的一行、没在句末结束，下一行大写开头也接着（以前要上一行以「of」「and」这类词结尾）
+    rows = [_r("Studies of the institutions that govern common pool resources in the United", [100, 74, 791, 94], 0.9),
+            _r("Nations system have grown steadily during the past three decades in", [100, 96, 790, 117], 0.9),
+            _r("many countries.", [100, 118, 260, 139], 0.9)]
+    out = extract.group_paragraphs(rows, [], [])
+    assert len(out) == 1
+
+
+def test_stack_of_labels_is_not_taken_for_a_column():
+    # 图纸上一摞标签：只有最长的那个到得了右边，不算一栏排满的字，照旧各是各的
+    rows = [_r("Plan de toiture", [120, 230, 330, 262], 0.9),
+            _r("Mur coupe feu 1 heure", [120, 292, 420, 324], 0.9),
+            _r("Détection automatique d'incendie", [120, 354, 560, 386], 0.9)]
+    out = extract.group_paragraphs(rows, [], [])
+    assert len(out) == 3

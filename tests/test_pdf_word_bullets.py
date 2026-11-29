@@ -116,6 +116,17 @@ class PdfWordBulletTests(unittest.TestCase):
         self.assertEqual(ind.get(qn("w:left")), "352")
         self.assertEqual(ind.get(qn("w:hanging")), "140")
 
+    def test_two_tabs_inside_a_wrapped_item_become_one_space(self) -> None:
+        # 反馈 #34 第 9 页：编号列表折下来的一行缩进两档，pdf2docx 写成两个制表符；断词的连字符后面接上
+        xml = ('<w:p {ns}><w:r><w:t xml:space="preserve">6. set of functions that map actors into </w:t></w:r>'
+               '<w:r><w:tab/></w:r><w:r><w:tab/></w:r><w:r><w:t>intermediate outcomes, as either present or ab-</w:t></w:r>'
+               '<w:r><w:tab/></w:r><w:r><w:tab/></w:r><w:r><w:t>sent.</w:t></w:r></w:p>')
+        path = self._docx(xml)
+        merge_wrapped_lines(path)
+        paragraph = next(p for p in Document(str(path)).paragraphs if p.text.strip())
+        self.assertEqual(paragraph.text,
+                         "6. set of functions that map actors into intermediate outcomes, as either present or ab-sent.")
+
     def test_alignment_tabs_are_kept(self) -> None:
         xml = '<w:p {ns}><w:r><w:t>Date</w:t></w:r><w:r><w:tab/></w:r><w:r><w:t>12/10/2026</w:t></w:r></w:p>'
         path = self._docx(xml)
