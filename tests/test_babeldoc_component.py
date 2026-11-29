@@ -794,18 +794,20 @@ def _babeldoc_output(source: Path, target: Path, good_pages: set[int]) -> None:
 class _Runs:
     """记下假 BabelDOC 收到的参数。"""
 
-    def __init__(self, good_pages: set[int]) -> None:
+    def __init__(self, good_pages: set[int], *, second_good: set[int] | None = None) -> None:
         self.good_pages = good_pages
+        self.second_good = good_pages if second_good is None else second_good   # 再排一次时译好的页
         self.calls: list[dict] = []
 
     def __call__(self, source, work_dir, *, pages, lang_in, lang_out, translate, workers, custom_prompt,
-                 glossary, progress, should_stop, paths=None):
+                 glossary, progress=None, should_stop=None, paths=None):
         self.calls.append({"pages": list(pages), "lang_in": lang_in, "lang_out": lang_out, "workers": workers,
-                           "glossary": glossary, "custom_prompt": custom_prompt,
+                           "glossary": glossary, "custom_prompt": custom_prompt, "work_dir": Path(work_dir),
                            "reply": translate("llm", "Translate: Hello")})
         output = Path(work_dir) / "out" / "mono.pdf"
-        _babeldoc_output(Path(source), output, self.good_pages)
-        progress(100.0)
+        _babeldoc_output(Path(source), output, self.good_pages if len(self.calls) == 1 else self.second_good)
+        if progress is not None:
+            progress(100.0)
         return component.BabelDocResult(True, output_pdf=str(output), requests=3, version="0.7.1")
 
 
@@ -891,12 +893,14 @@ def test_text_pages_use_paragraph_reflow_and_failing_pages_go_to_word(tmp_path):
     fake = _Runs(good_pages={1})
     _runner, record, client, logs, chats, word = _run_task(tmp_path, fake_babeldoc=fake)
     assert len(client.calls) == 0 and word == [1]   # only page 2 went to Word
-    assert len(fake.calls) == 1
+    # 第 2 页没过检查：只拿这一页再排一次，还是没过才转 Word
+    assert [call["pages"] for call in fake.calls] == [[1, 2], [2]]
+    assert fake.calls[1]["work_dir"] != fake.calls[0]["work_dir"]
     call = fake.calls[0]
     assert call["pages"] == [1, 2] and call["lang_out"] == "zh" and call["workers"] == 3
     assert call["glossary"] == [("passport", "护照")] and call["custom_prompt"] == component.LITERAL_RULES
     # 翻译走我们的引擎：系统消息是我们的规则，用户消息是 BabelDOC 拼好的提示词
-    assert chats == [("SYSTEM", "Translate: Hello")] and call["reply"] == "你好"
+    assert chats == [("SYSTEM", "Translate: Hello")] * 2 and call["reply"] == "你好"
     first, second = _sorted_pages(record)
     assert first.babeldoc_status == "done" and Path(first.babeldoc_pdf_path).is_file()
     assert second.babeldoc_status != "done"
@@ -910,6 +914,38 @@ def test_text_pages_use_paragraph_reflow_and_failing_pages_go_to_word(tmp_path):
     assert len(warnings) == 1 and "第 2 页段落重排没通过检查（有段落没有翻译" in warnings[0], warnings
     assert not [text for _level, text in logs if "大幅面" in text]
     assert record.skipped_oversize_page_count == 0
+
+
+def test_a_page_that_passes_on_the_second_reflow_is_kept(tmp_path):
+    # 模型每次译得不一样：第一次没过检查的页再排一次过了，就用第二次的，不再转 Word
+    fake = _Runs(good_pages={1}, second_good={2})
+    _runner, record, client, logs, _chats, word = _run_task(tmp_path, fake_babeldoc=fake)
+    assert [call["pages"] for call in fake.calls] == [[1, 2], [2]]
+    assert word == [] and len(client.calls) == 0
+    first, second = _sorted_pages(record)
+    assert first.babeldoc_status == "done" and second.babeldoc_status == "done"
+    assert "改为转成 Word" not in second.route_note
+    assert not [text for level, text in logs if level == "WARN"]
+    assert any("第 2 页段落重排第一次没通过检查（有段落没有翻译" in text and "再排一次通过了" in text
+               for _level, text in logs), logs
+    with fitz.open(record.translated_pdf_path) as out:
+        assert out.page_count == 2
+        assert "BABELDOC" in out[0].get_text() and "BABELDOC" in out[1].get_text()
+
+
+def test_a_second_reflow_that_does_not_finish_keeps_the_first_verdict(tmp_path):
+    class _SecondFails(_Runs):
+        def __call__(self, source, work_dir, **kwargs):
+            if self.calls:
+                self.calls.append({"pages": list(kwargs["pages"])})
+                return component.BabelDocResult(False, error="段落重排没有完成")
+            return super().__call__(source, work_dir, **kwargs)
+
+    fake = _SecondFails(good_pages={1})
+    _runner, record, _client, logs, _chats, word = _run_task(tmp_path, fake_babeldoc=fake)
+    assert [call["pages"] for call in fake.calls] == [[1, 2], [2]] and word == [1]
+    second = _sorted_pages(record)[1]
+    assert second.route_note.startswith("段落重排没通过检查（有段落没有翻译")
 
 
 def test_without_the_component_text_pages_go_straight_to_word(tmp_path):
