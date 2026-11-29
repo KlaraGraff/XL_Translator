@@ -103,20 +103,50 @@ class _Line:
     text: str
     sizes: list[tuple[float, int]]  # (字号, 这个字号的字数)
     rect: tuple[float, float, float, float]
+    #: sizes 里每一截是不是上下标（比这一行最大的字小、基线又错开）：上下标本来就小，「缩字」不算它们
+    scripts: list[bool] = field(default_factory=list)
 
 
-def _lines(page) -> list[_Line]:
+def _inside(bbox, regions) -> bool:
+    """这截字的中心落在 ``regions`` 的某一块里。"""
+    x0, y0, x1, y1 = (float(value) for value in bbox)
+    middle_x, middle_y = (x0 + x1) / 2, (y0 + y1) / 2
+    return any(rx0 <= middle_x <= rx1 and ry0 <= middle_y <= ry1 for rx0, ry0, rx1, ry1 in regions)
+
+
+def _lines(page, skip=()) -> list[_Line]:
+    """这一页的行；中心落在 ``skip`` 里的字不算（换成原文图的公式，译文里看不见这些字）。"""
     out: list[_Line] = []
     for block in page.get_text("dict").get("blocks", []):
         for line in block.get("lines", []):
             spans = line.get("spans", [])
+            if skip:
+                spans = [span for span in spans if not _inside(span.get("bbox") or (0, 0, 0, 0), skip)]
+                if not spans:
+                    continue
             text = "".join(str(span.get("text") or "") for span in spans)
             if not text.strip():
                 continue
             sizes = [(float(span.get("size") or 0.0), _letters(str(span.get("text") or ""))) for span in spans]
             x0, y0, x1, y1 = (float(value) for value in (line.get("bbox") or (0, 0, 0, 0)))
-            out.append(_Line(_ZERO_WIDTH.sub("", text), sizes, (x0, y0, x1, y1)))
+            if skip:
+                x0, y0 = min(float(span["bbox"][0]) for span in spans), min(float(span["bbox"][1]) for span in spans)
+                x1, y1 = max(float(span["bbox"][2]) for span in spans), max(float(span["bbox"][3]) for span in spans)
+            out.append(_Line(_ZERO_WIDTH.sub("", text), sizes, (x0, y0, x1, y1), _script_spans(spans)))
     return out
+
+
+def _script_spans(spans: list[dict]) -> list[bool]:
+    """每一截是不是上下标：比这一行最大的字小到 0.85 以下，基线又错开它字号的 5% 以上（同 core.pdf_layout_loss）。
+    LibreOffice 排的上标只有正文的 58%（11 磅正文的上标 6.4 磅），以前带上标多的页被算成「字缩得太小」。"""
+    from core.pdf_layout_loss import _SCRIPT_SHIFT, _SCRIPT_SIZE
+
+    largest = max(spans, key=lambda span: float(span.get("size") or 0.0))
+    size = float(largest.get("size") or 0.0)
+    baseline = float((largest.get("origin") or (0, 0))[1])
+    return [float(span.get("size") or 0.0) < _SCRIPT_SIZE * size
+            and abs(float((span.get("origin") or (0, 0))[1]) - baseline) > _SCRIPT_SHIFT * size
+            for span in spans]
 
 
 def _letters(text: str) -> int:
@@ -136,8 +166,8 @@ def _tiny_share(lines: list[_Line], limit: float) -> tuple[float, float]:
     total = tiny = 0
     smallest = 0.0
     for line in lines:
-        for size, count in line.sizes:
-            if not count:
+        for index, (size, count) in enumerate(line.sizes):
+            if not count or (index < len(line.scripts) and line.scripts[index]):
                 continue
             total += count
             if size < limit:
@@ -193,11 +223,16 @@ def _main_size(line: _Line) -> float:
 
 
 def check_pages(source_pdf: Path, output_pdf: Path, pages: list[int], *, target_lang: str,
-                output_pages: dict[int, int] | None = None, kept_layout: bool = True) -> dict[int, PageVerdict]:
+                output_pages: dict[int, int] | None = None, kept_layout: bool = True,
+                pictured: dict[int, list[tuple[float, float, float, float]]] | None = None,
+                ) -> dict[int, PageVerdict]:
     """逐页比对 ``pages``（从 1 数）。
 
     ``output_pages``：原文第几页对应译文 PDF 的第几页（都从 1 数）；不给时页序相同（BabelDOC 不加页、
-    不删页）。``kept_layout``：译文是不是排在原来的位置上（段落重排、原位替换是，转 Word 不是）。"""
+    不删页）。``kept_layout``：译文是不是排在原来的位置上（段落重排、原位替换是，转 Word 不是）。
+    ``pictured``：原文第几页上哪些地方（磅）在译文里是原文那一块的图（转 Word 时整行公式换成了图，
+    core.pdf_word_formulas）。图里的字读不出来，但它们原样在页面上：比数字、上下标、列表、漏翻时，原文
+    这几块里的字不算。"""
     from core import pdf_babeldoc_geometry as geometry
     from core import pdf_layout_loss as loss
     from core.pdf_component import require_fitz
@@ -207,7 +242,8 @@ def check_pages(source_pdf: Path, output_pdf: Path, pages: list[int], *, target_
     verdicts = {number: PageVerdict(number) for number in pages}
     with fitz.open(str(source_pdf)) as source, fitz.open(str(output_pdf)) as output:
         wanted = [number for number in sorted(verdicts) if 0 < number <= source.page_count]
-        source_lines = {number: _lines(source[number - 1]) for number in wanted}
+        hidden = {number: list((pictured or {}).get(number) or ()) for number in wanted}
+        source_lines = {number: _lines(source[number - 1], hidden[number]) for number in wanted}
         # 全文正文字号：原文每个字母按它的字号计，取中位数。
         sizes = [size for lines in source_lines.values() for line in lines for size, count in line.sizes
                  for _ in range(min(count, 50))]
@@ -235,6 +271,8 @@ def check_pages(source_pdf: Path, output_pdf: Path, pages: list[int], *, target_
             verdict = verdicts[number]
             source_page, output_page = source[number - 1], output[where[number] - 1]
             src_text = _ZERO_WIDTH.sub("", source_page.get_text())
+            if hidden[number]:
+                src_text = "\n".join(line.text for line in source_lines[number])
             out_text = output_texts[number]
             lost = sorted((_numbers(src_text) - _numbers(out_text)).elements())
             added = sum((_digits(out_text) - _digits(src_text)).values())
@@ -264,7 +302,7 @@ def check_pages(source_pdf: Path, output_pdf: Path, pages: list[int], *, target_
             foreign = geometry.foreign_script(src_text, out_text, target_lang)
             if foreign:
                 verdict.add(REASON_SCRIPT, f"foreign letters {foreign}")
-            src_scripts = loss.script_glyphs(source_page)
+            src_scripts = loss.script_glyphs(source_page, skip=hidden[number])
             if src_scripts >= loss.SCRIPTS_MIN:
                 out_scripts = loss.script_glyphs(output_page)
                 if out_scripts < loss.SCRIPTS_KEEP * src_scripts:

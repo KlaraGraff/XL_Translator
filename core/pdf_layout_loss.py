@@ -40,8 +40,10 @@ from loguru import logger
 # ── 上下标 ───────────────────────────────────────────────────────────────
 
 #: 比紧挨着的字小到这个比例以下，基线又上下错开了它字号的这么多，算上下标。
+#: Word、LibreOffice 排的下标（Word 的「下标」格式）只压低字号的 8%–11%（讲义第 80 页 A₁、A₂，
+#: 2026-11-29），以前按 12% 算，好好的下标都数不到；压平了的上下标基线不动（0），字号也回到正文大小。
 _SCRIPT_SIZE = 0.85
-_SCRIPT_SHIFT = 0.12
+_SCRIPT_SHIFT = 0.05
 #: 「紧挨着」：左右间隔不超过这么多磅。
 _SCRIPT_TOUCH = 2.5
 #: 原文这样的字至少有这么多个，译文剩下不到这个比例，算压平了。
@@ -152,14 +154,18 @@ def _spans(page) -> list[dict]:
     return out
 
 
-def script_glyphs(page) -> int:
-    """这一页的上下标有几个字：比左右紧挨着的字小、基线又错开的 span 里的字（中日韩文字不算）。"""
+def script_glyphs(page, skip=()) -> int:
+    """这一页的上下标有几个字：比左右紧挨着的字小、基线又错开的 span 里的字（中日韩文字不算）。
+
+    中心落在 ``skip`` 里的不算（换成原文图的公式，core.pdf_babeldoc_check 的 ``pictured``）。"""
     spans = _spans(page)
     count = 0
     for span in spans:
         if not span["size"] or _CJK.search(span["text"]):
             continue
         x0, y0, x1, y1 = span["bbox"]
+        if any(rx0 <= (x0 + x1) / 2 <= rx1 and ry0 <= (y0 + y1) / 2 <= ry1 for rx0, ry0, rx1, ry1 in skip):
+            continue
         for other in spans:
             if other is span or span["size"] > _SCRIPT_SIZE * other["size"]:
                 continue

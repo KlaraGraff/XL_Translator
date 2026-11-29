@@ -229,6 +229,52 @@ class FailoverEngineTests(unittest.TestCase):
         self.assertEqual(engines[pool[0].id].calls, 1)
         self.assertEqual(engines[pool[1].id].calls, 1)
 
+    def test_a_dead_backup_hands_back_to_a_primary_that_only_lost_its_network(self) -> None:
+        """讲义 Mac 复查 2026-11-29：主连接断了一下网切到备用，备用的密钥早已失效。以前之后
+        每一批都发给这条死掉的备用，主连接好了也回不去，整份文件几乎没译。"""
+        pool = _pool(("A", "https://a.example/v1"), ("B", "https://b.example/v1"))
+        primary = _StubEngine("A", ConnectionError("connection error"))
+        engines = {pool[0].id: primary, pool[1].id: _StubEngine("B", _HttpError(401))}
+        switches: list[tuple[str, str, str]] = []
+        engine = FailoverTranslationEngine(
+            build_engine_for=lambda conn: engines[conn.id],
+            candidates=pool,
+            on_switch=lambda old, new, kind, _err: switches.append((old.label, new.label, kind)),
+        )
+        # 这一批：A 断网、B 密钥被拒，都试过了，报错；但之后从 A 开始，不再停在 B 上
+        with self.assertRaises(_HttpError):
+            _run(engine)
+        self.assertEqual(engine.current_connection.label, "A")
+        self.assertEqual(switches, [("A", "B", "endpoint"), ("B", "A", "credential")])
+        # 网好了：下一批直接在 A 上译出来，B 一次也不再拨
+        primary.error = None
+        b_calls = engines[pool[1].id].calls
+        self.assertEqual(_run(engine), {"hello": "A:hello"})
+        self.assertEqual(engines[pool[1].id].calls, b_calls)
+
+    def test_the_backup_failing_retries_the_primary_once_in_the_same_batch(self) -> None:
+        pool = _pool(("A", "https://a.example/v1"), ("B", "https://b.example/v1"))
+        primary = _StubEngine("A", _HttpError(503))
+        engines = {pool[0].id: primary, pool[1].id: _StubEngine("B")}
+        engine = FailoverTranslationEngine(build_engine_for=lambda conn: engines[conn.id], candidates=pool)
+        self.assertEqual(_run(engine), {"hello": "B:hello"})
+        # A 的服务器好了，B 的密钥这时被拒：同一批回到 A 再试一次，译出来
+        primary.error = None
+        engines[pool[1].id].error = _HttpError(401)
+        self.assertEqual(_run(engine), {"hello": "A:hello"})
+        self.assertEqual(engine.current_connection.label, "A")
+
+    def test_a_chain_of_rejected_keys_never_goes_back(self) -> None:
+        pool = _pool(("A", "https://a.example/v1"), ("B", "https://b.example/v1"))
+        engines = {pool[0].id: _StubEngine("A", _HttpError(401)), pool[1].id: _StubEngine("B", _HttpError(403))}
+        engine = FailoverTranslationEngine(build_engine_for=lambda conn: engines[conn.id], candidates=pool)
+        for _ in range(3):
+            with self.assertRaises(_HttpError):
+                _run(engine)
+        # 密钥被拒的整个任务里都不会好：每条只拨过一次，之后每批在当前这条上试一次
+        self.assertEqual(engines[pool[0].id].calls, 1)
+        self.assertEqual(engines[pool[1].id].calls, 3)
+
     def test_chat_reaches_the_live_engine_instead_of_the_base_stub(self) -> None:
         # ``chat`` has a body on ``TranslationEngine``, so ordinary attribute
         # lookup found it before ``__getattr__`` could delegate and the wrapper

@@ -1145,6 +1145,33 @@ class FormulaFoldTests(unittest.TestCase):
             paragraph.add_run(" agree ")
         self.assertIsNone(paragraph_marks(paragraph))
 
+    def test_a_formula_the_model_dropped_is_put_back_with_its_subscripts(self) -> None:
+        """讲义第 87 页（2026-11-29 Mac 真模型）：表格里一行以公式开头「aᵢ ≠ a′ᵢ, or else …」，模型把开头
+        那截公式的占位符弄丢了。定稿译文里就少了这几个字，补回占位符后和定稿对不上，以前按整段写法写回：
+        上下标全压平，那截公式也没了。现在补回原处，定稿换成补回的这一版，上下标都在。"""
+        doc = Document()
+        paragraph = _subscripted_paragraph(doc)
+        source = paragraph.text.strip()
+        marked = paragraph_marks(paragraph).marked_text
+        full = "设 " + "、".join(f"<x{n}/>" for n in range(1, 15)) + " 是 <g1>b</g1> 的各位数字。"
+        dropped = full.replace("<x1/>、", "")  # 模型弄丢了 x1
+        mark_engine = InlineMarkEngine(_FakeEngine(lambda text: dropped), {source: marked})
+        plain = mark_engine.translate_batch([source], "zh", "prompt")[source]
+        self.assertTrue(plain.startswith("设 a2、"), plain)
+        runner = _bare_runner({source: marked})
+        runner._inline_mark_engine = mark_engine
+        engine = _GroupEngine({"<x1/>": full})
+        translations = {source: plain}
+        runner._place_missing_inline_marks(engine, translations, target_lang="zh")
+        entry = mark_engine.marked_translations[source]
+        # 模型给的位置在弄丢后的译文上（x2 前面），定稿换成补回的这一版
+        self.assertEqual(entry, (marked, dropped.replace("<x2/>", "<x1/><x2/>")))
+        self.assertEqual(translations[source], unmark(entry[1], marked, source))
+        out = WriteBackTests._write(self, doc, translations, {source: entry}, translation_only=True)[0]
+        target = out.paragraphs[0]
+        self.assertIn("设 a1a2、a3", target.text)
+        self.assertEqual([run.text for run in target.runs if run.font.subscript], [str(n) for n in range(1, 15)])
+
     def test_written_back_with_the_subscripts(self) -> None:
         doc = Document()
         paragraph = _subscripted_paragraph(doc)

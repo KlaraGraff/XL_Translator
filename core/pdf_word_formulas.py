@@ -17,6 +17,7 @@ max、mod 这些数学里的函数名、「(ii)」这样的编号不算词。
 from __future__ import annotations
 
 import io
+import json
 import re
 from collections import Counter
 from dataclasses import dataclass, field
@@ -594,8 +595,40 @@ def _replace(document, block_clip: tuple, units: list[_Unit], group: list, png: 
     return True
 
 
+def pictured_regions_path(docx_path: Path) -> Path:
+    """``picture_formulas`` 记下换成图的地方的文件：和转出的 Word 放在一起。"""
+    return Path(docx_path).with_name(f"{Path(docx_path).stem}.formula_pictures.json")
+
+
+def read_pictured_regions(docx_path: Path) -> dict[int, list[tuple[float, float, float, float]]]:
+    """转出的 Word 里换成原文图的地方：{原 PDF 第几页（从 1 数）: [(x0, y0, x1, y1) 磅]}；没换过是空的。"""
+    path = pictured_regions_path(docx_path)
+    try:
+        data = json.loads(path.read_text(encoding="utf-8"))
+        return {int(page): [tuple(float(value) for value in box)[:4] for box in boxes]  # type: ignore[misc]
+                for page, boxes in dict(data.get("pages") or {}).items()}
+    except FileNotFoundError:
+        return {}
+    except Exception as exc:  # noqa: BLE001 - unreadable record: check the pages as before
+        logger.info(f"[PDF] 读不出换成图的公式位置：{exc!r}")
+        return {}
+
+
+def _record_regions(docx_path: Path, regions: dict[int, list[tuple]]) -> None:
+    """换成图的原文范围记下来：之后拿译文和原文比数字、上下标时，图里的字看不见，不能算丢了
+    （core.pdf_babeldoc_check 的 ``pictured``）。"""
+    path = pictured_regions_path(docx_path)
+    if not regions:
+        path.unlink(missing_ok=True)
+        return
+    pages = {str(page): [[round(float(value), 2) for value in box] for box in boxes]
+             for page, boxes in sorted(regions.items())}
+    path.write_text(json.dumps({"pages": pages}), encoding="utf-8")
+
+
 def picture_formulas(docx_path: Path, pdf_path: Path) -> int:
-    """整行都是公式的那几处换成原文的图，返回换了几处。"""
+    """整行都是公式的那几处换成原文的图，返回换了几处；换了哪些地方记在 ``pictured_regions_path``。"""
+    _record_regions(docx_path, {})
     try:
         from core.pdf_component import require_fitz
 
@@ -607,6 +640,7 @@ def picture_formulas(docx_path: Path, pdf_path: Path) -> int:
     doc = Document(str(docx_path))
     groups = page_groups(doc.element.body)
     replaced = 0
+    regions: dict[int, list[tuple]] = {}
     try:
         pdf = fitz.open(pdf_path)
     except Exception as exc:  # noqa: BLE001 - unreadable PDF: nothing to compare with
@@ -634,8 +668,10 @@ def picture_formulas(docx_path: Path, pdf_path: Path) -> int:
                     continue
                 if _replace(doc, clip, units, group, render_block(page, clip, fitz)):
                     replaced += 1
+                    regions.setdefault(page_index + 1, []).append(tuple(clip))
                     group[:] = [element for element in group if element.getparent() is not None]
     if replaced:
         doc.save(str(docx_path))
+        _record_regions(docx_path, regions)
         logger.info(f"[PDF] {replaced} 处整行公式换成了原文的图")
     return replaced

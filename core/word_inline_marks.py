@@ -1520,6 +1520,7 @@ def place_marks(
     concurrency: int = 1,
     flags=None,
     stats=None,
+    restore_lost: bool = False,
 ) -> dict[str, tuple[str, str]]:
     """给已经定稿、但标记不全的译文补上标记（记忆库直接套用的、夹杂多种语言那条路翻的、
     模型弄丢标记的、复查改过的）。译文文字不动，只让模型说标记放在哪：缺的标记按分句分组，
@@ -1534,7 +1535,12 @@ def place_marks(
     给了 flags（dict）时，试满次数仍放不进去的占位符放到所在那一句的句末，原文 → [(第几行,
     开始, 结束)] 记下要标出来核对的范围；格式标记放不进去的去掉。不给 flags 时这样的段落
     不算补上（调用方按整段写法写回）。reasons（dict）记下没补上的原因：no_answer 没拿到
-    回答、broken 标记仍对不上、text 改了译文文字。stats（dict）记下请求次数等（排查用）。"""
+    回答、broken 标记仍对不上、text 改了译文文字。stats（dict）记下请求次数等（排查用）。
+
+    restore_lost：公式那几截改成的占位符（_fold_formulas，占位符本身就是那几个字）模型弄丢了的，定稿译文里
+    就没有这几个字；补回占位符后去掉标记比定稿多出的正是它们，也算补上（调用方把定稿换成补回的这一版）。
+    以前这样的段落按「改了译文文字」退回整段写法：上下标全压平，丢的那截公式也没了（讲义第 87 页
+    「aᵢ ≠ a′ᵢ, or else …」，2026-11-29）。"""
     import json
     from concurrent.futures import ThreadPoolExecutor
 
@@ -1547,6 +1553,7 @@ def place_marks(
     placed: dict[str, tuple[str, str]] = {}
     lines: dict[str, list[_PlaceLine]] = {}
     pending: list[_PlaceGroup] = []
+    added: dict[str, set[int]] = {}  # 原文 → 开始时译文里没有、要补的占位符
     for source, marked, translation in items:
         texts = placeholder_texts(marked, source)
         if texts is None:
@@ -1572,6 +1579,7 @@ def place_marks(
             line = _PlaceLine((source, index), sent_line, current, order, dict((hints or {}).get(source, {})), texts)
             work.append(line)
             missing = [name for name, _position in _units(sent_line) if name not in _present_units(current)]
+            added.setdefault(source, set()).update(int(name[1:]) for name in missing if name.startswith("x"))
             for units in _group_units(sent_line, missing, max(1, group_size)) if missing else []:
                 pending.append(_PlaceGroup(line, units))
         lines[source] = work
@@ -1657,7 +1665,9 @@ def place_marks(
         if failed:
             continue
         final = "\n".join(line.current for line in work)
-        if not same_text(strip_marks(final, texts), translation):
+        lost = {key: "" for key in added.get(source, ()) if texts.get(key, "").strip()}
+        if not same_text(strip_marks(final, texts), translation) and not (
+                restore_lost and lost and same_text(strip_marks(final, {**texts, **lost}), translation)):
             reasons[source] = "text"
             continue
         sent_lines = marked.split("\n")

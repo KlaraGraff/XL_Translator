@@ -279,7 +279,8 @@ class PdfWordSegmentsMixin:
                 if starts is None and output_pages == len(seg):
                     starts = list(range(len(seg)))  # pdf2docx 每页原文另起一页：页数对上就是一页对一页
                 problems = _word_page_problems(seg_pdf, translated_pdf, starts, output_pages,
-                                               str(self._settings.pdf.target_lang or "zh")) if starts else {}
+                                               str(self._settings.pdf.target_lang or "zh"),
+                                               pictured=getattr(result, "pictured", None)) if starts else {}
                 if starts and problems:
                     # 只退没通过的页，其余连续的页各自拼入（不用重新翻译）。
                     record.word_segments.remove(entry)
@@ -465,12 +466,16 @@ def _extract_pdf_pages(source: Path, target: Path, first: int, last: int) -> Non
 
 
 def _word_page_problems(seg_pdf: Path, translated_pdf: Path, starts: list[int], output_pages: int,
-                        target_lang: str) -> dict[int, tuple[str, str, list[str]]]:
+                        target_lang: str, *, pictured: dict[int, list] | None = None,
+                        ) -> dict[int, tuple[str, str, list[str]]]:
     """这一段转回 PDF 后没通过检查的页（从 1 数，按段里的页序）：{页: (页面说明里的原因, 日志里的细节, 原因列表)}。
 
     一页原文占了不止一页（缩到最小字号仍放不下）：拼进去后面的页码全错开。其余的页逐页和原文比
     （core.pdf_babeldoc_check，转 Word 的字会整体挪位，不看按原位置比的几条）：讲义（#28）整本转 Word，
-    50 多页上下标排成了正文大小、十几页的框线和例题框丢了，以前都照单拼入。"""
+    50 多页上下标排成了正文大小、十几页的框线和例题框丢了，以前都照单拼入。
+
+    ``pictured``：这一段里整行公式换成了原文图的地方（按段里的页序，core.pdf_word_formulas），图里的数字、
+    上下标读不出来，不算丢。"""
     from core.pdf_babeldoc_check import check_pages
 
     problems: dict[int, tuple[str, str, list[str]]] = {}
@@ -484,7 +489,7 @@ def _word_page_problems(seg_pdf: Path, translated_pdf: Path, starts: list[int], 
         return problems
     try:
         verdicts = check_pages(seg_pdf, translated_pdf, sorted(single), target_lang=target_lang,
-                               output_pages=single, kept_layout=False)
+                               output_pages=single, kept_layout=False, pictured=pictured)
     except Exception:  # noqa: BLE001 - these pages are assembled unchecked, as before the check existed
         logger.exception("[PDF] 转 Word 段的逐页检查出错")
         return problems

@@ -175,7 +175,8 @@ class ScriptTests(unittest.TestCase):
     def test_pdf_superscript_is_found(self) -> None:
         with pymupdf.open(self.pdf) as doc:
             found = pdf_scripts(doc[0])
-        self.assertEqual(found, [("wo,som=2", "k", "superscript", False)])
+        self.assertEqual([item[:4] for item in found], [("wo,som=2", "k", "superscript", False)])
+        self.assertGreater(found[0][4], 0)
 
     def test_superscript_is_marked_and_glued(self) -> None:
         self.assertEqual(restore_scripts_from_pdf(self.docx, self.pdf), 1)

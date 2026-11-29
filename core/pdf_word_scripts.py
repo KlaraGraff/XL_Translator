@@ -25,6 +25,8 @@ _W = "{http://schemas.openxmlformats.org/wordprocessingml/2006/main}"
 SMALL_RATIO = 0.85
 #: 基线抬高（下标是压低）超过正文字号的这么多才算。
 SHIFT_RATIO = 0.15
+#: 上标的上标比上标再抬高上标字号的这么多（_apply）。
+_NESTED_SHIFT = 0.35
 #: 记前文末尾这么多个字，用来在 Word 里认出同一处。
 _TAIL_CHARS = 8
 
@@ -48,8 +50,9 @@ def _pieces(spans: list) -> list[list]:
     return groups
 
 
-def pdf_scripts(page) -> list[tuple[str, str, str, bool]]:
-    """这一页的上下标：[(前文末尾, 上下标文字, superscript/subscript, 原文前面有没有空格)]。
+def pdf_scripts(page) -> list[tuple[str, str, str, bool, float]]:
+    """这一页的上下标：[(前文末尾, 上下标文字, superscript/subscript, 原文前面有没有空格, 基线抬高了几磅
+    （压低是负数）)]。
 
     上标常被 MuPDF 拆成单独的一行，所以不按行找：对每组小字找紧挨在它左边、上下有重叠的
     那段字当前文，比前文小一号、基线又明显错开的就是上下标。"""
@@ -81,7 +84,7 @@ def pdf_scripts(page) -> list[tuple[str, str, str, bool]]:
         before = best["text"]
         text = "".join(piece["text"] for piece in group)
         found.append((_key(before)[-_TAIL_CHARS:], _key(text), SUPER if shift > 0 else SUB,
-                      before[-1:].isspace()))
+                      before[-1:].isspace(), round(shift, 2)))
     return found
 
 
@@ -132,16 +135,48 @@ def _strip_trailing_space(run) -> None:
         nodes[-1].text = nodes[-1].text.rstrip(" ")
 
 
-def _apply(paragraph, scripts: list[tuple[str, str, str, bool]]) -> int:
+def _raise(run, half_points: int) -> None:
+    """基线再抬高（负数是压低）这么多半磅：上标的上标（x^{2^i} 的 i）。"""
+    from docx.oxml import OxmlElement
+
+    r_pr = run.find(f"{_W}rPr")
+    if r_pr is None or not half_points:
+        return
+    position = r_pr.find(f"{_W}position")
+    if position is None:
+        position = OxmlElement("w:position")
+        # rPr 里 position 排在 sz 前面
+        follow = r_pr.find(f"{_W}sz")
+        if follow is not None:
+            follow.addprevious(position)
+        else:
+            r_pr.append(position)
+    position.set(f"{_W}val", str(half_points))
+
+
+def _apply(paragraph, scripts: list[tuple[str, str, str, bool, float]]) -> int:
     runs = [child for child in paragraph if child.tag == f"{_W}r"]
     marked = 0
     index = 1
+    # 标成上下标之前的字号：上标后面紧跟的更小的字是上标的上标，按它和上标原来的比例缩
+    original: dict[int, int] = {}
     while index < len(runs):
         prev, run = runs[index - 1], runs[index]
         index += 1
         if not _key(_run_text(run)) or run.find(f"{_W}rPr/{_W}vertAlign") is not None:
             continue
         prev_size, size = _size(prev), _size(run)
+        prev_script = prev.find(f"{_W}rPr/{_W}vertAlign")
+        if prev_script is not None and id(prev) in original:
+            prev_size = original[id(prev)]
+            if size and prev_size and size > prev_size * SMALL_RATIO:
+                # 和前面那个上标一样大：不是它的上下标，是同一个字的另一个（a′ᵢ 的 ᵢ），前文是 a
+                base = index - 2
+                while base >= 0 and runs[base].find(f"{_W}rPr/{_W}vertAlign") is not None:
+                    base -= 1
+                if base < 0:
+                    continue
+                prev, prev_script, prev_size = runs[base], None, _size(runs[base])
         if not prev_size or not size or size > prev_size * SMALL_RATIO:
             continue
         # 同样小的几个 run 连着：可能是拆成几段的同一个上下标，先试最长的
@@ -153,14 +188,25 @@ def _apply(paragraph, scripts: list[tuple[str, str, str, bool]]) -> int:
         done = False
         for last in range(end, index - 2, -1):
             text = "".join(_key(_run_text(piece)) for piece in runs[index - 1:last + 1])
-            for tail, script, kind, spaced in scripts:
+            for tail, script, kind, spaced, shift in scripts:
                 if script == text and before and (before.endswith(tail) or tail.endswith(before)):
                     for piece in runs[index - 1:last + 1]:
-                        _mark(piece, kind, prev_size)
+                        original[id(piece)] = _size(piece) or 0
+                        if prev_script is None:
+                            _mark(piece, kind, prev_size)
+                        else:
+                            # 上标的上标：和前面那个上标同一层（Word 一样缩小），字号按原文比它小的比例，
+                            # 再按原文抬高。以前没认出来，留成正文基线上的小字，x^{2^i} 看着像 x²ᵢ（讲义第 91 页）
+                            _mark(piece, str(prev_script.get(f"{_W}val") or kind),
+                                  round(_size(prev) * (_size(piece) or size) / prev_size))
+                            # 抬高多少按前面那个上标原来的字号算（TeX 是它的 0.35 倍左右，讲义第 91 页
+                            # 8 磅的「2」上面的「i」高 2.8 磅）；同样的「2^t」页上有好几处，高低不一，不按哪一处的
+                            _raise(piece, round(_NESTED_SHIFT * prev_size * (1 if shift > 0 else -1)))
                     if not spaced:
                         _strip_trailing_space(prev)
                     marked += 1
-                    index = last + 2
+                    # 下一个从上下标最后一截之后看起，它自己当「前文」：后面还可能跟着它的上下标
+                    index = last + 1
                     done = True
                     break
             if done:

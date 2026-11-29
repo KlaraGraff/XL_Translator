@@ -33,7 +33,7 @@ from core.pdf_word_cjk_room import make_room_above_tables
 from core.pdf_word_columns import columns_to_tables
 from core.pdf_word_guard import REASON_BROKEN_PAGE, BrokenPagesError, broken_docx_pages
 from core.pdf_word_figures import uncover_pictures
-from core.pdf_word_formulas import picture_formulas
+from core.pdf_word_formulas import picture_formulas, read_pictured_regions
 from core.pdf_word_full_lines import justify_full_lines
 from core.pdf_word_grid import refine_tables_from_pdf
 from core.pdf_word_lines import restore_line_order
@@ -98,6 +98,9 @@ class WordRouteResult:
     # 这一段送去翻译的请求全部失败（core/nothing_translated）：没拿到译文的段数和原因。
     nothing_translated: int = 0
     nothing_translated_reason: str = ""
+    # 转出的 Word 里换成原文图的整行公式：{这一段第几页（从 1 数）: [原文上的范围（磅）]}，
+    # 转回 PDF 后逐页检查时这几块的字不算（core.pdf_word_formulas.read_pictured_regions）。
+    pictured: dict[int, list[tuple[float, float, float, float]]] = field(default_factory=dict)
 
 
 def word_route_available() -> bool:
@@ -1273,7 +1276,8 @@ def translate_pdf_via_word(
     except Exception as exc:  # noqa: BLE001 - a cosmetic fix must never fail the translation
         logger.opt(exception=exc).warning(f"[PDF] 译文数学符号换字体没做成，按原样交付：{exc!r}")
     return WordRouteResult(ok=True, output_path=str(final_path), issues=list(done.issues or []),
-                           word_result=dict(outputs[0]), terms=terms, **counts)
+                           word_result=dict(outputs[0]), terms=terms, **counts,
+                           pictured=read_pictured_regions(docx))
 
 
 # --------------------------------------------------------------------------
