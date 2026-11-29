@@ -91,9 +91,11 @@ class InplaceTaskTests(unittest.TestCase):
         )
         runner._image_model_missing = image_model_missing
         office = office or ("", "no office engine in tests")
+        # 转回的页逐页检查（core.pdf_babeldoc_check）另有测试；这里的假 PDF 只有一行字，不查。
         with patch("core.model_roles.get_key", return_value="secret"), \
                 patch("core.pdf_word_route.word_route_available", return_value=True), \
-                patch("core.pdf_word_route.office_pdf_engine", return_value=office):
+                patch("core.pdf_word_route.office_pdf_engine", return_value=office), \
+                patch("core.pdf_word_segments._word_page_problems", return_value={}):
             prepared = runner._prepare_pdf_files(output_dir=root / "out", app_managed=True)[0]
             if prefill:
                 prefill(prepared)   # what 「继续上次翻译」 adopts from the previous run
@@ -526,7 +528,7 @@ class WordRouteTaskTests(unittest.TestCase):
     """The whole task (``_run``) with a word-route file: stop and review status."""
 
     def _run_task(self, fake_word, *, route="auto", sizes=(A4, A4), threshold="A3", text=(True, True), kinds=None,
-                  out_pages=1, image_model="image-model", fit=None, hooks=None, inplace=True):
+                  out_pages=1, image_model="image-model", fit=None, hooks=None, inplace=True, word_check=None):
         from core.pdf_routes import DocumentKind, PageKind
         from core.task_runner import DoneMsg, ErrorMsg, StoppedMsg
 
@@ -562,7 +564,8 @@ class WordRouteTaskTests(unittest.TestCase):
                 patch("core.pdf_image_translation.classify_document", return_value=kinds), \
                 patch("core.model_roles.get_key", return_value="secret"), \
                 patch("core.pdf_image_translation._save_image_model_availability", lambda *a, **k: None), \
-                patch("core.pdf_word_fit.fit_pages", fit or (lambda _docx, pdf, _n, _export: _no_fit(pdf))):
+                patch("core.pdf_word_fit.fit_pages", fit or (lambda _docx, pdf, _n, _export: _no_fit(pdf))), \
+                patch("core.pdf_babeldoc_check.check_pages", word_check or (lambda *_args, **_kwargs: {})):
             runner._run()
         final = None
         while True:
@@ -753,19 +756,19 @@ class WordRouteTaskTests(unittest.TestCase):
         pages = runner._prepared_files[0].record.pages
         self.assertEqual([page.inplace_status for page in pages], ["kept_original", "kept_original"])
 
-    def test_only_the_block_that_grew_too_much_falls_back(self):
-        # #30 ICAO 9303：一整段转回的 PDF 页数多了一大截，以前整段退回。现在按每 10 页一块查，
-        # 只有多出太多页的那一块退回，其余照常拼入。
+    def test_only_the_pages_that_grew_fall_back(self):
+        # #30 ICAO 9303：一整段转回的 PDF 页数多了一大截，以前整段退回。现在逐页看：缩到最小字号
+        # 仍占了不止一页的页退回，其余照常拼入（2026-11-29 起一页变两页就退，不等整段多出一半）。
         from core.pdf_word_fit import FitResult
-        from core.pdf_word_guard import REASON_PAGE_GROWTH
+        from core.pdf_word_guard import REASON_PAGE_SPLIT
         from core.task_runner import DoneMsg
 
         calls: list[tuple[int, int]] = []
-        # 第 1–10 页各一页；第 11 页排成 6 页，第 12 页排成 6 页：一共 22 页，超过整段的上限 18 页
-        starts = [*range(10), 10, 16]
+        # 第 1–10 页各一页；第 11 页排成 2 页，第 12 页排成 2 页
+        starts = [*range(10), 10, 12]
         runner, final, client = self._run_task(
-            self._ok_word(calls), sizes=(A4,) * 12, text=(True,) * 12, out_pages=22,
-            fit=lambda *_args: FitResult(pages=22, starts=starts), inplace=False)
+            self._ok_word(calls), sizes=(A4,) * 12, text=(True,) * 12, out_pages=14,
+            fit=lambda *_args: FitResult(pages=14, starts=starts), inplace=False)
         self.assertIsInstance(final, DoneMsg)
         record = runner._prepared_files[0].record
         self.assertEqual(calls, [(12, 1)])                    # translated once, as one segment
@@ -774,9 +777,48 @@ class WordRouteTaskTests(unittest.TestCase):
         self.assertGreaterEqual(len(client.calls), 2)        # pages 11 and 12 went to the image model
         pages = sorted(record.pages, key=lambda page: page.page_number)
         self.assertEqual([page.word_status for page in pages], ["done"] * 10 + ["", ""])
-        self.assertIn(REASON_PAGE_GROWTH, pages[11].route_note)
+        self.assertIn(REASON_PAGE_SPLIT, pages[11].route_note)
         with fitz.open(record.translated_pdf_path) as out:
             self.assertEqual(len(out), 12)                   # 10 pages from Word + 2 image pages
+
+    @unittest.skipUnless(find_cjk_font(), "no CJK font on this machine: in place cannot write Chinese")
+    def test_a_word_page_that_fails_the_check_is_replaced_in_place(self):
+        # 讲义（#28）整本转 Word：上下标排成了正文大小、例题框丢了，以前照单拼入。现在逐页和原文比，
+        # 没通过的页改用原位替换，前后的页照常拼入，不重新翻译。
+        from core.pdf_babeldoc_check import REASON_FIGURES, PageVerdict
+        from core.pdf_word_guard import WORD_CHECK_FAILED
+        from core.task_runner import DoneMsg
+
+        seen: list[dict] = []
+
+        def check(_source, _output, pages, *, target_lang, output_pages=None, kept_layout=True):
+            seen.append({"pages": list(pages), "map": dict(output_pages or {}), "kept_layout": kept_layout,
+                         "target": target_lang})
+            verdicts = {number: PageVerdict(number) for number in pages}
+            verdicts[2].add(REASON_FIGURES, "graphics ink cells 5000 -> 10")
+            return verdicts
+
+        calls: list[tuple[int, int]] = []
+        runner, final, client = self._run_task(self._ok_word(calls), sizes=(A4,) * 3, text=(True,) * 3,
+                                               out_pages=3, word_check=check)
+        self.assertIsInstance(final, DoneMsg)
+        self.assertEqual(calls, [(3, 1)])                     # translated once
+        self.assertEqual(seen, [{"pages": [1, 2, 3], "map": {1: 1, 2: 2, 3: 3}, "kept_layout": False,
+                                 "target": "zh"}])
+        self.assertEqual(len(client.calls), 0)
+        record = runner._prepared_files[0].record
+        self.assertEqual([(item["first_page"], item["last_page"], item["status"]) for item in record.word_segments],
+                         [(1, 1, "done"), (2, 2, "failed"), (3, 3, "done")])
+        pages = sorted(record.pages, key=lambda page: page.page_number)
+        self.assertEqual([page.word_status for page in pages], ["done", "", "done"])
+        self.assertEqual(pages[1].inplace_status, "done")
+        self.assertIn(f"{WORD_CHECK_FAILED}（{REASON_FIGURES}）", pages[1].route_note)
+        self.assertIn("改用原位替换", pages[1].route_note)
+        with fitz.open(record.translated_pdf_path) as out:
+            self.assertEqual(len(out), 3)
+            self.assertIn("SEGMENT", out[0].get_text())       # page 1 and 3 come from the Word PDF
+            self.assertNotIn("SEGMENT", out[1].get_text())
+            self.assertIn("SEGMENT", out[2].get_text())
 
     def test_kept_pages_say_why_image_translation_was_not_used(self):
         from core.pdf_word_guard import REASON_PAGE_GROWTH

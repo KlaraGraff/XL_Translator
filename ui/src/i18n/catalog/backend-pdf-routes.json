@@ -178,5 +178,8 @@
   "按设置原样保留": {"en": "Kept as is by setting", "fr": "Conservée telle quelle (réglage)"},
   "- 按设置原样保留的页（未翻译）：{0}": {"en": "- Pages kept as is by setting (not translated): {0}", "fr": "- Pages conservées telles quelles selon les réglages (non traduites) : {0}"},
   "- 按设置原样保留：本文件 {0} 页未翻译、原样保留；{1} 页参与翻译": {"en": "- Kept as is by setting: {0} {0|page|pages} of this file not translated and kept as is; {1} {1|page|pages} translated", "fr": "- Conservées selon les réglages : {0} {0|page|pages} de ce fichier non {0|traduite|traduites} et {0|conservée|conservées} telle(s) quelle(s) ; {1} {1|page traduite|pages traduites}"},
-  "各页原因见任务报告": {"en": "See the task report for each page's reason", "fr": "Voir le rapport de tâche pour la raison de chaque page"}
+  "各页原因见任务报告": {"en": "See the task report for each page's reason", "fr": "Voir le rapport de tâche pour la raison de chaque page"},
+  "转回后一页变成了几页": {"en": "one page turned into several pages when converted back", "fr": "une page en est devenue plusieurs lors de la reconversion"},
+  "转 Word 没通过检查": {"en": "the Word conversion failed the check", "fr": "la conversion en Word a échoué à la vérification"},
+  "转 Word 没通过检查（{0}）": {"en": "the Word conversion failed the check ({0})", "fr": "la conversion en Word a échoué à la vérification ({0})"}
 }
