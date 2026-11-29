@@ -252,6 +252,29 @@ class FailoverEngineTests(unittest.TestCase):
         self.assertEqual(_run(engine), {"hello": "A:hello"})
         self.assertEqual(engines[pool[1].id].calls, b_calls)
 
+    def test_going_back_to_the_primary_is_not_logged_as_a_dead_chain(self) -> None:
+        """Mac 复查 2026-11-29：切回主连接前日志里有一条 ERROR「连接链已全部失效」，实际马上切回去了；
+        切换的那条也只写了「endpoint」，看不出是 429、503 还是断网。"""
+        from loguru import logger
+
+        pool = _pool(("A", "https://a.example/v1"), ("B", "https://b.example/v1"))
+        primary = _StubEngine("A", _HttpError(503))
+        engines = {pool[0].id: primary, pool[1].id: _StubEngine("B", _HttpError(402))}
+        engine = FailoverTranslationEngine(build_engine_for=lambda conn: engines[conn.id], candidates=pool)
+        records: list[tuple[str, str]] = []
+        sink = logger.add(lambda message: records.append((message.record["level"].name, message.record["message"])))
+        try:
+            with self.assertRaises(_HttpError):
+                _run(engine)
+        finally:
+            logger.remove(sink)
+        self.assertEqual([text for level, text in records if level == "ERROR"], [])
+        switches = [text for _level, text in records if text.startswith("已切换连接")]
+        self.assertEqual(len(switches), 2)
+        self.assertIn("HTTP 503", switches[0])
+        self.assertIn("HTTP 402", switches[1])
+        self.assertEqual(engine.current_connection.label, "A")
+
     def test_the_backup_failing_retries_the_primary_once_in_the_same_batch(self) -> None:
         pool = _pool(("A", "https://a.example/v1"), ("B", "https://b.example/v1"))
         primary = _StubEngine("A", _HttpError(503))
