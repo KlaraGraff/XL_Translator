@@ -133,6 +133,102 @@ class TextTransportTests(unittest.TestCase):
         self.assertEqual(transport.classify_http_error(caught.exception), ("credential", ""))
         self.assertNotIn("decompressing", str(caught.exception))
 
+    def test_compressed_error_body_keeps_status_code_for_every_waiting_request(self) -> None:
+        """讲义 Mac 复查 2026-11-29：备用 DeepSeek 余额不足，402 的正文是压缩过的（压缩没错）。读出来以后
+        去掉密钥时拿解开的正文配原来的「已压缩」响应头重建，又解了一次，报「Error -3 while decompressing
+        data」；那次请求的错误因此没记下，同时在等它的请求拿到空的路由，报「'NoneType' object has no
+        attribute 'mode'」。402 也就认不出是余额不足，任务一直停在这条连接上。"""
+        import gzip
+
+        started = threading.Event()
+
+        def handler(request: httpx.Request) -> httpx.Response:
+            started.set()
+            time.sleep(0.2)  # 让另外几个请求排在它后面等结果
+            body = gzip.compress(b'{"error": {"message": "Insufficient Balance", "type": "insufficient_balance_error"}}')
+            return httpx.Response(
+                402,
+                headers={"Content-Encoding": "gzip", "Content-Type": "application/json"},
+                stream=httpx.ByteStream(body),
+                request=request,
+            )
+
+        real_async_client = httpx.AsyncClient
+
+        def build_client(*args, **kwargs):
+            kwargs["transport"] = httpx.MockTransport(handler)
+            return real_async_client(*args, **kwargs)
+
+        errors: list[BaseException] = []
+
+        def call() -> None:
+            try:
+                transport.request_text(base_url="https://service.test/v1", api_key="k", model="m",
+                                       system="s", user="u", api_mode="chat", connection_id="gzip-402")
+            except Exception as exc:  # noqa: BLE001
+                errors.append(exc)
+
+        with patch.object(transport.httpx, "AsyncClient", side_effect=build_client):
+            threads = [threading.Thread(target=call)]
+            threads[0].start()
+            started.wait(2)
+            threads += [threading.Thread(target=call) for _ in range(3)]
+            for thread in threads[1:]:
+                thread.start()
+            for thread in threads:
+                thread.join(10)
+
+        self.assertEqual(len(errors), 4)
+        for error in errors:
+            self.assertIsInstance(error, transport.TextTransportHTTPError, repr(error))
+            self.assertEqual(error.response.status_code, 402)
+            self.assertIn("Insufficient Balance", error.response.text)
+            self.assertEqual(transport.classify_http_error(error), ("credential", ""))
+
+    def test_waiters_elect_again_when_the_leader_left_nothing_behind(self) -> None:
+        """先发的请求被中断、既没结果也没错误时，等它的请求自己再发一次，不报「'NoneType' ... 'mode'」。"""
+
+        class _Interrupted(BaseException):
+            pass
+
+        first = threading.Event()
+        release = threading.Event()
+        calls: list[int] = []
+
+        def send(route, api_key, payload, budget):
+            calls.append(1)
+            if len(calls) == 1:
+                first.set()
+                release.wait(2)
+                raise _Interrupted()
+            return "OK"
+
+        results: list[object] = []
+
+        def call() -> None:
+            try:
+                results.append(transport.request_text(base_url="https://service.test/v1", api_key="k", model="m",
+                                                      system="s", user="u", api_mode="chat",
+                                                      connection_id="interrupted")[0])
+            except _Interrupted:
+                results.append("interrupted")
+            except Exception as exc:  # noqa: BLE001
+                results.append(exc)
+
+        with patch.object(transport, "_send", side_effect=send):
+            leader = threading.Thread(target=call)
+            leader.start()
+            first.wait(2)
+            waiters = [threading.Thread(target=call) for _ in range(2)]
+            for thread in waiters:
+                thread.start()
+            time.sleep(0.1)
+            release.set()
+            for thread in [leader, *waiters]:
+                thread.join(5)
+
+        self.assertEqual(sorted(map(str, results)), ["OK", "OK", "interrupted"])
+
     def test_auto_switches_only_after_explicit_route_error(self) -> None:
         calls: list[str] = []
 

@@ -174,13 +174,20 @@ def _response_body(response: httpx.Response) -> str:
         return ""
 
 
+def _decoded_headers(headers: httpx.Headers) -> list[tuple[str, str]]:
+    """重建响应时用：正文已经是解开的字，去掉「已压缩」和原来的长度，不然 httpx 会再解一次
+    （讲义 Mac 复查 2026-11-29：DeepSeek 余额不足的 402 压缩过，重建时报「Error -3 while decompressing data」）。"""
+    return [(key, value) for key, value in headers.items()
+            if key.lower() not in {"content-encoding", "content-length"}]
+
+
 def _copy_cached_error(exc: Exception) -> Exception:
     """Give every caller an equivalent exception with its own traceback."""
     if isinstance(exc, httpx.HTTPStatusError):
         request = httpx.Request(exc.request.method, exc.request.url)
         response = httpx.Response(
             exc.response.status_code,
-            headers=exc.response.headers,
+            headers=_decoded_headers(exc.response.headers),
             text=_response_body(exc.response),
             request=request,
         )
@@ -206,7 +213,7 @@ def _sanitize_error(exc: Exception, api_key: str) -> Exception:
         request = httpx.Request(exc.request.method, exc.request.url)
         response = httpx.Response(
             exc.response.status_code,
-            headers=exc.response.headers,
+            headers=_decoded_headers(exc.response.headers),
             text=replacement(_response_body(exc.response)),
             request=request,
         )
@@ -468,10 +475,7 @@ async def _send_async(route: Route, api_key: str, payload: dict, budget: Request
                     # 「Error -3 while decompressing data」盖掉「密钥被拒」。
                     response = httpx.Response(
                         response.status_code,
-                        headers=[
-                            (k, v) for k, v in response.headers.items()
-                            if k.lower() not in {"content-encoding", "content-length"}
-                        ],
+                        headers=_decoded_headers(response.headers),
                         request=response.request,
                     )
                 response.raise_for_status()
@@ -539,10 +543,10 @@ def request_text(*, base_url: str, api_key: str, model: str, system: str, user: 
                 for key, entry in list(_CACHE.items()):
                     if entry.event.is_set() and entry.expires <= now:
                         del _CACHE[key]
-                entry = _CACHE.get(identity)
-                leader = entry is None
+                found = _CACHE.get(identity)
+                leader = found is None
+                entry = _Entry() if found is None else found
                 if leader:
-                    entry = _Entry()
                     _CACHE[identity] = entry
             if leader:
                 break
@@ -553,6 +557,10 @@ def request_text(*, base_url: str, api_key: str, model: str, system: str, user: 
             while not entry.event.wait(min(0.05, budget.check())):
                 pass
             budget.deadline += time.monotonic() - wait_started
+            if not entry.error and entry.route is None:
+                # 先发的那个既没拿到结果也没留下错误（被中断了）：不是这一个请求的结论，重新选一个先发
+                # （以前接着用它的 route，报「'NoneType' object has no attribute 'mode'」，讲义 Mac 复查 2026-11-29）
+                continue
             if not entry.error or _failure_kind(entry.error) not in _OWN_REQUEST_FAILURES:
                 break
             # The leader's own batch was too slow or cut off; that is no reason
@@ -666,4 +674,8 @@ def request_text(*, base_url: str, api_key: str, model: str, system: str, user: 
             raise _sanitize_error(exc, api_key) from exc
         finally:
             if leader:
+                if entry.route is None and entry.error is None:
+                    with _LOCK:
+                        if _CACHE.get(identity) is entry:
+                            del _CACHE[identity]
                 entry.event.set()

@@ -137,6 +137,7 @@ from core.translation_filter import (
     is_same_han_spelling_in_chinese,
 )
 from core.translation_protocol import (
+    REPLACE_TRANSLATION_PREFIX,
     extract_replace_translation,
     is_replace_translation,
     should_store_translation_in_tm,
@@ -2510,8 +2511,23 @@ class WordTaskRunner(TextRunnerSharedMixin, BaseTaskRunner):
             concurrency=max(1, int(getattr(self._rate, "concurrency", 1) or 1)),
             flags=flags,
             stats=stats,
+            restore_lost=True,
         )
         known.update(placed)
+        # 模型弄丢的公式（占位符本身就是那几个字）补回来了：定稿也换成补回的这一版，写回时才用得上
+        restored = 0
+        for source, (marked, final) in placed.items():
+            value = global_translations.get(source)
+            if not value:
+                continue
+            plain = unmark(final, marked, source)
+            current = extract_replace_translation(value) if is_replace_translation(value) else value
+            if not same_text(plain, str(current).strip()):
+                global_translations[source] = (REPLACE_TRANSLATION_PREFIX + plain) if is_replace_translation(value) \
+                    else plain
+                restored += 1
+        if restored:
+            logger.info(f"Word 段内格式：模型弄丢、补回原处的公式 {restored} 段")
         logger.info(
             f"Word 段内格式：补标记 {len(placed)}/{len(items)} 处（每组最多 {group_size} 个、每次请求最多 "
             f"{request_marks} 个；请求 {stats.get('requests', 0)} 次，共 {stats.get('groups', 0)} 组：首次放好 "

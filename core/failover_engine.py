@@ -18,6 +18,7 @@ from loguru import logger
 from core.text_transport import cancellable_text_operation
 
 from core.connection_pool import (
+    FAILURE_CREDENTIAL,
     FAILURE_ENDPOINT,
     classify_connection_failure,
     endpoint_identity,
@@ -29,6 +30,8 @@ from core.language_preflight import TranslationLanguageResult
 from settings import ModelConnection
 
 _T = TypeVar("_T")
+#: 这条连接的引擎建不起来（配置缺了、参数不对）：整个任务里都不会好。
+_FAILURE_BUILD = "build"
 
 
 def _mark_no_replay(exc: BaseException) -> None:
@@ -75,6 +78,8 @@ class FailoverTranslationEngine(TranslationEngine):
         self._candidates = list(usable)
         self._on_switch = on_switch
         self._exhausted: set[str] = set()
+        # 每条用过又失败的连接是怎么失败的：链上都试过以后，回到还可能恢复的那条（见 _recoverable）。
+        self._failed_kind: dict[str, str] = {}
         # Batches run on a thread pool, so failures on one connection arrive
         # from several threads at once; every switch decision happens under
         # this lock and is attributed to the connection the call actually used.
@@ -100,10 +105,12 @@ class FailoverTranslationEngine(TranslationEngine):
     @cancellable_text_operation
     def _call_with_failover(self, invoke: Callable[[TranslationEngine], _T]) -> _T:
         """Run ``invoke`` on the live engine, moving down the chain on failure."""
+        tried: set[str] = set()
         while True:
             with self._lock:
                 engine = self._engine
                 connection = self._current
+            tried.add(connection.id)
             try:
                 return invoke(engine)
             except Exception as exc:  # noqa: BLE001 - the failure is classified below
@@ -112,7 +119,7 @@ class FailoverTranslationEngine(TranslationEngine):
                     # Rate limits and blips stay with the caller's own retry
                     # and backoff; burning a connection would not help.
                     raise
-                if not self._switch_after(connection, exc, failure_kind):
+                if not self._switch_after(connection, exc, failure_kind, tried):
                     # 整条链都试过了。标成「不要拆批重发」：拆小这一批换不来别的结果，
                     # 以前这里会被引擎调度当成普通 5xx 二分重发，一批最多拨 15 次已知
                     # 失效的连接（审计 高-5）。保留原异常本身，用户看到的报错不变；
@@ -162,29 +169,47 @@ class FailoverTranslationEngine(TranslationEngine):
             )
         )
 
+    def _recoverable(self) -> ModelConnection | None:
+        """链上每条都失败过时该用哪条：按链的顺序第一条还可能恢复的。
+
+        服务器连不上、断网（endpoint）过一会儿就好；密钥被拒（credential）、引擎建不起来的，整个任务里都
+        不会好。以前链上都失败过就一直停在最后一条上：主连接断了一下网切到备用，备用的密钥早失效了，
+        之后每一批都发给这条死掉的备用，主连接网好了也回不去，整份文件几乎没译（讲义 Mac 复查，2026-11-29）。"""
+        for candidate in self._candidates:
+            if self._failed_kind.get(candidate.id) not in (FAILURE_CREDENTIAL, _FAILURE_BUILD):
+                return candidate
+        return None
+
     def _switch_after(
         self,
         failed: ModelConnection,
         exc: BaseException,
         failure_kind: str,
+        tried: set[str] | frozenset[str] = frozenset(),
     ) -> bool:
-        """Move off ``failed``; return False when no viable connection is left."""
+        """Move off ``failed``; return False when no viable connection is left.
+
+        ``tried``: connections this call already used; going back to one that may
+        have recovered skips them, so one call never circles the chain."""
         with self._lock:
-            return self._switch_from_locked(failed, exc, failure_kind)
+            return self._switch_from_locked(failed, exc, failure_kind, tried)
 
     def _switch_from_locked(
         self,
         failed: ModelConnection,
         exc: BaseException,
         failure_kind: str,
+        tried: set[str] | frozenset[str] = frozenset(),
     ) -> bool:
         self._exhausted.add(failed.id)
+        self._failed_kind[failed.id] = failure_kind
         if failure_kind == FAILURE_ENDPOINT:
             # The server is down, so every account on it is out, not just this one.
             dead_endpoint = endpoint_identity(failed)
             for candidate in self._candidates:
                 if endpoint_identity(candidate) == dead_endpoint:
                     self._exhausted.add(candidate.id)
+                    self._failed_kind.setdefault(candidate.id, FAILURE_ENDPOINT)
 
         if self._current.id != failed.id and self._current.id not in self._exhausted:
             # Another thread already moved off the connection this call was
@@ -203,16 +228,24 @@ class FailoverTranslationEngine(TranslationEngine):
                 failure_kind=failure_kind,
                 exhausted_connection_ids=frozenset(self._exhausted),
             )
-            if not remaining:
+            settle = False
+            if remaining:
+                target = remaining[0]
+            else:
+                recoverable = self._recoverable()
                 logger.error(
                     "连接链已全部失效：last={} kind={} error={}",
                     failed.display_label,
                     failure_kind,
                     exc,
                 )
-                return False
-
-            target = remaining[0]
+                if recoverable is None:
+                    return False
+                target = recoverable
+                # 这一次已经试过它：不再当场重试，只让之后的请求从它开始（不在链上来回兜圈）
+                settle = target.id in tried
+                if target.id == self._current.id:
+                    return not settle
             try:
                 engine = self._build_engine_for(target)
             except Exception as build_error:  # noqa: BLE001 - try the next candidate
@@ -222,6 +255,7 @@ class FailoverTranslationEngine(TranslationEngine):
                     build_error,
                 )
                 self._exhausted.add(target.id)
+                self._failed_kind[target.id] = _FAILURE_BUILD
                 continue
 
             previous, self._current = self._current, target
@@ -234,4 +268,4 @@ class FailoverTranslationEngine(TranslationEngine):
             )
             if self._on_switch is not None:
                 self._on_switch(previous, target, failure_kind, str(exc))
-            return True
+            return not settle

@@ -65,6 +65,10 @@ _SCRIPT = 0.85
 #: 两格里的两行上沿差不到行高的这么几成，算同一行（字体不同，字框的上沿差一两磅）。
 _ROW_MATCH = 0.3
 
+#: 一格的字到右边那一栏之间至少留这么几个行高（格子的内边距、栏间空白）：下一行的第一个词放进去还留得下
+#: 这么宽，就不是排满了折下来的（_full）。
+_EDGE_GAP = 2.0
+
 
 class _Line:
     """PDF 上的一行（上沿、下沿、左边、右边，磅），和这一行第一个词的宽度。"""
@@ -178,9 +182,29 @@ def _hard_break(located) -> bool:
         for *_rest, lines in located for number in range(1, len(lines)))
 
 
-def _full(above: _Line, below: _Line, widest: float, first: bool) -> bool:
-    """上一行排满了（右边到了这一格最宽的那一行），下一行是折下来的样子：两端对齐的正文折行。"""
+def _full(above: _Line, below: _Line, widest: float, first: bool, edge: float | None = None) -> bool:
+    """上一行排满了（右边到了这一格最宽的那一行），下一行是折下来的样子：两端对齐的正文折行。
+
+    ``edge``：右边紧挨着的那一栏从哪儿起。这一格最宽的那一行离它还远、下一行的第一个词放得进去的，
+    不是排满了：讲义第 31 页第一个证明「2. P₁ ⇒ P₂」「6. P₁ ⇒ P₃」正好是最长的步骤，右边的依据一栏在
+    一百多磅外，以前当成折行没切开，「2. … 3. …」「6. … 7. …」各并成一行，右边「Premise Premise」也挤在一起。"""
+    if edge is not None:
+        height = above.bottom - above.top
+        if above.right + _SPACE * height + below.word < edge - _EDGE_GAP * height:
+            return False
     return _below(above, below, first) and above.right >= widest - _SAME_ROW
+
+
+def _right_edge(index: int, cells: list) -> float | None:
+    """第 index 格右边、和它上下有重叠的别的格子里，最靠左的行从哪儿起（磅）；没有是 None。"""
+    mine = [line for *_rest, lines in cells[index] for _start, line in lines]
+    if not mine:
+        return None
+    top, bottom, right = min(line.top for line in mine), max(line.bottom for line in mine), max(line.right for line in mine)
+    lefts = [line.left for other, located in enumerate(cells) if other != index
+             for *_rest, lines in located for _start, line in lines
+             if line.left > right and line.top < bottom and line.bottom > top]
+    return min(lefts, default=None)
 
 
 def _cuts(cells: list) -> list[list[set[int]]]:
@@ -193,14 +217,15 @@ def _cuts(cells: list) -> list[list[set[int]]]:
     starts: list[list[float]] = []
     laid = [bool(located) and (_interleaved(located) or _hard_break(located)) for located in cells]
     every = [[line.top for *_rest, lines in located for _start, line in lines] for located in cells]
-    for located, by_lines in zip(cells, laid, strict=True):
+    for index, (located, by_lines) in enumerate(zip(cells, laid, strict=True)):
         widest = _widest(located)
+        edge = _right_edge(index, cells) if by_lines else None
         cell_cuts, tops = [], []
         for *_rest, lines in located:
             cut = set()
             for number in range(1, len(lines)):
                 above, below = lines[number - 1][1], lines[number][1]
-                if widest is None or not (_full(above, below, widest, number == 1) if by_lines
+                if widest is None or not (_full(above, below, widest, number == 1, edge) if by_lines
                                           else _wrapped(above, below, widest, number == 1)):
                     cut.add(number)
             cell_cuts.append(cut)
