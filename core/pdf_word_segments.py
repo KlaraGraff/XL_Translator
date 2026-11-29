@@ -27,7 +27,9 @@ from core.pdf_word_guard import (
     REASON_BROKEN_PAGE,
     REASON_IMAGE_GRID,
     REASON_PAGE_GROWTH,
-    growth_runs,
+    REASON_PAGE_SPLIT,
+    WORD_CHECK_FAILED,
+    page_spans,
     segment_grew_too_much,
 )
 from core.task_runner import StatusMsg, user_facing_reason
@@ -273,21 +275,27 @@ class PdfWordSegmentsMixin:
                     self._log("WARN", f"[{record.name}] {label}经 Word 重新排版出错："
                               + user_facing_reason(exc, fallback="处理这几页时出错。"))
                     continue
-                runs = growth_runs(starts, output_pages) if starts is not None else []
-                if len(runs) > 1:
-                    # 一段里只有某几块多出太多页：只退那几块，其余照常拼入（#30）。
+                if starts is None and output_pages == len(seg):
+                    starts = list(range(len(seg)))  # pdf2docx 每页原文另起一页：页数对上就是一页对一页
+                problems = _word_page_problems(seg_pdf, translated_pdf, starts, output_pages,
+                                               str(self._settings.pdf.target_lang or "zh")) if starts else {}
+                if starts and problems:
+                    # 只退没通过的页，其余连续的页各自拼入（不用重新翻译）。
                     record.word_segments.remove(entry)
                     issues_left = len(result.issues)
-                    for low, high, pdf_low, pdf_high, ok in runs:
+                    ends = [*starts[1:], output_pages]
+                    for low, high, message in _split_by_problems(len(seg), problems):
                         part = seg[low:high]
                         part_label = f"第 {part[0]} 页" if len(part) == 1 else f"第 {part[0]}–{part[-1]} 页"
-                        if not ok:
-                            next_index += 1
-                            self._word_segment_failed(record, key, part, next_index, part_label, pdf_high - pdf_low)
-                            continue
                         next_index += 1
+                        if message:
+                            self._word_segment_failed(record, key, part, next_index, part_label, message)
+                            for number in range(low + 1, high + 1):
+                                logger.info(f"[PDF] [{record.name}] 第 {seg[number - 1]} 页转 Word 没用上："
+                                            f"{problems[number][1]}")
+                            continue
                         part_pdf = work / f"{stem}_p{part[0]}-{part[-1]}_translated.pdf"
-                        _extract_pdf_pages(translated_pdf, part_pdf, pdf_low + 1, pdf_high)
+                        _extract_pdf_pages(translated_pdf, part_pdf, starts[low] + 1, ends[high - 1])
                         # 待复核的条目记在整段的 Word 上，分不到页：算在第一块拼入的上面
                         self._word_segment_done(record, key, part, next_index, part_label, result,
                                                 str(part_pdf), engine, issues=issues_left)
@@ -311,17 +319,16 @@ class PdfWordSegmentsMixin:
                 self._log("OK", f"[{record.name}] {label}已重新排版（经 Word），装配时按原页序拼入。")
 
     def _word_segment_failed(self, record: PdfFileRecord, key: str, pages: list[int], index: int,
-                             label: str, output_pages: int) -> None:
-        """转回的 PDF 比原文多出太多页的一段（或一块）：不拼入，这几页随后按保底方式处理。"""
+                             label: str, message: str) -> None:
+        """转回后没通过检查的页（一页变几页、上下标压平、图和框线丢了……）：不拼入，随后按保底方式处理。"""
         record.word_segments.append({"segment": index, "first_page": pages[0], "last_page": pages[-1],
                                      "docx_path": "", "pdf_path": "", "status": "failed",
-                                     "message": REASON_PAGE_GROWTH, "issue_count": 0, "engine": "",
+                                     "message": message, "issue_count": 0, "engine": "",
                                      "answered": True})
         for number in pages:
             self._word_pages[(key, number)] = {"segment": index, "status": "failed",
-                                               "message": REASON_PAGE_GROWTH, "note": ""}
-        self._log("WARN", f"[{record.name}] {label}共 {len(pages)} 页，转回 PDF 后变成 {output_pages} 页，"
-                  f"版面已经出错。{self._word_fallback_phrase()}")
+                                               "message": message, "note": ""}
+        self._log("WARN", f"[{record.name}] {label}{message}。{self._word_fallback_phrase()}")
 
     def _word_segment_done(self, record: PdfFileRecord, key: str, pages: list[int], index: int, label: str,
                            result: Any, pdf_path: str, engine: str, *, issues: int) -> None:
@@ -437,6 +444,49 @@ def _extract_pdf_pages(source: Path, target: Path, first: int, last: int) -> Non
     finally:
         part.close()
         src.close()
+
+
+def _word_page_problems(seg_pdf: Path, translated_pdf: Path, starts: list[int], output_pages: int,
+                        target_lang: str) -> dict[int, tuple[str, str]]:
+    """这一段转回 PDF 后没通过检查的页（从 1 数，按段里的页序）：{页: (页面说明里的原因, 日志里的细节)}。
+
+    一页原文占了不止一页（缩到最小字号仍放不下）：拼进去后面的页码全错开。其余的页逐页和原文比
+    （core.pdf_babeldoc_check，转 Word 的字会整体挪位，不看按原位置比的几条）：讲义（#28）整本转 Word，
+    50 多页上下标排成了正文大小、十几页的框线和例题框丢了，以前都照单拼入。"""
+    from core.pdf_babeldoc_check import check_pages
+
+    problems: dict[int, tuple[str, str]] = {}
+    single: dict[int, int] = {}
+    for number, (start, span) in enumerate(zip(starts, page_spans(starts, output_pages)), start=1):
+        if span == 1:
+            single[number] = start + 1
+        else:
+            problems[number] = (REASON_PAGE_SPLIT, f"one page became {span} pages")
+    if not single:
+        return problems
+    try:
+        verdicts = check_pages(seg_pdf, translated_pdf, sorted(single), target_lang=target_lang,
+                               output_pages=single, kept_layout=False)
+    except Exception:  # noqa: BLE001 - these pages are assembled unchecked, as before the check existed
+        logger.exception("[PDF] 转 Word 段的逐页检查出错")
+        return problems
+    for number, verdict in verdicts.items():
+        if not verdict.ok:
+            problems[number] = (f"{WORD_CHECK_FAILED}（{'、'.join(verdict.reasons)}）", "; ".join(verdict.details))
+    return problems
+
+
+def _split_by_problems(count: int, problems: dict[int, tuple[str, str]]) -> list[tuple[int, int, str]]:
+    """把一段的 ``count`` 页按检查结论切成连续的几块：[(第一页, 末页的下一页, 没通过的原因)]，都从 0 数；
+    通过的块原因为空。相邻、原因相同的没通过的页合成一块。"""
+    parts: list[tuple[int, int, str]] = []
+    for index in range(count):
+        message = problems.get(index + 1, ("", ""))[0]
+        if parts and parts[-1][1] == index and parts[-1][2] == message:
+            parts[-1] = (parts[-1][0], index + 1, message)
+        else:
+            parts.append((index, index + 1, message))
+    return parts
 
 
 def _runs_without(pages: list[int], removed: set[int]) -> list[list[int]]:

@@ -3390,7 +3390,7 @@ class PdfImageTranslationRunner(
                                 self._log(
                                     "INFO",
                                     f"[{prepared.record.name}] 第 {page_record.page_number} 页（{short_mm:.0f}×{long_mm:.0f} mm）"
-                                    "将原位替换文字（Beta），在整份文件翻译完后处理。",
+                                    "将原位替换，在整份文件翻译完后处理。",
                                 )
                             elif page_record.blank_page:
                                 self._log(

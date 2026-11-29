@@ -54,7 +54,7 @@ class PdfInplacePagesMixin:
                 page.inplace_status = "stopped"
                 page.inplace_message = "任务已停止，这一页保留原样"
                 continue
-            self._log("INFO", f"[{record.name}] 第 {page.page_number} 页：原位替换文字（Beta）开始。")
+            self._log("INFO", f"[{record.name}] 第 {page.page_number} 页：原位替换开始。")
             self._queue.put(_pit.StatusMsg(f"状态：正在原位替换「{record.name}」第 {page.page_number} 页的文字…"))
             key = (str(prepared.item.path), page.page_number)
             self._inplace_active_page = key

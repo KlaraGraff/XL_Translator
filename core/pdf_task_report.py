@@ -402,7 +402,7 @@ def _inplace_report_lines(record: PdfFileRecord) -> list[str]:
     untranslated = sum(page.inplace_untranslated for page in pages)
     overflow = sum(getattr(page, "inplace_overflow", 0) for page in pages)
     lines = [
-        f"- 原位替换文字（Beta）：{len(done)}/{len(pages)} 页已替换，"
+        f"- 原位替换：{len(done)}/{len(pages)} 页已替换，"
         f"共替换 {sum(page.inplace_written for page in done)} 处，"
         f"保留原文 {sum(page.inplace_review for page in done)} 处"
         + (f"，未获得译文 {untranslated} 处（需复核）" if untranslated else "")
@@ -844,7 +844,7 @@ def _summary_issues(file_records: list[PdfFileRecord]) -> list[dict[str, Any]]:
                             "location_label": f"第 {page.page_number} 页",
                             "severity": "needs_review",
                             "problem": f"{page.inplace_untranslated} 处未获得译文，已保留原文，需复核",
-                            "status": "原位替换文字（Beta）",
+                            "status": "原位替换",
                             "source_image_path": file_record.source_path,
                             "translated_image_path": "",
                         }

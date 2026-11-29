@@ -11,11 +11,20 @@ scripts/gate.py 的来历，阈值没改）：
   没少，但原来的数没了，也挡；ICAO 第 102 页「02」被折成两行同样算少了；
 - 缩字：译文里字号小于 max(5pt, 全文正文字号 × 0.6) 的字比原文这一页多出 3% 以上；
 - 残留标记：``<style id='1'>``、``{v1}`` 这类排版标记漏进了正文（原文本来就有的不算）；
-- 列表合并：原文行首有 3 个以上列表标记，译文剩下不到 60%；
+- 列表合并：原文行首有 3 个以上列表标记，译文剩下不到 60%，或者少了 3 个及以上（讲义第 21 页
+  几组「(i)…(ii)…」各并成一行，13 个剩 10 个）；
 - 文字重叠：译文行框互相压住 35% 以上的比原文多出 3 处及以上；
 - 漏翻：原文里成句的行（5 个以上单词，或 8 个以上汉字）原样出现在译文页上，2 行及以上，
   或占这一页成句行的 20% 以上；
-- 译文偏少（只看中日韩目标语言）：这一页每个原文单词对应的译文字数，低于全文中位数的 45%。
+- 译文偏少（只看中日韩目标语言）：这一页每个原文单词对应的译文字数，低于全文中位数的 45%；
+- 公式横线错开、表格竖线压字、混进别的文字：见 core/pdf_babeldoc_geometry.py（讲义 #28 整本实测，
+  2026-11-29）。
+- 上下标压平、图或框线丢了、两条清单挤到一行、某几行字缩得太小：见 core/pdf_layout_loss.py（同一天，
+  讲义整本三种方式实测）。
+
+转 Word 译出的页（core/pdf_word_segments.py）也用这里检查：``output_pages`` 给出原文每页在译文 PDF 里
+是第几页；``kept_layout=False`` 时不看按原来位置比的几条（公式横线、表格竖线、某几行缩小），转 Word
+的字会整体挪位。
 
 只做判断，不改文件。用「PDF 处理组件」里的 PyMuPDF 读页面。
 """
@@ -35,12 +44,18 @@ REASON_LIST = "列表被并成了一段"
 REASON_OVERLAP = "文字叠在一起"
 REASON_UNTRANSLATED = "有段落没有翻译"
 REASON_SHORT = "译文明显比原文少"
+REASON_RULES = "公式里的横线和字错开了"
+REASON_COLUMNS = "表格里的字压到了表格线上"
+REASON_SCRIPT = "译文里混进了别的语言的文字"
+REASON_SUBSCRIPTS = "上下标被排成了正文大小"
+REASON_FIGURES = "图或框线丢了"
 
 _CJK = re.compile(r"[\u3040-\u30ff\u3400-\u4dbf\u4e00-\u9fff\uac00-\ud7af\uf900-\ufaff]")
 _WORD = re.compile(r"[A-Za-zÀ-ÖØ-öø-ÿĀ-ſА-я]{2,}")
 # 公式占位符 {v1}：模型有时把右括号写错（讲义第 47 页漏出「{v38>」），只认左半边。
 _MARKUP = re.compile(r"<\s*/?\s*(?:style|b\d*|i|span|font|sup|sub)\b[^>]*>|\{\s*v\s*\d+|<\|", re.I)
-_LIST_MARK = re.compile(r"^\s*(?:[-•–▪◦●]\s|\(?[ivx]{1,4}\)\s|\(?\d{1,2}[.)]\s|\([a-h]\)\s)")
+# 标记后面是空白或行尾：Word 转出的 PDF 里，单独一格的「•」「-」后面不带空格（原文带），以前少数了。
+_LIST_MARK = re.compile(r"^\s*(?:[-•–▪◦●]|\(?[ivx]{1,4}\)|\(?\d{1,2}[.)]|\([a-h]\))(?:\s|$)")
 _ZERO_WIDTH = re.compile(r"[\u200b-\u200d\u2060\ufeff]")
 _SPACE = re.compile(r"\s+")
 
@@ -52,6 +67,7 @@ _TINY_FLOOR_PT = 5.0
 _TINY_FACTOR = 0.6
 _LIST_MIN = 3
 _LIST_KEEP = 0.6
+_LIST_LOST = 3
 _OVERLAP_SHARE = 0.35
 _OVERLAP_EXTRA = 3
 _SENTENCE_WORDS = 5
@@ -169,8 +185,19 @@ def _untranslated(source_lines: list[_Line], output_text: str) -> tuple[int, int
     return kept, total, sample
 
 
-def check_pages(source_pdf: Path, output_pdf: Path, pages: list[int], *, target_lang: str) -> dict[int, PageVerdict]:
-    """逐页比对 ``pages``（从 1 数）；两份 PDF 的页序相同（BabelDOC 不加页、不删页）。"""
+def _main_size(line: _Line) -> float:
+    """这一行字数最多的字号。"""
+    return max(line.sizes, key=lambda pair: pair[1])[0] if line.sizes else 0.0
+
+
+def check_pages(source_pdf: Path, output_pdf: Path, pages: list[int], *, target_lang: str,
+                output_pages: dict[int, int] | None = None, kept_layout: bool = True) -> dict[int, PageVerdict]:
+    """逐页比对 ``pages``（从 1 数）。
+
+    ``output_pages``：原文第几页对应译文 PDF 的第几页（都从 1 数）；不给时页序相同（BabelDOC 不加页、
+    不删页）。``kept_layout``：译文是不是排在原来的位置上（段落重排、原位替换是，转 Word 不是）。"""
+    from core import pdf_babeldoc_geometry as geometry
+    from core import pdf_layout_loss as loss
     from core.pdf_component import require_fitz
 
     fitz = require_fitz()
@@ -188,11 +215,12 @@ def check_pages(source_pdf: Path, output_pdf: Path, pages: list[int], *, target_
         ratios: dict[int, tuple[int, int]] = {}
         output_texts: dict[int, str] = {}
         output_lines: dict[int, list[_Line]] = {}
+        where = {number: (output_pages or {}).get(number, number) for number in wanted}
         for number in wanted:
-            if number > output.page_count:
+            if not 0 < where[number] <= output.page_count:
                 verdicts[number].add(REASON_MISSING_PAGE, f"output has {output.page_count} pages")
                 continue
-            page = output[number - 1]
+            page = output[where[number] - 1]
             output_texts[number] = _ZERO_WIDTH.sub("", page.get_text())
             output_lines[number] = _lines(page)
             words = sum(len(_WORD.findall(line.text)) for line in source_lines[number])
@@ -203,7 +231,8 @@ def check_pages(source_pdf: Path, output_pdf: Path, pages: list[int], *, target_
             if number not in output_texts:
                 continue
             verdict = verdicts[number]
-            src_text = _ZERO_WIDTH.sub("", source[number - 1].get_text())
+            source_page, output_page = source[number - 1], output[where[number] - 1]
+            src_text = _ZERO_WIDTH.sub("", source_page.get_text())
             out_text = output_texts[number]
             lost = sorted((_numbers(src_text) - _numbers(out_text)).elements())
             added = sum((_digits(out_text) - _digits(src_text)).values())
@@ -218,14 +247,40 @@ def check_pages(source_pdf: Path, output_pdf: Path, pages: list[int], *, target_
                 verdict.add(REASON_MARKUP, f"leaked {marker.group(0)[:20]!r}")
             src_marks = sum(1 for line in source_lines[number] if _LIST_MARK.match(line.text))
             out_marks = sum(1 for line in output_lines[number] if _LIST_MARK.match(line.text))
-            if src_marks >= _LIST_MIN and out_marks < _LIST_KEEP * src_marks:
+            if src_marks >= _LIST_MIN and (out_marks < _LIST_KEEP * src_marks or src_marks - out_marks >= _LIST_LOST):
                 verdict.add(REASON_LIST, f"list markers {src_marks} -> {out_marks}")
+            joined = loss.joined_list_items([(line.text, line.rect) for line in source_lines[number]],
+                                            [(line.text, line.rect) for line in output_lines[number]])
+            if joined:
+                verdict.add(REASON_LIST, f"list items on one line: {joined[:4]}")
             extra_overlaps = _overlaps(output_lines[number]) - _overlaps(source_lines[number])
             if extra_overlaps >= _OVERLAP_EXTRA:
                 verdict.add(REASON_OVERLAP, f"{extra_overlaps} more overlapping lines than the source")
             kept, total, sample = _untranslated(source_lines[number], out_text)
             if kept >= _UNTRANSLATED_LINES or (kept and kept >= _UNTRANSLATED_SHARE * total):
                 verdict.add(REASON_UNTRANSLATED, f"{kept}/{total} source lines kept, e.g. {sample!r}")
+            foreign = geometry.foreign_script(src_text, out_text, target_lang)
+            if foreign:
+                verdict.add(REASON_SCRIPT, f"foreign letters {foreign}")
+            src_scripts = loss.script_glyphs(source_page)
+            if src_scripts >= loss.SCRIPTS_MIN:
+                out_scripts = loss.script_glyphs(output_page)
+                if out_scripts < loss.SCRIPTS_KEEP * src_scripts:
+                    verdict.add(REASON_SUBSCRIPTS, f"sub/superscript glyphs {src_scripts} -> {out_scripts}")
+            lost_ink = loss.figures_lost(source_page, output_page)
+            if lost_ink:
+                verdict.add(REASON_FIGURES, f"graphics ink cells {lost_ink[0]} -> {lost_ink[1]}")
+            if kept_layout:
+                misplaced = geometry.misplaced_rules(source_page, output_page)
+                if misplaced:
+                    verdict.add(REASON_RULES, f"{len(misplaced)} rules no longer on their glyphs, e.g. {misplaced[:3]}")
+                crossed = geometry.crossed_columns(source_page, output_page)
+                if crossed >= geometry.COLUMN_EXTRA:
+                    verdict.add(REASON_COLUMNS, f"{crossed} more glyphs across table column lines")
+                shrunk = loss.shrunk_lines([(line.text, line.rect, _main_size(line)) for line in source_lines[number]],
+                                           output_page)
+                if len(shrunk) >= loss.SHRINK_LINES:
+                    verdict.add(REASON_TINY, f"{len(shrunk)} lines much smaller than the source, e.g. {shrunk[:3]}")
             words, cjk = ratios.get(number, (0, 0))
             if cjk_target and median_ratio and words >= _SHORT_MIN_WORDS and cjk / words < _SHORT_FACTOR * median_ratio:
                 verdict.add(REASON_SHORT, f"{cjk} characters for {words} words (median {median_ratio:.2f})")

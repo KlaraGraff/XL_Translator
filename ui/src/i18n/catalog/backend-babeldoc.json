@@ -23,6 +23,9 @@
   "正文里留下了排版标记": {"en": "layout markers were left in the text", "fr": "des balises de mise en page restent dans le texte"},
   "译文明显比原文少": {"en": "the translation is clearly shorter than the original", "fr": "la traduction est nettement plus courte que l'original"},
   "这一页没有排出来": {"en": "this page was not laid out", "fr": "cette page n'a pas été recomposée"},
+  "公式里的横线和字错开了": {"en": "lines in formulas (overlines, fraction bars) no longer sit on their characters", "fr": "des traits de formule (barres, traits de fraction) ne sont plus sur leurs caractères"},
+  "表格里的字压到了表格线上": {"en": "text in a table runs across the table lines", "fr": "du texte d'un tableau chevauche les lignes du tableau"},
+  "译文里混进了别的语言的文字": {"en": "the translation contains text in another language", "fr": "la traduction contient du texte dans une autre langue"},
   "{0}（检查出错）": {"en": "{0} (the check failed)", "fr": "{0} (la vérification a échoué)"},
   "检查出错": {"en": "the check itself failed", "fr": "la vérification elle-même a échoué"},
   "{0}：{1} 页可提取文字的页改经 Word 重新排版。": {"en": "{0}: {1} {1|page|pages} with extractable text will be relaid out via Word instead.", "fr": "{0} : {1} {1|page|pages} au texte extractible {1|sera remise|seront remises} en page via Word à la place."},
@@ -46,5 +49,7 @@
   "[{0}] {1}，这些页改经 Word 重新排版。": {"en": "[{0}] {1}; these pages are relaid out via Word instead.", "fr": "[{0}] {1} ; ces pages sont remises en page via Word à la place."},
   "[{0}] 段落重排组件的结果没能检查，这些页改经 Word 重新排版。": {"en": "[{0}] The paragraph reflow result could not be checked; these pages are relaid out via Word instead.", "fr": "[{0}] Le résultat de la recomposition n'a pas pu être vérifié ; ces pages sont remises en page via Word à la place."},
   "[{0}] {1} 页已在原 PDF 上重新排版，装配时按原页序放入。": {"en": "[{0}] {1} {1|page was|pages were} relaid out on the original PDF; {1|it goes|they go} back in the original page order when the PDF is assembled.", "fr": "[{0}] {1} {1|page a été remise|pages ont été remises} en page sur le PDF d'origine ; {1|elle reprend sa|elles reprennent leur} place d'origine à l'assemblage du PDF."},
-  "[{0}] 第 {1} 页段落重排没通过检查（{2}），改经 Word 重新排版。": {"en": "[{0}] Page {1}: paragraph reflow failed the check ({2}); relaid out via Word instead.", "fr": "[{0}] Page {1} : la recomposition par paragraphe a échoué à la vérification ({2}) ; remise en page via Word à la place."}
+  "[{0}] 第 {1} 页段落重排没通过检查（{2}），改经 Word 重新排版。": {"en": "[{0}] Page {1}: paragraph reflow failed the check ({2}); relaid out via Word instead.", "fr": "[{0}] Page {1} : la recomposition par paragraphe a échoué à la vérification ({2}) ; remise en page via Word à la place."},
+  "上下标被排成了正文大小": {"en": "subscripts and superscripts were set at full text size", "fr": "des indices et exposants ont été composés à la taille du texte courant"},
+  "图或框线丢了": {"en": "figures or frame lines were lost", "fr": "des figures ou des traits d'encadré ont disparu"}
 }
