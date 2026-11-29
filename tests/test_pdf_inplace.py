@@ -847,6 +847,7 @@ class WordRouteTaskTests(unittest.TestCase):
         record = runner._prepared_files[0].record
         return final, client, record, sorted(record.pages, key=lambda page: page.page_number)
 
+    @unittest.skipUnless(find_cjk_font(), "no CJK font on this machine: in place cannot write Chinese")
     def test_in_place_worse_than_word_keeps_the_word_page(self):
         # 讲义第 28 页（Mac 真跑）：转 Word 只是上下标压平，原位替换右栏缩到 6 磅、上下标也压平。
         from core.pdf_babeldoc_check import REASON_SUBSCRIPTS, REASON_TINY
@@ -864,6 +865,7 @@ class WordRouteTaskTests(unittest.TestCase):
             self.assertEqual(len(out), 3)
             self.assertTrue(all("SEGMENT" in page.get_text() for page in out))   # page 2 from the Word PDF too
 
+    @unittest.skipUnless(find_cjk_font(), "no CJK font on this machine: in place cannot write Chinese")
     def test_in_place_lighter_than_word_stays(self):
         from core.pdf_babeldoc_check import REASON_FIGURES, REASON_NUMBERS, REASON_SUBSCRIPTS
         from core.task_runner import DoneMsg
