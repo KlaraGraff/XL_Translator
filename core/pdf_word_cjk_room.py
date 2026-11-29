@@ -104,8 +104,14 @@ def pdf_gap_below(paragraph, lines: list, rules: list) -> float | None:
         return None
     x0, _y0, x1, bottom = next(iter(found))
     reach = _NEAR * _size(paragraph)
+    # 线、色块得在下面那一行字之前：隔着一行字的不是表格的上边框。讲义第 87 页证明末尾的「∎」小方框
+    # 在下一行（pdf2docx 把那两行和方框转成一张没有边框的表）右边，以前当成表格上沿，段后加了 17 磅，
+    # 译文里公式那句前面空出一行
+    below = [top for _text, (left, top, right, _bottom) in lines
+             if top >= bottom - 0.5 and left < x1 and right > x0]
+    limit = min([bottom + reach, *below])
     tops = [top for left, top, right, _bottom in rules
-            if bottom - 0.5 <= top <= bottom + reach and left < x1 and right > x0]
+            if bottom - 0.5 <= top <= limit and left < x1 and right > x0]
     return min(tops) - bottom if tops else None
 
 

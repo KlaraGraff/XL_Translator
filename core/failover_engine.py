@@ -34,6 +34,14 @@ _T = TypeVar("_T")
 _FAILURE_BUILD = "build"
 
 
+def _brief(exc: BaseException) -> str:
+    """日志里写的报错：状态码（有的话）和第一行，看得出是哪种错让连接切走的（429、503、断网……）。"""
+    status = getattr(exc, "status_code", None) or getattr(getattr(exc, "response", None), "status_code", None)
+    first = (str(exc).strip().splitlines() or [""])[0][:160]
+    text = f"{type(exc).__name__}: {first}"
+    return f"HTTP {status} {text}" if status else text
+
+
 def _mark_no_replay(exc: BaseException) -> None:
     try:
         exc.no_replay = True  # type: ignore[attr-defined]
@@ -233,13 +241,13 @@ class FailoverTranslationEngine(TranslationEngine):
                 target = remaining[0]
             else:
                 recoverable = self._recoverable()
-                logger.error(
-                    "连接链已全部失效：last={} kind={} error={}",
-                    failed.display_label,
-                    failure_kind,
-                    exc,
-                )
                 if recoverable is None:
+                    logger.error(
+                        "连接链已全部失效：last={} kind={} error={}",
+                        failed.display_label,
+                        failure_kind,
+                        _brief(exc),
+                    )
                     return False
                 target = recoverable
                 # 这一次已经试过它：不再当场重试，只让之后的请求从它开始（不在链上来回兜圈）
@@ -261,10 +269,12 @@ class FailoverTranslationEngine(TranslationEngine):
             previous, self._current = self._current, target
             self._engine = engine
             logger.warning(
-                "已切换连接：{} -> {}（原因：{}）",
+                "已切换连接：{} -> {}（原因：{}，{} 报错：{}）",
                 previous.display_label,
                 target.display_label,
                 failure_kind,
+                failed.display_label,
+                _brief(exc),
             )
             if self._on_switch is not None:
                 self._on_switch(previous, target, failure_kind, str(exc))

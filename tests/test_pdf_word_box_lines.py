@@ -168,6 +168,13 @@ class CjkRoomTests(unittest.TestCase):
         paragraph = self._paragraph("the definitions in various different ways.")
         self.assertIsNone(pdf_gap_below(paragraph, self._LINES, [(72, 400, 500, 400)]))
 
+    def test_a_rule_beyond_the_next_line_of_text_is_not_the_table_top(self):
+        # 讲义第 87 页：证明最后两行和右边的「∎」小方框被转成一张没边框的表，方框在下一行右边；
+        # 以前把方框当成表格上沿，段后加了 17 磅，公式那句前面空出一行
+        paragraph = self._paragraph("the definitions in various different ways.")
+        lines = self._LINES + [("ai≠a′i,orelsetherepresentations", (72, 253, 400, 264))]
+        self.assertIsNone(pdf_gap_below(paragraph, lines, [(380, 266, 388, 274)]))
+
     def test_room_is_written_after_the_paragraph(self):
         import pymupdf
 
