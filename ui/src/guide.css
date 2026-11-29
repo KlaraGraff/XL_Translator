@@ -1,14 +1,16 @@
-/* PDF / CAD 首次使用图文指引（guide.ts）。外壳沿用 .overlay > .modal，只把宽度放到 1120，
+/* PDF / CAD 首次使用图文指引（guide.ts）。外壳沿用 .overlay > .modal，只把宽度放到 1280，
    正文（三张卡片 + 下方条带）单独滚动，标题和「知道了」始终留在视口内。
    插图配色全部走主题变量，深色模式自动跟随。 */
 
-.modal.guide { width: min(1120px, calc(100vw - 48px)); padding: 22px 26px 18px; }
+.modal.guide { width: min(1280px, calc(100vw - 48px)); max-height: calc(100vh - 40px); padding: 22px 26px 18px; }
 .modal.guide > * { flex-shrink: 0; }
 .guide .g-x { position: absolute; top: 14px; right: 14px; width: 28px; height: 28px; border-radius: 8px; border: 0; background: none; color: var(--ink-3); display: flex; align-items: center; justify-content: center; cursor: pointer; }
 .guide .g-x:hover { background: var(--surface-2); color: var(--ink); }
 .guide h3 { margin-bottom: 4px; padding-right: 32px; }
 .guide .g-lead { font-size: 13px; color: var(--ink-2); margin: 0 0 14px; line-height: 1.6; }
 .modal.guide > .g-body { flex: 1 1 auto; min-height: 0; overflow-y: auto; overflow-x: hidden; overscroll-behavior: contain; display: flex; flex-direction: column; gap: 12px; }
+/* 正文里的几块不许被压扁（插图会被挤矮、量出来像放得下）：放不下就滚动，或由 guide.ts 逐级收紧。 */
+.modal.guide > .g-body > * { flex-shrink: 0; }
 .guide .g-cards { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; }
 .guide .g-card { border: 1px solid var(--line); border-radius: var(--r-md); background: var(--surface); padding: 10px 12px 12px; display: flex; flex-direction: column; gap: 7px; min-width: 0; }
 .guide .g-ill { border-radius: 9px; background: var(--surface-2); display: block; width: 100%; height: 118px; }
@@ -47,7 +49,7 @@
 .guide .g-out svg { width: 34px; height: 44px; }
 .guide .g-out small { font-size: 11px; color: var(--ink-2); font-weight: var(--fw-600); text-align: center; line-height: 1.3; max-width: 84px; }
 /* 按页自动选择的流程图：文字在上，① 按页分类 → ② 每页选方式 → ③ 拼回一份 PDF 在下，占满一整行。 */
-.guide .g-band.mixed { grid-template-columns: minmax(0, 36%) minmax(0, 1fr); }
+.guide .g-band.mixed { grid-template-columns: minmax(0, 40%) minmax(0, 1fr); }
 .guide .g-band.mixed h4 { display: flex; align-items: center; gap: 8px; }
 .guide .g-tag.rec { background: var(--ok-t); color: var(--ok); }
 .guide .g-chart { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
@@ -62,7 +64,20 @@
 .guide .g-tip .ic { color: var(--ok); flex: none; margin-top: 2px; }
 .guide .g-foot { display: flex; align-items: center; justify-content: space-between; gap: 16px; margin-top: 14px; }
 .guide .g-foot small { font-size: 12px; color: var(--ink-3); }
-/* 窗口较矮时插图压低一些，中文在最小窗口 1080×700 也能一屏看完。 */
+/* 一屏放不下时逐级收紧（guide.ts fitToScreen）：先压低插图，再把小标题并到正文第一行。 */
+.modal.guide.g-measuring, .modal.guide.g-measuring * { transition-property: none !important; }
+.modal.guide.g-fit1 { padding-top: 16px; padding-bottom: 14px; }
+.modal.guide.g-fit1 .g-ill { height: 70px; }
+.modal.guide.g-fit1 .g-card { gap: 5px; padding: 8px 12px 10px; }
+.modal.guide.g-fit1 .g-foot { margin-top: 8px; }
+.modal.guide.g-fit1 .g-lead { margin-bottom: 8px; }
+.modal.guide.g-fit1 > .g-body { gap: 8px; }
+.modal.guide.g-fit2 dl { display: block; }
+.modal.guide.g-fit2 dt { display: inline; margin-right: 6px; }
+.modal.guide.g-fit2 dd { display: inline; }
+.modal.guide.g-fit2 dd:not(:last-child)::after { content: ""; display: block; height: 3px; }
+/* 窗口较矮时插图压低一些。常用窗口 1380×900 下中、英、法文都一屏看完（scripts/ui_text_fit_check.mjs 把关）；
+   最小窗口 1080×700 放不下时在弹窗里滚动。 */
 @media (max-height: 820px) {
   .modal.guide { padding-top: 16px; padding-bottom: 14px; }
   .guide .g-ill { height: 70px; }

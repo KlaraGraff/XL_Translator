@@ -161,8 +161,43 @@ export function openGuide(kind: GuideKind): void {
   });
   document.addEventListener("keydown", onKey, true);
   document.body.append(overlay);
+  fitToScreen(modal, body);
   activeClose = close;
   ok.focus({ preventScroll: true });
+}
+
+/** 一屏放不下时逐级收紧，尽量不用在弹窗里往下滚（英文、法文比中文长得多，maple 2026-11-28）：
+ *  先把插图和间距压小，再把「适合 / 效果」这类小标题并到正文第一行，让正文占满卡片宽度。
+ *  不缩字号（docs/UI_TEXT_FIT.md）。本机状态是后填的、字体和窗口也会变，所以正文或里面任何一块
+ *  尺寸一变就从头再量一次；量的结果每次都一样，量完不再变，不会来回跳。 */
+const FIT_LEVELS = ["g-fit1", "g-fit2"];
+
+function fitToScreen(modal: HTMLElement, body: HTMLElement): void {
+  const apply = (): void => {
+    // 量的时候关掉过渡：「减少动态效果」下全局给所有属性 1ms 过渡，刚换完样式量到的还是旧尺寸，
+    // 会在「收紧」和「放开」之间每帧来回跳。
+    modal.classList.add("g-measuring");
+    modal.classList.remove(...FIT_LEVELS);
+    for (const level of FIT_LEVELS) {
+      if (body.scrollHeight <= body.clientHeight + 1) break;
+      modal.classList.add(level);
+    }
+    modal.classList.remove("g-measuring");
+  };
+  if (typeof ResizeObserver === "undefined") {
+    apply();
+    return;
+  }
+  const observer = new ResizeObserver(() => {
+    if (!modal.isConnected) {
+      observer.disconnect();
+      return;
+    }
+    apply();
+  });
+  observer.observe(body);
+  for (const child of Array.from(body.children)) observer.observe(child);
+  apply();
 }
 
 // ---------------------------------------------------------------------------
