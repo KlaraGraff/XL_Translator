@@ -791,7 +791,7 @@ class WordRouteTaskTests(unittest.TestCase):
 
         seen: list[dict] = []
 
-        def check(_source, _output, pages, *, target_lang, output_pages=None, kept_layout=True):
+        def check(_source, _output, pages, *, target_lang, output_pages=None, kept_layout=True, pictured=None):
             seen.append({"pages": list(pages), "map": dict(output_pages or {}), "kept_layout": kept_layout,
                          "target": target_lang})
             verdicts = {number: PageVerdict(number) for number in pages}
@@ -834,7 +834,7 @@ class WordRouteTaskTests(unittest.TestCase):
     def _run_with_word_and_inplace_failing(self, word_reasons, inplace_reasons):
         from core.pdf_babeldoc_check import PageVerdict
 
-        def check(_source, _output, pages, *, target_lang, output_pages=None, kept_layout=True):
+        def check(_source, _output, pages, *, target_lang, output_pages=None, kept_layout=True, pictured=None):
             verdicts = {number: PageVerdict(number) for number in pages}
             if 2 in verdicts:
                 for reason in (inplace_reasons if kept_layout else word_reasons):
