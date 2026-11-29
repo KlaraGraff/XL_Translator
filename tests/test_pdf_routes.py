@@ -340,6 +340,28 @@ class WordConversionCleanupTests(unittest.TestCase):
         self.assertEqual(texts[0], "Early-Age Strength of Mortars Prepared with Washed River Sand")
         self.assertEqual(texts[1:], ["1. Introduction", "Mortars use cement.", "- first item"])
 
+    def test_merged_paragraph_keeps_the_last_lines_space_after(self) -> None:
+        # 讲义第 48 页：正文四行一行一段，最后一行的段后距（19.5 磅）是到图 12 方框（表格）的空当。
+        # 并成一段后以前只留第一行的段后距 0，方框和下面的字整体上移，按页面摆的图不动：A、B 跑到灰框上沿
+        from docx import Document
+        from docx.shared import Pt
+
+        from core.pdf_word_route import merge_wrapped_lines
+
+        path = self._doc([
+            ("When we are trying to visualise set operations it is", 10, False),
+            ("often helpful to draw a Venn diagram", 10, False),
+        ])
+        doc = Document(str(path))
+        doc.paragraphs[0].paragraph_format.space_after = Pt(0)
+        doc.paragraphs[1].paragraph_format.space_after = Pt(19.5)
+        doc.add_table(rows=1, cols=1)
+        doc.save(str(path))
+        self.assertEqual(merge_wrapped_lines(path), 1)
+        merged = Document(str(path)).paragraphs[0]
+        self.assertEqual(merged.text, "When we are trying to visualise set operations it is often helpful to draw a Venn diagram")
+        self.assertEqual(merged.paragraph_format.space_after, Pt(19.5))
+
     def test_word_broken_by_a_hyphen_joins_even_with_math_letters(self) -> None:
         # 讲义第 48 页：「…set operations. For ex-」「ample, A ∩ B, the complement …」，后一行有公式的
         # 斜体字母，字体不全一样，以前不并，两半各译一次，译文出现两个「例如」
