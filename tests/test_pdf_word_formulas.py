@@ -92,6 +92,20 @@ class PictureFormulasTests(unittest.TestCase):
         self.assertEqual(p_pr.find(qn("w:jc")).get(qn("w:val")), "left")
         self.assertGreater(int(p_pr.find(qn("w:ind")).get(qn("w:left"))), 0)
 
+    def test_picture_stops_short_of_the_next_formula_line(self) -> None:
+        pdf = self.root / "rows.pdf"
+        doc = pymupdf.open()
+        page = doc.new_page(width=595, height=842)
+        page.insert_text((100, 100), "(iii) a + b = c", fontname="helv", fontsize=11)
+        page.insert_text((100, 128), "(iv) a - b = d", fontname="helv", fontsize=11)
+        doc.save(pdf)
+        docx = self.root / "rows.docx"
+        _make_docx(docx, ["(iii) a + b = c", "(iv) a - b = d"])
+        self.assertEqual(picture_formulas(docx, pdf), 2)
+        heights = [int(extent.get("cy")) / 12700 for extent in Document(str(docx)).element.body.iter(
+            "{http://schemas.openxmlformats.org/drawingml/2006/wordprocessingDrawing}extent")]
+        self.assertTrue(all(height < 20 for height in heights), heights)  # 一行字高，不带下一行
+
     def test_formula_glued_to_prose_is_left_alone(self) -> None:
         docx = self.root / "out.docx"
         _make_docx(docx, ["Now we square both sides and obtain x2= y + 1",

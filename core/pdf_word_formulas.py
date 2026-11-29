@@ -627,7 +627,9 @@ def picture_formulas(docx_path: Path, pdf_path: Path) -> int:
                         min(block.x1, x1) > max(block.x0, x0) and min(block.y1, y1) > max(block.y0, y0)
                         for x0, y0, x1, y1 in line_art):
                     continue
-                clip = _ink_clip(page, block, others, fitz)
+                # 上下界也不越过别的公式块（「(iii)」「(iv)」各一块，挨得近）
+                neighbours = others + [(item.x0, item.y0, item.x1, item.y1) for item in blocks if item is not block]
+                clip = _ink_clip(page, block, neighbours, fitz)
                 if clip is None:
                     continue
                 if _replace(doc, clip, units, group, render_block(page, clip, fitz)):
