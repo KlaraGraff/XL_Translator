@@ -55,5 +55,6 @@
   "[{0}] 第 {1} 页段落重排的结果没能保存，改经 Word 重新排版。": {"en": "[{0}] Page {1}: the paragraph reflow result could not be saved; relaid out via Word instead.", "fr": "[{0}] Page {1} : le résultat de la recomposition n'a pas pu être enregistré ; remise en page via Word à la place."},
   "上下标被排成了正文大小": {"en": "subscripts and superscripts were set at full text size", "fr": "des indices et exposants ont été composés à la taille du texte courant"},
   "图或框线丢了": {"en": "figures or frame lines were lost", "fr": "des figures ou des traits d'encadré ont disparu"},
-  "边框和细线没了": {"en": "box borders and thin lines were lost", "fr": "des bordures d'encadré et des traits fins ont disparu"}
+  "边框和细线没了": {"en": "box borders and thin lines were lost", "fr": "des bordures d'encadré et des traits fins ont disparu"},
+  "一行一行的算法、步骤挤成了一段": {"en": "line-by-line algorithms or steps were run together into one paragraph", "fr": "des algorithmes ou étapes écrits ligne par ligne ont été fondus en un seul paragraphe"}
 }
