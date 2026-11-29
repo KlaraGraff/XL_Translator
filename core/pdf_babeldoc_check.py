@@ -19,11 +19,11 @@ scripts/gate.py 的来历，阈值没改）：
 - 译文偏少（只看中日韩目标语言）：这一页每个原文单词对应的译文字数，低于全文中位数的 45%；
 - 公式横线错开、表格竖线压字、混进别的文字：见 core/pdf_babeldoc_geometry.py（讲义 #28 整本实测，
   2026-11-29）。
-- 上下标压平、图或框线丢了、两条清单挤到一行、某几行字缩得太小：见 core/pdf_layout_loss.py（同一天，
-  讲义整本三种方式实测）。
+- 上下标压平、图或框线丢了、边框和细线没了、两条清单挤到一行、某几行字缩得太小、短行被并掉：见
+  core/pdf_layout_loss.py（同一天，讲义整本三种方式实测）。
 
 转 Word 译出的页（core/pdf_word_segments.py）也用这里检查：``output_pages`` 给出原文每页在译文 PDF 里
-是第几页；``kept_layout=False`` 时不看按原来位置比的几条（公式横线、表格竖线、某几行缩小），转 Word
+是第几页；``kept_layout=False`` 时不看按原来位置比的几条（公式横线、表格竖线、某几行缩小、短行被并掉），转 Word
 的字会整体挪位。
 
 只做判断，不改文件。用「PDF 处理组件」里的 PyMuPDF 读页面。
@@ -49,6 +49,7 @@ REASON_COLUMNS = "表格里的字压到了表格线上"
 REASON_SCRIPT = "译文里混进了别的语言的文字"
 REASON_SUBSCRIPTS = "上下标被排成了正文大小"
 REASON_FIGURES = "图或框线丢了"
+REASON_FRAMES = "边框和细线没了"
 
 _CJK = re.compile(r"[\u3040-\u30ff\u3400-\u4dbf\u4e00-\u9fff\uac00-\ud7af\uf900-\ufaff]")
 _WORD = re.compile(r"[A-Za-zÀ-ÖØ-öø-ÿĀ-ſА-я]{2,}")
@@ -267,9 +268,11 @@ def check_pages(source_pdf: Path, output_pdf: Path, pages: list[int], *, target_
                 out_scripts = loss.script_glyphs(output_page)
                 if out_scripts < loss.SCRIPTS_KEEP * src_scripts:
                     verdict.add(REASON_SUBSCRIPTS, f"sub/superscript glyphs {src_scripts} -> {out_scripts}")
-            lost_ink = loss.figures_lost(source_page, output_page)
+            lost_ink, lost_lines = loss.ink_lost(source_page, output_page)
             if lost_ink:
                 verdict.add(REASON_FIGURES, f"graphics ink cells {lost_ink[0]} -> {lost_ink[1]}")
+            elif lost_lines:
+                verdict.add(REASON_FRAMES, f"thin line cells {lost_lines[0]} -> {lost_lines[1]}")
             if kept_layout:
                 misplaced = geometry.misplaced_rules(source_page, output_page)
                 if misplaced:
@@ -281,6 +284,10 @@ def check_pages(source_pdf: Path, output_pdf: Path, pages: list[int], *, target_
                                            output_page)
                 if len(shrunk) >= loss.SHRINK_LINES:
                     verdict.add(REASON_TINY, f"{len(shrunk)} lines much smaller than the source, e.g. {shrunk[:3]}")
+                collapsed = loss.collapsed_rows([(line.text, line.rect) for line in source_lines[number]],
+                                                [(line.text, line.rect) for line in output_lines[number]])
+                if collapsed:
+                    verdict.add(REASON_LIST, f"short lines run together: {collapsed[:3]}")
             words, cjk = ratios.get(number, (0, 0))
             if cjk_target and median_ratio and words >= _SHORT_MIN_WORDS and cjk / words < _SHORT_FACTOR * median_ratio:
                 verdict.add(REASON_SHORT, f"{cjk} characters for {words} words (median {median_ratio:.2f})")

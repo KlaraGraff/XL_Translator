@@ -22,6 +22,7 @@ from typing import Any
 from loguru import logger
 
 from core.pdf_models import PDF_OUTPUT_STATE_FAILED, SOURCE_TYPE_IMAGE, _PreparedPdfFile
+from core.pdf_route_pick import problem_cost
 from core.pdf_routes import KIND_TEXT, ROUTE_BABELDOC, inplace_target_supported, page_route
 from core.task_runner import StatusMsg, user_facing_reason
 
@@ -267,7 +268,16 @@ class PdfBabelDocPagesMixin:
             earlier = first[number] if first else None
             if not verdict.ok:
                 message = f"{BABELDOC_CHECK_FAILED}（{'、'.join(verdict.reasons)}）"
+                kept = (self._babeldoc_pages.get((key, number)) or {}).get("candidate")
                 self._mark_babeldoc_pages(key, [number], "failed", message)
+                # 没过也另存一份：转 Word、原位替换都没过时，和它们比谁的毛病轻（core/pdf_route_pick.py）。
+                # 再排一次也没过时留两次里毛病轻的那份。
+                if kept and problem_cost(kept["reasons"]) < problem_cost(verdict.reasons):
+                    candidate = kept
+                else:
+                    candidate = self._babeldoc_candidate(output_pdf, number, verdict.reasons, extract) or kept
+                if candidate:
+                    self._babeldoc_pages[(key, number)]["candidate"] = candidate
                 if earlier is None:
                     logger.info(f"[PDF] [{name}] 第 {number} 页段落重排没通过检查：{'; '.join(verdict.details)}")
                 else:
@@ -289,6 +299,19 @@ class PdfBabelDocPagesMixin:
                           "再排一次通过了。")
             passed.append(number)
         return passed
+
+    @staticmethod
+    def _babeldoc_candidate(output_pdf: Path, number: int, reasons: list[str], extract) -> dict[str, Any] | None:
+        """没通过检查的这一页另存成单页 PDF（放在这一次的译文旁边）：{pdf_path, reasons}；存不成返回 None，
+        这一页就不参与比较。"""
+        target = output_pdf.parent / "candidates" / f"page_{number:04d}.pdf"
+        try:
+            target.parent.mkdir(parents=True, exist_ok=True)
+            extract(output_pdf, target, number, number)
+        except Exception as exc:  # noqa: BLE001 - the page simply has no reflow copy to compare
+            logger.opt(exception=exc).debug(f"[PDF] 段落重排没过检查的第 {number} 页另存失败")
+            return None
+        return {"pdf_path": str(target), "reasons": list(reasons)}
 
     def _babeldoc_second_try(self, name: str, source: Path, work: Path, pages: list[int], translate, workers: int,
                              target: str, glossary: list) -> tuple[Path, dict] | None:

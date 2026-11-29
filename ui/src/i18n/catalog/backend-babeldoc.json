@@ -54,5 +54,6 @@
   "[{0}] 第 {1} 页段落重排第一次没通过检查（{2}），再排一次通过了。": {"en": "[{0}] Page {1}: paragraph reflow failed the check the first time ({2}) and passed on the second try.", "fr": "[{0}] Page {1} : la recomposition par paragraphe a échoué à la première vérification ({2}) et a réussi au second essai."},
   "[{0}] 第 {1} 页段落重排的结果没能保存，改经 Word 重新排版。": {"en": "[{0}] Page {1}: the paragraph reflow result could not be saved; relaid out via Word instead.", "fr": "[{0}] Page {1} : le résultat de la recomposition n'a pas pu être enregistré ; remise en page via Word à la place."},
   "上下标被排成了正文大小": {"en": "subscripts and superscripts were set at full text size", "fr": "des indices et exposants ont été composés à la taille du texte courant"},
-  "图或框线丢了": {"en": "figures or frame lines were lost", "fr": "des figures ou des traits d'encadré ont disparu"}
+  "图或框线丢了": {"en": "figures or frame lines were lost", "fr": "des figures ou des traits d'encadré ont disparu"},
+  "边框和细线没了": {"en": "box borders and thin lines were lost", "fr": "des bordures d'encadré et des traits fins ont disparu"}
 }

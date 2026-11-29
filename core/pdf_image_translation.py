@@ -194,6 +194,7 @@ from core.nothing_translated import nothing_translated_message
 from core.pdf_image_generation import PdfImageGenerationMixin
 from core.pdf_inplace_pages import PdfInplacePagesMixin
 from core.pdf_babeldoc_pages import PdfBabelDocPagesMixin
+from core.pdf_route_pick import PdfRoutePickMixin
 from core.pdf_page_actions import PdfPageActionsMixin
 from core.pdf_task_report import (  # noqa: F401
     _record_is_fully_skipped_oversize,
@@ -1624,6 +1625,7 @@ class PdfImageTranslationRunner(
     PdfPageActionsMixin,
     PdfWordSegmentsMixin,
     PdfBabelDocPagesMixin,
+    PdfRoutePickMixin,
     BaseTaskRunner,
 ):
     """Background runner for PDF image-layout translation."""
@@ -1777,6 +1779,9 @@ class PdfImageTranslationRunner(
         # 转不成 Word、改走原位替换的页：(源文件路径, 页码) → 原位替换失败的原因（还没失败为 ""）。
         # 原位替换也失败的页重新排队，按保底方式处理（见 _requeue_failed_word_inplace_pages）。
         self._word_inplace_pages: dict[tuple[str, int], str] = {}
+        # 转 Word 没通过检查的页另存的那一份：(源文件路径, 页码) → {pdf_path, reasons, docx_path, engine}。
+        # 原位替换也没过时和它比谁的毛病轻（core/pdf_route_pick.py）。
+        self._word_candidates: dict[tuple[str, int], dict[str, Any]] = {}
         # 按页自动选择里段落重排的文字页：(源文件路径, 页码) → {status, message, note, pdf_path}。
         # 在转 Word 之前做（见 _run_babeldoc_pages），没 done 的页随后转 Word。
         self._babeldoc_pages: dict[tuple[str, int], dict[str, Any]] = {}
@@ -2642,6 +2647,8 @@ class PdfImageTranslationRunner(
                     # 原位替换的页在整份文件的其余页翻完后处理，仍算「翻译」阶段：它的识别、
                     # 翻译和写回占了这类图纸的大部分时间，放到「生成文件」里进度会停在 90%。
                     self._run_inplace_pages_for_translation(prepared_files, total_pages)
+                    # 段落重排、转 Word 没过才退过来的原位替换页也查一遍，都没过就用毛病最轻的那份
+                    self._pick_least_bad_pages(prepared_files)
                     if self._requeue_failed_word_inplace_pages(prepared_files):
                         continue  # 原位替换也没成功的页回到页面循环，按保底方式翻译
                 has_unfinished_pages = self._has_unfinished_pages(file_records)
