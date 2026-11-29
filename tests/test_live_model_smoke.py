@@ -27,3 +27,7 @@ def test_without_a_key_the_check_skips_and_passes(monkeypatch, capsys):
 
     assert smoke.main() == 0
     assert "skipped" in capsys.readouterr().out
+
+
+def test_the_default_model_is_the_cheapest_haiku():
+    assert smoke.DEFAULT_MODEL == "claude-haiku-5-5"
