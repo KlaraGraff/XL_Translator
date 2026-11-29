@@ -377,9 +377,9 @@ def _route_report_lines(record: PdfFileRecord) -> list[str]:
         pages = (f"第 {segment.get('first_page')} 页" if segment.get("first_page") == segment.get("last_page")
                  else f"第 {segment.get('first_page')}–{segment.get('last_page')} 页")
         if segment.get("status") == "done":
-            lines.append(f"- {pages}：文字可以提取，转成 Word 翻译（Beta）后转回 PDF 拼入")
+            lines.append(f"- {pages}：文字可以提取，重新排版后拼入")
         else:
-            lines.append(f"- {pages}：转成 Word 没有成功：{segment.get('message', '')}")
+            lines.append(f"- {pages}：重新排版没有成功：{segment.get('message', '')}")
     # 没按首选方式翻译的页：同一个原因的页并成一行（「第 1、2 页：……，这一页保留原样」）。
     for field_name in ("route_note", "kept_reason"):
         grouped: dict[str, list[int]] = {}
@@ -402,7 +402,7 @@ def _inplace_report_lines(record: PdfFileRecord) -> list[str]:
     untranslated = sum(page.inplace_untranslated for page in pages)
     overflow = sum(getattr(page, "inplace_overflow", 0) for page in pages)
     lines = [
-        f"- 原位替换文字（Beta）：{len(done)}/{len(pages)} 页已替换，"
+        f"- 原位替换：{len(done)}/{len(pages)} 页已替换，"
         f"共替换 {sum(page.inplace_written for page in done)} 处，"
         f"保留原文 {sum(page.inplace_review for page in done)} 处"
         + (f"，未获得译文 {untranslated} 处（需复核）" if untranslated else "")
@@ -571,7 +571,7 @@ def _summary_to_report(summary: PdfTaskSummary, material_root: str | Path | None
         f"- 已生成高清 PDF：{summary.generated_pdf_count}",
         f"- 已生成压缩 PDF：{summary.compressed_pdf_count}",
         f"- 已生成译图：{summary.generated_image_count}",
-        *([f"- 已转成 Word 翻译（Beta）：{summary.generated_docx_count}"] if summary.generated_docx_count else []),
+        *([f"- 另存了 Word 的文件：{summary.generated_docx_count}"] if summary.generated_docx_count else []),
         f"- 压缩输出：{'开启' if summary.compressed_pdf_enabled else '关闭'}",
         f"- 失败占位页：{summary.placeholder_page_count}",
         f"- 按设置原样保留的页（未翻译）：{summary.skipped_oversize_page_count}",
@@ -715,7 +715,7 @@ def _file_record_to_result(record: PdfFileRecord) -> dict[str, Any]:
     to_word = sum(1 for page in rerouted if getattr(page, "word_requested", False)
                   and not getattr(page, "inplace_requested", False))
     if to_word:
-        detail_parts.append(f"{to_word} 页改为转成 Word 翻译，原因见任务报告")
+        detail_parts.append(f"{to_word} 页改经 Word 重新排版，原因见任务报告")
     if to_inplace:
         detail_parts.append(f"{to_inplace} 页改用原位替换，原因见任务报告")
     if len(rerouted) - to_inplace - to_word:
@@ -814,8 +814,8 @@ def _summary_issues(file_records: list[PdfFileRecord]) -> list[dict[str, Any]]:
                     "file": file_record.name,
                     "location_label": "整份文件",
                     "severity": "needs_review",
-                    "problem": f"转成 Word 翻译后有 {file_record.word_issue_count} 处需要复核（保留了原文或疑似漏译），详见 Word 的质量报告。",
-                    "status": "转成 Word 翻译（Beta）",
+                    "problem": f"重新排版后有 {file_record.word_issue_count} 处需要复核（保留了原文或疑似漏译），详见 Word 的质量报告。",
+                    "status": "重新排版",
                     "source_image_path": file_record.source_path,
                     "translated_image_path": "",
                 }
@@ -844,7 +844,7 @@ def _summary_issues(file_records: list[PdfFileRecord]) -> list[dict[str, Any]]:
                             "location_label": f"第 {page.page_number} 页",
                             "severity": "needs_review",
                             "problem": f"{page.inplace_untranslated} 处未获得译文，已保留原文，需复核",
-                            "status": "原位替换文字（Beta）",
+                            "status": "原位替换",
                             "source_image_path": file_record.source_path,
                             "translated_image_path": "",
                         }

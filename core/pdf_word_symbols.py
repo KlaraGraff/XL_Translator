@@ -85,6 +85,7 @@ def _new_run(run, r_pr, math: bool):
         if new_run.find(f"{_W}rPr") is None:
             new_run.insert(0, new_run.makeelement(f"{_W}rPr", {}))
         _set_math_font(new_run.find(f"{_W}rPr"))
+        _set_upright(new_run.find(f"{_W}rPr"))  # 运算符、关系符号在公式里总是正体
     return new_run
 
 
@@ -111,6 +112,7 @@ def _fix_run(run) -> int:
             r_pr = run.makeelement(f"{_W}rPr", {})
             run.insert(0, r_pr)
         _set_math_font(r_pr)  # 整段都是符号：不用拆
+        _set_upright(r_pr)
         return 1
     changed = 0
     anchor = run
@@ -325,4 +327,45 @@ def tex_glyphs_to_unicode(docx_path: Path) -> int:
     if changed:
         doc.save(str(docx_path))
         logger.info(f"[PDF] {changed} 段 TeX 数学字体的字符换成 Unicode")
+    return changed
+
+
+# TeX 的符号字体（CMSY 的 | { } ⌈ ⌉ ∪ ≤ ……、CMEX 的大号括号、AMS 的符号）在 PDF 里标着「斜体」：
+# CMSY 里有一套斜着写的花体字母，字体说明里写了倾斜角，PyMuPDF 就把整个字体当斜体，pdf2docx 给
+# 这些字都加了斜体。原文画出来是正的；Word 里换成 Cambria Math 再按斜体压斜，竖线「|」斜成「/」，
+# 「|A|」读成「/A/」、「⌈18/5⌉」读成「/18/5/」（反馈 #28 讲义第 80 页）。数学斜体字体（CMMI，
+# 字母本来就是斜的）不在其中。
+_TEX_SYMBOL_FONT = re.compile(
+    r"(?:[A-Z]{6}\+)?(?:CMSY|CMBSY|CMEX|MSAM|MSBM|EUFM|EUFB|EUSM|EUSB|EUEX|RSFS|STMARY|LASY|WASY"
+    r"|LMMathSymbols|LMMathExtension)\d*(?:-\w+)?"
+)
+
+
+def _set_upright(r_pr) -> bool:
+    """去掉斜体（写成 w:val="0"，不让段落样式的斜体透下来）。改了返回 True。"""
+    changed = False
+    for name in ("i", "iCs"):
+        node = r_pr.find(f"{_W}{name}")
+        if node is not None and str(node.get(f"{_W}val") or "1").lower() not in ("0", "false", "off"):
+            node.set(f"{_W}val", "0")
+            changed = True
+    return changed
+
+
+def upright_tex_symbols(docx_path: Path) -> int:
+    """PDF 转出的 Word 里，TeX 符号字体的字去掉斜体；要在字体名还没统一改掉之前做。返回改了几段。"""
+    from docx import Document
+
+    doc = Document(str(docx_path))
+    changed = 0
+    for r_pr in doc.element.body.iter(f"{_W}rPr"):
+        if r_pr.getparent() is None or r_pr.getparent().tag != f"{_W}r":
+            continue
+        fonts = r_pr.find(f"{_W}rFonts")
+        name = str(fonts.get(f"{_W}ascii") or fonts.get(f"{_W}hAnsi") or "") if fonts is not None else ""
+        if _TEX_SYMBOL_FONT.fullmatch(name) and _set_upright(r_pr):
+            changed += 1
+    if changed:
+        doc.save(str(docx_path))
+        logger.info(f"[PDF] {changed} 段 TeX 符号字体的字改回正体")
     return changed

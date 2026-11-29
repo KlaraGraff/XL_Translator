@@ -823,8 +823,8 @@ async function removePdfComponent(): Promise<void> {
     wordErrorText = "";
     showToast({
       message: managed
-        ? t("已卸载 PDF 处理组件。原位替换和转成 Word 的页会改用保底方式。")
-        : t("已断开 PDF 处理组件。原位替换和转成 Word 的页会改用保底方式。"),
+        ? t("已卸载 PDF 处理组件。要原位替换和重新排版的页会改用保底方式。")
+        : t("已断开 PDF 处理组件。要原位替换和重新排版的页会改用保底方式。"),
     });
   } catch (error) {
     showToast({ message: error instanceof Error ? error.message : t("无法卸载 PDF 处理组件。"), error: true });
@@ -928,7 +928,7 @@ function renderWordItem(index: number): HTMLElement {
   const sizeMb = megabytes(wordCapability?.download_bytes ?? 0);
   title.append(createHintBadge(t("包含开源软件 PyMuPDF（AGPL-3.0）和 pdf2docx（MIT）。一键安装：从 PyPI 下载固定版本（约 {0} MB），核对文件后安装到本软件的数据目录；官方源无法连接时改用国内镜像。也可以自行安装 pdf2docx（会一并装上 PyMuPDF），再选择它的安装位置。未安装时：「全部用图像翻译」不受影响；「按页自动选择」照常按页分类，原本要重新排版或原位替换的页改用图像翻译（没有图像模型时原样保留）。项目主页：{1}", sizeMb, OFFICIAL_PDF2DOCX_URL)));
   const desc = document.createElement("p");
-  desc.textContent = t("判断图纸页、原位替换文字，把可提取文字的页转成 Word 翻译。另外两项也要用它。不安装也能翻译，这些页会改用保底方式。");
+  desc.textContent = t("判断图纸页、原位替换文字，可提取文字的页靠它重新排版。另外两项也要用它。不安装也能翻译，这些页会改用保底方式。");
   copy.append(title, desc);
   const groupItem = groupItemState("pdf");
   if (groupItem) titleRow.append(createStatus(groupItem));
@@ -1030,7 +1030,7 @@ function groupItemError(item: PdfComponentsItem, installed: boolean): HTMLElemen
   const box = document.createElement("div");
   box.className = "plugins-notice danger";
   box.textContent = item === "babeldoc"
-    ? t("{0}已下载的文件会保留，点「重试」接着下载。没装好不影响翻译：可提取文字的页照旧转成 Word。", tx(result.error))
+    ? t("{0}已下载的文件会保留，点「重试」接着下载。没装好不影响翻译：可提取文字的页照样重新排版。", tx(result.error))
     : t("{0}可重试一键安装。", tx(result.error));
   return box;
 }
@@ -1214,7 +1214,7 @@ function renderBabeldocItem(index: number): HTMLElement {
   titleRow.append(babeldocActionButtons());
 
   const installNotice = componentInstallNotice(babeldocCapability?.install, Boolean(babeldocCapability?.installed),
-    (error) => t("{0}已下载的文件会保留，点「重试」接着下载。没装好不影响翻译：可提取文字的页照旧转成 Word。", error),
+    (error) => t("{0}已下载的文件会保留，点「重试」接着下载。没装好不影响翻译：可提取文字的页照样重新排版。", error),
     "babeldoc");
   const groupError = groupItemError("babeldoc", Boolean(babeldocCapability?.installed));
   const notice = document.createElement("div");

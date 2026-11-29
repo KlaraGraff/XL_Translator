@@ -79,7 +79,7 @@
     "en": "Maximum total number of source characters in one batch (instructions not included). Content beyond the limit goes into further batches, and paragraphs that are too long are split. Default: 1000 for cloud models, 800 for local models. Range 800–12000.",
     "fr": "Nombre total maximal de caractères source dans un lot (instructions non comprises). Le contenu au-delà de la limite passe dans d'autres lots, et les paragraphes trop longs sont découpés. Par défaut : 1000 pour les modèles cloud, 800 pour les modèles locaux. Plage 800–12000."
   },
-  "一批内容的原文总字数上限（不含提示词），达到上限即另起一批；转 Word 处理时过长的段落自动拆分。默认：云端模型 1000，本地模型 800。范围 800–12000。": {
+  "一批内容的原文总字数上限（不含提示词），达到上限即另起一批；经 Word 重新排版时过长的段落自动拆分。默认：云端模型 1000，本地模型 800。范围 800–12000。": {
     "en": "Maximum total number of source characters in one batch (instructions not included). A new batch starts when the limit is reached; pages processed via Word also have paragraphs that are too long split. Default: 1000 for cloud models, 800 for local models. Range 800–12000.",
     "fr": "Nombre total maximal de caractères source dans un lot (instructions non comprises). Un nouveau lot commence lorsque la limite est atteinte ; pour les pages traitées via Word, les paragraphes trop longs sont aussi découpés. Par défaut : 1000 pour les modèles cloud, 800 pour les modèles locaux. Plage 800–12000."
   },
@@ -91,7 +91,7 @@
     "en": "When the model's translation is missing or incomplete and splitting into smaller batches still returns none, the maximum number of times the item is retranslated on its own. Default 3, range 0–8. With 0, the item is not retried; it keeps the source text and is marked for review.",
     "fr": "Lorsque la traduction du modèle manque ou est incomplète et qu'un découpage en lots plus petits n'en donne toujours pas, nombre maximal de nouvelles traductions de l'élément seul. Par défaut 3, plage 0–8. Avec 0, l'élément n'est pas retenté : il conserve le texte source et est marqué à vérifier."
   },
-  "模型返回的译文缺失或不完整、拆分为更小的批次后仍未获得译文时，该条内容单独重新翻译的最多次数。默认 3，范围 0–8；设为 0 时不单独重试，直接保留原文并标记需复核。转 Word 处理的页面至少重新翻译 1 次。": {
+  "模型返回的译文缺失或不完整、拆分为更小的批次后仍未获得译文时，该条内容单独重新翻译的最多次数。默认 3，范围 0–8；设为 0 时不单独重试，直接保留原文并标记需复核。经 Word 重新排版的页面至少重新翻译 1 次。": {
     "en": "When the model's translation is missing or incomplete and splitting into smaller batches still returns none, the maximum number of times the item is retranslated on its own. Default 3, range 0–8. With 0, the item is not retried; it keeps the source text and is marked for review. Pages processed via Word are retranslated at least once.",
     "fr": "Lorsque la traduction du modèle manque ou est incomplète et qu'un découpage en lots plus petits n'en donne toujours pas, nombre maximal de nouvelles traductions de l'élément seul. Par défaut 3, plage 0–8. Avec 0, l'élément n'est pas retenté : il conserve le texte source et est marqué à vérifier. Les pages traitées via Word sont retraduites au moins une fois."
   },
@@ -103,7 +103,7 @@
     "en": "Maximum number of paragraphs in one request. Default 8, range 1–8.",
     "fr": "Nombre maximal de paragraphes par requête. Par défaut 8, plage 1–8."
   },
-  "每次请求最多包含的文字条数。默认：云端模型 20，本地模型 10；转 Word 处理的页面每批最多 8 段。范围：云端 10–30，本地 5–20。": {
+  "每次请求最多包含的文字条数。默认：云端模型 20，本地模型 10；经 Word 重新排版的页面每批最多 8 段。范围：云端 10–30，本地 5–20。": {
     "en": "Maximum number of text items in one request. Default: 20 for cloud models, 10 for local models; pages processed via Word use at most 8 paragraphs per batch. Range: 10–30 cloud, 5–20 local.",
     "fr": "Nombre maximal d'éléments de texte par requête. Par défaut : 20 pour les modèles cloud, 10 pour les modèles locaux ; les pages traitées via Word utilisent au plus 8 paragraphes par lot. Plage : 10–30 en cloud, 5–20 en local."
   },

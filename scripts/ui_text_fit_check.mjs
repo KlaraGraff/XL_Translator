@@ -437,6 +437,19 @@ async function workedStates(browser, info, root, locale, size, pseudo) {
     await page.locator(".overlay").first().waitFor({ state: "visible", timeout: 5000 });
     await settle(page, 800);
     await scan(page, run, "19_弹窗_PDF图文指引");
+    // 使用说明在常用窗口（1380×900）要一屏看全，不用在弹窗里往下滚（maple 2026-11-28 Mac 复查）。
+    const fit = await page.locator(".modal.guide > .g-body").first()
+      .evaluate((el) => ({ need: el.scrollHeight, have: el.clientHeight }));
+    console.log(`  使用说明正文 ${run.locale}/${run.size}：内容 ${fit.need}px，可见 ${fit.have}px`);
+    if (size.tag === "std" && fit.need > fit.have + 2) {
+      const state = run.states["19_弹窗_PDF图文指引"];
+      state.issues.push({ kind: "使用说明一屏放不下（要滚动）", text: "", path: ".modal.guide > .g-body", need: fit.need, have: fit.have });
+      const shot = `shots/${run.locale.replace("+30%", "-long")}_${run.size}_19_使用说明一屏放不下.png`;
+      mkdirSync(path.join(OUT, "shots"), { recursive: true });
+      await page.screenshot({ path: path.join(OUT, shot) }).catch(() => undefined);
+      state.screenshot ??= shot;
+      console.log(`${run.blocking ? "✗" : "△"} ${run.locale}/${run.size} 19_弹窗_PDF图文指引 一屏放不下`);
+    }
     await closeOverlays(page);
   });
   await context.close();

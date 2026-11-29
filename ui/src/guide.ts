@@ -161,8 +161,43 @@ export function openGuide(kind: GuideKind): void {
   });
   document.addEventListener("keydown", onKey, true);
   document.body.append(overlay);
+  fitToScreen(modal, body);
   activeClose = close;
   ok.focus({ preventScroll: true });
+}
+
+/** 一屏放不下时逐级收紧，尽量不用在弹窗里往下滚（英文、法文比中文长得多，maple 2026-11-28）：
+ *  先把插图和间距压小，再把「适合 / 效果」这类小标题并到正文第一行，让正文占满卡片宽度。
+ *  不缩字号（docs/UI_TEXT_FIT.md）。本机状态是后填的、字体和窗口也会变，所以正文或里面任何一块
+ *  尺寸一变就从头再量一次；量的结果每次都一样，量完不再变，不会来回跳。 */
+const FIT_LEVELS = ["g-fit1", "g-fit2"];
+
+function fitToScreen(modal: HTMLElement, body: HTMLElement): void {
+  const apply = (): void => {
+    // 量的时候关掉过渡：「减少动态效果」下全局给所有属性 1ms 过渡，刚换完样式量到的还是旧尺寸，
+    // 会在「收紧」和「放开」之间每帧来回跳。
+    modal.classList.add("g-measuring");
+    modal.classList.remove(...FIT_LEVELS);
+    for (const level of FIT_LEVELS) {
+      if (body.scrollHeight <= body.clientHeight + 1) break;
+      modal.classList.add(level);
+    }
+    modal.classList.remove("g-measuring");
+  };
+  if (typeof ResizeObserver === "undefined") {
+    apply();
+    return;
+  }
+  const observer = new ResizeObserver(() => {
+    if (!modal.isConnected) {
+      observer.disconnect();
+      return;
+    }
+    apply();
+  });
+  observer.observe(body);
+  for (const child of Array.from(body.children)) observer.observe(child);
+  apply();
 }
 
 // ---------------------------------------------------------------------------
@@ -319,17 +354,38 @@ function thumb(kind: "text" | "table" | "draw" | "scan"): string {
   return `<svg viewBox="0 0 40 52" aria-hidden="true"><rect class="${paper}" x="1" y="1" width="38" height="50" rx="2.5"/>${body}</svg>`;
 }
 
-function room(x: number, lines: { t: string; c: string; s: number }[], cap: string): string {
+function room(x: number, lines: { t: string; c: string; s: number }[], cap: string, split: boolean): string {
   const body = lines.map((line, i) =>
     `<text class="${line.c}" x="${x + 40}" y="${(lines.length === 1 ? 51 : 45) + i * 12}" font-size="${line.s}" text-anchor="middle">${line.t}</text>`).join("");
-  return `<rect class="gi-paper" x="${x}" y="12" width="80" height="74" rx="3"/><rect class="gi-wall" x="${x + 5}" y="17" width="70" height="64" style="stroke-width:1.5"/>${body}<text class="gi-cap" x="${x + 40}" y="104" text-anchor="middle">${escapeAttr(cap)}</text>`;
+  return `<rect class="gi-paper" x="${x}" y="12" width="80" height="74" rx="3"/><rect class="gi-wall" x="${x + 5}" y="17" width="70" height="64" style="stroke-width:1.5"/>${body}${caption(x + 40, cap, split)}`;
 }
 
-const illCadDisplay = (): string =>
-  svg(t("译文的显示方式"), `
-    ${room(5, [{ t: "Salle de réunion", c: "gi-a", s: 8 }], t("仅译文"))}
-    ${room(90, [{ t: ROOM_SOURCE, c: "gi-tb", s: 8.5 }, { t: "Salle de réunion", c: "gi-a", s: 7 }], t("原文在上"))}
-    ${room(175, [{ t: "Salle de réunion", c: "gi-a", s: 8 }, { t: ROOM_SOURCE, c: "gi-tb", s: 7 }], t("译文在上"))}`);
+/** 房间下面的说明会不会和旁边那间的挤在一起（法文「Traduction au-dessus」）：按字数估，汉字约 9.5、
+ *  拉丁字母约 4.6（字号 9.5），超过两间的间距 85 就算放不下。 */
+function captionTooWide(cap: string): boolean {
+  return [...cap].reduce((sum, ch) => sum + (/[\u2e80-\uffff]/.test(ch) ? 9.5 : 4.6), 0) > 85;
+}
+
+/** 房间下面的说明。三间里有一条放不下时，三条都在靠中间的空格处折成两行，
+ *  免得和旁边那间的说明挤在一起，也让三条对齐。 */
+function caption(cx: number, cap: string, split: boolean): string {
+  const spaces = [...cap.matchAll(/ /g)].map((m) => m.index ?? 0);
+  if (!split || !spaces.length) {
+    return `<text class="gi-cap" x="${cx}" y="104" text-anchor="middle">${escapeAttr(cap)}</text>`;
+  }
+  const cut = spaces.reduce((best, i) => (Math.abs(i - cap.length / 2) < Math.abs(best - cap.length / 2) ? i : best));
+  return `<text class="gi-cap" x="${cx}" y="99" text-anchor="middle"><tspan x="${cx}">${escapeAttr(cap.slice(0, cut))}</tspan>`
+    + `<tspan x="${cx}" dy="11">${escapeAttr(cap.slice(cut + 1))}</tspan></text>`;
+}
+
+const illCadDisplay = (): string => {
+  const caps = [t("仅译文"), t("原文在上"), t("译文在上")];
+  const split = caps.some(captionTooWide);
+  return svg(t("译文的显示方式"), `
+    ${room(5, [{ t: "Salle de réunion", c: "gi-a", s: 8 }], caps[0], split)}
+    ${room(90, [{ t: ROOM_SOURCE, c: "gi-tb", s: 8.5 }, { t: "Salle de réunion", c: "gi-a", s: 7 }], caps[1], split)}
+    ${room(175, [{ t: "Salle de réunion", c: "gi-a", s: 8 }, { t: ROOM_SOURCE, c: "gi-tb", s: 7 }], caps[2], split)}`);
+};
 
 function fitRow(y: number, squeeze: boolean): string {
   return `

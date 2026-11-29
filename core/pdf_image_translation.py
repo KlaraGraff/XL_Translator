@@ -3390,7 +3390,7 @@ class PdfImageTranslationRunner(
                                 self._log(
                                     "INFO",
                                     f"[{prepared.record.name}] 第 {page_record.page_number} 页（{short_mm:.0f}×{long_mm:.0f} mm）"
-                                    "将原位替换文字（Beta），在整份文件翻译完后处理。",
+                                    "将原位替换，在整份文件翻译完后处理。",
                                 )
                             elif page_record.blank_page:
                                 self._log(
@@ -4307,7 +4307,7 @@ class PdfImageTranslationRunner(
                 elif route == ROUTE_INPLACE:
                     route_note = f"{fallback_reason}，改用原位替换"
                 elif route == ROUTE_WORD:
-                    route_note = f"{fallback_reason}，改为转成 Word 翻译"
+                    route_note = f"{fallback_reason}，改经 Word 重新排版"
                 else:
                     route_note = f"{fallback_reason}，改用图像翻译"
             if route == ROUTE_IMAGE and self._image_model_missing:

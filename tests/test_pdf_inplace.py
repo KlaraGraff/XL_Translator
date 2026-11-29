@@ -443,7 +443,7 @@ class InplaceTaskTests(unittest.TestCase):
         self.assertFalse(first.word_requested)
         self.assertTrue(first.inplace_requested)
         self.assertEqual(first.inplace_status, "done")
-        self.assertEqual(first.route_note, "转成 Word 翻译失败，改用原位替换")
+        self.assertEqual(first.route_note, "重新排版失败，改用原位替换")
         self.assertEqual(len(client.calls), 0)          # nothing went to the image model
         self.assertEqual(record.word_segments[0]["status"], "failed")
         self.assertEqual(record.status, PDF_OUTPUT_STATE_NEEDS_REVIEW)
@@ -1132,7 +1132,7 @@ class InplaceProgressTests(unittest.TestCase):
         from core.task_runner_messages import PdfPageRecoveryStatusMsg
 
         started = next(i for i, m in enumerate(messages)
-                       if isinstance(m, LogMsg) and m.message.endswith("第 2 页：原位替换文字（Beta）开始。"))
+                       if isinstance(m, LogMsg) and m.message.endswith("第 2 页：原位替换开始。"))
         live = [m for m in messages[:started] if isinstance(m, PdfPageRecoveryStatusMsg)][-1]
         self.assertEqual((live.completed_pages, live.skipped_oversize_page_count), (1, 0))
         final = [m for m in messages if isinstance(m, PdfPageRecoveryStatusMsg)][-1]
@@ -1146,7 +1146,7 @@ class InplaceProgressTests(unittest.TestCase):
         self.assertFalse(runner.pdf_page_snapshot()["files"][0]["pages"][1]["inplace_active"])
 
         # 日志：每个阶段都有一行，翻译按批说明。
-        self.assertIn("[drawing.pdf] 第 2 页：原位替换文字（Beta）开始。", logs)
+        self.assertIn("[drawing.pdf] 第 2 页：原位替换开始。", logs)
         self.assertTrue([line for line in logs if line.startswith("[drawing.pdf] 第 2 页：读出 ")])
         self.assertTrue([line for line in logs if line.startswith("[drawing.pdf 第 2 页] 开始翻译 3 处内容")])
         self.assertTrue([line for line in logs if line.startswith("[drawing.pdf 第 2 页] 第 1/1 批已返回")])

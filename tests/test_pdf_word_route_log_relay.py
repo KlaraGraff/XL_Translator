@@ -68,7 +68,7 @@ def test_word_route_relays_batch_lines(tmp_path):
     # 这一段的批次重试和降速次数交给 PDF 报告。
     assert (result.retry_count, result.rate_limit_reduction_count) == (3, 1)
     assert logged == [
-        ("INFO", "[doc.pdf] 已转成 Word，开始按 Word 流程翻译。"),
+        ("INFO", "[doc.pdf] 已读出版面，开始翻译。"),
         ("INFO", "[doc.pdf] 开始翻译 12 处内容（相同内容只翻译一次）：分 2 批发送，每次同时发送 2 批"),
         ("INFO", "[doc.pdf] 正在等待 2 批请求返回，已等待 30 秒"),
         ("INFO", "[doc.pdf] 第 1/2 批已返回：8 处，用时 3.1 秒"),

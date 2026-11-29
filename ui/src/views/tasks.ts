@@ -39,7 +39,7 @@ import { fmtNum, isChineseLocale, localeTag, t, tx, localized } from "../i18n";
 import { extSurfaceIcon, extSurfaceLabel, isExtSurface, localizedText, surfaceDescriptor, surfaceDescriptors } from "../surface-descriptors";
 import { entranceElapsed, motionAllowed } from "../motion";
 import "./tasks.css";
-import { FIT_CLIP } from "../text-fit";
+import { FIT_CLIP, fitPlaceholder } from "../text-fit";
 
 // ---------------------------------------------------------------------------
 // 基础类型 / 工具函数（与 main.ts 同名函数语义一致，独立实现以保持视图自包含）
@@ -2268,7 +2268,8 @@ function buildSearchBox(): HTMLLabelElement {
   const searchIcon = icon("search", { size: "sm" });
   const input = document.createElement("input");
   input.type = "search";
-  input.placeholder = t("搜索任务");
+  // 法文在最小窗口放不下全称时换成「搜索…」，全称进悬停提示（docs/UI_TEXT_FIT.md）。
+  fitPlaceholder(input, t("搜索任务"), t("搜索…"));
   input.setAttribute("aria-label", t("搜索任务"));
   input.value = searchQuery;
   input.addEventListener("input", () => {

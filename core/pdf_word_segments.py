@@ -202,8 +202,8 @@ class PdfWordSegmentsMixin:
                 if not self._wait_while_paused():
                     mark("stopped", "任务已停止")
                     continue
-                self._queue.put(StatusMsg(f"状态：正在把「{record.name}」{label}转成 Word 翻译…"))
-                self._log("INFO", f"[{record.name}] {label}的文字可以提取，先转成 Word 翻译（Beta）。")
+                self._queue.put(StatusMsg(f"状态：正在重新排版「{record.name}」{label}…"))
+                self._log("INFO", f"[{record.name}] {label}的文字可以提取，经 Word 重新排版。")
                 work = Path(prepared.translated_pages_dir) / "word" / f"segment_{index:02d}"
                 work.mkdir(parents=True, exist_ok=True)
                 stem = Path(record.name).stem
@@ -246,13 +246,13 @@ class PdfWordSegmentsMixin:
                             entry["untranslated"] = result.nothing_translated
                             self._text_failure_reason = result.nothing_translated_reason
                         mark("stopped" if result.stopped else "failed",
-                             "任务已停止" if result.stopped else "转成 Word 翻译失败")
+                             "任务已停止" if result.stopped else "重新排版失败")
                         if result.nothing_translated:
                             # 翻译模型一条译文也没给：原位替换用的是同一个模型，不再去试。
                             for number in seg:
                                 self._word_pages[(key, number)]["no_text_answer"] = True
                         if not result.stopped:
-                            self._log("WARN", f"[{record.name}] {label}转成 Word 翻译失败：{result.error}")
+                            self._log("WARN", f"[{record.name}] {label}经 Word 重新排版失败：{result.error}")
                         continue
                     entry["answered"] = True  # 拿到了译文（之后转回 PDF 失败也算）
                     translated_pdf = work / f"{stem}_p{first}-{last}_translated.pdf"
@@ -271,8 +271,8 @@ class PdfWordSegmentsMixin:
                     continue
                 except Exception as exc:  # noqa: BLE001 - one segment only costs that segment
                     logger.exception("[PDF] 正文段转 Word 翻译失败")
-                    mark("failed", "转成 Word 翻译出错")
-                    self._log("WARN", f"[{record.name}] {label}转成 Word 翻译出错："
+                    mark("failed", "重新排版出错")
+                    self._log("WARN", f"[{record.name}] {label}经 Word 重新排版出错："
                               + user_facing_reason(exc, fallback="处理这几页时出错。"))
                     continue
                 if starts is None and output_pages == len(seg):
@@ -313,10 +313,10 @@ class PdfWordSegmentsMixin:
                 entry.update(docx_path=result.output_path, pdf_path=str(translated_pdf),
                              issue_count=len(result.issues), engine=engine)
                 record.word_issue_count += len(result.issues)
-                mark("done", note=f"{label}的文字可以提取，转成 Word 翻译后转回 PDF 拼入")
+                mark("done", note=f"{label}的文字可以提取，重新排版后拼入")
                 finished_pages += len(seg)
                 segment_progress(1, 1)
-                self._log("OK", f"[{record.name}] {label}已转成 Word 翻译，并转回 PDF，装配时按原页序拼入。")
+                self._log("OK", f"[{record.name}] {label}已重新排版（经 Word），装配时按原页序拼入。")
 
     def _word_segment_failed(self, record: PdfFileRecord, key: str, pages: list[int], index: int,
                              label: str, message: str) -> None:
@@ -337,10 +337,10 @@ class PdfWordSegmentsMixin:
                                      "docx_path": result.output_path, "pdf_path": pdf_path, "status": "done",
                                      "message": "", "issue_count": issues, "engine": engine, "answered": True})
         record.word_issue_count += issues
-        note = f"{label}的文字可以提取，转成 Word 翻译后转回 PDF 拼入"
+        note = f"{label}的文字可以提取，重新排版后拼入"
         for number in pages:
             self._word_pages[(key, number)] = {"segment": index, "status": "done", "message": "", "note": note}
-        self._log("OK", f"[{record.name}] {label}已转成 Word 翻译，并转回 PDF，装配时按原页序拼入。")
+        self._log("OK", f"[{record.name}] {label}已重新排版（经 Word），装配时按原页序拼入。")
 
     def _word_fallback_phrase(self) -> str:
         """转不成 Word 的页随后怎么处理，写进日志：图像翻译，还是保留原文、为什么。"""
