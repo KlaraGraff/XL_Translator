@@ -1193,3 +1193,28 @@ def test_single_item_installs_wait_for_install_all(monkeypatch):
     for module in (babeldoc_plugin, ocr_plugin, pdf2docx_plugin):
         with pytest.raises(ValueError, match="「PDF 组件」正在安装"):
             module.start_install()
+
+
+def test_formula_lines_pictured_from_the_source_are_not_counted_as_lost(tmp_path):
+    # 讲义第 80、87、91 页：转 Word 时整行公式换成了原文的图，图里的数字、上下标检查读不到，
+    # 以前算成「数字和原文对不上」「上下标被排成了正文大小」，含公式行的页几乎选不上经 Word
+    from core.pdf_babeldoc_check import REASON_NUMBERS, REASON_SUBSCRIPTS, check_pages
+
+    src = tmp_path / "source.pdf"
+    doc = fitz.open()
+    page = doc.new_page(width=595, height=842)
+    page.insert_text((50, 80), SOURCE_LINES[0], fontsize=10, fontname="helv")
+    x = 50.0
+    for base, script in zip("xyzwvuts", "23456789", strict=True):
+        page.insert_text((x, 130), base, fontsize=11, fontname="helv")
+        x += fitz.get_text_length(base, fontname="helv", fontsize=11)
+        page.insert_text((x, 126), script, fontsize=7, fontname="helv")
+        x += fitz.get_text_length(script, fontname="helv", fontsize=7) + 12
+    page.insert_text((50, 180), SOURCE_LINES[1], fontsize=10, fontname="helv")
+    doc.save(src)
+    out = _pdf(tmp_path / "output.pdf", [_lines([GOOD_LINES[0], "", "", GOOD_LINES[1]])])
+
+    lost = check_pages(src, out, [1], target_lang="zh")[1]
+    assert REASON_NUMBERS in lost.reasons and REASON_SUBSCRIPTS in lost.reasons, lost
+    pictured = check_pages(src, out, [1], target_lang="zh", pictured={1: [(45.0, 112.0, x + 5, 135.0)]})[1]
+    assert pictured.ok, pictured

@@ -210,6 +210,28 @@ class HardBreakTests(unittest.TestCase):
                    for n in (0, 1)]
         self.assertEqual(befores[0][0], befores[1][0], "同一行的两格从同一个上沿量起，左右对齐")
 
+    def test_longest_step_is_not_taken_for_a_full_line_when_the_next_column_is_far(self) -> None:
+        # 讲义第 31 页第一个证明：「2. Beta gamma delta」是最长的一步，以前当成排满了折下来的，和「3. C」并成一行，
+        # 右边一栏也跟着「Premise Premise」挤在一起。右边那一栏离得远，下一步的第一个词放得下，不是折行。
+        steps = [(100, 100, "1. A"), (100, 118, "2. Beta gamma delta"), (100, 136, "3. C")]
+        reasons = [(400, 100, "Premise"), (400, 118, "Premise"), (400, 136, "Assumption")]
+        pdf = pymupdf.open()
+        page = pdf.new_page(width=595, height=842)
+        for x, y, text in steps + reasons:
+            page.insert_text((x, y), text, fontname="helv", fontsize=11)
+        pdf.save(str(self.pdf))
+        doc = Document()
+        doc.element.body[-1].addprevious(parse_xml(
+            f'<w:tbl {nsdecls("w")}><w:tblGrid><w:gridCol w:w="6000"/><w:gridCol w:w="2500"/></w:tblGrid><w:tr>'
+            f'<w:tc>{self._runs(*(text for _x, _y, text in steps))}</w:tc>'
+            f'<w:tc>{self._runs(*(text for _x, _y, text in reasons))}</w:tc></w:tr></w:tbl>'))
+        doc.save(str(self.docx))
+        restore_line_order(self.docx, self.pdf)
+        table = Document(str(self.docx)).tables[0]
+        self.assertEqual([" ".join(p.text.split()) for p in table.cell(0, 0).paragraphs],
+                         ["1. A", "2. Beta gamma delta", "3. C"])
+        self.assertEqual([p.text.strip() for p in table.cell(0, 1).paragraphs], ["Premise", "Premise", "Assumption"])
+
     def test_justified_prose_beside_code_lines_keeps_its_wraps(self) -> None:
         # 一格里先是两端对齐的一段话（每行排满），下面是一行一行的代码：只拆代码，话不拆成半句
         prose = [(100, 100, "The quick brown fox jumps over"), (100, 114, "the lazy dog.")]
