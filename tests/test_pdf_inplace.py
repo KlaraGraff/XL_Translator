@@ -441,7 +441,7 @@ class InplaceTaskTests(unittest.TestCase):
         self.assertFalse(first.word_requested)
         self.assertTrue(first.inplace_requested)
         self.assertEqual(first.inplace_status, "done")
-        self.assertEqual(first.route_note, "转成 Word 翻译失败，改用原位替换")
+        self.assertEqual(first.route_note, "重新排版失败，改用原位替换")
         self.assertEqual(len(client.calls), 0)          # nothing went to the image model
         self.assertEqual(record.word_segments[0]["status"], "failed")
         self.assertEqual(record.status, PDF_OUTPUT_STATE_NEEDS_REVIEW)

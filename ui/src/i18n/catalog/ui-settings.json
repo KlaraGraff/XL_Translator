@@ -1583,13 +1583,13 @@
     "en": "Returned translations are checked against \"Always apply\" entries; places where one was not applied are marked for review.",
     "fr": "Les traductions reçues sont vérifiées par rapport aux entrées « Toujours appliquer » ; les endroits non conformes sont marqués à vérifier."
   },
-  "转成 Word · 发送给文本翻译模型": {
-    "en": "Convert to Word · sent to the text translation model",
-    "fr": "Conversion en Word · envoyé au modèle de traduction de texte"
+  "重新排版（经 Word）· 发送给文本翻译模型": {
+    "en": "Relayout (via Word) · sent to the text translation model",
+    "fr": "Remise en page (via Word) · envoyé au modèle de traduction de texte"
   },
-  "转成 Word 的页：连续几页合成一份 Word，按 Word 的提示词设置和记忆库翻译，再转回 PDF。": {
-    "en": "Convert-to-Word pages: consecutive pages are combined into one Word file, translated with the Word prompt settings and translation memory, then converted back to PDF.",
-    "fr": "Pages converties en Word : les pages consécutives sont réunies dans un fichier Word, traduites selon les paramètres de prompt Word et la mémoire de traduction, puis reconverties en PDF."
+  "经 Word 重新排版的页：连续几页合成一份 Word，按 Word 的提示词设置和记忆库翻译，再转回 PDF。": {
+    "en": "Pages relaid out via Word: consecutive pages are combined into one Word file, translated with the Word prompt settings and translation memory, then converted back to PDF.",
+    "fr": "Pages remises en page via Word : les pages consécutives sont réunies dans un fichier Word, traduites selon les paramètres de prompt Word et la mémoire de traduction, puis reconverties en PDF."
   },
   "重试次数为 0，不发送": {
     "en": "Retries set to 0, not sent",

@@ -27,7 +27,7 @@ from core.task_runner import StatusMsg, user_facing_reason
 
 #: 没通过检查的页写在页面说明里的开头
 BABELDOC_CHECK_FAILED = "段落重排没通过检查"
-BABELDOC_DONE_NOTE = "这一页用段落重排翻译：在原 PDF 上按段落排入译文，公式、图和表格线原样保留"
+BABELDOC_DONE_NOTE = "这一页在原 PDF 上重新排版（段落重排组件），公式、图和表格线原样保留"
 # 原文语言认不出时告诉 BabelDOC 的（只影响它提示词里的「从……译成」）
 _FALLBACK_SOURCE = "en"
 
@@ -170,7 +170,7 @@ class PdfBabelDocPagesMixin:
             for prepared, pages in plans:
                 self._mark_babeldoc_pages(str(prepared.item.path), pages, "failed", reason)
             count = sum(len(pages) for _prepared, pages in plans)
-            self._log("WARN", f"{reason}：{count} 页可提取文字的页改为转成 Word 翻译。")
+            self._log("WARN", f"{reason}：{count} 页可提取文字的页改经 Word 重新排版。")
             return
         hooks = self._inplace_hooks
         translate = self._babeldoc_translate_fn()
@@ -184,8 +184,8 @@ class PdfBabelDocPagesMixin:
                 self._mark_babeldoc_pages(key, pages, "stopped", "任务已停止")
                 continue
             label = f"{len(pages)} 页"
-            self._queue.put(StatusMsg(f"状态：正在用段落重排翻译「{record.name}」的 {label}…"))
-            self._log("INFO", f"[{record.name}] {label}可提取文字，先用段落重排在原 PDF 上排入译文（Beta）。")
+            self._queue.put(StatusMsg(f"状态：正在重新排版「{record.name}」的 {label}…"))
+            self._log("INFO", f"[{record.name}] {label}可提取文字，用段落重排组件在原 PDF 上重新排版。")
             source = Path(record.source_copy_path)
             work = Path(prepared.translated_pages_dir) / "babeldoc"
             base = finished
@@ -211,7 +211,7 @@ class PdfBabelDocPagesMixin:
             except Exception as exc:  # noqa: BLE001 - one file only costs its pages a fallback
                 logger.exception("[PDF] 段落重排出错")
                 self._mark_babeldoc_pages(key, pages, "failed", "段落重排出错")
-                self._log("WARN", f"[{record.name}] 段落重排出错，这些页改为转成 Word 翻译："
+                self._log("WARN", f"[{record.name}] 段落重排组件出错，这些页改经 Word 重新排版："
                           + user_facing_reason(exc, fallback="处理这份文件时出错。"))
                 continue
             if result.requests:
@@ -221,14 +221,14 @@ class PdfBabelDocPagesMixin:
                 status = "stopped" if result.stopped else "failed"
                 self._mark_babeldoc_pages(key, pages, status, result.error or "段落重排没有完成")
                 if not result.stopped:
-                    self._log("WARN", f"[{record.name}] {result.error or '段落重排没有完成'}，这些页改为转成 Word 翻译。")
+                    self._log("WARN", f"[{record.name}] {result.error or '段落重排没有完成'}，这些页改经 Word 重新排版。")
                 continue
             try:
                 verdicts = check_pages(source, Path(result.output_pdf), pages, target_lang=target)
             except Exception:  # noqa: BLE001 - an unchecked page is never used (logger.exception keeps the traceback)
                 logger.exception("[PDF] 段落重排的逐页检查出错")
                 self._mark_babeldoc_pages(key, pages, "failed", f"{BABELDOC_CHECK_FAILED}（检查出错）")
-                self._log("WARN", f"[{record.name}] 段落重排的结果没能检查，这些页改为转成 Word 翻译。")
+                self._log("WARN", f"[{record.name}] 段落重排组件的结果没能检查，这些页改经 Word 重新排版。")
                 continue
             passed: list[int] = []
             failed: dict[str, list[int]] = {}
@@ -256,10 +256,10 @@ class PdfBabelDocPagesMixin:
             if total_pages:
                 self._send_translation_progress(finished, total_pages)
             if passed:
-                self._log("OK", f"[{record.name}] 段落重排译好 {len(passed)} 页，装配时按原页序放入。")
+                self._log("OK", f"[{record.name}] {len(passed)} 页已在原 PDF 上重新排版，装配时按原页序放入。")
             for reasons, numbers in failed.items():
                 self._log("WARN", f"[{record.name}] 第 {_page_list(numbers)} 页{BABELDOC_CHECK_FAILED}（{reasons}），"
-                          "改为转成 Word 翻译。")
+                          "改经 Word 重新排版。")
         self._pretranslated_pages = finished
 
     def _mark_babeldoc_pages(self, key: str, pages: list[int], status: str, message: str) -> None:
