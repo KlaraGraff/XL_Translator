@@ -17,6 +17,9 @@
   真没翻的句子，看到「整句没有翻译」这样的具体指正就会译出来。只对一开始就是原样还回的
   条目这样处理：上一稿是译文、重译却交回原文的，照旧不算。
 
+* 原样还回的是一段话（至少两个词），复查判「意思一致」：先带着「和原文一字不差」的意见重译一次，
+  重译还是原样还回才采用（反馈 #34：被拆开的半条参考文献原样还回，复查说都是名字就放行了）。
+
 分批：每批最多 10 条、合计约 3000 字，很长的一段单独一批；按编号对答案，漏答的
 单独再问一次，还没答就算拿不准。请求走 ``API_REQUEST_CATEGORY_RECOVERY``、同一个
 调度器和限流降速；按了停止就不再发请求。``ApiKeyTemporarilyUnavailableError``
@@ -105,6 +108,21 @@ def is_kept_as_is(source: str, translation: str) -> bool:
     if source_letters:
         return source_letters == letters(translation)
     return str(source or "").strip() == str(translation or "").strip() != ""
+
+
+#: 原样还回的一段话，复查判「意思一致」时，重译一次用的意见（反馈 #34：参考文献被拆开的后半条
+#: 「Metropolitan Policing, Cambridge, MA: Ballinger.」原样还回，复查说都是名字、意思一致，就采用了）。
+ECHO_OBJECTION = (
+    "上一稿译文和原文一字不差，等于没有翻译。请把这一段完整译成目标语言；"
+    "只有人名、机构名、地名、出版社名、代号这类按惯例不译的词才保留原文。"
+)
+
+
+def echo_needs_retry(source: str, translation: str) -> bool:
+    """译文就是原文、原文又是一段话（至少两个三个字母以上的词）：复查判意思一致也先带着 ECHO_OBJECTION
+    重译一次，重译还是原样还回才采用。单独一个词、公式和变量名（「Pump」「xiy + c」「(as −a′s) bs」）
+    不在此列。"""
+    return is_kept_as_is(source, translation) and len(re.findall(r"[^\W\d_]{3,}", str(source or ""))) >= 2
 
 
 def review_accepts(source: str, translation: str, verdict: ReviewVerdict | None) -> bool:
@@ -469,6 +487,8 @@ def review_and_repair(
             pending[failure.source] = (failure.translation, failure.problem)
     rounds = 0
     max_rounds = max(0, int(max_rounds or 0))
+    #: 原样还回、复查判一致后先重译了一次的：{原文: 复查采用的理由}
+    echo_retried: dict[str, str] = {}
     while pending:
         sources = list(pending)
         ids = {source: str(index + 1) for index, source in enumerate(sources)}
@@ -490,6 +510,11 @@ def review_and_repair(
             translation, problem = pending[source]
             verdict = verdicts.get(ids[source], ReviewVerdict())
             if review_accepts(source, translation, verdict):
+                if (source not in echo_retried and echo_needs_retry(source, translation)
+                        and retranslate is not None and rounds < max_rounds and not stopped):
+                    echo_retried[source] = accepted_reason(verdict)
+                    redo[source] = (translation, ECHO_OBJECTION)
+                    continue
                 outcomes[source] = RepairOutcome(OUTCOME_ACCEPTED, translation, accepted_reason(verdict), rounds)
             elif verdict.not_equivalent and retranslate is not None and rounds < max_rounds and not stopped:
                 redo[source] = (translation, verdict.reason or problem)
@@ -523,7 +548,8 @@ def review_and_repair(
                 continue
             if is_kept_as_is(source, previous) and is_kept_as_is(source, candidate):
                 # 翻译模型原样还回，复查说要译，翻译模型带着复查的理由重译还是原样还回（见模块说明）。
-                outcomes[source] = RepairOutcome(OUTCOME_ACCEPTED, candidate, kept_after_objection_reason(reason), rounds)
+                kept = echo_retried.get(source) or kept_after_objection_reason(reason)
+                outcomes[source] = RepairOutcome(OUTCOME_ACCEPTED, candidate, kept, rounds)
                 continue
             problem = rule_problem(source, candidate)
             if not problem:

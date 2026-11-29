@@ -47,6 +47,7 @@ from core.pdf_word_rules import (
     _positions,
     _split,
 )
+from core.wrapped_lines import NUMBERED_START, new_item, wrapped_text
 
 _W = "{http://schemas.openxmlformats.org/wordprocessingml/2006/main}"
 
@@ -153,6 +154,15 @@ def _lines_of(paragraph, where, offset: int, reverse: dict[int, int], chars) -> 
         found.append((start, _Line(box)))
         last = number
     return found
+
+
+def _line_texts(paragraph, where, lines: list[tuple[int, _Line]]) -> list[str]:
+    """每一行的字（字和字之间原来有空白的地方放一个空格）。"""
+    spaced = _spaced(paragraph, where)
+    chars = [(node.text or "")[index] for node, index in where]
+    bounds = [start for start, _line in lines] + [len(where)]
+    return ["".join((" " if spaced[n] and n > begin else "") + chars[n] for n in range(begin, end))
+            for begin, end in pairwise(bounds)]
 
 
 def _widest(located) -> float | None:
@@ -305,7 +315,9 @@ def _set_layout(paragraph, left: float, first: float, before: float, height: flo
             p_pr.remove(node)
     spacing = p_pr.makeelement(f"{_W}spacing", {f"{_W}before": _twips(before), f"{_W}after": "0",
                                                 f"{_W}line": _twips(height), f"{_W}lineRule": "exact"})
-    ind = p_pr.makeelement(f"{_W}ind", {f"{_W}left": _twips(left), f"{_W}right": "0", f"{_W}firstLine": _twips(first)})
+    indent = {f"{_W}left": _twips(left), f"{_W}right": "0"}
+    indent[f"{_W}hanging" if first < 0 else f"{_W}firstLine"] = _twips(abs(first))
+    ind = p_pr.makeelement(f"{_W}ind", indent)
     jc = p_pr.makeelement(f"{_W}jc", {f"{_W}val": "left"})
     # pPr 里的先后：… spacing、ind … jc … rPr、sectPr
     anchor = next((node for node in p_pr if node.tag in (f"{_W}rPr", f"{_W}sectPr", f"{_W}pPrChange")), None)
@@ -380,7 +392,10 @@ def _reorder_cell(tc, located: list[tuple[Any, Any, int, list[tuple[int, _Line]]
         top, height = lines[0].top, lines[0].bottom - lines[0].top
         # 自动折行的几行：行高取原文的行距；固定行高时多出来的空在字的上面，段前距相应减掉
         pitch = (lines[-1].top - top) / (len(lines) - 1) if len(lines) > 1 else height
-        left = min(line.left for line in lines)
+        # 编号、项目符号开头的一条（参考文献、编号列表）：折下来的几行从哪儿起就是段的左缩进，第一行悬挂回去；
+        # 别的段左缩进到最靠左的一行，第一行多出来的是首行缩进
+        hang = len(lines) > 1 and NUMBERED_START.match(_piece_text(nodes)) is not None
+        left = min(line.left for line in lines[1:]) if hang else min(line.left for line in lines)
         _set_layout(paragraph, left - origin_left, lines[0].left - left,
                     top - bottom - max(0.0, pitch - height), pitch)
         anchor.addprevious(paragraph)
@@ -394,6 +409,10 @@ def _reorder_cell(tc, located: list[tuple[Any, Any, int, list[tuple[int, _Line]]
                 if child.tag != f"{_W}pPr":
                     paragraph.remove(child)
     return origin_left
+
+
+def _piece_text(nodes) -> str:
+    return "".join(node.text or "" for element in nodes for node in element.iter(f"{_W}t"))
 
 
 def _interleaved(located) -> bool:
@@ -744,8 +763,27 @@ def _restore_body_paragraph(paragraph, group: list, offsets: dict, reverse: dict
     column = _column(_section_of(paragraph, group), lines[0][1].left)
     if column is None or any(line.right > column[1] + _SAME_ROW for _start, line in lines):
         return False, False, widest
-    cut = {number for number in range(1, len(lines))
-           if not _wrapped(lines[number - 1][1], lines[number][1], column[1], number == 1)}
+    # 排满了没有，按原文这一栏的字实际排到哪儿量：Word 分节的版心常比原文宽（反馈 #34 第 35 页版心右边到
+    # 395.7 磅，字只排到 382 磅），按版心量，排满了的「…Whom Can」后面也像放得下下一行的「We」，又被切开
+    right = min(column[1], max((box[2] for box in blocks
+                                if box[0] >= column[0] - _SAME_ROW and box[2] <= column[1] + _SAME_ROW),
+                               default=column[1]))
+    # 切开以后的下一行是新一段的第一行：第一行可以比折下来的几行靠左（悬挂缩进的参考文献、编号列表）。
+    # 反馈 #34 第 35 页：pdf2docx 把上一条文献的末行和「121. Ostrom … Patterns of」「Metropolitan Policing…」
+    # 拼成一段，以前只认整段的第一行，第 121 条的第二行缩进了就当成另起一行，书名劈成两半各译一次
+    # 上一行在句末结束、下一行以编号开头的，是另一条（第 33 页「155. … Harvard University Press.」排满了，
+    # 下面紧跟着「156. Shivakoti …」）
+    # 缩进下去的下一行，上一行说完了一句（又不是一条的编号行）的，是首行缩进的下一段（讲义第 24 页
+    # 「(Recall … when A is true.)」下面缩进的「Imagine that…」）
+    texts = _line_texts(paragraph, where, lines)
+    cut: set[int] = set()
+    for number in range(1, len(lines)):
+        above, below = lines[number - 1][1], lines[number][1]
+        indented = below.left > above.left + _SAME_ROW
+        if (new_item(texts[number - 1], texts[number])
+                or (indented and not wrapped_text(texts[number - 1], texts[number], hanging_head=True))
+                or not _wrapped(above, below, right, number == 1 or number - 1 in cut)):
+            cut.add(number)
     origin_top = _origin_top(located)
     if not cut or origin_top is None or paragraph.getparent() is None:
         return False, True, widest

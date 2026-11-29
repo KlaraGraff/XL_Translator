@@ -28,6 +28,7 @@ from pathlib import Path
 from PIL import Image
 
 from core.ocr_engine import png_bytes, tesseract_options
+from core.wrapped_lines import first_word, full, hanging, wrapped_text
 
 from .common import fitz, is_blank, join_words, norm_text, sha256, write_json
 
@@ -756,13 +757,45 @@ def _runs_in(rows, i, j, peers, rot, tol) -> int | None:
     return None
 
 
+def _column_end(rows, i, idx, rot) -> float | None:
+    """Where the text column holding row ``i`` ends: the furthest end of the rows around it
+    that share its stretch.  A column is at least three rows, two of them reaching its end; a
+    stack of labels (「Plan de toiture」「Mur coupe feu 1 heure」「Détection automatique
+    d'incendie」) has only its longest label there, and is not one."""
+    si, ci, ti, li = _geo(rows[i]["display_box"], rot)
+    ends = [sk + lk for k in idx for sk, ck, _tk, lk in [_geo(rows[k]["display_box"], rot)]
+            if abs(ck - ci) <= 8 * ti and _overlaps(sk, lk, si, li)]
+    if len(ends) < 3 or sum(end >= max(ends) - ti for end in ends) < 2:
+        return None
+    return max(ends)
+
+
+def _wraps(rows, i, j, idx, rot, hang: bool = False) -> bool:
+    """Row ``j`` is row ``i`` wrapped: ``i`` is a line of running text that filled the column
+    (the first word of ``j`` would not fit after it) and did not end its sentence, and ``j`` is
+    not a new item.  反馈 #34 参考文献：「…Whitaker (1978), Patterns of」下一行「Metropolitan
+    Policing…」，以前不并，书名劈成两半各译一次（core.wrapped_lines）。"""
+    prev, nxt = rows[i]["source_text"], rows[j]["source_text"].strip()
+    if len(prev.split()) < 4 or not wrapped_text(prev, nxt, hanging_head=hang):
+        return False
+    end = _column_end(rows, i, idx, rot)
+    if end is None:
+        return False
+    si, _ci, ti, li = _geo(rows[i]["display_box"], rot)
+    lj = _geo(rows[j]["display_box"], rot)[3]
+    return full(si + li, lj * len(first_word(nxt)) / len(nxt), end, ti)
+
+
 def group_paragraphs(rows, V, Hs):
-    """Join consecutive prose lines of one paragraph (same start, tight gap)."""
+    """Join consecutive prose lines of one paragraph (same start, tight gap; a hanging
+    indent below a paragraph's first line)."""
     by_rot: dict = {}
     for i, r in enumerate(rows):
         by_rot.setdefault(r["display_rotation"], []).append(i)
     parent = list(range(len(rows)))
     run_in_heads: dict = {}  # first row of a sentence begun mid-line -> the row before it on that line
+    joined_below: set = set()  # rows joined to a row above them: not a paragraph's first line
+    hang_heads: set = set()  # first lines of a hanging indent: they say nothing about the alignment
 
     def find(i):
         while parent[i] != i:
@@ -810,8 +843,11 @@ def group_paragraphs(rows, V, Hs):
                 if rows[i]["origin"] != rows[j]["origin"]:
                     continue
                 aligned = same_start or same_centre
+                # 悬挂缩进：段的第一行顶格，折下来的几行缩进（参考文献、编号列表）
+                hang_like = not same_start and i not in joined_below and hanging(si, sj, ti)
+                hang = hang_like and not aligned
                 head = None
-                if not aligned:
+                if not aligned and not hang:
                     head = None if run_in is not None else _runs_in(rows, i, j, by_rot[rot], rot, tol)
                     if head is None:
                         continue
@@ -825,14 +861,21 @@ def group_paragraphs(rows, V, Hs):
                 # walls and slab edges often pass between the two lines of a label
                 if not lower_next and _rule_between(rows[i]["display_box"], rows[j]["display_box"], rot, V, Hs):
                     continue
-                if not continues(rows[i]["source_text"], rows[j]["source_text"]):
+                # 缩进的下一行只在上一行排满了时才是折下来的；对齐的下一行接着上一句，或上一行排满了没在句末结束
+                if not (_wraps(rows, i, j, idx, rot, hang=True) if hang
+                        else continues(rows[i]["source_text"], rows[j]["source_text"])
+                        or _wraps(rows, i, j, idx, rot)):
                     continue
-                if not aligned:
+                if not aligned and not hang:
                     run_in = (j, head)  # taken only if nothing lines up below the row itself
                     continue
                 # only chain the line directly below (first match)
                 if find(j) == j and sum(find(k) == find(i) for k in idx) >= 1:
                     parent[j] = find(i)
+                    joined_below.add(j)
+                    # 两行都排满了的一条（「124. …」「out a Sword…」）中线也对得上，照样是悬挂缩进
+                    if hang or (hang_like and _wraps(rows, i, j, idx, rot, hang=True)):
+                        hang_heads.add(i)
                     joined = True
                     break
             # …and only if nothing on the next line sits under the row itself (a second
@@ -843,6 +886,7 @@ def group_paragraphs(rows, V, Hs):
                     for m in by_rot[rot] if m not in (i, run_in[0])
                     for sm, cm, _tm, lm in [_geo(rows[m]["display_box"], rot)]):
                 parent[run_in[0]] = find(i)
+                joined_below.add(run_in[0])
                 run_in_heads[i] = run_in[1]
     groups: dict = {}
     for i in range(len(rows)):
@@ -863,7 +907,8 @@ def group_paragraphs(rows, V, Hs):
                                     max(b[2] for b in boxes), max(b[3] for b in boxes)],
                     "line_boxes": boxes, "line_texts": [m["source_text"] for m in mem],
                     # a sentence that began mid-line: its first line says nothing about the alignment
-                    "line_align": _stack_align([_geo(b, rot) for b in boxes][1 if g[0] in run_in_heads else 0:]),
+                    "line_align": _stack_align([_geo(b, rot) for b in boxes][
+                        1 if g[0] in run_in_heads or g[0] in hang_heads else 0:]),
                     # the row it follows on its first line: once that row is translated (「Implication.」
                     # → 「蕴含。」), this one may start right after it instead of leaving the gap
                     **({"run_in_after": rows[run_in_heads[g[0]]]["display_box"]} if g[0] in run_in_heads else {}),

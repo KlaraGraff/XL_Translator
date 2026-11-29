@@ -32,10 +32,12 @@ from core.translation_filter import (
 )
 from core.translation_protocol import extract_replace_translation, is_replace_translation
 from core.translation_review import (
+    ECHO_OBJECTION,
     ReviewItem,
     accepted_reason,
     build_review_prompt,
     describe_validation,
+    echo_needs_retry,
     is_kept_as_is,
     kept_after_objection_reason,
     retranslation_hint,
@@ -291,6 +293,8 @@ class _WordRecoveryState:
     #: 翻译模型给过一稿真正的译文（不是原样还回）。给过的，后来再交回原文是翻译失败，
     #: 不按「看过意见仍原样保留」处理。
     translated_once: bool = False
+    #: 原样还回的一段话，复查判一致后，已经带着「和原文一字不差」的意见要求重译过一次
+    echo_retried: bool = False
 
     @property
     def accepted(self) -> bool:
@@ -1043,7 +1047,17 @@ class _WordRecoveryPool:
                 return
             state.semantic_inflight = max(0, state.semantic_inflight - 1)
             self._semantic_checked_sources.add(source)
-            if not state.accepted and result.equivalent:
+            if (not state.accepted and result.equivalent and not state.translated_once and not state.echo_retried
+                    and echo_needs_retry(source, candidate) and not self._stop_requested()):
+                # 原样还回的一段话，复查说意思一致：先带着「和原文一字不差」的意见重译一次，翻译模型
+                # 看过还是原样还回才采用（core.translation_review.echo_needs_retry，反馈 #34）
+                state.echo_retried = True
+                state.review_objected = True
+                state.review_objection = ECHO_OBJECTION
+                self._log_source_locations("INFO", source, "译文和原文一字不差，复查认为可以，先再重译一次")
+                self._ensure_objection_retry_locked(state)
+                self._schedule_retry_locked(state)
+            elif not state.accepted and result.equivalent:
                 self._semantic_uncertain_sources.discard(source)
                 self._semantic_accepted_sources.add(source)
                 self._accept_locked(

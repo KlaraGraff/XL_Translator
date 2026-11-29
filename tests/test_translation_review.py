@@ -454,3 +454,42 @@ def test_kept_as_is_only_ignores_case_spacing_and_punctuation():
     assert is_kept_as_is("Ai", "Ai") and is_kept_as_is("xyz,", "xyz，") and is_kept_as_is("x + y", "X+Y")
     assert is_kept_as_is("∑", "∑")
     assert not is_kept_as_is("Ai", "人工智能") and not is_kept_as_is("∑", "") and not is_kept_as_is("Pump", "Pumps")
+
+
+# ── 原样还回的一段话，复查却判意思一致（反馈 #34 参考文献）────────────────────────
+
+_HALF_ENTRY = "Metropolitan Policing, Cambridge, MA: Ballinger."
+
+
+def test_echoed_passage_the_review_accepts_is_retranslated_once_first():
+    reasons: list[str] = []
+
+    def retranslate(source, previous, reason):
+        reasons.append(reason)
+        return "《都會警務》，麻州劍橋：Ballinger。"
+
+    outcomes = review_and_repair(
+        [RuleFailure(_HALF_ENTRY, _HALF_ENTRY, "译文和原文相同")],
+        engine=ReviewEngine(verdicts={_HALF_ENTRY: ("equivalent", "都是专有名词，按惯例保留")}),
+        rule_problem=lambda s, t: "译文和原文相同" if s == t else "",
+        retranslate=retranslate,
+        max_rounds=3,
+        source_lang="en",
+        target_lang="zh-TW",
+    )
+    assert outcomes[_HALF_ENTRY].status == OUTCOME_FIXED
+    assert outcomes[_HALF_ENTRY].translation.startswith("《都會警務》")
+    assert len(reasons) == 1 and "一字不差" in reasons[0]
+
+
+def test_echoed_passage_kept_again_after_the_retry_is_accepted():
+    outcome, calls = _echo_repair(ReviewEngine(verdicts={"Elinor Ostrom": ("equivalent", "人名")}),
+                                  "Elinor Ostrom", "Elinor Ostrom")
+    assert outcome.status == OUTCOME_ACCEPTED and outcome.translation == "Elinor Ostrom"
+    assert outcome.reason == "人名"
+    assert calls == ["Elinor Ostrom"]
+
+
+def test_a_single_echoed_word_the_review_accepts_is_not_retried():
+    outcome, calls = _echo_repair(ReviewEngine(verdicts={"Pump": ("equivalent", "型号")}), "Pump", "Pump")
+    assert outcome.status == OUTCOME_ACCEPTED and calls == []

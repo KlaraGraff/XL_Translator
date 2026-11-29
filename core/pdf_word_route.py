@@ -44,6 +44,7 @@ from core.pdf_word_scripts import restore_scripts_from_pdf
 from core.pdf_word_shading import recolor_cells_from_pdf
 from core.pdf_word_stacked_rows import unstack_rows
 from core.pdf_word_symbols import MATH_FONT, math_symbols_in_math_font, tex_glyphs_to_unicode, upright_tex_symbols
+from core.wrapped_lines import LIST_START, SENTENCE_END
 
 LogFn = Callable[[str, str], None]
 # progress(done, total)：整段 Word 翻译做完了多少（按 Word 各阶段的权重折算好，千分之一）。
@@ -185,8 +186,8 @@ def normalize_docx_fonts(path: Path, east_asian_lang: str = "") -> None:
     tmp.replace(path)
 
 
-_SENTENCE_END = tuple(".!?:;。！？：；")
-_LIST_START = re.compile(r"^\s*(?:[-•▪●○◦*–—]|\(?\d{1,3}[.)]|\[\d+\]|[a-zA-Z][.)])\s")
+_SENTENCE_END = SENTENCE_END
+_LIST_START = LIST_START
 
 
 def _run_look(run) -> tuple:
@@ -414,14 +415,23 @@ def _join_wrapped_tabs(paragraph) -> int:
     from docx.oxml.ns import qn
 
     joined = 0
-    for tab in list(paragraph._p.iter(qn("w:tab"))):
-        run = tab.getparent()
-        if run is None or run.tag != qn("w:r"):
-            continue  # 段落属性里的制表位定义
+    # 连着的几个制表符算一处：悬挂缩进的编号列表，折下来的一行缩进两档，pdf2docx 写成「into<tab><tab>
+    # intermediate」（反馈 #34 第 9 页）
+    groups: list[list] = []
+    previous = None
+    for node in paragraph._p.iter(qn("w:t"), qn("w:tab"), qn("w:br")):
+        is_tab = node.tag == qn("w:tab") and node.getparent() is not None and node.getparent().tag == qn("w:r")
+        if is_tab and previous is not None and previous.tag == qn("w:tab") and groups and groups[-1][-1] is previous:
+            groups[-1].append(node)
+        elif is_tab:
+            groups.append([node])
+        if node.tag != qn("w:t") or node.text:
+            previous = node
+    for tabs in groups:
         before, after = [], []
         seen = False
         for node in paragraph._p.iter(qn("w:t"), qn("w:tab"), qn("w:br")):
-            if node is tab:
+            if node in tabs:
                 seen = True
                 continue
             if node.tag != qn("w:t"):
@@ -432,12 +442,17 @@ def _join_wrapped_tabs(paragraph) -> int:
             (after if seen else before).append(node.text or "")
         raw_head, raw_tail = "".join(before), "".join(after)
         head, tail = raw_head.rstrip(), raw_tail.lstrip()
-        if not re.search(r"[^\W\d_],?$", head) or not tail[:1].isalpha() or not tail[:1].islower():
+        # 断词的连字符后面（「ab-<tab><tab>sent.」「Work-<tab>shop」）也接上，不再加空格
+        hyphen = re.search(r"[^\W\d_]-$", head) is not None
+        if (not hyphen and not re.search(r"[^\W\d_],?$", head)) or not tail[:1].isalpha() or not tail[:1].islower():
             continue
+        run = tabs[0].getparent()
         t = run.makeelement(qn("w:t"), {})
-        t.text = "" if raw_head[-1:].isspace() or raw_tail[:1].isspace() else " "
+        t.text = "" if hyphen or raw_head[-1:].isspace() or raw_tail[:1].isspace() else " "
         t.set("{http://www.w3.org/XML/1998/namespace}space", "preserve")
-        run.replace(tab, t)
+        run.replace(tabs[0], t)
+        for extra in tabs[1:]:
+            extra.getparent().remove(extra)
         joined += 1
     if joined and _BULLET_START.match(paragraph.text):
         _hang_after_bullet(paragraph)

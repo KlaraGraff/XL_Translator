@@ -393,3 +393,64 @@ class BodyParagraphTests(unittest.TestCase):
                          ["Summary", "Important ideas from Section 5.",
                           "- Every set is a subset of itself, and the empty set is a subset of every set.",
                           "- The power set of A is the set of all subsets of A, for every set A at all here."])
+
+
+def _hanging_lines(entries: list[str], *, left: float = 90, indent: float = 20, width: float = 400,
+                   top: float = 100, pitch: float = 14) -> list:
+    """按排版软件的办法折行：放不下下一个词就折，第一行顶格，折下来的几行缩进 indent（悬挂缩进）。"""
+    lines, y = [], top
+    for entry in entries:
+        words, current, x, room = entry.split(), "", left, width
+        for word in words:
+            trial = f"{current} {word}".strip()
+            if current and pymupdf.get_text_length(trial, fontname="helv", fontsize=11) > room:
+                lines.append(((x, y), current))
+                y += pitch
+                current, x, room = word, left + indent, width - indent
+            else:
+                current = trial
+        lines.append(((x, y), current))
+        y += pitch
+    return lines
+
+
+@unittest.skipIf(pymupdf is None, "PyMuPDF not installed")
+class HangingIndentTests(unittest.TestCase):
+    """参考文献（反馈 #34 第 35 页）：pdf2docx 把上一条的末行和下一条拼成一段，重排时下一条缩进的第二行
+    以前被当成另起一行切开，书名《Patterns of Metropolitan Policing》劈成两半各译一次。"""
+
+    setUp = BodyParagraphTests.setUp
+    _make = BodyParagraphTests._make
+    _paragraphs = BodyParagraphTests._paragraphs
+
+    _ENTRIES = [
+        "120. Ostrom, Elinor and Roger B. Parks (1999), Neither Gargantua nor the Land of Lilliputs: Conjectures "
+        "on Mixed Systems of Metropolitan Organization, Ann Arbor: University of Michigan Press.",
+        "121. Ostrom, Elinor, Roger B. Parks, and Gordon P. Whitaker (1978), Patterns of Metropolitan Policing, "
+        "Cambridge, MA: Ballinger.",
+    ]
+
+    def test_each_entry_stays_whole_with_a_hanging_indent(self) -> None:
+        lines = _hanging_lines(self._ENTRIES)
+        self.assertGreater(len(lines), 3)
+        self._make(lines, [_body_paragraph(" ".join(self._ENTRIES))])
+        self.assertEqual(restore_line_order(self.docx, self.pdf), 1)
+        paragraphs = self._paragraphs()
+        self.assertEqual([p.text.strip() for p in paragraphs], self._ENTRIES)
+        # 折下来的几行缩进 20 磅，第一行悬挂回到左边
+        for paragraph in paragraphs:
+            ind = paragraph._p.find(f"{qn('w:pPr')}/{qn('w:ind')}")
+            self.assertEqual(int(ind.get(qn("w:left"))), 400)
+            self.assertEqual(int(ind.get(qn("w:hanging"))), 400)
+
+    def test_a_full_entry_ending_its_sentence_is_cut_before_the_next_number(self) -> None:
+        # 第 33 页「155. … Harvard University Press.」一行排满，下面紧跟着「156. …」：另一条
+        entries = ["155. Sen, Amartya K. (2009), The Idea of Justice, Cambridge, MA: Harvard Press.",
+                   "156. Shivakoti, Ganesh and Elinor Ostrom, eds. (2002), Improving Irrigation Governance and "
+                   "Management in Nepal, Oakland, CA: ICS Press."]
+        width = pymupdf.get_text_length(entries[0], fontname="helv", fontsize=11) + 1
+        lines = _hanging_lines(entries, width=width)
+        self.assertEqual(lines[0][1], entries[0])
+        self._make(lines, [_body_paragraph(" ".join(entries))])
+        self.assertEqual(restore_line_order(self.docx, self.pdf), 1)
+        self.assertEqual([p.text.strip() for p in self._paragraphs()], entries)

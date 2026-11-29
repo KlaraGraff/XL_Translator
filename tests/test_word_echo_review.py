@@ -219,6 +219,34 @@ class EchoReviewTests(unittest.TestCase):
         self.assertEqual(outcome.accepted_translations["pi"], "pi")
         self.assertEqual(seen, ["前面：p1 ｜ p2；后面：pn"])
 
+    def test_echoed_passage_the_review_accepts_is_retranslated_once_first(self) -> None:
+        # 反馈 #34：被拆开的半条参考文献原样还回，复查说都是名字、意思一致，以前就采用了
+        source = "Metropolitan Policing, Cambridge, MA: Ballinger."
+        for answer, expected in (("《都會警務》，麻州劍橋：Ballinger。", "《都會警務》，麻州劍橋：Ballinger。"),
+                                 (source, source)):
+            with self.subTest(answer=answer):
+                prompts: list[str] = []
+
+                def _retry(texts, engine, target_lang, prompt, *args, answer=answer, prompts=prompts, **kwargs):
+                    prompts.append(prompt)
+                    return {text: answer if "一字不差" in prompt else text for text in texts}
+
+                def _review(*args, **kwargs):
+                    return _SemanticArbitrationResult("equivalent", "都是专有名词")
+
+                pool = _pool()
+                with patch("core.word_recovery_pool.translate_word_texts", _retry), patch(
+                    "core.word_recovery_pool._run_semantic_arbitration", _review
+                ):
+                    pool.add_candidate(source, source)
+                    pool.start()
+                    finished, outcome, error = _run_pool_with_timeout(pool)
+                self.assertTrue(finished)
+                self.assertIsNone(error)
+                self.assertEqual(outcome.unresolved_sources, [])
+                self.assertEqual(outcome.accepted_translations[source], expected)
+                self.assertTrue(any("一字不差" in prompt for prompt in prompts), prompts)
+
     def test_review_prompt_allows_formulas_and_variables_unchanged(self) -> None:
         prompt = build_review_prompt()
         self.assertIn("公式、变量", prompt)
