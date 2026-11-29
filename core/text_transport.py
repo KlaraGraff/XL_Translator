@@ -460,7 +460,20 @@ async def _send_async(route: Route, api_key: str, payload: dict, budget: Request
     async with system_proxy.async_client(timeout=timeout, follow_redirects=False, trust_env=True) as client:
         async with client.stream("POST", route.url, headers=headers, json=payload) as response:
             if response.status_code >= 300:
-                await response.aread()
+                try:
+                    await response.aread()
+                except httpx.DecodingError:
+                    # 错误正文解不开（反馈 #35：DeepSeek 拒绝密钥的 401 标着压缩、正文却没压缩），
+                    # 正文只是补充说明，结论在状态码上：丢掉正文、保留状态码，不让一句
+                    # 「Error -3 while decompressing data」盖掉「密钥被拒」。
+                    response = httpx.Response(
+                        response.status_code,
+                        headers=[
+                            (k, v) for k, v in response.headers.items()
+                            if k.lower() not in {"content-encoding", "content-length"}
+                        ],
+                        request=response.request,
+                    )
                 response.raise_for_status()
             if "text/event-stream" in response.headers.get("content-type", "").lower():
                 if route.mode != "responses":

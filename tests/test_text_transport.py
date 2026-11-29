@@ -100,6 +100,39 @@ class TextTransportTests(unittest.TestCase):
         self.assertTrue(all(error.no_replay for error in errors))
         self.assertTrue(all(transport.classify_http_error(error) == ("transient", "") for error in errors))
 
+    def test_undecodable_error_body_keeps_status_code(self) -> None:
+        """反馈 #35：401 标着 gzip、正文却是明文，曾报「Error -3 while decompressing data」。"""
+
+        def handler(request: httpx.Request) -> httpx.Response:
+            return httpx.Response(
+                401,
+                headers={"Content-Encoding": "gzip", "Content-Type": "application/json"},
+                stream=httpx.ByteStream(b'{"error": {"message": "Authentication Fails"}}'),
+                request=request,
+            )
+
+        real_async_client = httpx.AsyncClient
+
+        def build_client(*args, **kwargs):
+            kwargs["transport"] = httpx.MockTransport(handler)
+            return real_async_client(*args, **kwargs)
+
+        with patch.object(transport.httpx, "AsyncClient", side_effect=build_client):
+            with self.assertRaises(transport.TextTransportHTTPError) as caught:
+                transport.request_text(
+                    base_url="https://service.test/v1",
+                    api_key="k",
+                    model="m",
+                    system="s",
+                    user="u",
+                    api_mode="chat",
+                    connection_id="undecodable-401",
+                )
+
+        self.assertEqual(caught.exception.response.status_code, 401)
+        self.assertEqual(transport.classify_http_error(caught.exception), ("credential", ""))
+        self.assertNotIn("decompressing", str(caught.exception))
+
     def test_auto_switches_only_after_explicit_route_error(self) -> None:
         calls: list[str] = []
 
