@@ -11,11 +11,14 @@ scripts/gate.py 的来历，阈值没改）：
   没少，但原来的数没了，也挡；ICAO 第 102 页「02」被折成两行同样算少了；
 - 缩字：译文里字号小于 max(5pt, 全文正文字号 × 0.6) 的字比原文这一页多出 3% 以上；
 - 残留标记：``<style id='1'>``、``{v1}`` 这类排版标记漏进了正文（原文本来就有的不算）；
-- 列表合并：原文行首有 3 个以上列表标记，译文剩下不到 60%；
+- 列表合并：原文行首有 3 个以上列表标记，译文剩下不到 60%，或者少了 3 个及以上（讲义第 21 页
+  几组「(i)…(ii)…」各并成一行，13 个剩 10 个）；
 - 文字重叠：译文行框互相压住 35% 以上的比原文多出 3 处及以上；
 - 漏翻：原文里成句的行（5 个以上单词，或 8 个以上汉字）原样出现在译文页上，2 行及以上，
   或占这一页成句行的 20% 以上；
-- 译文偏少（只看中日韩目标语言）：这一页每个原文单词对应的译文字数，低于全文中位数的 45%。
+- 译文偏少（只看中日韩目标语言）：这一页每个原文单词对应的译文字数，低于全文中位数的 45%；
+- 公式横线错开、表格竖线压字、混进别的文字：见 core/pdf_babeldoc_geometry.py（讲义 #28 整本实测，
+  2026-11-29）。
 
 只做判断，不改文件。用「PDF 处理组件」里的 PyMuPDF 读页面。
 """
@@ -35,6 +38,9 @@ REASON_LIST = "列表被并成了一段"
 REASON_OVERLAP = "文字叠在一起"
 REASON_UNTRANSLATED = "有段落没有翻译"
 REASON_SHORT = "译文明显比原文少"
+REASON_RULES = "公式里的横线和字错开了"
+REASON_COLUMNS = "表格里的字压到了表格线上"
+REASON_SCRIPT = "译文里混进了别的语言的文字"
 
 _CJK = re.compile(r"[\u3040-\u30ff\u3400-\u4dbf\u4e00-\u9fff\uac00-\ud7af\uf900-\ufaff]")
 _WORD = re.compile(r"[A-Za-zÀ-ÖØ-öø-ÿĀ-ſА-я]{2,}")
@@ -52,6 +58,7 @@ _TINY_FLOOR_PT = 5.0
 _TINY_FACTOR = 0.6
 _LIST_MIN = 3
 _LIST_KEEP = 0.6
+_LIST_LOST = 3
 _OVERLAP_SHARE = 0.35
 _OVERLAP_EXTRA = 3
 _SENTENCE_WORDS = 5
@@ -171,6 +178,7 @@ def _untranslated(source_lines: list[_Line], output_text: str) -> tuple[int, int
 
 def check_pages(source_pdf: Path, output_pdf: Path, pages: list[int], *, target_lang: str) -> dict[int, PageVerdict]:
     """逐页比对 ``pages``（从 1 数）；两份 PDF 的页序相同（BabelDOC 不加页、不删页）。"""
+    from core import pdf_babeldoc_geometry as geometry
     from core.pdf_component import require_fitz
 
     fitz = require_fitz()
@@ -218,7 +226,7 @@ def check_pages(source_pdf: Path, output_pdf: Path, pages: list[int], *, target_
                 verdict.add(REASON_MARKUP, f"leaked {marker.group(0)[:20]!r}")
             src_marks = sum(1 for line in source_lines[number] if _LIST_MARK.match(line.text))
             out_marks = sum(1 for line in output_lines[number] if _LIST_MARK.match(line.text))
-            if src_marks >= _LIST_MIN and out_marks < _LIST_KEEP * src_marks:
+            if src_marks >= _LIST_MIN and (out_marks < _LIST_KEEP * src_marks or src_marks - out_marks >= _LIST_LOST):
                 verdict.add(REASON_LIST, f"list markers {src_marks} -> {out_marks}")
             extra_overlaps = _overlaps(output_lines[number]) - _overlaps(source_lines[number])
             if extra_overlaps >= _OVERLAP_EXTRA:
@@ -226,6 +234,15 @@ def check_pages(source_pdf: Path, output_pdf: Path, pages: list[int], *, target_
             kept, total, sample = _untranslated(source_lines[number], out_text)
             if kept >= _UNTRANSLATED_LINES or (kept and kept >= _UNTRANSLATED_SHARE * total):
                 verdict.add(REASON_UNTRANSLATED, f"{kept}/{total} source lines kept, e.g. {sample!r}")
+            foreign = geometry.foreign_script(src_text, out_text, target_lang)
+            if foreign:
+                verdict.add(REASON_SCRIPT, f"foreign letters {foreign}")
+            misplaced = geometry.misplaced_rules(source[number - 1], output[number - 1])
+            if misplaced:
+                verdict.add(REASON_RULES, f"{len(misplaced)} rules no longer on their glyphs, e.g. {misplaced[:3]}")
+            crossed = geometry.crossed_columns(source[number - 1], output[number - 1])
+            if crossed >= geometry.COLUMN_EXTRA:
+                verdict.add(REASON_COLUMNS, f"{crossed} more glyphs across table column lines")
             words, cjk = ratios.get(number, (0, 0))
             if cjk_target and median_ratio and words >= _SHORT_MIN_WORDS and cjk / words < _SHORT_FACTOR * median_ratio:
                 verdict.add(REASON_SHORT, f"{cjk} characters for {words} words (median {median_ratio:.2f})")
