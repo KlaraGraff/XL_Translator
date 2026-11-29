@@ -538,6 +538,100 @@ def test_a_list_merged_into_one_paragraph_fails(tmp_path):
     assert kept.ok, kept
 
 
+def test_a_list_losing_three_markers_fails_even_above_sixty_percent(tmp_path):
+    # 讲义第 21 页：几组「(i) … (ii) …」各并成一行，13 个列表标记剩 10 个（77%），原来放过了
+    from core.pdf_babeldoc_check import REASON_LIST
+
+    source = _lines([f"({mark}) check item {index}" for index, mark in enumerate(
+        ["i", "ii", "i", "ii", "i", "ii", "i", "ii", "i", "ii"], start=1)])
+    merged = [f"({mark}) 核对 {index}" for index, mark in enumerate(["i", "ii", "i", "ii", "i", "ii", "i"], start=1)]
+    merged[-1] += " (ii) 核对 8 (i) 核对 9 (ii) 核对 10"
+    verdict = _check(tmp_path, [source], [_lines(merged)])[1]
+    assert REASON_LIST in verdict.reasons, verdict
+    one_short = _check(tmp_path, [source], [_lines(
+        [f"({mark}) 核对 {index}" for index, mark in enumerate(["i", "ii", "i", "ii", "i", "ii", "i", "ii", "i"], start=1)]
+        + ["和 (ii) 核对 10"])])[1]
+    assert REASON_LIST not in one_short.reasons, one_short
+
+
+def test_letters_of_another_language_send_the_page_back(tmp_path):
+    # 讲义第 7、60 页：「Convince yourself」译成了「убедитесь」
+    from core.pdf_babeldoc_check import REASON_SCRIPT, check_pages
+
+    source = _lines(["Convince yourself that flipping the edges gives a larger matching here."])
+    verdict = _check(tmp_path, [source], [_lines(["убедитесь，翻转这些边后得到的匹配更大。"])])[1]
+    assert REASON_SCRIPT in verdict.reasons, verdict
+    # 译成俄文时俄文字母是正常的；原文本来就有的（希腊字母 α、β、γ）也不算
+    src = _pdf(tmp_path / "src_ru.pdf", [source])
+    russian = _pdf(tmp_path / "out_ru.pdf", [_lines(["Convince", "yourself"])])
+    assert check_pages(src, russian, [1], target_lang="ru")[1].reasons.count(REASON_SCRIPT) == 0
+    from core.pdf_babeldoc_geometry import foreign_script
+
+    assert foreign_script("Let α, β, γ be angles.", "设 α、β、γ 为角。", "zh") == ""
+    assert foreign_script("Let a be an angle.", "设 α、β、γ 为角。", "zh").startswith("greek")
+
+
+def _ruled_pdf(path: Path, texts: list[tuple[float, float, str]], rules: list[tuple[float, float, float, float]]) -> Path:
+    doc = fitz.open()
+    page = doc.new_page(width=595, height=842)
+    for x, y, text in texts:
+        cjk = any("一" <= ch <= "鿿" for ch in text)
+        page.insert_text((x, y), text, fontsize=10, fontname="china-s" if cjk else "helv")
+    for x0, y0, x1, y1 in rules:
+        page.draw_line((x0, y0), (x1, y1), width=0.4)
+    doc.save(path)
+    return path
+
+
+def _check_ruled(tmp_path: Path, source, output):
+    from core.pdf_babeldoc_check import check_pages
+
+    src = _ruled_pdf(tmp_path / "source.pdf", *source)
+    out = _ruled_pdf(tmp_path / "output.pdf", *output)
+    return check_pages(src, out, [1], target_lang="zh")[1]
+
+
+def test_an_overline_left_behind_by_the_reflow_fails(tmp_path):
+    # 讲义第 17、48 页：Ā 的横线留在原处，A 挪走了，译文只剩 A（意思变成了 A 本身）
+    from core.pdf_babeldoc_check import REASON_RULES
+
+    overline = (100.0, 91.0, 107.0, 91.0)
+    source = ([(60, 100, "the notations"), (100, 100, "A"), (110, 100, ", or NOT(A) for the complement")], [overline])
+    moved = ([(60, 100, "你还可能看到记号"), (150, 100, "A、或逻辑非(A)")], [overline])
+    verdict = _check_ruled(tmp_path, source, moved)
+    assert REASON_RULES in verdict.reasons, verdict
+    kept = ([(60, 100, "记号"), (100, 100, "A"), (110, 100, "、或逻辑非(A)，都表示补集")], [overline])
+    assert REASON_RULES not in _check_ruled(tmp_path, source, kept).reasons
+
+
+def test_the_end_of_proof_box_is_not_a_formula_rule(tmp_path):
+    # 证明结束的小方框（□）四条边留在原处是对的，不算横线错开
+    from core.pdf_babeldoc_check import REASON_RULES
+
+    box = [(500.0, 92.0, 506.0, 92.0), (500.0, 98.0, 506.0, 98.0), (500.0, 92.0, 500.0, 98.0), (506.0, 92.0, 506.0, 98.0)]
+    source = ([(60, 100, "which is what we wanted to prove the claim"), (480, 100, "d2.")], box)
+    moved = ([(60, 100, "这就是我们要证明的结论。")], box)
+    assert REASON_RULES not in _check_ruled(tmp_path, source, moved).reasons
+
+
+def test_text_running_across_a_table_column_line_fails(tmp_path):
+    # 讲义第 5 页：两列的小表（Server 1 | Task 1）排成了一段，字横穿中间的竖线
+    from core.pdf_babeldoc_check import REASON_COLUMNS
+
+    column = (150.0, 80.0, 150.0, 160.0)
+    rows = [(f"Server {index}", f"Task {index}") for index in range(1, 6)]
+    source = ([item for index, (left, right) in enumerate(rows)
+               for item in ((100, 90 + 15 * index, left), (155, 90 + 15 * index, right))], [column])
+    glued = ([(104, 90, "服务器一任务一服务器二任务二"), (104, 105, "服务器三任务三服务器四任务四"),
+              (104, 120, "服务器五任务五")], [column])
+    verdict = _check_ruled(tmp_path, source, glued)
+    assert REASON_COLUMNS in verdict.reasons, verdict
+    kept = ([item for index, (left, right) in enumerate(rows)
+             for item in ((100, 90 + 15 * index, f"服务器 {index + 1}"), (155, 90 + 15 * index, f"任务 {index + 1}"))],
+            [column])
+    assert REASON_COLUMNS not in _check_ruled(tmp_path, source, kept).reasons
+
+
 def test_a_page_missing_from_the_output_fails(tmp_path):
     from core.pdf_babeldoc_check import REASON_MISSING_PAGE
 
@@ -553,7 +647,7 @@ def test_reasons_have_english_and_french_entries():
     for path in (ROOT / "ui" / "src" / "i18n" / "catalog").glob("*.json"):
         catalog.update(json.loads(path.read_text(encoding="utf-8")))
     reasons = [value for name, value in vars(check).items() if name.startswith("REASON_")]
-    assert len(reasons) == 8
+    assert len(reasons) == 11
     for text in [*reasons, BABELDOC_CHECK_FAILED, BABELDOC_DONE_NOTE, "未安装「段落重排组件」"]:
         assert catalog.get(text, {}).get("en") and catalog[text].get("fr"), text
 
