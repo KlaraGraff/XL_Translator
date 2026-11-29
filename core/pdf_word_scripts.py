@@ -198,7 +198,7 @@ def _apply(paragraph, scripts: list[tuple[str, str, str, bool, float]]) -> int:
                             # 上标的上标：和前面那个上标同一层（Word 一样缩小），字号按原文比它小的比例，
                             # 再按原文抬高。以前没认出来，留成正文基线上的小字，x^{2^i} 看着像 x²ᵢ（讲义第 91 页）
                             _mark(piece, str(prev_script.get(f"{_W}val") or kind),
-                                  round(_size(prev) * (_size(piece) or size) / prev_size))
+                                  round((_size(prev) or prev_size) * (_size(piece) or size) / prev_size))
                             # 抬高多少按前面那个上标原来的字号算（TeX 是它的 0.35 倍左右，讲义第 91 页
                             # 8 磅的「2」上面的「i」高 2.8 磅）；同样的「2^t」页上有好几处，高低不一，不按哪一处的
                             _raise(piece, round(_NESTED_SHIFT * prev_size * (1 if shift > 0 else -1)))

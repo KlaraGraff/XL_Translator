@@ -543,10 +543,10 @@ def request_text(*, base_url: str, api_key: str, model: str, system: str, user: 
                 for key, entry in list(_CACHE.items()):
                     if entry.event.is_set() and entry.expires <= now:
                         del _CACHE[key]
-                entry = _CACHE.get(identity)
-                leader = entry is None
+                found = _CACHE.get(identity)
+                leader = found is None
+                entry = _Entry() if found is None else found
                 if leader:
-                    entry = _Entry()
                     _CACHE[identity] = entry
             if leader:
                 break
