@@ -746,7 +746,7 @@ def test_a_box_left_with_only_its_title_bar_fails(tmp_path):
 def test_an_algorithm_run_together_into_a_paragraph_fails(tmp_path):
     # Mac 上按页组合跑讲义（#372）：段落重排第 90 页 Algorithm 3 十几行并成了三行，行号没粘上，
     # 「数字对不上」没拦住
-    from core.pdf_babeldoc_check import REASON_LIST
+    from core.pdf_babeldoc_check import REASON_ROWS
 
     body = [(60, 80, "This is a long line of body text that runs across the whole width of the page here.", 11.0)]
     steps = [(80, 110 + 14 * index, f"{index + 1}: let q be q plus {index}", 11.0) for index in range(8)]
@@ -754,11 +754,11 @@ def test_an_algorithm_run_together_into_a_paragraph_fails(tmp_path):
     body_zh = [(60, 80, "这是一行很长的正文，从页面左边一直排到右边，占满整个正文宽度，后面还有一些字。", 11.0)]
     glued = [(80, 110, " ".join(translated[:4]), 11.0), (80, 124, " ".join(translated[4:]), 11.0)]
     verdict = _check_layout(tmp_path, (body + steps, []), (body_zh + glued, []))
-    assert REASON_LIST in verdict.reasons and any("short lines" in detail for detail in verdict.details), verdict
+    assert REASON_ROWS in verdict.reasons and any("short lines" in detail for detail in verdict.details), verdict
     kept = [(80, 110 + 14 * index, text, 11.0) for index, text in enumerate(translated)]
-    assert REASON_LIST not in _check_layout(tmp_path, (body + steps, []), (body_zh + kept, [])).reasons
+    assert REASON_ROWS not in _check_layout(tmp_path, (body + steps, []), (body_zh + kept, [])).reasons
     # 转 Word：字整体挪位，不按原位置比
-    assert REASON_LIST not in _check_layout(tmp_path, (body + steps, []), (body_zh + glued, []),
+    assert REASON_ROWS not in _check_layout(tmp_path, (body + steps, []), (body_zh + glued, []),
                                             kept_layout=False).reasons
 
 
@@ -795,7 +795,7 @@ def test_reasons_have_english_and_french_entries():
     for path in (ROOT / "ui" / "src" / "i18n" / "catalog").glob("*.json"):
         catalog.update(json.loads(path.read_text(encoding="utf-8")))
     reasons = [value for name, value in vars(check).items() if name.startswith("REASON_")]
-    assert len(reasons) == 14
+    assert len(reasons) == 15
     for text in [*reasons, BABELDOC_CHECK_FAILED, BABELDOC_DONE_NOTE, "未安装「段落重排组件」"]:
         assert catalog.get(text, {}).get("en") and catalog[text].get("fr"), text
 

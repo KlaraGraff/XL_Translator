@@ -12,7 +12,7 @@ BabelDOC 只重排文字，原页上画的线（上划线、分数线、表格�
 - 别的文字：译文里出现了原文这一页和目标语言都不用的文字（讲义第 7、60 页「Convince yourself」
   译成了「убедитесь」），3 个字母以上就算。
 
-只判断，不改文件。
+只判断，不改文件（stray_rules 找出的孤立横线由 core/pdf_route_pick.py 删）。
 """
 from __future__ import annotations
 
@@ -143,6 +143,23 @@ def misplaced_rules(source_page, output_page) -> list[str]:
         if any(before and not before & after for before, after in zip(sides, now)):
             lost.append("".join(sorted(sides[0] | sides[1])))
     return lost
+
+
+def stray_rules(source_page, output_page) -> list[tuple[float, float, float, float]]:
+    """原文贴着字的短横线，译文里还画在原处、上下却一个字也不贴了（字挪走了，线留在老地方）：返回这些线。
+
+    只用在原位排字的方式（段落重排、原位替换）：讲义第 14 页 ½ 挪走后，原来的分数线成了练习框右边一小段
+    孤立的「−」。调用方（core/pdf_route_pick.py）把它们删掉。"""
+    source_glyphs = _glyphs(source_page)
+    output_glyphs = _glyphs(output_page)
+    drawn = _short_rules(output_page)
+    stray = []
+    for rule in _short_rules(source_page):
+        if not any(_touching(rule, source_glyphs)) or any(_touching(rule, output_glyphs)):
+            continue
+        if any(all(abs(a - b) < 0.5 for a, b in zip(rule, other)) for other in drawn):
+            stray.append(rule)
+    return stray
 
 
 def _column_rules(page) -> list[tuple[float, float, float, float]]:

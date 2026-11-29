@@ -50,6 +50,7 @@ REASON_SCRIPT = "译文里混进了别的语言的文字"
 REASON_SUBSCRIPTS = "上下标被排成了正文大小"
 REASON_FIGURES = "图或框线丢了"
 REASON_FRAMES = "边框和细线没了"
+REASON_ROWS = "一行一行的算法、步骤挤成了一段"
 
 _CJK = re.compile(r"[\u3040-\u30ff\u3400-\u4dbf\u4e00-\u9fff\uac00-\ud7af\uf900-\ufaff]")
 _WORD = re.compile(r"[A-Za-zÀ-ÖØ-öø-ÿĀ-ſА-я]{2,}")
@@ -287,7 +288,7 @@ def check_pages(source_pdf: Path, output_pdf: Path, pages: list[int], *, target_
                 collapsed = loss.collapsed_rows([(line.text, line.rect) for line in source_lines[number]],
                                                 [(line.text, line.rect) for line in output_lines[number]])
                 if collapsed:
-                    verdict.add(REASON_LIST, f"short lines run together: {collapsed[:3]}")
+                    verdict.add(REASON_ROWS, f"short lines run together: {collapsed[:3]}")
             words, cjk = ratios.get(number, (0, 0))
             if cjk_target and median_ratio and words >= _SHORT_MIN_WORDS and cjk / words < _SHORT_FACTOR * median_ratio:
                 verdict.add(REASON_SHORT, f"{cjk} characters for {words} words (median {median_ratio:.2f})")

@@ -7,8 +7,11 @@ from types import SimpleNamespace
 from unittest.mock import patch
 
 from core.pdf_babeldoc_check import (
+    REASON_FRAMES,
     REASON_LIST,
     REASON_NUMBERS,
+    REASON_ROWS,
+    REASON_RULES,
     REASON_SUBSCRIPTS,
     REASON_TINY,
     REASON_UNTRANSLATED,
@@ -37,6 +40,15 @@ def test_wrong_text_weighs_more_than_lost_layout():
     # 一样轻按原来的先后
     assert least_bad({ROUTE_WORD: [REASON_LIST], ROUTE_INPLACE: [REASON_SUBSCRIPTS]}) == ROUTE_WORD
     assert least_bad({ROUTE_REFLOW: [REASON_TINY], ROUTE_WORD: [REASON_SUBSCRIPTS, REASON_LIST]}) == ROUTE_REFLOW
+
+
+def test_mac_rerun_of_the_notes():
+    # 第 90 页：段落重排把 Algorithm 3 十二行挤成四行，原位替换一行一行都在、只是上下标压平
+    assert least_bad({ROUTE_REFLOW: [REASON_ROWS], ROUTE_WORD: [REASON_NUMBERS, REASON_SUBSCRIPTS],
+                      ROUTE_INPLACE: [REASON_SUBSCRIPTS]}) == ROUTE_INPLACE
+    # 第 47 页：段落重排、原位替换都把 Ā 排成了 A（意思错了），经 Word 的 Ā 还在、只是框没了边线
+    assert least_bad({ROUTE_REFLOW: [REASON_RULES], ROUTE_WORD: [REASON_FRAMES],
+                      ROUTE_INPLACE: [REASON_RULES]}) == ROUTE_WORD
 
 
 class _Runner(PdfRoutePickMixin):
@@ -124,6 +136,63 @@ def test_in_place_that_passes_or_is_lightest_stays(tmp_path):
     with patch("core.pdf_babeldoc_check.check_pages", check):
         runner._pick_least_bad_pages([prepared])
     assert page.inplace_requested and page.route_note.endswith("，用了问题最少的原位替换")
+
+
+def test_stray_rules_are_dropped_from_the_copy_that_is_used(tmp_path):
+    runner, prepared, _record, page, check, _checked = _setup(
+        tmp_path, [REASON_RULES, REASON_SUBSCRIPTS], reflow=[REASON_RULES], word=[REASON_NUMBERS])
+    dropped: list[tuple[int, str]] = []
+    with patch("core.pdf_babeldoc_check.check_pages", check), \
+            patch("core.pdf_route_pick._remove_stray_rules",
+                  lambda _source, number, pdf: dropped.append((number, Path(pdf).name)) or 1):
+        runner._pick_least_bad_pages([prepared])
+    assert dropped == [(1, "reflow.pdf")] and page.babeldoc_status == "done"
+    # 用了经 Word 的：字是 Word 重新排的，原来的线不在原处，不动
+    runner, prepared, _record, page, check, _checked = _setup(
+        tmp_path, [REASON_RULES], reflow=[REASON_RULES], word=[REASON_FRAMES])
+    dropped.clear()
+    with patch("core.pdf_babeldoc_check.check_pages", check), \
+            patch("core.pdf_route_pick._remove_stray_rules",
+                  lambda _source, number, pdf: dropped.append((number, Path(pdf).name)) or 1):
+        runner._pick_least_bad_pages([prepared])
+    assert dropped == [] and page.word_status == "done"
+
+
+def _ruled(path: Path, texts: list[tuple[float, float, str]], rules: list[tuple[float, float, float]]) -> Path:
+    import pymupdf
+
+    doc = pymupdf.open()
+    page = doc.new_page(width=595, height=842)
+    page.draw_rect(pymupdf.Rect(40, 40, 555, 300), color=(0, 0, 0), fill=(0.95, 0.95, 0.95), width=1.0)
+    for x, y, text in texts:
+        cjk = any("一" <= ch <= "鿿" for ch in text)
+        page.insert_text((x, y), text, fontsize=11, fontname="china-s" if cjk else "helv")
+    for x0, x1, y in rules:
+        page.draw_line((x0, y), (x1, y), width=0.4)
+    doc.save(path)
+    return path
+
+
+def test_a_rule_left_behind_is_removed_and_nothing_else(tmp_path):
+    # 讲义第 14 页段落重排：½ 挪走了，原来的分数线成了练习框右边一小段孤立的「−」
+    import pymupdf
+
+    from core.pdf_route_pick import _remove_stray_rules
+
+    overline = (100.0, 107.0, 90.0)   # Ā 的上划线
+    underline = (60.0, 75.0, 152.0)   # 还贴着字的那条
+    source = _ruled(tmp_path / "source.pdf", [(60, 100, "the complement"), (100, 100, "A"), (60, 150, "Bx")],
+                    [overline, underline])
+    output = _ruled(tmp_path / "output.pdf", [(60, 100, "补集"), (300, 100, "A"), (60, 150, "Bx")],
+                    [overline, underline])
+    assert _remove_stray_rules(source, 1, output) == 1
+    with pymupdf.open(output) as doc:
+        page = doc[0]
+        lines = [item for drawing in page.get_drawings() for item in drawing["items"] if item[0] == "l"]
+        assert [(round(item[1].x), round(item[2].x)) for item in lines] == [(60, 75)]
+        assert any(drawing.get("fill") for drawing in page.get_drawings())     # the box is still there
+        assert "补集" in page.get_text() and "A" in page.get_text()
+    assert _remove_stray_rules(source, 1, output) == 0
 
 
 def test_no_copy_to_compare_means_no_check(tmp_path):

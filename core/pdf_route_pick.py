@@ -13,6 +13,15 @@
 
 另两份在各自检查没过时就另存成单页 PDF（PdfBabelDocPagesMixin._keep_checked_pages、
 PdfWordSegmentsMixin._run_word_segments），这里只挑、改页面记录，装配照常按记录拼。
+
+Mac 上整本复查（#375）后又定了几处：
+- 算法、伪代码一行一行的挤成一段（第 90 页 Algorithm 3 十二行并成四行）单算一条，按「看不清」算 2 分。
+  以前和清单并行一样算 1 分，和原位替换的上下标压平（1 分）打平，按先后用了段落重排，原位替换其实
+  一行一行都在。
+- 公式横线错开仍比框线没了重：第 47 页段落重排、原位替换都把 Ā（A 的补集）排成了 A，「A 的补集记为
+  Ā」成了「记为 A」，经 Word 的只是四个框没了边线、Ā 还在；第 54 页 √x 同样。意思错了比版面难看要紧。
+- 用了段落重排、原位替换的那一份、又是因为公式横线没过的：字挪走了、线还留在老地方（第 14 页练习框
+  右边、正文下方各一小段孤立的「−」），把这些一个字也不贴的线去掉（只删这条线，字、图、框不动）。
 """
 from __future__ import annotations
 
@@ -30,6 +39,7 @@ from core.pdf_babeldoc_check import (
     REASON_MISSING_PAGE,
     REASON_NUMBERS,
     REASON_OVERLAP,
+    REASON_ROWS,
     REASON_RULES,
     REASON_SCRIPT,
     REASON_SHORT,
@@ -54,6 +64,7 @@ REASON_COST = {
     REASON_TINY: 2,
     REASON_RULES: 2,
     REASON_COLUMNS: 2,
+    REASON_ROWS: 2,
     REASON_SUBSCRIPTS: 1,
     REASON_FRAMES: 1,
     REASON_LIST: 1,
@@ -120,6 +131,9 @@ class PdfRoutePickMixin:
                             + f"；用{ROUTE_NAMES[choice]}。原位替换：{'; '.join(verdict.details)}")
                 note = (f"{page.route_note.removesuffix('，改用原位替换')}；原位替换也没通过检查"
                         f"（{'、'.join(verdict.reasons)}）")
+                if REASON_RULES in options[choice] and choice != ROUTE_WORD:
+                    chosen = page.inplace_pdf_path if choice == ROUTE_INPLACE else candidates[choice]["pdf_path"]
+                    self._drop_stray_rules(record, page.page_number, Path(chosen))
                 if choice == ROUTE_INPLACE:
                     page.route_note = f"{note}，用了问题最少的原位替换"
                     continue
@@ -127,6 +141,16 @@ class PdfRoutePickMixin:
                 page.route_note = f"{note}，用了问题最少的{ROUTE_NAMES[choice]}结果"
                 self._log("WARN", f"[{record.name}] 第 {page.page_number} 页几种方式都没通过检查，"
                           f"用问题最少的{ROUTE_NAMES[choice]}结果。")
+
+    def _drop_stray_rules(self, record: PdfFileRecord, page_number: int, pdf_path: Path) -> None:
+        """这一页（单页 PDF）上留在老地方、一个字也不贴了的公式横线去掉。出错就不动这一页。"""
+        try:
+            removed = _remove_stray_rules(Path(record.source_copy_path), page_number, pdf_path)
+        except Exception:  # noqa: BLE001 - the page stays as it is (logger.exception keeps the traceback)
+            logger.exception(f"[PDF] [{record.name}] 第 {page_number} 页去掉孤立横线时出错")
+            return
+        if removed:
+            logger.info(f"[PDF] [{record.name}] 第 {page_number} 页去掉了 {removed} 条没贴着字的公式横线")
 
     def _fallback_candidates(self, key: str, page_number: int) -> dict[str, dict[str, Any]]:
         """这一页段落重排、转 Word 没通过检查时另存的那一份（单页 PDF 还在的）：{方式: {pdf_path, reasons, …}}。"""
@@ -166,3 +190,31 @@ def _check_single_pages(source: Path, outputs: dict[int, Path], target_lang: str
     for number, output in outputs.items():
         verdicts.update(check_pages(source, output, [number], target_lang=target_lang, output_pages={number: 1}))
     return verdicts
+
+
+def _remove_stray_rules(source: Path, page_number: int, pdf_path: Path) -> int:
+    """单页 PDF ``pdf_path``（原文第 ``page_number`` 页的译文）上的孤立横线删掉，返回删了几条。
+
+    用涂黑只删「整条被盖住」的线：框的底色、边线比这一小块大，不会被碰到；字和图不删、不涂色。"""
+    from core.pdf_babeldoc_geometry import stray_rules
+    from core.pdf_component import require_fitz
+
+    fitz = require_fitz()
+    with fitz.open(str(source)) as original, fitz.open(str(pdf_path)) as doc:
+        rules = stray_rules(original[page_number - 1], doc[0])
+        if not rules:
+            return 0
+        page = doc[0]
+        for x0, y0, x1, y1 in rules:
+            page.add_redact_annot(fitz.Rect(x0 - 0.5, y0 - 0.5, x1 + 0.5, y1 + 0.5), fill=False)
+        try:
+            page.apply_redactions(images=getattr(fitz, "PDF_REDACT_IMAGE_NONE", 0),
+                                  graphics=getattr(fitz, "PDF_REDACT_LINE_ART_REMOVE_IF_COVERED", 1),
+                                  text=getattr(fitz, "PDF_REDACT_TEXT_NONE", 1))
+        except TypeError as exc:  # PyMuPDF 1.24 之前没有 text 参数：涂黑会连字一起删，不动这一页
+            logger.debug(f"[PDF] 这一版 PyMuPDF 不能只删线，孤立横线留着：{exc}")
+            return 0
+        cleaned = pdf_path.with_name(f"{pdf_path.stem}.clean.pdf")
+        doc.save(str(cleaned), garbage=1, deflate=True)
+    cleaned.replace(pdf_path)
+    return len(rules)
