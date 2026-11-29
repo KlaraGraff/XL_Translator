@@ -110,29 +110,39 @@ def _short_rules(page) -> list[tuple[float, float, float, float]]:
     return [rule for rule in rules if not box_side(rule)]
 
 
-def _touching(rule, glyphs) -> set[str]:
-    """紧贴这条横线上方或下方、横向和它重叠的字。"""
+def _touching(rule, glyphs) -> tuple[set[str], set[str]]:
+    """紧贴这条横线、横向和它重叠的字：（横线上方的字，横线下方的字）。横线穿过的字两边都算。"""
     x0, y0, x1, y1 = rule
-    found = set()
+    over: set[str] = set()
+    under: set[str] = set()
     for (gx0, gy0, gx1, gy1), text in glyphs:
         if gx1 <= x0 + 0.5 or gx0 >= x1 - 0.5:
             continue
-        below = -3.0 < gy0 - y1 < _RULE_GAP_BELOW
-        above = -4.0 < y0 - gy1 < _RULE_GAP_ABOVE
-        if below or above or gy0 < y0 < gy1:
-            found.add(text)
-    return found
+        through = gy0 < y0 < gy1
+        if -4.0 < y0 - gy1 < _RULE_GAP_ABOVE or through:
+            over.add(text)
+        if -3.0 < gy0 - y1 < _RULE_GAP_BELOW or through:
+            under.add(text)
+    return over, under
 
 
 def misplaced_rules(source_page, output_page) -> list[str]:
-    """原文贴着字的短横线，译文里同一处已经不贴着原来那些字：返回这些横线原来贴着的字。"""
+    """原文贴着字的短横线，译文里同一处已经不贴着原来那些字：返回这些横线原来贴着的字。
+
+    上下分开看：分数线上面是分子、下面是分母，两边都得还贴着原来的字。讲义第 84 页 q/p 排成了并排
+    的「q p」，分数线还在原处，上方碰巧是另一句「p|q」里的 p，只看「贴着哪些字」就放过了。"""
     source_glyphs = _glyphs(source_page)
     rules = [(rule, _touching(rule, source_glyphs)) for rule in _short_rules(source_page)]
-    rules = [(rule, touching) for rule, touching in rules if touching]
+    rules = [(rule, sides) for rule, sides in rules if sides[0] or sides[1]]
     if not rules:
         return []
     output_glyphs = _glyphs(output_page)
-    return ["".join(sorted(touching)) for rule, touching in rules if not touching & _touching(rule, output_glyphs)]
+    lost = []
+    for rule, sides in rules:
+        now = _touching(rule, output_glyphs)
+        if any(before and not before & after for before, after in zip(sides, now)):
+            lost.append("".join(sorted(sides[0] | sides[1])))
+    return lost
 
 
 def _column_rules(page) -> list[tuple[float, float, float, float]]:

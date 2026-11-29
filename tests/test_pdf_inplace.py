@@ -795,7 +795,8 @@ class WordRouteTaskTests(unittest.TestCase):
             seen.append({"pages": list(pages), "map": dict(output_pages or {}), "kept_layout": kept_layout,
                          "target": target_lang})
             verdicts = {number: PageVerdict(number) for number in pages}
-            verdicts[2].add(REASON_FIGURES, "graphics ink cells 5000 -> 10")
+            if not kept_layout:          # the Word page fails; the in-place page that replaces it passes
+                verdicts[2].add(REASON_FIGURES, "graphics ink cells 5000 -> 10")
             return verdicts
 
         calls: list[tuple[int, int]] = []
@@ -804,7 +805,9 @@ class WordRouteTaskTests(unittest.TestCase):
         self.assertIsInstance(final, DoneMsg)
         self.assertEqual(calls, [(3, 1)])                     # translated once
         self.assertEqual(seen, [{"pages": [1, 2, 3], "map": {1: 1, 2: 2, 3: 3}, "kept_layout": False,
-                                 "target": "zh"}])
+                                 "target": "zh"},
+                                # 原位替换当退路时也查（单页 PDF，按原位排版的方式查）
+                                {"pages": [2], "map": {2: 1}, "kept_layout": True, "target": "zh"}])
         self.assertEqual(len(client.calls), 0)
         record = runner._prepared_files[0].record
         self.assertEqual([(item["first_page"], item["last_page"], item["status"]) for item in record.word_segments],
@@ -819,6 +822,62 @@ class WordRouteTaskTests(unittest.TestCase):
             self.assertIn("SEGMENT", out[0].get_text())       # page 1 and 3 come from the Word PDF
             self.assertNotIn("SEGMENT", out[1].get_text())
             self.assertIn("SEGMENT", out[2].get_text())
+        # 报告里写清每页用的方式；没过检查的那页的原因只写一次（不再另按转 Word 的段列一遍）
+        from core.pdf_task_report import _route_report_lines
+
+        lines = _route_report_lines(record)
+        self.assertIn("- 每页用的方式：", lines)
+        self.assertIn("  - 重新排版（经 Word）：2 页（第 1、3 页）", lines)
+        self.assertIn("  - 原位替换：1 页（第 2 页）", lines)
+        self.assertEqual(sum(REASON_FIGURES in line for line in lines), 1, lines)
+
+    def _run_with_word_and_inplace_failing(self, word_reasons, inplace_reasons):
+        from core.pdf_babeldoc_check import PageVerdict
+
+        def check(_source, _output, pages, *, target_lang, output_pages=None, kept_layout=True):
+            verdicts = {number: PageVerdict(number) for number in pages}
+            if 2 in verdicts:
+                for reason in (inplace_reasons if kept_layout else word_reasons):
+                    verdicts[2].add(reason, f"detail of {reason}")
+            return verdicts
+
+        calls: list[tuple[int, int]] = []
+        runner, final, client = self._run_task(self._ok_word(calls), sizes=(A4,) * 3, text=(True,) * 3,
+                                               out_pages=3, word_check=check)
+        record = runner._prepared_files[0].record
+        return final, client, record, sorted(record.pages, key=lambda page: page.page_number)
+
+    @unittest.skipUnless(find_cjk_font(), "no CJK font on this machine: in place cannot write Chinese")
+    def test_in_place_worse_than_word_keeps_the_word_page(self):
+        # 讲义第 28 页（Mac 真跑）：转 Word 只是上下标压平，原位替换右栏缩到 6 磅、上下标也压平。
+        from core.pdf_babeldoc_check import REASON_SUBSCRIPTS, REASON_TINY
+        from core.task_runner import DoneMsg
+
+        final, client, record, pages = self._run_with_word_and_inplace_failing(
+            [REASON_SUBSCRIPTS], [REASON_TINY, REASON_SUBSCRIPTS])
+        self.assertIsInstance(final, DoneMsg)
+        self.assertEqual(len(client.calls), 0)
+        self.assertEqual([page.word_status for page in pages], ["done", "done", "done"])
+        self.assertFalse(pages[1].inplace_requested)
+        self.assertIn("原位替换也没通过检查（字缩得太小、上下标被排成了正文大小）", pages[1].route_note)
+        self.assertTrue(pages[1].route_note.endswith("用了问题最少的经 Word 重新排版结果"), pages[1].route_note)
+        with fitz.open(record.translated_pdf_path) as out:
+            self.assertEqual(len(out), 3)
+            self.assertTrue(all("SEGMENT" in page.get_text() for page in out))   # page 2 from the Word PDF too
+
+    @unittest.skipUnless(find_cjk_font(), "no CJK font on this machine: in place cannot write Chinese")
+    def test_in_place_lighter_than_word_stays(self):
+        from core.pdf_babeldoc_check import REASON_FIGURES, REASON_NUMBERS, REASON_SUBSCRIPTS
+        from core.task_runner import DoneMsg
+
+        final, _client, record, pages = self._run_with_word_and_inplace_failing(
+            [REASON_NUMBERS, REASON_FIGURES], [REASON_SUBSCRIPTS])
+        self.assertIsInstance(final, DoneMsg)
+        self.assertEqual([page.word_status for page in pages], ["done", "", "done"])
+        self.assertEqual(pages[1].inplace_status, "done")
+        self.assertTrue(pages[1].route_note.endswith("用了问题最少的原位替换"), pages[1].route_note)
+        with fitz.open(record.translated_pdf_path) as out:
+            self.assertNotIn("SEGMENT", out[1].get_text())
 
     def test_kept_pages_say_why_image_translation_was_not_used(self):
         from core.pdf_word_guard import REASON_PAGE_GROWTH

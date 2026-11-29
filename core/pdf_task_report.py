@@ -366,6 +366,64 @@ def _no_usable_translated_pages_error(record: PdfFileRecord) -> str:
 _DOCUMENT_KIND_TEXT = {"text": "文字文档", "drawing": "图纸", "scan": "扫描件", "mixed": "图文混合"}
 
 
+# 「每页用的方式」里各方式的叫法和先后。段落重排组件和经 Word 对用户都是「重新排版」，括号里写走的是哪一条，
+# 方便对照日志查问题。
+ROUTE_USED_LABELS = (
+    "重新排版（段落重排组件）",
+    "重新排版（经 Word）",
+    "原位替换",
+    "图像翻译",
+    "图像翻译没有成功（失败占位页）",
+    "原样保留",
+    "没有处理完",
+)
+
+
+def page_route_used(page: PdfPageRecord) -> str:
+    """按页自动选择时，这一页最后是用哪种方式放进输出的（ROUTE_USED_LABELS 之一）。"""
+    reflow, word, inplace, image, placeholder, kept, unfinished = ROUTE_USED_LABELS
+    if getattr(page, "babeldoc_status", "") == "done":
+        return reflow
+    if getattr(page, "word_requested", False):
+        return word
+    if getattr(page, "inplace_requested", False):
+        status = getattr(page, "inplace_status", "")
+        return inplace if status == "done" else kept if status == "kept_original" else unfinished
+    if page.skipped_oversize:
+        return kept
+    if page.placeholder:
+        return placeholder
+    if page.status in {"success", "emergency_normalized"}:
+        return image
+    return unfinished
+
+
+def _page_ranges(numbers: list[int]) -> str:
+    """[1, 2, 3, 5, 7, 8] → 「1–3、5、7–8」。"""
+    runs: list[list[int]] = []
+    for number in sorted(numbers):
+        if runs and number == runs[-1][1] + 1:
+            runs[-1][1] = number
+        else:
+            runs.append([number, number])
+    return "、".join(str(low) if low == high else f"{low}–{high}" for low, high in runs)
+
+
+def _route_summary_lines(record: PdfFileRecord) -> list[str]:
+    """按页自动选择：每种方式用在了哪几页。为什么没用首选方式另见下面按原因并起来的几行。"""
+    if not record.document_kind or not record.pages:
+        return []
+    grouped: dict[str, list[int]] = {}
+    for page in record.pages:
+        grouped.setdefault(page_route_used(page), []).append(page.page_number)
+    lines = ["- 每页用的方式："]
+    for label in ROUTE_USED_LABELS:
+        numbers = grouped.get(label)
+        if numbers:
+            lines.append(f"  - {label}：{len(numbers)} 页（第 {_page_ranges(numbers)} 页）")
+    return lines
+
+
 def _route_report_lines(record: PdfFileRecord) -> list[str]:
     """翻译方式（Beta 分支）：文件判断成什么、走了哪条路、没有图像模型而保留的页。"""
     lines: list[str] = []
@@ -373,14 +431,9 @@ def _route_report_lines(record: PdfFileRecord) -> list[str]:
         lines.append(f"- 文件类型判断：{_DOCUMENT_KIND_TEXT.get(record.document_kind, record.document_kind)}")
     if record.translated_docx_path:
         lines.append(f"- 另存的 Word：{record.translated_docx_path}")
-    for segment in getattr(record, "word_segments", []) or []:
-        pages = (f"第 {segment.get('first_page')} 页" if segment.get("first_page") == segment.get("last_page")
-                 else f"第 {segment.get('first_page')}–{segment.get('last_page')} 页")
-        if segment.get("status") == "done":
-            lines.append(f"- {pages}：文字可以提取，重新排版后拼入")
-        else:
-            lines.append(f"- {pages}：重新排版没有成功：{segment.get('message', '')}")
-    # 没按首选方式翻译的页：同一个原因的页并成一行（「第 1、2 页：……，这一页保留原样」）。
+    lines.extend(_route_summary_lines(record))
+    # 没按首选方式翻译的页：同一个原因的页并成一行（「第 1、2 页：……，这一页保留原样」）。经 Word 重新排版
+    # 没成功、没通过检查的页也在这里（原因带着），不再另按转 Word 的段一段一段列。
     for field_name in ("route_note", "kept_reason"):
         grouped: dict[str, list[int]] = {}
         for page in sorted(record.pages, key=lambda item: item.page_number):
@@ -718,8 +771,13 @@ def _file_record_to_result(record: PdfFileRecord) -> dict[str, Any]:
         detail_parts.append(f"{to_word} 页改经 Word 重新排版，原因见任务报告")
     if to_inplace:
         detail_parts.append(f"{to_inplace} 页改用原位替换，原因见任务报告")
-    if len(rerouted) - to_inplace - to_word:
-        detail_parts.append(f"{len(rerouted) - to_inplace - to_word} 页改用图像翻译，原因见任务报告")
+    # 几种方式都没通过检查、用了问题最少的段落重排结果的页（core/pdf_route_pick.py）
+    to_reflow = sum(1 for page in rerouted if getattr(page, "babeldoc_status", "") == "done"
+                    and not getattr(page, "word_requested", False) and not getattr(page, "inplace_requested", False))
+    if to_reflow:
+        detail_parts.append(f"{to_reflow} 页几种方式都没通过检查，用了问题最少的重新排版结果，原因见任务报告")
+    if len(rerouted) - to_inplace - to_word - to_reflow:
+        detail_parts.append(f"{len(rerouted) - to_inplace - to_word - to_reflow} 页改用图像翻译，原因见任务报告")
     if fully_skipped:
         detail_parts.append("全部页面因幅面过大被跳过，未翻译")
     elif untranslated:

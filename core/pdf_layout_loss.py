@@ -17,6 +17,16 @@
   第 27–33 页证明表右栏的「∧Elim 1」缩到 5.5–7 磅，正文 11 磅，旁边的「假设」照常大小）。只看在原来
   位置排字的方式（段落重排、原位替换）；转 Word 字会整体挪位，这条不看。
 
+同一天 Mac 上装全插件按页组合跑讲义（#372），又补了两条：
+
+- 边框和细线：去掉字以后，粗的（标题条、底色块、照片）留下，细的（框的边、表格线）单独数。转 Word 的
+  第 17、43、47 页「Remark」「Summary」框只剩上面的黑标题条、框的边没了，整页的墨还有七成多，上一条
+  拦不住；整本转 Word（#367）有 74 页这样。段落重排、原位替换没有一页出；ICAO 132 页只转换不翻译只有
+  附录第 119、121 页（证书小图里的线没了，确实坏了）。原文细线有一定量、译文剩下不到六成就算。
+- 短行被并掉：原文一连串短行（算法、伪代码：一半以上的行不到正文宽度的四分之三），译文同一块地方的行
+  剩下不到一半（段落重排第 90 页 Algorithm 3 十几行并成三行，第 9 页 Algorithm 1 也是）；以前的「数字
+  对不上」靠行号粘连才拦得住，行号没粘上就漏了。只看在原来位置排字的方式。
+
 只判断，不改文件。页面用「PDF 处理组件」里的 PyMuPDF 读。
 """
 from __future__ import annotations
@@ -52,6 +62,21 @@ _INK_CELL_SHRINK = 2  # 2² = 4
 INK_MIN_CELLS = 800
 INK_KEEP = 0.6
 _INK_TABLE = bytes(0 if value < _INK_DARK else 255 for value in range(256))
+#: 细线：去掉字的图先缩后涨（每边这么多像素的方框，约 2.5 磅），抹掉的就是比它细的线。
+_THIN_FILTER = 5
+#: 原文细线至少这么多格才看（讲义页眉一条横线约 250 格），译文剩下不到这个比例算丢了。
+THIN_MIN_CELLS = 400
+THIN_KEEP = 0.6
+
+# ── 短行被并掉 ───────────────────────────────────────────────────────────
+
+#: 一连串短行：至少这么多行，一半以上不到这一页正文宽度的这个比例。
+SHORT_RUN_MIN = 5
+_SHORT_ROW = 0.75
+#: 译文同一块地方的行剩下不到一半、又少了这么多行，算并掉了。
+COLLAPSE_LOST = 4
+#: 一行的高度超过这么多磅不算正文行（大标题、公式块）。
+_ROW_MAX_HEIGHT = 20.0
 
 # ── 清单 ─────────────────────────────────────────────────────────────────
 
@@ -149,8 +174,9 @@ def script_glyphs(page) -> int:
     return count
 
 
-def graphics_ink(page) -> int | None:
-    """去掉字以后页面上有墨的格子数（线、框、图、照片）；这一版 PyMuPDF 去不掉字时返回 None。
+def graphics_ink(page) -> tuple[int, int] | None:
+    """去掉字以后页面上有墨的格子数（线、框、图、照片），和其中细线的格子数；这一版 PyMuPDF 去不掉字时
+    返回 None。
 
     把这一页拷进一份临时文件，用整页涂黑（只删字、不碰图和线、不涂色）去掉字，再渲染数墨。"""
     from core.pdf_component import require_fitz
@@ -171,20 +197,102 @@ def graphics_ink(page) -> int | None:
         zoom = min(_INK_ZOOM, _INK_MAX_PIXELS / max(1.0, bare.rect.width, bare.rect.height))
         pix = bare.get_pixmap(matrix=fitz.Matrix(zoom, zoom), colorspace=fitz.csGRAY, alpha=False)
         # 先按 _INK_DARK 分成黑白，再每 4×4 像素取平均：格子里有一点墨就不是纯白
-        ink = fitz.Pixmap(fitz.csGRAY, pix.width, pix.height, pix.samples.translate(_INK_TABLE), 0)
+        samples = pix.samples.translate(_INK_TABLE)
+        ink = fitz.Pixmap(fitz.csGRAY, pix.width, pix.height, samples, 0)
         ink.shrink(_INK_CELL_SHRINK)
-        return sum(count for value, count in ink.color_count(colors=True).items() if value[0] < 250)
+        cells = sum(count for value, count in ink.color_count(colors=True).items() if value[0] < 250)
+        return cells, _thin_cells(pix.width, pix.height, samples)
     finally:
         copy.close()
 
 
-def figures_lost(source_page, output_page) -> tuple[int, int] | None:
-    """图或框线丢了：返回（原文有墨的格子数, 译文的）；没丢（或比不了）返回 None。"""
+def _thin_cells(width: int, height: int, samples: bytes) -> int:
+    """黑白图（墨 0、白 255）里细线占的格子数：先缩后涨（开运算）抹掉的那些墨。"""
+    from PIL import Image, ImageChops
+
+    image = Image.frombytes("L", (width, height), samples)
+    opened = _sweep(_sweep(image, ImageChops.lighter), ImageChops.darker)
+    thin = ImageChops.subtract(opened, image).reduce(2 ** _INK_CELL_SHRINK)
+    return sum(thin.histogram()[1:])
+
+
+def _sweep(image, pick):
+    """_THIN_FILTER 见方的框里取最亮（lighter，墨缩）或最暗（darker，墨涨）：先横后竖各挪几下。
+
+    和 ImageFilter.MaxFilter / MinFilter 结果一样，快十倍（讲义一页 0.02 秒）；挪出页边的从另一边绕回来，
+    页边是空白，不影响。"""
+    from PIL import ImageChops
+
+    reach = _THIN_FILTER // 2
+    for horizontal in (True, False):
+        base = image
+        for step in range(-reach, reach + 1):
+            if step:
+                image = pick(image, ImageChops.offset(base, step if horizontal else 0, 0 if horizontal else step))
+    return image
+
+
+def ink_lost(source_page, output_page) -> tuple[tuple[int, int] | None, tuple[int, int] | None]:
+    """（图或框线丢了, 边框和细线丢了）：各是（原文的格子数, 译文的）；没丢（或比不了）是 None。"""
     source = graphics_ink(source_page)
-    if source is None or source < INK_MIN_CELLS:
-        return None
+    if source is None or (source[0] < INK_MIN_CELLS and source[1] < THIN_MIN_CELLS):
+        return None, None
     output = graphics_ink(output_page)
-    return (source, output) if output is not None and output < INK_KEEP * source else None
+    if output is None:
+        return None, None
+    figures = (source[0], output[0]) if source[0] >= INK_MIN_CELLS and output[0] < INK_KEEP * source[0] else None
+    lines = (source[1], output[1]) if source[1] >= THIN_MIN_CELLS and output[1] < THIN_KEEP * source[1] else None
+    return figures, lines
+
+
+def collapsed_rows(source_lines: list[tuple[str, tuple]], output_lines: list[tuple[str, tuple]]) -> list[str]:
+    """原文一连串短行（算法、伪代码）所在的地方，译文的行剩下不到一半：返回这些地方（原文行数 -> 译文行数）。
+
+    ``*_lines``：[(这一行的字, (x0, y0, x1, y1))]；同一条基线上的几段先合成一行。"""
+    output_rows = _rows(output_lines)
+    found = []
+    for x0, y0, x1, y1, count in _short_runs(_rows(source_lines)):
+        kept = sum(1 for row in output_rows if y0 <= (row[1] + row[3]) / 2 <= y1 and row[0] < x1 and row[2] > x0)
+        if kept * 2 <= count and count - kept >= COLLAPSE_LOST:
+            found.append(f"y {y0:.0f}-{y1:.0f}: {count} -> {kept} lines")
+    return found
+
+
+def _rows(lines: list[tuple[str, tuple]]) -> list[list[float]]:
+    """把同一条基线上的几段合成一行：[[x0, y0, x1, y1, 中线]]，从上到下。"""
+    items = sorted(((rect, (rect[1] + rect[3]) / 2) for text, rect in lines if text.strip()),
+                   key=lambda item: (round(item[1]), item[0][0]))
+    rows: list[list[float]] = []
+    for (x0, y0, x1, y1), middle in items:
+        if rows and abs(rows[-1][4] - middle) < max(2.5, (y1 - y0) * 0.35):
+            row = rows[-1]
+            row[0], row[1], row[2], row[3] = min(row[0], x0), min(row[1], y0), max(row[2], x1), max(row[3], y1)
+        else:
+            rows.append([x0, y0, x1, y1, middle])
+    return rows
+
+
+def _short_runs(rows: list[list[float]]) -> list[tuple[float, float, float, float, int]]:
+    """一连串挨着的行里，一半以上不到正文宽度 _SHORT_ROW 的：[(x0, y0, x1, y1, 行数)]。"""
+    rows = [row for row in rows if row[3] - row[1] < _ROW_MAX_HEIGHT]
+    if not rows:
+        return []
+    width = max(row[2] for row in rows) - min(row[0] for row in rows)
+    groups: list[list[list[float]]] = [[]]
+    for row in rows:
+        last = groups[-1][-1] if groups[-1] else None
+        # 和上一行隔开将近一行高、或回到了上面（另一栏），另起一串
+        if last and (row[1] - last[3] > 0.9 * (row[3] - row[1]) or row[1] < last[1]):
+            groups.append([])
+        groups[-1].append(row)
+    runs = []
+    for group in groups:
+        if len(group) < SHORT_RUN_MIN:
+            continue
+        if sum(1 for row in group if row[2] - row[0] < _SHORT_ROW * width) * 2 >= len(group):
+            runs.append((min(row[0] for row in group), group[0][1], max(row[2] for row in group), group[-1][3],
+                         len(group)))
+    return runs
 
 
 def joined_list_items(source_lines: list[tuple[str, tuple]], output_lines: list[tuple[str, tuple]]) -> list[str]:

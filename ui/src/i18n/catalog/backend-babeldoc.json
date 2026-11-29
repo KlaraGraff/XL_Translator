@@ -50,6 +50,10 @@
   "[{0}] 段落重排组件的结果没能检查，这些页改经 Word 重新排版。": {"en": "[{0}] The paragraph reflow result could not be checked; these pages are relaid out via Word instead.", "fr": "[{0}] Le résultat de la recomposition n'a pas pu être vérifié ; ces pages sont remises en page via Word à la place."},
   "[{0}] {1} 页已在原 PDF 上重新排版，装配时按原页序放入。": {"en": "[{0}] {1} {1|page was|pages were} relaid out on the original PDF; {1|it goes|they go} back in the original page order when the PDF is assembled.", "fr": "[{0}] {1} {1|page a été remise|pages ont été remises} en page sur le PDF d'origine ; {1|elle reprend sa|elles reprennent leur} place d'origine à l'assemblage du PDF."},
   "[{0}] 第 {1} 页段落重排没通过检查（{2}），改经 Word 重新排版。": {"en": "[{0}] Page {1}: paragraph reflow failed the check ({2}); relaid out via Word instead.", "fr": "[{0}] Page {1} : la recomposition par paragraphe a échoué à la vérification ({2}) ; remise en page via Word à la place."},
+  "[{0}] 第 {1} 页段落重排没通过检查，只拿这几页再排一次。": {"en": "[{0}] Page {1}: paragraph reflow failed the check; reflowing just these pages once more.", "fr": "[{0}] Page {1} : la recomposition par paragraphe a échoué à la vérification ; nouvel essai sur ces pages seulement."},
+  "[{0}] 第 {1} 页段落重排第一次没通过检查（{2}），再排一次通过了。": {"en": "[{0}] Page {1}: paragraph reflow failed the check the first time ({2}) and passed on the second try.", "fr": "[{0}] Page {1} : la recomposition par paragraphe a échoué à la première vérification ({2}) et a réussi au second essai."},
+  "[{0}] 第 {1} 页段落重排的结果没能保存，改经 Word 重新排版。": {"en": "[{0}] Page {1}: the paragraph reflow result could not be saved; relaid out via Word instead.", "fr": "[{0}] Page {1} : le résultat de la recomposition n'a pas pu être enregistré ; remise en page via Word à la place."},
   "上下标被排成了正文大小": {"en": "subscripts and superscripts were set at full text size", "fr": "des indices et exposants ont été composés à la taille du texte courant"},
-  "图或框线丢了": {"en": "figures or frame lines were lost", "fr": "des figures ou des traits d'encadré ont disparu"}
+  "图或框线丢了": {"en": "figures or frame lines were lost", "fr": "des figures ou des traits d'encadré ont disparu"},
+  "边框和细线没了": {"en": "box borders and thin lines were lost", "fr": "des bordures d'encadré et des traits fins ont disparu"}
 }

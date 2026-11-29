@@ -703,7 +703,7 @@ def test_flattened_sub_and_superscripts_fail(tmp_path):
 
 def test_lost_frames_and_figures_fail(tmp_path):
     # 讲义整本转 Word：第 51、104 页整个「Summary」框没了，第 90、96 页例题框的线没了
-    from core.pdf_babeldoc_check import REASON_FIGURES
+    from core.pdf_babeldoc_check import REASON_FIGURES, REASON_FRAMES
 
     text = [(70, 120, "Summary of the section", 11.0)]
     frames = [(50, 100, 545, 400), (50, 450, 545, 700)]
@@ -715,7 +715,51 @@ def test_lost_frames_and_figures_fail(tmp_path):
     assert REASON_FIGURES not in moved.reasons, moved
     # 一小截页眉线那么少的墨不算图
     thin = _check_layout(tmp_path, (text, [(50, 50, 300, 50.5)]), ([(70, 120, "本节小结", 11.0)], []))
-    assert REASON_FIGURES not in thin.reasons, thin
+    assert REASON_FIGURES not in thin.reasons and REASON_FRAMES not in thin.reasons, thin
+
+
+def _box_pdf(path: Path, text: str, *, border: bool) -> Path:
+    """一个「Summary」框：上面一条黑标题条，下面框的边（1 磅）；border=False 时只剩标题条。"""
+    doc = fitz.open()
+    page = doc.new_page(width=595, height=842)
+    page.draw_rect(fitz.Rect(50, 100, 545, 120), color=None, fill=(0, 0, 0))
+    if border:
+        page.draw_rect(fitz.Rect(50, 100, 545, 400), color=(0, 0, 0), width=1.0)
+    page.insert_text((70, 150), text, fontsize=11, fontname="china-s" if text[0] >= "一" else "helv")
+    doc.save(path)
+    return path
+
+
+def test_a_box_left_with_only_its_title_bar_fails(tmp_path):
+    # Mac 上按页组合跑讲义（#372）：转 Word 的第 43 页「Summary」框只剩黑标题条，框的边没了；整页的墨
+    # 还有七成多，「图或框线丢了」拦不住
+    from core.pdf_babeldoc_check import REASON_FIGURES, REASON_FRAMES, check_pages
+
+    source = _box_pdf(tmp_path / "source.pdf", "Summary of the section", border=True)
+    bare = _box_pdf(tmp_path / "bare.pdf", "本节小结", border=False)
+    verdict = check_pages(source, bare, [1], target_lang="zh", kept_layout=False)[1]
+    assert REASON_FRAMES in verdict.reasons and REASON_FIGURES not in verdict.reasons, verdict
+    boxed = _box_pdf(tmp_path / "boxed.pdf", "本节小结", border=True)
+    assert check_pages(source, boxed, [1], target_lang="zh", kept_layout=False)[1].ok
+
+
+def test_an_algorithm_run_together_into_a_paragraph_fails(tmp_path):
+    # Mac 上按页组合跑讲义（#372）：段落重排第 90 页 Algorithm 3 十几行并成了三行，行号没粘上，
+    # 「数字对不上」没拦住
+    from core.pdf_babeldoc_check import REASON_LIST
+
+    body = [(60, 80, "This is a long line of body text that runs across the whole width of the page here.", 11.0)]
+    steps = [(80, 110 + 14 * index, f"{index + 1}: let q be q plus {index}", 11.0) for index in range(8)]
+    translated = [f"{index + 1}: 令 q 为 q 加 {index}" for index in range(8)]
+    body_zh = [(60, 80, "这是一行很长的正文，从页面左边一直排到右边，占满整个正文宽度，后面还有一些字。", 11.0)]
+    glued = [(80, 110, " ".join(translated[:4]), 11.0), (80, 124, " ".join(translated[4:]), 11.0)]
+    verdict = _check_layout(tmp_path, (body + steps, []), (body_zh + glued, []))
+    assert REASON_LIST in verdict.reasons and any("short lines" in detail for detail in verdict.details), verdict
+    kept = [(80, 110 + 14 * index, text, 11.0) for index, text in enumerate(translated)]
+    assert REASON_LIST not in _check_layout(tmp_path, (body + steps, []), (body_zh + kept, [])).reasons
+    # 转 Word：字整体挪位，不按原位置比
+    assert REASON_LIST not in _check_layout(tmp_path, (body + steps, []), (body_zh + glued, []),
+                                            kept_layout=False).reasons
 
 
 def test_a_column_shrunk_to_two_thirds_fails_only_where_text_stays_in_place(tmp_path):
@@ -751,7 +795,7 @@ def test_reasons_have_english_and_french_entries():
     for path in (ROOT / "ui" / "src" / "i18n" / "catalog").glob("*.json"):
         catalog.update(json.loads(path.read_text(encoding="utf-8")))
     reasons = [value for name, value in vars(check).items() if name.startswith("REASON_")]
-    assert len(reasons) == 13
+    assert len(reasons) == 14
     for text in [*reasons, BABELDOC_CHECK_FAILED, BABELDOC_DONE_NOTE, "未安装「段落重排组件」"]:
         assert catalog.get(text, {}).get("en") and catalog[text].get("fr"), text
 
@@ -794,18 +838,20 @@ def _babeldoc_output(source: Path, target: Path, good_pages: set[int]) -> None:
 class _Runs:
     """记下假 BabelDOC 收到的参数。"""
 
-    def __init__(self, good_pages: set[int]) -> None:
+    def __init__(self, good_pages: set[int], *, second_good: set[int] | None = None) -> None:
         self.good_pages = good_pages
+        self.second_good = good_pages if second_good is None else second_good   # 再排一次时译好的页
         self.calls: list[dict] = []
 
     def __call__(self, source, work_dir, *, pages, lang_in, lang_out, translate, workers, custom_prompt,
-                 glossary, progress, should_stop, paths=None):
+                 glossary, progress=None, should_stop=None, paths=None):
         self.calls.append({"pages": list(pages), "lang_in": lang_in, "lang_out": lang_out, "workers": workers,
-                           "glossary": glossary, "custom_prompt": custom_prompt,
+                           "glossary": glossary, "custom_prompt": custom_prompt, "work_dir": Path(work_dir),
                            "reply": translate("llm", "Translate: Hello")})
         output = Path(work_dir) / "out" / "mono.pdf"
-        _babeldoc_output(Path(source), output, self.good_pages)
-        progress(100.0)
+        _babeldoc_output(Path(source), output, self.good_pages if len(self.calls) == 1 else self.second_good)
+        if progress is not None:
+            progress(100.0)
         return component.BabelDocResult(True, output_pdf=str(output), requests=3, version="0.7.1")
 
 
@@ -891,12 +937,14 @@ def test_text_pages_use_paragraph_reflow_and_failing_pages_go_to_word(tmp_path):
     fake = _Runs(good_pages={1})
     _runner, record, client, logs, chats, word = _run_task(tmp_path, fake_babeldoc=fake)
     assert len(client.calls) == 0 and word == [1]   # only page 2 went to Word
-    assert len(fake.calls) == 1
+    # 第 2 页没过检查：只拿这一页再排一次，还是没过才转 Word
+    assert [call["pages"] for call in fake.calls] == [[1, 2], [2]]
+    assert fake.calls[1]["work_dir"] != fake.calls[0]["work_dir"]
     call = fake.calls[0]
     assert call["pages"] == [1, 2] and call["lang_out"] == "zh" and call["workers"] == 3
     assert call["glossary"] == [("passport", "护照")] and call["custom_prompt"] == component.LITERAL_RULES
     # 翻译走我们的引擎：系统消息是我们的规则，用户消息是 BabelDOC 拼好的提示词
-    assert chats == [("SYSTEM", "Translate: Hello")] and call["reply"] == "你好"
+    assert chats == [("SYSTEM", "Translate: Hello")] * 2 and call["reply"] == "你好"
     first, second = _sorted_pages(record)
     assert first.babeldoc_status == "done" and Path(first.babeldoc_pdf_path).is_file()
     assert second.babeldoc_status != "done"
@@ -910,6 +958,38 @@ def test_text_pages_use_paragraph_reflow_and_failing_pages_go_to_word(tmp_path):
     assert len(warnings) == 1 and "第 2 页段落重排没通过检查（有段落没有翻译" in warnings[0], warnings
     assert not [text for _level, text in logs if "大幅面" in text]
     assert record.skipped_oversize_page_count == 0
+
+
+def test_a_page_that_passes_on_the_second_reflow_is_kept(tmp_path):
+    # 模型每次译得不一样：第一次没过检查的页再排一次过了，就用第二次的，不再转 Word
+    fake = _Runs(good_pages={1}, second_good={2})
+    _runner, record, client, logs, _chats, word = _run_task(tmp_path, fake_babeldoc=fake)
+    assert [call["pages"] for call in fake.calls] == [[1, 2], [2]]
+    assert word == [] and len(client.calls) == 0
+    first, second = _sorted_pages(record)
+    assert first.babeldoc_status == "done" and second.babeldoc_status == "done"
+    assert "改为转成 Word" not in second.route_note
+    assert not [text for level, text in logs if level == "WARN"]
+    assert any("第 2 页段落重排第一次没通过检查（有段落没有翻译" in text and "再排一次通过了" in text
+               for _level, text in logs), logs
+    with fitz.open(record.translated_pdf_path) as out:
+        assert out.page_count == 2
+        assert "BABELDOC" in out[0].get_text() and "BABELDOC" in out[1].get_text()
+
+
+def test_a_second_reflow_that_does_not_finish_keeps_the_first_verdict(tmp_path):
+    class _SecondFails(_Runs):
+        def __call__(self, source, work_dir, **kwargs):
+            if self.calls:
+                self.calls.append({"pages": list(kwargs["pages"])})
+                return component.BabelDocResult(False, error="段落重排没有完成")
+            return super().__call__(source, work_dir, **kwargs)
+
+    fake = _SecondFails(good_pages={1})
+    _runner, record, _client, logs, _chats, word = _run_task(tmp_path, fake_babeldoc=fake)
+    assert [call["pages"] for call in fake.calls] == [[1, 2], [2]] and word == [1]
+    second = _sorted_pages(record)[1]
+    assert second.route_note.startswith("段落重排没通过检查（有段落没有翻译")
 
 
 def test_without_the_component_text_pages_go_straight_to_word(tmp_path):

@@ -39,6 +39,7 @@ class PdfWordSegmentsMixin:
     # PdfImageTranslationRunner 提供（这里只写给类型检查看）
     _settings: Any
     _word_pages: dict[tuple[str, int], dict[str, Any]]
+    _word_candidates: dict[tuple[str, int], dict[str, Any]]
     _pretranslated_pages: int
     _babeldoc_done_entry: Any
     _log: Any
@@ -293,6 +294,11 @@ class PdfWordSegmentsMixin:
                             for number in range(low + 1, high + 1):
                                 logger.info(f"[PDF] [{record.name}] 第 {seg[number - 1]} 页转 Word 没用上："
                                             f"{problems[number][1]}")
+                                if REASON_PAGE_SPLIT not in problems[number][2]:
+                                    # 没过也另存一份：原位替换也没过时，和它比谁的毛病轻（core/pdf_route_pick.py）
+                                    self._keep_word_candidate(key, seg[number - 1], translated_pdf,
+                                                              starts[number - 1] + 1, problems[number][2],
+                                                              docx_path=str(result.output_path), engine=engine)
                             continue
                         part_pdf = work / f"{stem}_p{part[0]}-{part[-1]}_translated.pdf"
                         _extract_pdf_pages(translated_pdf, part_pdf, starts[low] + 1, ends[high - 1])
@@ -341,6 +347,18 @@ class PdfWordSegmentsMixin:
         for number in pages:
             self._word_pages[(key, number)] = {"segment": index, "status": "done", "message": "", "note": note}
         self._log("OK", f"[{record.name}] {label}已重新排版（经 Word），装配时按原页序拼入。")
+
+    def _keep_word_candidate(self, key: str, number: int, translated_pdf: Path, output_page: int,
+                             reasons: list[str], *, docx_path: str, engine: str) -> None:
+        target = translated_pdf.parent / "candidates" / f"page_{number:04d}.pdf"
+        try:
+            target.parent.mkdir(parents=True, exist_ok=True)
+            _extract_pdf_pages(translated_pdf, target, output_page, output_page)
+        except Exception as exc:  # noqa: BLE001 - the page simply has no Word copy to compare
+            logger.opt(exception=exc).debug(f"[PDF] 转 Word 没过检查的第 {number} 页另存失败")
+            return
+        self._word_candidates[(key, number)] = {"pdf_path": str(target), "reasons": list(reasons),
+                                                "docx_path": docx_path, "engine": engine}
 
     def _word_fallback_phrase(self) -> str:
         """转不成 Word 的页随后怎么处理，写进日志：图像翻译，还是保留原文、为什么。"""
@@ -447,21 +465,21 @@ def _extract_pdf_pages(source: Path, target: Path, first: int, last: int) -> Non
 
 
 def _word_page_problems(seg_pdf: Path, translated_pdf: Path, starts: list[int], output_pages: int,
-                        target_lang: str) -> dict[int, tuple[str, str]]:
-    """这一段转回 PDF 后没通过检查的页（从 1 数，按段里的页序）：{页: (页面说明里的原因, 日志里的细节)}。
+                        target_lang: str) -> dict[int, tuple[str, str, list[str]]]:
+    """这一段转回 PDF 后没通过检查的页（从 1 数，按段里的页序）：{页: (页面说明里的原因, 日志里的细节, 原因列表)}。
 
     一页原文占了不止一页（缩到最小字号仍放不下）：拼进去后面的页码全错开。其余的页逐页和原文比
     （core.pdf_babeldoc_check，转 Word 的字会整体挪位，不看按原位置比的几条）：讲义（#28）整本转 Word，
     50 多页上下标排成了正文大小、十几页的框线和例题框丢了，以前都照单拼入。"""
     from core.pdf_babeldoc_check import check_pages
 
-    problems: dict[int, tuple[str, str]] = {}
+    problems: dict[int, tuple[str, str, list[str]]] = {}
     single: dict[int, int] = {}
     for number, (start, span) in enumerate(zip(starts, page_spans(starts, output_pages)), start=1):
         if span == 1:
             single[number] = start + 1
         else:
-            problems[number] = (REASON_PAGE_SPLIT, f"one page became {span} pages")
+            problems[number] = (REASON_PAGE_SPLIT, f"one page became {span} pages", [REASON_PAGE_SPLIT])
     if not single:
         return problems
     try:
@@ -472,16 +490,17 @@ def _word_page_problems(seg_pdf: Path, translated_pdf: Path, starts: list[int], 
         return problems
     for number, verdict in verdicts.items():
         if not verdict.ok:
-            problems[number] = (f"{WORD_CHECK_FAILED}（{'、'.join(verdict.reasons)}）", "; ".join(verdict.details))
+            problems[number] = (f"{WORD_CHECK_FAILED}（{'、'.join(verdict.reasons)}）", "; ".join(verdict.details),
+                                list(verdict.reasons))
     return problems
 
 
-def _split_by_problems(count: int, problems: dict[int, tuple[str, str]]) -> list[tuple[int, int, str]]:
+def _split_by_problems(count: int, problems: dict[int, tuple[str, str, list[str]]]) -> list[tuple[int, int, str]]:
     """把一段的 ``count`` 页按检查结论切成连续的几块：[(第一页, 末页的下一页, 没通过的原因)]，都从 0 数；
     通过的块原因为空。相邻、原因相同的没通过的页合成一块。"""
     parts: list[tuple[int, int, str]] = []
     for index in range(count):
-        message = problems.get(index + 1, ("", ""))[0]
+        message = problems.get(index + 1, ("", "", []))[0]
         if parts and parts[-1][1] == index and parts[-1][2] == message:
             parts[-1] = (parts[-1][0], index + 1, message)
         else:

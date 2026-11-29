@@ -1,0 +1,173 @@
+"""几种方式都没通过检查的页挑毛病最轻的一份（core/pdf_route_pick.py）。"""
+
+from __future__ import annotations
+
+from pathlib import Path
+from types import SimpleNamespace
+from unittest.mock import patch
+
+from core.pdf_babeldoc_check import (
+    REASON_LIST,
+    REASON_NUMBERS,
+    REASON_SUBSCRIPTS,
+    REASON_TINY,
+    REASON_UNTRANSLATED,
+    PageVerdict,
+)
+from core.pdf_babeldoc_pages import PdfBabelDocPagesMixin
+from core.pdf_models import PdfFileRecord, PdfPageRecord
+from core.pdf_route_pick import (
+    ROUTE_INPLACE,
+    ROUTE_REFLOW,
+    ROUTE_WORD,
+    PdfRoutePickMixin,
+    least_bad,
+    problem_cost,
+)
+
+NOTE = "段落重排没通过检查（字缩得太小）；经 Word 重新排版没通过检查（上下标被排成了正文大小），改用原位替换"
+
+
+def test_wrong_text_weighs_more_than_lost_layout():
+    assert problem_cost([REASON_NUMBERS]) > problem_cost([REASON_TINY]) > problem_cost([REASON_SUBSCRIPTS])
+    assert problem_cost([]) == 0
+    # 讲义第 28 页：段落重排右栏缩小，转 Word 上下标压平，原位替换两样都有
+    assert least_bad({ROUTE_REFLOW: [REASON_TINY], ROUTE_WORD: [REASON_SUBSCRIPTS],
+                      ROUTE_INPLACE: [REASON_TINY, REASON_SUBSCRIPTS]}) == ROUTE_WORD
+    # 一样轻按原来的先后
+    assert least_bad({ROUTE_WORD: [REASON_LIST], ROUTE_INPLACE: [REASON_SUBSCRIPTS]}) == ROUTE_WORD
+    assert least_bad({ROUTE_REFLOW: [REASON_TINY], ROUTE_WORD: [REASON_SUBSCRIPTS, REASON_LIST]}) == ROUTE_REFLOW
+
+
+class _Runner(PdfRoutePickMixin):
+    def __init__(self, babeldoc: dict, word: dict) -> None:
+        self._settings = SimpleNamespace(pdf=SimpleNamespace(target_lang="zh"))
+        self._babeldoc_pages = babeldoc
+        self._word_candidates = word
+        self.logs: list[tuple[str, str]] = []
+
+    def _log(self, level: str, text: str) -> None:
+        self.logs.append((level, text))
+
+
+def _file(path: Path) -> str:
+    path.write_bytes(b"%PDF-1.4")
+    return str(path)
+
+
+def _setup(tmp_path: Path, inplace_reasons: list[str], *, reflow: list[str] | None, word: list[str] | None):
+    source = tmp_path / "source.pdf"
+    _file(source)
+    key = str(source)
+    babeldoc = {}
+    if reflow is not None:
+        babeldoc[(key, 1)] = {"status": "failed", "message": "x", "note": "", "pdf_path": "",
+                              "candidate": {"pdf_path": _file(tmp_path / "reflow.pdf"), "reasons": reflow}}
+    words = {}
+    if word is not None:
+        words[(key, 1)] = {"pdf_path": _file(tmp_path / "word.pdf"), "reasons": word, "docx_path": "p1.docx",
+                           "engine": "word"}
+    runner = _Runner(babeldoc, words)
+    record = PdfFileRecord(name="notes.pdf", source_path=key, relative_path="notes.pdf", source_copy_path=key)
+    page = PdfPageRecord(page_number=1, source_image_path="", skipped_oversize=True, inplace_requested=True,
+                         inplace_status="done", inplace_pdf_path=_file(tmp_path / "inplace.pdf"), route_note=NOTE)
+    record.pages = [page]
+    prepared = SimpleNamespace(record=record, item=SimpleNamespace(path=source))
+    checked: list[tuple] = []
+
+    def check(_source, output, pages, *, target_lang, output_pages=None, kept_layout=True):
+        checked.append((Path(output).name, list(pages), dict(output_pages or {}), kept_layout))
+        verdict = PageVerdict(1)
+        for reason in inplace_reasons:
+            verdict.add(reason, f"detail {reason}")
+        return {1: verdict}
+
+    return runner, prepared, record, page, check, checked
+
+
+def test_reflow_copy_is_used_when_it_is_the_least_bad(tmp_path):
+    runner, prepared, record, page, check, checked = _setup(
+        tmp_path, [REASON_TINY, REASON_SUBSCRIPTS], reflow=[REASON_TINY], word=[REASON_SUBSCRIPTS, REASON_LIST])
+    with patch("core.pdf_babeldoc_check.check_pages", check):
+        runner._pick_least_bad_pages([prepared])
+        runner._pick_least_bad_pages([prepared])          # the page loop may run again: checked once only
+    assert checked == [("inplace.pdf", [1], {1: 1}, True)]
+    assert page.babeldoc_status == "done" and page.babeldoc_pdf_path == str(tmp_path / "reflow.pdf")
+    assert not page.inplace_requested and not page.inplace_pdf_path
+    assert page.route_note == (NOTE.removesuffix("，改用原位替换")
+                               + "；原位替换也没通过检查（字缩得太小、上下标被排成了正文大小），用了问题最少的段落重排结果")
+    assert record.word_segments == []
+    assert [level for level, _text in runner.logs] == ["WARN"]
+
+
+def test_word_copy_becomes_a_one_page_segment(tmp_path):
+    runner, prepared, record, page, check, _checked = _setup(
+        tmp_path, [REASON_UNTRANSLATED], reflow=[REASON_NUMBERS], word=[REASON_SUBSCRIPTS])
+    record.word_segments = [{"segment": 4, "first_page": 2, "last_page": 3, "status": "done", "pdf_path": "x"}]
+    with patch("core.pdf_babeldoc_check.check_pages", check):
+        runner._pick_least_bad_pages([prepared])
+    assert page.word_requested and page.word_status == "done" and page.word_segment == 5
+    assert record.word_segments[-1] == {"segment": 5, "first_page": 1, "last_page": 1, "docx_path": "p1.docx",
+                                        "pdf_path": str(tmp_path / "word.pdf"), "status": "done", "message": "",
+                                        "issue_count": 0, "engine": "word", "answered": True}
+    assert page.babeldoc_status == ""
+
+
+def test_in_place_that_passes_or_is_lightest_stays(tmp_path):
+    runner, prepared, _record, page, check, _checked = _setup(tmp_path, [], reflow=[REASON_TINY], word=None)
+    with patch("core.pdf_babeldoc_check.check_pages", check):
+        runner._pick_least_bad_pages([prepared])
+    assert page.inplace_requested and page.route_note == NOTE and runner.logs == []
+
+    runner, prepared, _record, page, check, _checked = _setup(
+        tmp_path, [REASON_SUBSCRIPTS], reflow=[REASON_TINY], word=[REASON_NUMBERS])
+    with patch("core.pdf_babeldoc_check.check_pages", check):
+        runner._pick_least_bad_pages([prepared])
+    assert page.inplace_requested and page.route_note.endswith("，用了问题最少的原位替换")
+
+
+def test_no_copy_to_compare_means_no_check(tmp_path):
+    runner, prepared, _record, page, check, checked = _setup(tmp_path, [REASON_TINY], reflow=None, word=None)
+    with patch("core.pdf_babeldoc_check.check_pages", check):
+        runner._pick_least_bad_pages([prepared])
+    assert checked == [] and page.route_note == NOTE
+
+
+class _Pages(PdfBabelDocPagesMixin):
+    def __init__(self) -> None:
+        self._babeldoc_pages = {}
+        self.logs: list[tuple[str, str]] = []
+
+    def _log(self, level: str, text: str) -> None:
+        self.logs.append((level, text))
+
+
+def _extract(_source, target, _first, _last):
+    Path(target).write_bytes(b"%PDF-1.4")
+
+
+def _verdict(*reasons: str) -> PageVerdict:
+    verdict = PageVerdict(1)
+    for reason in reasons:
+        verdict.add(reason)
+    return verdict
+
+
+def test_a_failed_reflow_page_is_kept_aside_and_the_lighter_of_two_tries_wins(tmp_path):
+    pages = _Pages()
+    first_out, second_out = tmp_path / "out" / "mono.pdf", tmp_path / "retry" / "out" / "mono.pdf"
+    first = {1: _verdict(REASON_UNTRANSLATED)}
+    assert pages._keep_checked_pages("n", "k", [1], first, first_out, tmp_path / "pages", _extract) == []
+    candidate = pages._babeldoc_pages[("k", 1)]["candidate"]
+    assert candidate == {"pdf_path": str(tmp_path / "out" / "candidates" / "page_0001.pdf"),
+                         "reasons": [REASON_UNTRANSLATED]}
+    # 第二次毛病轻：用第二次的
+    pages._keep_checked_pages("n", "k", [1], {1: _verdict(REASON_LIST)}, second_out, tmp_path / "pages", _extract,
+                              first=first)
+    assert pages._babeldoc_pages[("k", 1)]["candidate"]["reasons"] == [REASON_LIST]
+    assert pages._babeldoc_pages[("k", 1)]["status"] == "failed"
+    # 再来一次更重的：留着轻的那份
+    pages._keep_checked_pages("n", "k", [1], {1: _verdict(REASON_NUMBERS)}, second_out, tmp_path / "pages", _extract,
+                              first=first)
+    assert pages._babeldoc_pages[("k", 1)]["candidate"]["reasons"] == [REASON_LIST]
+    assert pages._babeldoc_pages[("k", 1)]["message"] == f"段落重排没通过检查（{REASON_NUMBERS}）"

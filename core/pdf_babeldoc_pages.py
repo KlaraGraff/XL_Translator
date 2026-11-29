@@ -22,6 +22,7 @@ from typing import Any
 from loguru import logger
 
 from core.pdf_models import PDF_OUTPUT_STATE_FAILED, SOURCE_TYPE_IMAGE, _PreparedPdfFile
+from core.pdf_route_pick import problem_cost
 from core.pdf_routes import KIND_TEXT, ROUTE_BABELDOC, inplace_target_supported, page_route
 from core.task_runner import StatusMsg, user_facing_reason
 
@@ -230,37 +231,111 @@ class PdfBabelDocPagesMixin:
                 self._mark_babeldoc_pages(key, pages, "failed", f"{BABELDOC_CHECK_FAILED}（检查出错）")
                 self._log("WARN", f"[{record.name}] 段落重排组件的结果没能检查，这些页改经 Word 重新排版。")
                 continue
-            passed: list[int] = []
-            failed: dict[str, list[int]] = {}
-            for number in pages:
-                verdict = verdicts[number]
-                if not verdict.ok:
-                    message = f"{BABELDOC_CHECK_FAILED}（{'、'.join(verdict.reasons)}）"
-                    self._mark_babeldoc_pages(key, [number], "failed", message)
-                    failed.setdefault("、".join(verdict.reasons), []).append(number)
-                    logger.info(f"[PDF] [{record.name}] 第 {number} 页段落重排没通过检查：{'; '.join(verdict.details)}")
-                    continue
-                page_pdf = work / "pages" / f"page_{number:04d}.pdf"
-                try:
-                    page_pdf.parent.mkdir(parents=True, exist_ok=True)
-                    _extract_pdf_pages(Path(result.output_pdf), page_pdf, number, number)
-                except Exception as exc:  # noqa: BLE001 - that page falls back
-                    logger.opt(exception=exc).warning(f"[PDF] 段落重排第 {number} 页另存失败")
-                    self._mark_babeldoc_pages(key, [number], "failed", "段落重排的结果没能保存")
-                    failed.setdefault("结果没能保存", []).append(number)
-                    continue
-                self._babeldoc_pages[(key, number)] = {"status": "done", "message": "",
-                                                       "note": BABELDOC_DONE_NOTE, "pdf_path": str(page_pdf)}
-                passed.append(number)
+            passed = self._keep_checked_pages(record.name, key, pages, verdicts, Path(result.output_pdf),
+                                              work / "pages", _extract_pdf_pages)
+            retried = [number for number in pages if not verdicts[number].ok]
+            if retried and self._wait_while_paused():
+                # 模型每次译得不一样，排出来的段落长短、换行也跟着变：没过检查的页只拿这几页再排一次、
+                # 再查一次，过了就用，还不过才往下退（多花的只是这几页的模型请求）。
+                again = self._babeldoc_second_try(record.name, source, work / "retry", retried, translate,
+                                                  workers, target, glossary)
+                if again is not None:
+                    output, second = again
+                    passed += self._keep_checked_pages(record.name, key, retried, second, output,
+                                                       work / "pages", _extract_pdf_pages, first=verdicts)
             finished += len(passed)
             if total_pages:
                 self._send_translation_progress(finished, total_pages)
             if passed:
                 self._log("OK", f"[{record.name}] {len(passed)} 页已在原 PDF 上重新排版，装配时按原页序放入。")
-            for reasons, numbers in failed.items():
-                self._log("WARN", f"[{record.name}] 第 {_page_list(numbers)} 页{BABELDOC_CHECK_FAILED}（{reasons}），"
-                          "改经 Word 重新排版。")
+            failed: dict[str, list[int]] = {}
+            for number in pages:
+                entry = self._babeldoc_pages.get((key, number)) or {}
+                if entry.get("status") == "failed":
+                    failed.setdefault(str(entry.get("message") or ""), []).append(number)
+            for message, numbers in failed.items():
+                self._log("WARN", f"[{record.name}] 第 {_page_list(numbers)} 页{message}，改经 Word 重新排版。")
         self._pretranslated_pages = finished
+
+    def _keep_checked_pages(self, name: str, key: str, pages: list[int], verdicts: dict, output_pdf: Path,
+                            pages_dir: Path, extract, *, first: dict | None = None) -> list[int]:
+        """过了检查的页另存成单页 PDF、记成 done，返回这些页；没过的记成 failed（原因写进页面说明）。
+
+        ``first``：第二次排时给出第一次的检查结果，日志里两次的原因都写。"""
+        passed: list[int] = []
+        for number in pages:
+            verdict = verdicts[number]
+            earlier = first[number] if first else None
+            if not verdict.ok:
+                message = f"{BABELDOC_CHECK_FAILED}（{'、'.join(verdict.reasons)}）"
+                kept = (self._babeldoc_pages.get((key, number)) or {}).get("candidate")
+                self._mark_babeldoc_pages(key, [number], "failed", message)
+                # 没过也另存一份：转 Word、原位替换都没过时，和它们比谁的毛病轻（core/pdf_route_pick.py）。
+                # 再排一次也没过时留两次里毛病轻的那份。
+                if kept and problem_cost(kept["reasons"]) < problem_cost(verdict.reasons):
+                    candidate = kept
+                else:
+                    candidate = self._babeldoc_candidate(output_pdf, number, verdict.reasons, extract) or kept
+                if candidate:
+                    self._babeldoc_pages[(key, number)]["candidate"] = candidate
+                if earlier is None:
+                    logger.info(f"[PDF] [{name}] 第 {number} 页段落重排没通过检查：{'; '.join(verdict.details)}")
+                else:
+                    logger.info(f"[PDF] [{name}] 第 {number} 页段落重排两次都没通过检查：第一次 "
+                                f"{'; '.join(earlier.details)}；第二次 {'; '.join(verdict.details)}")
+                continue
+            page_pdf = pages_dir / f"page_{number:04d}.pdf"
+            try:
+                page_pdf.parent.mkdir(parents=True, exist_ok=True)
+                extract(output_pdf, page_pdf, number, number)
+            except Exception as exc:  # noqa: BLE001 - that page falls back
+                logger.opt(exception=exc).warning(f"[PDF] 段落重排第 {number} 页另存失败")
+                self._mark_babeldoc_pages(key, [number], "failed", "段落重排的结果没能保存")
+                continue
+            self._babeldoc_pages[(key, number)] = {"status": "done", "message": "",
+                                                   "note": BABELDOC_DONE_NOTE, "pdf_path": str(page_pdf)}
+            if earlier is not None:
+                self._log("INFO", f"[{name}] 第 {number} 页段落重排第一次没通过检查（{'、'.join(earlier.reasons)}），"
+                          "再排一次通过了。")
+            passed.append(number)
+        return passed
+
+    @staticmethod
+    def _babeldoc_candidate(output_pdf: Path, number: int, reasons: list[str], extract) -> dict[str, Any] | None:
+        """没通过检查的这一页另存成单页 PDF（放在这一次的译文旁边）：{pdf_path, reasons}；存不成返回 None，
+        这一页就不参与比较。"""
+        target = output_pdf.parent / "candidates" / f"page_{number:04d}.pdf"
+        try:
+            target.parent.mkdir(parents=True, exist_ok=True)
+            extract(output_pdf, target, number, number)
+        except Exception as exc:  # noqa: BLE001 - the page simply has no reflow copy to compare
+            logger.opt(exception=exc).debug(f"[PDF] 段落重排没过检查的第 {number} 页另存失败")
+            return None
+        return {"pdf_path": str(target), "reasons": list(reasons)}
+
+    def _babeldoc_second_try(self, name: str, source: Path, work: Path, pages: list[int], translate, workers: int,
+                             target: str, glossary: list) -> tuple[Path, dict] | None:
+        """没过检查的页只拿这几页再排一次、再查一次：返回（译文 PDF, 逐页检查结果）；排不成返回 None。"""
+        from core.babeldoc_component import LITERAL_RULES, translate_pdf
+        from core.pdf_babeldoc_check import check_pages
+
+        self._log("INFO", f"[{name}] 第 {_page_list(pages)} 页段落重排没通过检查，只拿这几页再排一次。")
+        try:
+            result = translate_pdf(
+                source, work, pages=pages, lang_in=self._babeldoc_source_lang(source, pages), lang_out=target,
+                translate=translate, workers=workers, custom_prompt=LITERAL_RULES, glossary=glossary,
+                should_stop=self._stop_event.is_set,
+            )
+            if result.requests:
+                logger.info(f"[PDF] [{name}] 段落重排第二次请求模型 {result.requests} 次，"
+                            f"失败 {result.failed_requests} 次")
+            if not result.ok:
+                logger.info(f"[PDF] [{name}] 段落重排第二次没排成：{result.error}")
+                return None
+            return Path(result.output_pdf), check_pages(source, Path(result.output_pdf), pages, target_lang=target)
+        except Exception:  # noqa: BLE001 - the first attempt's verdict stands (logger.exception keeps the traceback)
+            logger.exception("[PDF] 段落重排第二次出错")
+            return None
 
     def _mark_babeldoc_pages(self, key: str, pages: list[int], status: str, message: str) -> None:
         for number in pages:
