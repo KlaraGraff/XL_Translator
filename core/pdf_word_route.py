@@ -307,6 +307,27 @@ def _keep_line_pitch(first, second) -> None:
     spacings[0].set(qn("w:before"), str(round(max(0.0, before - (pitch - line)))))
 
 
+def _keep_space_after(first, second) -> None:
+    """并成一段后，段后距用原来最后一行（second）的：pdf2docx 把段落和下面表格之间的空当记在最后一行的
+    段后距里。只留第一行的段后距（多半是 0），下面的表格就顶上来，整页后面的字都往上错（讲义第 48 页图 12
+    的方框上移约 20 磅，下面图 13、14 的 A、B 跑到灰框上沿，图注压到图上：图是按页面摆的，不跟着走）。"""
+    from docx.oxml.ns import qn
+
+    after = None
+    spacing = second._p.find(f"{qn('w:pPr')}/{qn('w:spacing')}")
+    if spacing is not None:
+        after = spacing.get(qn("w:after"))
+    target = first._p.find(f"{qn('w:pPr')}/{qn('w:spacing')}")
+    if target is None:
+        if after is None:
+            return
+        target = first._p.get_or_add_pPr().get_or_add_spacing()
+    if after is None:
+        target.attrib.pop(qn("w:after"), None)
+    else:
+        target.set(qn("w:after"), after)
+
+
 def _merge_paragraph_pairs(paragraphs) -> int:
     merged = 0
     pitched: list = []
@@ -328,6 +349,7 @@ def _merge_paragraph_pairs(paragraphs) -> int:
             pitched.append(first._p)
         for run in list(second.runs):
             first._p.append(run._r)
+        _keep_space_after(first, second)
         # 标题：整段粗体或字大。看整段大多数字的字体，粗体开头的「定义 6.6.」不算标题
         look = _main_look(first.runs) or (_run_look(first.runs[0]) if first.runs else (False, False, None, None))
         heading = look[0] or (look[2] is not None and look[2].pt >= 12)
