@@ -26,7 +26,9 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 KEY_ENV = "ANTHROPIC_API_KEY"
-DEFAULT_MODEL = "claude-haiku-4-5"
+# The cheapest Claude model as of 2026-11 (Haiku 5.5: $0.10 / $0.50 per million input /
+# output tokens, a tenth of Haiku 4.5); maple asked for the cheapest Haiku here.
+DEFAULT_MODEL = "claude-haiku-5-5"
 
 # Billing or key problems: report, do not fail the build.
 _ACCOUNT_PROBLEM_WORDS = (
