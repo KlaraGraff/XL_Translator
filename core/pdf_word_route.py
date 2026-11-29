@@ -1182,7 +1182,7 @@ def translate_pdf_via_word(
     except Exception as exc:  # noqa: BLE001 - conversion failure is reported per file
         logger.opt(exception=exc).warning(f"[PDF] 转 Word 失败：{exc!r}")
         return WordRouteResult(ok=False, error="转成 Word 失败，这份文件可能不是普通排版的文字文档。")
-    log("INFO", f"{prefix}已转成 Word，开始按 Word 流程翻译。")
+    log("INFO", f"{prefix}已读出版面，开始翻译。")
 
     word_settings = settings.model_copy(deep=True)
     word_settings.target_lang = settings.pdf.target_lang or settings.target_lang

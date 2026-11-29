@@ -41,7 +41,7 @@ REASON_PAGE_GROWTH = "转回的 PDF 页数比原文多出太多"
 #: （2026-11-29 起，以前整段多出一半才退，拼进去后面的页码全错开）。
 REASON_PAGE_SPLIT = "转回后一页变成了几页"
 #: 转回的页逐页和原文比没通过（core.pdf_babeldoc_check：上下标压平、图和框线丢了……），后面括号里写原因。
-WORD_CHECK_FAILED = "转 Word 没通过检查"
+WORD_CHECK_FAILED = "经 Word 重新排版没通过检查"
 
 
 def _section_starts_page(sect_pr) -> bool:

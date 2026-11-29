@@ -901,7 +901,7 @@ def test_text_pages_use_paragraph_reflow_and_failing_pages_go_to_word(tmp_path):
     assert first.babeldoc_status == "done" and Path(first.babeldoc_pdf_path).is_file()
     assert second.babeldoc_status != "done"
     assert second.route_note.startswith("段落重排没通过检查（有段落没有翻译")
-    assert second.route_note.endswith("，改为转成 Word 翻译")
+    assert second.route_note.endswith("，改经 Word 重新排版")
     with fitz.open(record.translated_pdf_path) as out:
         assert out.page_count == 2
         assert "BABELDOC" in out[0].get_text()
@@ -929,7 +929,7 @@ def test_a_model_without_chat_falls_back_to_word(tmp_path):
     _runner, record, _client, logs, _chats, _word = _run_task(tmp_path, fake_babeldoc=fake, chat=False)
     assert fake.calls == []
     assert any("所选的文本翻译模型不支持段落重排" in text for _level, text in logs)
-    assert all("段落重排" not in page.route_note or "改为转成 Word" in page.route_note for page in record.pages)
+    assert all("段落重排" not in page.route_note or "改经 Word 重新排版" in page.route_note for page in record.pages)
 
 
 def test_all_pages_passing_means_no_word_conversion(tmp_path):

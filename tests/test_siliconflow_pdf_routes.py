@@ -182,7 +182,7 @@ class SiliconFlowPdfRouteTests(unittest.TestCase):
         self.assertFalse(result.ok)
         self.assertEqual(result.status, "wrong_model")
         self.assertTrue(result.message.endswith(IMAGE_MODEL_ADVICE), result.message)
-        self.assertIn("image-2.5-flare", result.message)
+        self.assertIn("gpt-image-2.6-sunburst", result.message)
         self.assertEqual(settings.image_model_role.availability_message, result.message)
 
     def test_wrong_key_is_not_blamed_on_the_model(self) -> None:

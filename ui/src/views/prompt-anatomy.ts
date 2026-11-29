@@ -166,7 +166,7 @@ export function pdfPromptAnatomy(input: PdfAnatomyInput): PromptAnatomy {
   steps.push(t("单页生成失败或审核未通过时，最多按「单页重试次数」重新生成。"));
   if (auto) {
     steps.push(t("段落重排的页：由段落重排组件按段落整理文字，发送给文本翻译模型，译文排回原 PDF；没通过逐页检查的页改为转成 Word 翻译。"));
-    steps.push(t("转成 Word 的页：连续几页合成一份 Word，按 Word 的提示词设置和记忆库翻译，再转回 PDF。"));
+    steps.push(t("经 Word 重新排版的页：连续几页合成一份 Word，按 Word 的提示词设置和记忆库翻译，再转回 PDF。"));
     steps.push(t("原位替换的页：取出页面上的文字发送给文本翻译模型，译文按原字号和颜色写回原位置。"));
     steps.push(t("全部完成后，按原页序合成一份 PDF。"));
   }
@@ -190,7 +190,7 @@ export function pdfPromptAnatomy(input: PdfAnatomyInput): PromptAnatomy {
       ],
     },
     {
-      title: t("段落重排 · 发送给文本翻译模型"),
+      title: t("重新排版（段落重排组件）· 发送给文本翻译模型"),
       state: auto ? t("装了段落重排组件时使用") : t("当前未使用"),
       used: auto,
       blocks: [
@@ -201,7 +201,7 @@ export function pdfPromptAnatomy(input: PdfAnatomyInput): PromptAnatomy {
       ],
     },
     {
-      title: t("转成 Word · 发送给文本翻译模型"),
+      title: t("重新排版（经 Word）· 发送给文本翻译模型"),
       state: textState,
       used: auto,
       blocks: [{

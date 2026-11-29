@@ -86,7 +86,7 @@ export function showStartBlockedModal(surface: Surface, st: SurfaceState, payloa
       title: t("需要先安装「PDF 处理组件」"),
       body: [
         redactedText((error as Error)?.message, t("所选文件中有页面要用「PDF 处理组件」，本机还没有安装。")),
-        t("图纸的原位替换和文字页的转 Word 都要用它。可以在「扩展 → 组件」一键安装，装好后回到这里重新点「开始翻译」。"),
+        t("图纸的原位替换和文字页的重新排版都要用它。可以在「扩展 → 组件」一键安装，装好后回到这里重新点「开始翻译」。"),
         t("也可以点「仍要开始」：这些页按上面说的方式处理，完成后会列出来。"),
       ],
       actions: [
