@@ -69,9 +69,10 @@ Cloud threads cannot reach maple's Mac, so there is no local-machine tier.
    (`live-model` in `pr-checks.yml`) translates a tiny synthetic workbook and document with a real model; it reads the
    `ANTHROPIC_API_KEY` Actions secret, never runs for pull requests from forks, and skips with a notice when the secret is missing.
 3. maple's handover list (only what no runner can do): real Microsoft Word and Excel behaviour (accepting or rejecting revisions,
-   updating a table of contents, column alignment and images as Word draws them), maple's own files and drawings, installing the
-   signed and notarized release and updating to it from the previous installed version, and the upgrade check against the previous
-   version's real data directory. Before an item goes on the list, try a substitute (synthetic data, a runner, LibreOffice);
+   updating a table of contents, column alignment and images as Word draws them), maple's own files and drawings, and the upgrade
+   check against the previous version's real data directory. Updating from the previous installed version through the app is not
+   checked on each release (maple, 2026-11-30): `release.yml` already confirms `releases/latest`, `latest.json` and the updater
+   signature key. It goes on the list only when a release changes the updater, signing or packaging code. Before an item goes on the list, try a substitute (synthetic data, a runner, LibreOffice);
    it goes on the list only when none can prove it.
 - The handover list goes to maple through the coordinator in batches, once five items are waiting, not one at a time.
   Each entry says what tiers 1 and 2 already verified, with a link to the run or PR as evidence; the check itself, written so maple
