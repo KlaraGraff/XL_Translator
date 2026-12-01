@@ -269,7 +269,9 @@ async function scan(page, run, name) {
     if (bad) result.screenshot = `shots/${file}`;
   }
   const counts = result.issues.length ? ` ${result.issues.length} 处` : "";
-  console.log(`${bad ? (run.blocking ? "✗" : "△") : "✓"} ${run.locale}/${run.size} ${name}${counts}${result.hscroll.length ? " 右栏横向滚动" : ""}${result.docOverflow ? " 整页横向滚动" : ""}`);
+  // 红项的明细也打进运行日志：报告 artifact 下载不了时（云端线程的网络出不去）照样看得到是哪个字。
+  const details = result.issues.map((issue) => `\n    · ${issue.kind}「${issue.text}」${issue.need ?? ""}/${issue.have ?? ""}px · ${issue.path}`).join("");
+  console.log(`${bad ? (run.blocking ? "✗" : "△") : "✓"} ${run.locale}/${run.size} ${name}${counts}${result.hscroll.length ? " 右栏横向滚动" : ""}${result.docOverflow ? " 整页横向滚动" : ""}${details}`);
 }
 
 /** 点遍当前页上的子页（设置左侧小导航）和页签，每个都查一次。 */
@@ -494,7 +496,10 @@ async function fakeRunningTasks(page) {
       model_snapshot: { translation: { model: "qwen3.6-35b-a3b-instruct-q4_K_M", mode: "local", pool_connection_id: "c-local", pool_connection_label: "Ollama" } },
     },
     {
-      task_id: "fit-run-pdf", surface: "pdf", state: "running", terminal: false, created_at: now - 30, logs: [],
+      // 用图像翻译模型的任务写成 CAD：PDF 页会把正在跑的 PDF 任务接过来、去拉逐页结果，假任务拉不到就一直
+      // 弹「找不到这个任务」，提示条什么时候在屏幕上不一定，检查结果就跟着时好时坏（#390 合并后 main 上
+      // 英法最小窗口的 21 号画面）。这里只查顶栏药丸和面板，任务是哪一类不要紧，不能让工作区接管它。
+      task_id: "fit-run-pdf", surface: "cad", state: "running", terminal: false, created_at: now - 30, logs: [],
       model_snapshot: {
         image: { model: "gpt-image-2.6-sunburst", pool_connection_id: "c-pixel", pool_connection_label: "pixel" },
         pdf_review: { model: "gpt-6.1-sol", pool_connection_id: "c-pixel-2", pool_connection_label: "pixel" },
