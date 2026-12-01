@@ -335,6 +335,8 @@ class WordNumberingNormalizationStats:
     labels_seen: int = 0
     labels_prepended: int = 0
     numbering_removed: int = 0
+    # 保留为 Word 自动编号、没转成文字的段数（见 core/word_numbering.py）。
+    numbering_kept: int = 0
 
 
 @dataclass(frozen=True)
@@ -504,14 +506,16 @@ def extract_word_segments(
     seen: set[str] = set()
     segments: list[WordSegment] = []
     section_stack: dict[int, str] = {}
+    body_paragraphs = list(doc.paragraphs)
+    numbering_labels = _collect_numbering_labels(doc, body_paragraphs)
 
-    for index, paragraph in enumerate(doc.paragraphs):
+    for index, paragraph in enumerate(body_paragraphs):
         if index in protected_paragraphs:
             continue
         source = _paragraph_source_text(paragraph)
-        heading_level = _detect_heading_level(paragraph)
+        heading_level = _detect_heading_level(paragraph, numbering_labels)
         if heading_level is not None and source:
-            _update_section_stack(section_stack, heading_level, source)
+            _update_section_stack(section_stack, heading_level, _heading_text(paragraph, numbering_labels))
         if revisions.skips_paragraph(paragraph._p):
             continue
 
@@ -1301,8 +1305,16 @@ def write_bilingual_docx(
     layout_only_cells: set[str] | None = None,
     revision_mode: str = "skip",
     revision_callback=None,
+    keep_numbering: bool = False,
+    numbering_templates: dict[str, str] | None = None,
+    numbering_callback=None,
 ) -> Path:
     """Write a bilingual Word document to the output directory.
+
+    ``keep_numbering``：成品保留 Word 自动编号（core/word_numbering.py）。仅译文时只把
+    编号格式里的字换成 ``numbering_templates``（原格式 → 译好的格式）；双语时原文段、
+    译文段放进同一个列表的影子级别。``numbering_callback`` 写完后回调一次
+    ``NumberingWriteStats``。不开时照旧把自动编号转成文字。
 
     ``layout_only_cells``：译文行数和单元格段数对不上、但复查判定意思一致的那些单元格原文。
     只输出译文时这几格整格写译文（见 ``_replace_cell_text_whole``），不再保留原文。
@@ -1392,6 +1404,7 @@ def write_bilingual_docx(
         all_paragraphs,
         numbering_labels,
         protected_paragraph_ids=protected_paragraph_ids,
+        only_ids=_numbering_flatten_ids(doc, all_paragraphs, protected_paragraph_ids) if keep_numbering else None,
     )
     original_paragraph_sources = {
         id(paragraph): _paragraph_source_text(paragraph)
@@ -1407,6 +1420,17 @@ def write_bilingual_docx(
         id(cell): _cell_source_text(cell)
         for cell in table_cells
     }
+    if keep_numbering:
+        # 在记下原文之后再改：双语第 6 级及以下当场把号写进原文段，译文查找仍按不带号的原文。
+        numbering_stats = _prepare_kept_numbering(
+            doc,
+            protected_elements={item._p for item in all_paragraphs if id(item) in protected_paragraph_ids},
+            templates=numbering_templates,
+            target_lang=target_lang,
+            translation_only=output_translation_only,
+        )
+        if numbering_callback is not None:
+            numbering_callback(numbering_stats)
 
     paragraph_insertions = 0
     table_insertions = 0
@@ -1791,6 +1815,7 @@ def normalize_docx_automatic_numbering(
     output_path: str | Path | None = None,
     *,
     protect_front_matter: bool = False,
+    keep_numbering: bool = False,
 ) -> WordNumberingNormalizationResult:
     """Materialize automatic numbering once, then suppress residual list metadata.
 
@@ -1798,6 +1823,9 @@ def normalize_docx_automatic_numbering(
     预处理产物就是后面抽取和写回用的源文件，受保护区域必须在预处理这一步就原样保留
     ——把封面/目录的自动编号扁平化成正文文字并删掉 ``numPr`` 同样是改写，哪怕那几段
     根本不送翻。
+
+    ``keep_numbering``：成品保留自动编号（core/word_numbering.py），这里只把和受保护段落
+    共用列表的那些照旧转成文字，其余原样留着。
     """
     source_path = Path(source_path)
     target_path = Path(output_path) if output_path is not None else _temp_docx_path(source_path)
@@ -1833,11 +1861,17 @@ def normalize_docx_automatic_numbering(
     )
     # 编号标签仍按整篇文档统计，受保护段落也要参与计数，否则正文序号会从头开始。
     numbering_labels = _collect_numbering_labels(doc, all_paragraphs)
+    only_ids = _numbering_flatten_ids(doc, all_paragraphs, protected_paragraph_ids) if keep_numbering else None
     stats = _flatten_automatic_numbering(
         all_paragraphs,
         numbering_labels,
         protected_paragraph_ids=protected_paragraph_ids,
+        only_ids=only_ids,
     )
+    if only_ids is not None:
+        from core.word_numbering import kept_list_paragraph_count
+
+        stats = replace(stats, numbering_kept=kept_list_paragraph_count(doc, all_paragraphs, only_ids))
     doc.save(str(target_path))
     return WordNumberingNormalizationResult(path=target_path, stats=stats)
 
@@ -2720,8 +2754,10 @@ def _is_heading_style(paragraph: Paragraph) -> bool:
     return style_name.startswith("heading") or "标题" in style_name
 
 
-def _detect_heading_level(paragraph: Paragraph) -> int | None:
-    text = _paragraph_source_text(paragraph)
+def _detect_heading_level(paragraph: Paragraph, numbering_labels: dict | None = None) -> int | None:
+    """``numbering_labels``（``_collect_numbering_labels`` 的结果）：段落保留了自动编号时，
+    号不在文字里，按「号 + 文字」认「第一章 概况」「1.1 概述」这类标题。"""
+    text = _heading_text(paragraph, numbering_labels)
     if not text:
         return None
 
@@ -2744,6 +2780,14 @@ def _detect_heading_level(paragraph: Paragraph) -> int | None:
         return 1
 
     return None
+
+
+def _heading_text(paragraph: Paragraph, numbering_labels: dict | None = None) -> str:
+    text = _paragraph_source_text(paragraph)
+    label = (numbering_labels or {}).get(id(paragraph))
+    if text and label is not None and label.text:
+        return f"{label.text} {text}"
+    return text
 
 
 def _iter_body_block_items(doc: Document):
@@ -2800,6 +2844,8 @@ def find_word_front_matter_boundary(doc: Document) -> WordFrontMatterBoundary:
     """
     paragraphs = list(doc.paragraphs)
     block_order = list(_iter_body_block_items(doc))
+    # 成品保留自动编号以后，章节号不在段落文字里（core/word_numbering.py）。
+    numbering_labels = _collect_numbering_labels(doc, paragraphs)
 
     body_start_block_index: int | None = None
     body_start_paragraph_index: int | None = None
@@ -2815,11 +2861,11 @@ def find_word_front_matter_boundary(doc: Document) -> WordFrontMatterBoundary:
             continue
         if _HAND_TYPED_TOC_LEADER_RE.search(text):
             continue
-        if _detect_heading_level(paragraph) is None:
+        if _detect_heading_level(paragraph, numbering_labels) is None:
             continue
         body_start_block_index = block_index
         body_start_paragraph_index = item_index
-        heading_text = text
+        heading_text = _heading_text(paragraph, numbering_labels)
         break
 
     if body_start_block_index is None:
@@ -3251,13 +3297,17 @@ def _flatten_automatic_numbering(
     numbering_labels: dict[int, _NumberingLabel],
     *,
     protected_paragraph_ids: set[int] | frozenset[int] | None = None,
+    only_ids: set[int] | None = None,
 ) -> WordNumberingNormalizationStats:
+    """``only_ids``：只转这些段落（保留自动编号时，见 core/word_numbering.lists_to_flatten）。"""
     protected_ids = protected_paragraph_ids or frozenset()
     labels_seen = 0
     labels_prepended = 0
     numbering_removed = 0
     for paragraph in paragraphs:
         if id(paragraph) in protected_ids:
+            continue
+        if only_ids is not None and id(paragraph) not in only_ids:
             continue
         label = numbering_labels.get(id(paragraph))
         if label is None:
@@ -3284,6 +3334,19 @@ def _flatten_automatic_numbering(
 
 
 _LABEL_SEPARATORS = {"tab": "\t", "space": " ", "nothing": ""}
+
+
+def _numbering_flatten_ids(doc, paragraphs: list[Paragraph], protected_paragraph_ids) -> set[int]:
+    from core.word_numbering import lists_to_flatten
+
+    return lists_to_flatten(doc, paragraphs, protected_paragraph_ids)
+
+
+def _prepare_kept_numbering(doc, *, protected_elements, templates, target_lang: str, translation_only: bool):
+    from core.word_numbering import prepare_bilingual_numbering, prepare_translation_only_numbering
+
+    prepare = prepare_translation_only_numbering if translation_only else prepare_bilingual_numbering
+    return prepare(doc, protected_elements=protected_elements, templates=templates, target_lang=target_lang)
 
 
 def _materialize_numbering_indent(paragraph: Paragraph, level: NumberingLevelDefinition) -> None:
@@ -3419,6 +3482,10 @@ def _insert_translation_paragraph_after(
     new_para = Paragraph(new_p, paragraph._parent)
     _copy_translation_paragraph_shape(paragraph, new_para, target_lang=target_lang)
     _remove_paragraph_numbering(new_para)
+    # 原文保留了自动编号（双语影子级别）：译文段跟着编号，第 5 级及以下写上号。
+    from core.word_numbering import apply_translation_numbering
+
+    text = apply_translation_numbering(paragraph, new_para, text)
     _align_unlabelled_translation(paragraph, new_para, text)
     run = new_para.add_run(text)
     _copy_run_shape(paragraph, run, target_lang=target_lang)
@@ -3449,10 +3516,19 @@ def _append_translation_to_cell(
     target_lang: str,
 ) -> Paragraph:
     source_para = _last_non_empty_paragraph(cell.paragraphs)
+    text_paragraphs = _cell_text_paragraphs(cell)
     new_para = cell.add_paragraph()
     if source_para is not None:
         _copy_translation_paragraph_shape(source_para, new_para, target_lang=target_lang)
         _remove_paragraph_numbering(new_para)
+        # 原文保留了自动编号：格子里只有一段就让译文段跟着编号；几段的话整格译文是
+        # 一段多行文字，行数对得上就在各行前写上号。
+        from core.word_numbering import apply_translation_numbering, cell_translation_with_labels
+
+        if len(text_paragraphs) == 1:
+            text = apply_translation_numbering(text_paragraphs[0], new_para, text)
+        else:
+            text = cell_translation_with_labels(text_paragraphs, text)
     run = new_para.add_run(text)
     if source_para is not None:
         _copy_run_shape(source_para, run, target_lang=target_lang)
