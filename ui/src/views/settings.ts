@@ -59,11 +59,12 @@ import {
 } from "../update-controller";
 import { version as PACKAGE_VERSION } from "../../package.json";
 import {
+  DOCUMENT_CONFIG_ACCEPT,
   exportDiagnostics,
   exportDocumentConfig,
   importDocumentConfig,
-  openDocumentImportPreviewModal,
   pickJsonFile,
+  previewDocumentConfigImport,
   renderModelsPage,
 } from "./settings-models";
 import { refreshRateOverview, renderRateSection, renderTmParamsCard } from "./settings-rate";
@@ -1451,7 +1452,7 @@ async function exportPromptConfig(): Promise<void> {
       app_version: text(payload.app_version, PACKAGE_VERSION),
       document,
     };
-    const saved = await saveJsonFile("translator-prompt-config.json", promptPayload);
+    const saved = await saveJsonFile("translator-prompt-config.xltprompt", promptPayload);
     if (!saved) return;
     showToast({ message: t("已导出提示词配置到 {0}。", saved) });
   } catch (error) {
@@ -1460,13 +1461,7 @@ async function exportPromptConfig(): Promise<void> {
 }
 
 function importPromptConfig(): void {
-  pickJsonFile(async (fileName, payload) => {
-    const preview = await client.request<{ areas: string[]; app_version: string }>(
-      "/api/document-config/import/preview",
-      { method: "POST", body: JSON.stringify(payload) },
-    );
-    openDocumentImportPreviewModal(fileName, payload, preview.areas);
-  }, t("提示词配置导入预览失败"));
+  pickJsonFile(previewDocumentConfigImport, t("提示词配置导入预览失败"), DOCUMENT_CONFIG_ACCEPT);
 }
 
 // 页签下划线上一次停在哪：切页签会整页重画，新画出的下划线先放在旧位置，下一帧再滑到

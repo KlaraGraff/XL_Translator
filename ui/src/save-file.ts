@@ -24,7 +24,11 @@ const FILTERS: Record<string, { name: string; extensions: string[] }> = localize
   json: { name: t("JSON 文件"), extensions: ["json"] },
   csv: { name: t("CSV 文件"), extensions: ["csv"] },
   zip: { name: t("ZIP 压缩包"), extensions: ["zip"] },
-  xltcfg: { name: t("Translator 配置文件"), extensions: ["xltcfg"] },
+  xltcfg: { name: t("Translator 模型配置"), extensions: ["xltcfg"] },
+  xltparams: { name: t("Translator 翻译参数"), extensions: ["xltparams"] },
+  xltprompt: { name: t("Translator 提示词"), extensions: ["xltprompt"] },
+  xltmem: { name: t("Translator 记忆库备份"), extensions: ["xltmem"] },
+  xltpair: { name: t("Translator 记忆库（单个语言对）"), extensions: ["xltpair"] },
 }));
 
 function filtersFor(defaultFilename: string): Array<{ name: string; extensions: string[] }> {

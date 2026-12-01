@@ -1651,9 +1651,9 @@ async function exportTm(format: "json" | "csv"): Promise<void> {
     // 那会让它不再是合法 JSON。导入侧（core/tm_import_parse.py）会把 BOM 剥掉，往返仍然成立。
     const saved = format === "csv"
       ? await saveTextFile(`translator-tm-${tmLangPair()}.csv`, `﻿${toTmCsv(list)}`)
-      : await saveJsonFile(`translator-tm-${tmLangPair()}.json`, payload);
+      : await saveJsonFile(`translator-tm-${tmLangPair()}.xltpair`, payload);
     if (!saved) return;
-    showToast({ message: t("已导出当前语言对的 {0} 文件到 {1}，共 {2} 条。", format.toUpperCase(), saved, fmtNum(list.length)) });
+    showToast({ message: t("已导出当前语言对的 {0} 文件到 {1}，共 {2} 条。", format === "csv" ? "CSV" : "Translator", saved, fmtNum(list.length)) });
   } catch (error) {
     showToast({ message: t("导出失败：{0}", errorMessage(error)), error: true });
   }
@@ -1663,7 +1663,7 @@ async function exportFullTm(): Promise<void> {
   try {
     const client = await getClient();
     const payload = await client.request<JsonObject>("/api/tm/export/full");
-    const saved = await saveJsonFile("translator-tm-full.json", payload);
+    const saved = await saveJsonFile("translator-tm-full.xltmem", payload);
     if (!saved) return; // 用户取消保存框：静默返回
     showToast({ message: t("已导出完整记忆库到 {0}（全部语言对、待裁决冲突和自定义目标语言）。", saved) });
   } catch (error) {
@@ -1682,7 +1682,15 @@ function pickFile(accept: string, onFile: (file: File) => void): void {
   input.click();
 }
 
-const TM_IMPORT_ACCEPT = ".xlsx,.xlsm,.xls,.csv,.tsv,.txt,.json,application/json,text/csv,text/plain";
+const TM_IMPORT_ACCEPT = ".xlsx,.xlsm,.xls,.csv,.tsv,.txt,.json,.xltpair,.xltmem,application/json,text/csv,text/plain";
+// 本软件导出的记忆库后缀（2026-12-01 起）：内容就是以前的 JSON，按后缀认，不按文件名。
+const TM_PAIR_SUFFIX = ".xltpair";
+const TM_FULL_SUFFIX = ".xltmem";
+
+function lowerSuffix(fileName: string): string {
+  const dot = fileName.lastIndexOf(".");
+  return dot > 0 ? fileName.slice(dot).toLocaleLowerCase() : "";
+}
 
 function readFileBase64(file: File): Promise<string> {
   return new Promise((resolve, reject) => {
@@ -1700,23 +1708,37 @@ function ownJsonEntries(payload: JsonObject): TmImportEntry[] | null {
   return entries.length && entries.every((entry) => "source_text" in entry && "target_text" in entry) ? entries : null;
 }
 
+/**
+ * 本软件导出的记忆库文件（.xltpair / .xltmem，或旧版的 .json）读出来之后的预览。
+ * 选文件导入和拖进窗口（config-drop.ts）共用；不是本软件导出的格式时抛出，返回前不写入任何东西。
+ */
+export function previewOwnTmImport(fileName: string, payload: JsonObject): void {
+  if (text(payload.format_version) === "tm-full-v1") {
+    openFullImportPreviewModal(fileName, payload);
+    return;
+  }
+  const own = ownJsonEntries(payload);
+  if (!own) throw new Error(t("这不是 Translator 导出的记忆库文件。"));
+  openImportPreviewModal(fileName, "json", text(payload.lang_pair, tmLangPair()), own);
+}
+
 function importTm(): void {
   pickFile(TM_IMPORT_ACCEPT, async (file) => {
     try {
-      if (file.name.toLocaleLowerCase().endsWith(".json")) {
+      const suffix = lowerSuffix(file.name);
+      if (suffix === TM_PAIR_SUFFIX || suffix === TM_FULL_SUFFIX) {
+        previewOwnTmImport(file.name, record(JSON.parse(await file.text())));
+        return;
+      }
+      if (suffix === ".json") {
         let payload: JsonObject | null = null;
         try {
           payload = record(JSON.parse(await file.text()));
         } catch {
           payload = null; // 交给后端：可能是 GBK / UTF-16 保存的 JSON
         }
-        if (payload && text(payload.format_version) === "tm-full-v1") {
-          openFullImportPreviewModal(file.name, payload);
-          return;
-        }
-        const own = payload ? ownJsonEntries(payload) : null;
-        if (payload && own) {
-          openImportPreviewModal(file.name, "json", text(payload.lang_pair, tmLangPair()), own);
+        if (payload && (text(payload.format_version) === "tm-full-v1" || ownJsonEntries(payload))) {
+          previewOwnTmImport(file.name, payload);
           return;
         }
       }
@@ -1744,7 +1766,7 @@ async function downloadImportTemplate(): Promise<void> {
 }
 
 function importFullTm(): void {
-  pickFile("application/json,.json", async (file) => {
+  pickFile(`application/json,.json,${TM_FULL_SUFFIX}`, async (file) => {
     try {
       const payload = JSON.parse(await file.text()) as JsonObject;
       if (text(payload.format_version) !== "tm-full-v1") throw new Error(t("这不是 Translator 导出的完整记忆库备份。"));
@@ -2131,7 +2153,7 @@ function rebuildToolbar(): void {
     onClick: (event) =>
       openMenu(event.currentTarget as HTMLElement, [
         { label: t("从 Excel / CSV / JSON 导入"), onClick: () => importTm() },
-        { label: t("恢复完整备份（JSON）"), onClick: () => importFullTm() },
+        { label: t("恢复完整备份"), onClick: () => importFullTm() },
         { label: t("下载导入模板（Excel）"), onClick: () => void downloadImportTemplate() },
       ]),
   });
@@ -2140,7 +2162,7 @@ function rebuildToolbar(): void {
     icon: "upload",
     onClick: (event) =>
       openMenu(event.currentTarget as HTMLElement, [
-        { label: t("导出 JSON"), onClick: () => void exportTm("json") },
+        { label: t("导出 Translator 格式"), onClick: () => void exportTm("json") },
         { label: t("导出 CSV"), onClick: () => void exportTm("csv") },
         { label: t("导出完整备份"), onClick: () => void exportFullTm() },
       ]),
@@ -2793,7 +2815,14 @@ export function mount(container: HTMLElement, params: ViewParams): void {
   const focus = rawFocus && typeof rawFocus.id === "number" && typeof rawFocus.term === "string"
     ? { id: rawFocus.id, term: rawFocus.term, langPair: typeof rawFocus.langPair === "string" ? rawFocus.langPair : "" }
     : null;
-  void loadLibrary(container, reviewTaskId, focus);
+  libraryLoad = loadLibrary(container, reviewTaskId, focus);
+}
+
+// 这一次挂载的首次加载（语言对、词条）。拖入的记忆库文件要等它读完再弹预览，
+// 预览里的语言对名称和「自定义目标语言」判断都靠它（config-drop.ts）。
+let libraryLoad: Promise<void> = Promise.resolve();
+export function whenLibraryLoaded(): Promise<void> {
+  return libraryLoad.catch(() => undefined);
 }
 
 export function unmount(): void {

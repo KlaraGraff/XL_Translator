@@ -7,6 +7,7 @@
 import { currentView, navigate, type ViewId } from "./router";
 import { openModal, showToast } from "./components";
 import { t } from "./i18n";
+import { importDroppedConfigs, splitConfigPaths } from "./config-drop";
 import { isExtSurface, isTypeVisible, refreshTranslateSideItems, surfaceDescriptors } from "./surface-descriptors";
 import {
   dropFromDispatchBatch,
@@ -184,8 +185,18 @@ function isSurfaceView(id: ViewId | undefined): id is Surface {
  * 这一页认的文件加进清单，不换掉它（见 workspace.ts 的 canAppendSource）；其他页照旧换成新来源。
  */
 export async function dispatchPaths(paths: string[], options: { append?: boolean } = {}): Promise<void> {
-  const list = paths.map((path) => path.trim()).filter(Boolean);
-  if (!list.length) return;
+  const all = paths.map((path) => path.trim()).filter(Boolean);
+  if (!all.length) return;
+  // 配置文件（.xltcfg 等，以及没有翻译类型认的 .json）先挑出来，各自弹导入预览，逐个确认；
+  // 其余的照常分配。弹预览会跳到导入按钮所在的页面，所以一起拖进来的翻译文件要等预览都关掉，
+  // 回到原来那一页再分配：「停在某个类型页上就加进已有清单」的判断才和没拖配置文件时一样。
+  const { configs, rest: list } = splitConfigPaths(all, extensionOwners().has("json"));
+  if (configs.length) {
+    const origin = currentView();
+    const moved = await importDroppedConfigs(configs);
+    if (!list.length) return;
+    if (moved && origin && currentView()?.id !== origin.id) navigate(origin.id, origin.params);
+  }
   // 在任务、设置这类页面上松手：先回到入口页，没有可翻译的文件时就停在那里。
   if (!isSurfaceView(currentView()?.id) && currentView()?.id !== "home") navigate("home");
   const classified = await classify(list);

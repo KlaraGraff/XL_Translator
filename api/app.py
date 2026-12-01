@@ -41,6 +41,7 @@ from api.routes import (
     tasks as tasks_routes,
     tm as tm_routes,
     models as models_routes,
+    config_files as config_files_routes,
     config_transfer as config_transfer_routes,
     maintenance as maintenance_routes,
     feedback as feedback_routes,
@@ -268,6 +269,7 @@ def create_app(
     tm_routes.register(app)
     models_routes.register(app)
     config_transfer_routes.register(app)
+    config_files_routes.register(app)
     maintenance_routes.register(app)
     feedback_routes.register(app)
     extensions_routes.register(app)
