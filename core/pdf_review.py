@@ -276,10 +276,15 @@ def parse_pdf_review_result(text: str) -> PdfPageReviewResult:
             raw_text=raw_text,
         )
 
+    # 审核模型有时把逐条问题写成一串文字而不是对象；这些也是问题，不能丢，
+    # 否则重试时图像模型和任务报告只剩一句笼统的总结（反馈 #36 实测）。
     blocking_issues = [
-        _normalize_issue(item)
-        for item in payload.get("blocking_issues") or payload.get("issues") or []
-        if isinstance(item, dict)
+        issue
+        for issue in (
+            _normalize_issue(item)
+            for item in payload.get("blocking_issues") or payload.get("issues") or []
+        )
+        if issue is not None
     ]
     minor_suggestions = [
         str(item).strip()
@@ -477,7 +482,12 @@ def _extract_json_object(text: str) -> dict[str, Any] | None:
     return None
 
 
-def _normalize_issue(item: dict[str, Any]) -> PdfReviewIssue:
+def _normalize_issue(item: Any) -> PdfReviewIssue | None:
+    if isinstance(item, str):
+        text = item.strip()
+        return PdfReviewIssue(problem=text) if text else None
+    if not isinstance(item, dict):
+        return None
     return PdfReviewIssue(
         type=str(item.get("type") or "review_issue").strip() or "review_issue",
         location=str(item.get("location") or "").strip(),

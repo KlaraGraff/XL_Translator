@@ -123,3 +123,20 @@ class PdfReviewTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main(verbosity=2)
+
+
+def test_parse_review_keeps_plain_string_issues():
+    # 反馈 #36：审核模型把逐条问题写成字符串列表，过去会被整串丢掉。
+    from core.pdf_review import parse_pdf_review_result
+
+    result = parse_pdf_review_result(
+        '{"pass": false, "summary": "不能使用。", '
+        '"blocking_issues": ["表格删掉了 Load 一行", "  ", {"problem": "P0 数值被改"}, 3]}'
+    )
+
+    assert result.passed is False
+    assert [issue.problem for issue in result.blocking_issues] == [
+        "表格删掉了 Load 一行",
+        "P0 数值被改",
+    ]
+    assert result.summary == "不能使用。"
