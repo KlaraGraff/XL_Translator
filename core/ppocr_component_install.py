@@ -7,7 +7,7 @@ NumPy 和 OpenCV 用「PDF 处理组件」里的那份（原位替换本来就�
 
 基础的识别模型认中文、日文和拉丁字母；韩文、西里尔文（俄、乌、保、塞等）、阿拉伯文
 （还有波斯文、乌尔都文）用 PaddleOCR PP-OCRv5 的三个语言包（RapidOCR 转好的 ONNX，
-同样 Apache-2.0），从 RapidOCR 3.10.0 在 ModelScope 的目录下载，Hugging Face 上的同一份作备用。
+同样 Apache-2.0），从 RapidOCR 3.10.0 在 ModelScope 的目录下载（国内站，国际站作备用）。
 
 装好的目录（``plugins/ppocr-component/<MANIFEST_VERSION>-<随机>/``）：
 ``site-packages/onnxruntime/``、``models/``（模型和它们的许可证）。识别在单独的子进程
@@ -67,7 +67,7 @@ MODEL_FILES: tuple[tuple[str, str, int, str], ...] = (
 _PACK_PATH = "onnx/PP-OCRv5/rec/"
 _PACK_HOSTS = (
     "https://www.modelscope.cn/models/RapidAI/RapidOCR/resolve/v3.10.0/",
-    "https://huggingface.co/RapidAI/RapidOCR/resolve/@HF_REV@/",
+    "https://www.modelscope.ai/models/RapidAI/RapidOCR/resolve/v3.10.0/",
 )
 
 
@@ -77,11 +77,11 @@ def _pack_file(name: str, size: int, sha256: str) -> RemoteFile:
 
 LANG_PACKS: dict[str, RemoteFile] = {
     "korean": _pack_file("korean_PP-OCRv5_rec_mobile.onnx",
-                         @SIZE_korean@, "cd6e2ea50f6943ca7271eb8c56a877a5a90720b7047fe9c41a2e541a25773c9b"),
+                         13488748, "cd6e2ea50f6943ca7271eb8c56a877a5a90720b7047fe9c41a2e541a25773c9b"),
     "cyrillic": _pack_file("cyrillic_PP-OCRv5_rec_mobile.onnx",
-                           @SIZE_cyrillic@, "90f761b4bfcce0c8c561c0cb5c887b0971d3ec01c32164bdf7374a35b0982711"),
+                           8074092, "90f761b4bfcce0c8c561c0cb5c887b0971d3ec01c32164bdf7374a35b0982711"),
     "arabic": _pack_file("arabic_PP-OCRv5_rec_mobile.onnx",
-                         @SIZE_arabic@, "c1192e632d0baa9146ae5b756a0e635e3dc63c1733737ebfd1629e87144e9295"),
+                         8023828, "c1192e632d0baa9146ae5b756a0e635e3dc63c1733737ebfd1629e87144e9295"),
 }
 
 LICENSE_FILES: tuple[tuple[str, str], ...] = (
@@ -269,12 +269,13 @@ def install(*, progress: ProgressFn | None = None, cancel: threading.Event | Non
             extract_wheel(paths[files[0].name], site_dir)
             if progress:
                 progress("extract", 1, 2)
-            _extract_models(paths[_RAPIDOCR.name], models)
+            _extract_models(next(path for name, path in paths.items() if name.startswith("rapidocr-")), models)
             for item in LANG_PACKS.values():
-                shutil.copyfile(paths[item.name], models / item.name)
-            if WINDOWS_RUNTIME_PACKAGE.name in paths:
-                extract_conda(paths[WINDOWS_RUNTIME_PACKAGE.name], site_dir / "onnxruntime" / "capi",
-                              {name: name for name in WINDOWS_RUNTIME})
+                if item.name in paths:
+                    shutil.copyfile(paths[item.name], models / item.name)
+            for name, path in paths.items():
+                if name.startswith("vc14_runtime-"):
+                    extract_conda(path, site_dir / "onnxruntime" / "capi", {dll: dll for dll in WINDOWS_RUNTIME})
         except ComponentDownloadError as exc:
             raise ComponentInstallError(str(exc)) from exc
         if progress:

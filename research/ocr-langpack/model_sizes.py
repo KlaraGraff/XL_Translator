@@ -6,8 +6,7 @@ import httpx
 
 NAMES = ["korean_PP-OCRv5_rec_mobile.onnx", "cyrillic_PP-OCRv5_rec_mobile.onnx", "arabic_PP-OCRv5_rec_mobile.onnx"]
 HOSTS = ["https://www.modelscope.cn/models/RapidAI/RapidOCR/resolve/v3.10.0/",
-         "https://huggingface.co/RapidAI/RapidOCR/resolve/main/",
-         "https://huggingface.co/RapidAI/RapidOCR/resolve/v3.10.0/"]
+         "https://www.modelscope.ai/models/RapidAI/RapidOCR/resolve/v3.10.0/"]
 for name in NAMES:
     for host in HOSTS:
         url = host + "onnx/PP-OCRv5/rec/" + name

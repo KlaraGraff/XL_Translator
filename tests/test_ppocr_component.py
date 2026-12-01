@@ -243,6 +243,7 @@ def _fake_sources(monkeypatch, *, runtime: bytes | None = None, model_hash: str 
                                      "rapidocr/main.py": b"# not used",
                                      "rapidocr-3.10.0.dist-info/licenses/LICENSE": b"Apache",
                                      "rapidocr-3.10.0.dist-info/licenses/MODEL_LICENSES.md": b"models"}),
+        installer.LANG_PACKS["cyrillic"].name: b"cyrillic recogniser",
     }
     if runtime is not None:
         from tests.test_ocr_component import _conda
@@ -275,6 +276,8 @@ def test_install_unpacks_checks_and_records_the_pack(hermetic, monkeypatch):
     assert (models / installer.DET_MODEL).read_bytes() == b"detector"
     assert (models / installer.REC_MODEL).read_bytes() == b"recogniser"
     assert (models / "LICENSE").is_file() and (models / "MODEL_LICENSES.md").is_file()
+    # 语言包放在同一个模型目录，读的时候按需加载
+    assert installer.installed_packs(models) == {"cyrillic": models / installer.LANG_PACKS["cyrillic"].name}
     assert not (models.parent / "rapidocr").exists(), "only the models and licenses are taken from the wheel"
     assert probes == [(site_dir, models, ppocr_component.numpy_site_dir())]
     assert phases[0] == "download" and phases[-1] == "done"
@@ -345,10 +348,21 @@ def test_manifest_pins_every_platform_we_ship():
         assert name in (installer.DET_MODEL, installer.REC_MODEL) and size > 0 and len(sha256) == 64
 
 
-def test_download_size_is_about_forty_megabytes(monkeypatch):
+def test_download_size_is_about_seventy_megabytes(monkeypatch):
+    # 基础包约 40 MB，加韩文、西里尔文、阿拉伯文三个语言包约 28 MB
     for key in ("macos-arm64", "windows-x64"):
         monkeypatch.setattr(installer, "platform_key", lambda key=key: key)
-        assert 30 * 2**20 < installer.download_size() < 50 * 2**20
+        assert 60 * 2**20 < installer.download_size() < 80 * 2**20
+
+
+def test_language_packs_are_pinned():
+    from core.ppocr_engine import PACK_SCRIPTS
+
+    assert set(installer.LANG_PACKS) == set(PACK_SCRIPTS)
+    for item in installer.LANG_PACKS.values():
+        assert len(item.sha256) == 64 and 5 * 2**20 < item.size < 20 * 2**20
+        assert item.urls[0].startswith("https://www.modelscope.cn/models/RapidAI/RapidOCR/resolve/v3.10.0/")
+        assert len(item.urls) >= 2, "a mirror must back up the official source"
 
 
 def test_worker_rows_are_plain_json():

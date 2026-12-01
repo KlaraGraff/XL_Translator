@@ -30,8 +30,6 @@ jobs:
       - run: |
           pip install httpx
           python research/ocr-langpack/model_sizes.py
-          curl -s https://huggingface.co/api/models/RapidAI/RapidOCR/refs | head -c 3000; echo
-          curl -s "https://huggingface.co/api/models/RapidAI/RapidOCR/revision/main" | python -c "import json,sys; print(json.load(sys.stdin).get('sha'))"
 
   bench:
     strategy:
