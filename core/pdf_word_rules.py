@@ -112,7 +112,7 @@ def _strokes(page) -> list[tuple[float, float, float]]:
     if not found:
         return found
     segments = _segments(page)
-    return [stroke for stroke in found if not _joined(*stroke, segments)]
+    return [(x0, x1, y) for x0, x1, y in found if not _joined(x0, x1, y, segments)]
 
 
 def _page_chars(page) -> list[tuple[str, tuple, int, int]]:
