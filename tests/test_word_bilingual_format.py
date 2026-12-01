@@ -342,6 +342,20 @@ class CoverBoxTests(unittest.TestCase):
         self.assertEqual(issues, [])
         self.assertTrue(all(17 <= size <= 28 for size in sizes), sizes)
 
+    def test_last_paragraph_space_after_does_not_count_as_overflow(self) -> None:
+        # 同一个一行高的框，段后 10 磅、1.15 倍行距（Word 默认正文样式也有段后）：段后只是框底空白，同样接在同一行、不报放不下。
+        line = "MAITRE D’OUVRAGE : xxxxxxx xxxxxx xxxxxxxxxx xxxxxx"
+        spacing = '<w:spacing w:before="0" w:after="200" w:line="276" w:lineRule="auto"/>'
+        paragraphs = f'<w:p {W}><w:pPr>{spacing}</w:pPr><w:r><w:rPr><w:sz w:val="28"/></w:rPr><w:t>{line}</w:t></w:r></w:p>'
+        with TemporaryDirectory() as temp_dir:
+            texts, sizes, issues = self._write(
+                Path(temp_dir), "after", paragraphs, cx=5946140, cy=381635,
+                translations={line: "建设单位：xxxxxxx xxxxxx xxxxxxxxxx xxxxxx"},
+            )
+        self.assertEqual(texts, [f"{line}（建设单位：xxxxxxx xxxxxx xxxxxxxxxx xxxxxx）"])
+        self.assertEqual(issues, [])
+        self.assertTrue(all(17 <= size <= 28 for size in sizes), sizes)
+
     def test_full_footer_box_keeps_translation_visible(self) -> None:
         # 471 × 35 磅、24 磅一行就塞满的框：以前另起一段、缩到下限还被裁掉；现在同一行、缩一点。
         line = "Cahier des Prescriptions Spéciales"

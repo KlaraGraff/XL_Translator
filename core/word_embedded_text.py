@@ -576,11 +576,9 @@ def _paragraph_metrics(paragraph: Paragraph) -> ParagraphMetrics:
 
     from core.word_document import _paragraph_effective_half_points
 
-    spacing = sum(
-        value.pt
-        for value in (_format_value(paragraph, "space_before"), _format_value(paragraph, "space_after"))
-        if value is not None
-    )
+    before, after = _format_value(paragraph, "space_before"), _format_value(paragraph, "space_after")
+    after_pt = after.pt if after is not None else 0.0
+    spacing = (before.pt if before is not None else 0.0) + after_pt
     line = _format_value(paragraph, "line_spacing")
     factor, exact = 1.0, None
     if isinstance(line, Length):
@@ -593,6 +591,7 @@ def _paragraph_metrics(paragraph: Paragraph) -> ParagraphMetrics:
         line_factor=factor,
         exact_line_pt=exact,
         spacing_pt=spacing,
+        space_after_pt=after_pt,
     )
 
 
@@ -621,6 +620,10 @@ def _box_layout(story: _Story) -> _BoxLayout | None:
     # 框里多一个空段，原文就被算成放不下）。
     while metrics and not metrics[-1].text.strip():
         metrics.pop()
+    # 最后一段的段后距同理：只是框底的空白（Word 默认正文段后 8 磅，小框里常见）。
+    if metrics:
+        last = metrics[-1]
+        metrics[-1] = replace(last, spacing_pt=last.spacing_pt - last.space_after_pt, space_after_pt=0.0)
     paragraphs = tuple(metrics)
     return _BoxLayout(
         max(1.0, (cx - insets["lIns"] - insets["rIns"]) / _EMU_PER_PT),
