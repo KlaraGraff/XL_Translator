@@ -359,10 +359,11 @@ def apply_story_translations(
             continue
         after = _box_layout(story)
         scale, fits = _fitting_scale(before, after)
-        if scale < 1 and _inline_fits(before, after, inserted.get(id(story), []), target_lang):
-            # 固定大小的文本框（封面上的业主、建筑师这类小框）另起一段放不下、接在原文同一行
-            # 的括号里不缩字就放得下：照这样写（maple 2026-12-01）。同一行也放不下的，照旧
-            # 另起一段再缩字、加高——那时同一行省不下字号，只会更难读。
+        inline = _inline_scale(before, after, inserted.get(id(story), []), target_lang) if scale < 1 else None
+        if inline is not None and inline >= scale:
+            # 固定大小的文本框（封面上的业主、建筑师这类小框）另起一段放不下：译文接在原文
+            # 同一行的括号里（maple 2026-12-01）。同一行少占行、少一段段距，要缩也缩得少；
+            # 同一行仍放不下的，接着照旧缩字、加高。
             _join_translations_inline(
                 inserted[id(story)],
                 target_lang=target_lang,
@@ -431,19 +432,19 @@ def _inline_addition(source_text: str, text: str, target_lang: str) -> str:
     return f"{'' if source_text[-1:].isspace() else ' '}({text.strip()})"
 
 
-def _inline_fits(before: _BoxLayout | None, after: _BoxLayout | None, entries, target_lang: str) -> bool:
-    """译文都接在原文同一行的括号里，不缩字是否放得下（按原框估算，不改文档）。"""
+def _inline_scale(before: _BoxLayout | None, after: _BoxLayout | None, entries, target_lang: str) -> float | None:
+    """译文都接在原文同一行的括号里时，字要缩到多少才放得下（按原框估算，不改文档）。"""
     if before is None or after is None or not entries:
-        return False
+        return None
     metrics = list(before.paragraphs)
     for index, source, _translation, text, _mark in entries:
         if index >= len(metrics):
-            return False
+            return None
         joined = (source.text or "") + _inline_addition(source.text or "", text, target_lang)
         metrics[index] = replace(metrics[index], text=joined)
     candidate = _BoxLayout(after.width, after.height, tuple(metrics))
     scale, _fits = _fitting_scale(before, candidate)
-    return scale >= 1
+    return scale
 
 
 def _join_translations_inline(
@@ -575,11 +576,9 @@ def _paragraph_metrics(paragraph: Paragraph) -> ParagraphMetrics:
 
     from core.word_document import _paragraph_effective_half_points
 
-    spacing = sum(
-        value.pt
-        for value in (_format_value(paragraph, "space_before"), _format_value(paragraph, "space_after"))
-        if value is not None
-    )
+    before, after = _format_value(paragraph, "space_before"), _format_value(paragraph, "space_after")
+    after_pt = after.pt if after is not None else 0.0
+    spacing = (before.pt if before is not None else 0.0) + after_pt
     line = _format_value(paragraph, "line_spacing")
     factor, exact = 1.0, None
     if isinstance(line, Length):
@@ -592,6 +591,7 @@ def _paragraph_metrics(paragraph: Paragraph) -> ParagraphMetrics:
         line_factor=factor,
         exact_line_pt=exact,
         spacing_pt=spacing,
+        space_after_pt=after_pt,
     )
 
 
@@ -615,9 +615,16 @@ def _box_layout(story: _Story) -> _BoxLayout | None:
     insets = {name: _int_attr(body_pr, name, value) for name, value in _DEFAULT_INSETS.items()}
     if body_pr is not None and body_pr.get("vert") not in (None, "horz"):
         cx, cy = cy, cx
-    paragraphs = tuple(
-        _paragraph_metrics(p) for p in _story_paragraphs(box, story.doc, "w:txbxContent")
-    )
+    metrics = [_paragraph_metrics(p) for p in _story_paragraphs(box, story.doc, "w:txbxContent")]
+    # 框尾的空段落超出框高也只是看不见，不占要显示的地方（封面「MAITRE D'OUVRAGE」一行高的
+    # 框里多一个空段，原文就被算成放不下）。
+    while metrics and not metrics[-1].text.strip():
+        metrics.pop()
+    # 最后一段的段后距同理：只是框底的空白（Word 默认正文段后 8 磅，小框里常见）。
+    if metrics:
+        last = metrics[-1]
+        metrics[-1] = replace(last, spacing_pt=last.spacing_pt - last.space_after_pt, space_after_pt=0.0)
+    paragraphs = tuple(metrics)
     return _BoxLayout(
         max(1.0, (cx - insets["lIns"] - insets["rIns"]) / _EMU_PER_PT),
         max(1.0, (cy - insets["tIns"] - insets["bIns"]) / _EMU_PER_PT),

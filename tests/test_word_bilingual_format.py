@@ -297,6 +297,81 @@ class SmallTextboxSameLineTests(unittest.TestCase):
             self.assertEqual(self._run(Path(temp_dir), cy=1800000), ["Maître d’ouvrage", "业主", "22"])
 
 
+class CoverBoxTests(unittest.TestCase):
+    """按法文合同封面上几个框的真实尺寸还原（2026-12 Mac 实测，文字是通用词或 x）。"""
+
+    def _write(self, temp: Path, name: str, paragraphs: str, *, cx: int, cy: int, translations: dict):
+        source = temp / f"{name}.docx"
+        doc = Document()
+        holder = parse_xml(f'<w:p {W}/>')
+        holder.append(parse_xml(_textbox_run(paragraphs, cx=cx, cy=cy)))
+        doc.element.body[-1].addprevious(holder)
+        doc.save(source)
+        issues: list[dict] = []
+        out = write_bilingual_docx(
+            source_path=source,
+            output_dir=temp / name,
+            translations=translations,
+            target_lang="zh",
+            source_lang="fr",
+            issue_callback=issues.append,
+        )
+        choice = next(Document(str(out)).element.body.iter(f"{{{MC}}}Choice"))
+        box = next(choice.iter(qn("w:txbxContent")))
+        texts = ["".join(t.text or "" for t in p.iter(qn("w:t"))) for p in box.iter(qn("w:p"))]
+        sizes = {int(sz.get(qn("w:val"))) for r in box.iter(qn("w:r")) for sz in r.iter(qn("w:sz"))}
+        return texts, sizes, issues
+
+    def test_one_line_box_with_trailing_empty_paragraph_joins_on_the_same_line(self) -> None:
+        # 468 × 30 磅、一行 14 磅的框，后面还有个看不见的空段：另起一段放不下，接在同一行，
+        # 不再报「放不下」。
+        line = "MAITRE D’OUVRAGE : xxxxxxx xxxxxx xxxxxxxxxx xxxxxx"
+        rpr = '<w:rPr><w:sz w:val="28"/></w:rPr>'
+        spacing = '<w:spacing w:before="0" w:after="0" w:line="240" w:lineRule="auto"/>'
+        paragraphs = (
+            f'<w:p {W}><w:pPr>{spacing}<w:jc w:val="center"/></w:pPr><w:r>{rpr}<w:t>{line}</w:t></w:r></w:p>'
+            f'<w:p {W}><w:pPr>{spacing}<w:jc w:val="center"/>{rpr}</w:pPr></w:p>'
+        )
+        with TemporaryDirectory() as temp_dir:
+            texts, sizes, issues = self._write(
+                Path(temp_dir), "maitre", paragraphs, cx=5946140, cy=381635,
+                translations={line: "建设单位：xxxxxxx xxxxxx xxxxxxxxxx xxxxxx"},
+            )
+        self.assertEqual(texts[0], f"{line}（建设单位：xxxxxxx xxxxxx xxxxxxxxxx xxxxxx）")
+        self.assertEqual(texts[1:], [""])
+        self.assertEqual(issues, [])
+        self.assertTrue(all(17 <= size <= 28 for size in sizes), sizes)
+
+    def test_last_paragraph_space_after_does_not_count_as_overflow(self) -> None:
+        # 同一个一行高的框，段后 10 磅、1.15 倍行距（Word 默认正文样式也有段后）：段后只是框底空白，同样接在同一行、不报放不下。
+        line = "MAITRE D’OUVRAGE : xxxxxxx xxxxxx xxxxxxxxxx xxxxxx"
+        spacing = '<w:spacing w:before="0" w:after="200" w:line="276" w:lineRule="auto"/>'
+        paragraphs = f'<w:p {W}><w:pPr>{spacing}</w:pPr><w:r><w:rPr><w:sz w:val="28"/></w:rPr><w:t>{line}</w:t></w:r></w:p>'
+        with TemporaryDirectory() as temp_dir:
+            texts, sizes, issues = self._write(
+                Path(temp_dir), "after", paragraphs, cx=5946140, cy=381635,
+                translations={line: "建设单位：xxxxxxx xxxxxx xxxxxxxxxx xxxxxx"},
+            )
+        self.assertEqual(texts, [f"{line}（建设单位：xxxxxxx xxxxxx xxxxxxxxxx xxxxxx）"])
+        self.assertEqual(issues, [])
+        self.assertTrue(all(17 <= size <= 28 for size in sizes), sizes)
+
+    def test_full_footer_box_keeps_translation_visible(self) -> None:
+        # 471 × 35 磅、24 磅一行就塞满的框：以前另起一段、缩到下限还被裁掉；现在同一行、缩一点。
+        line = "Cahier des Prescriptions Spéciales"
+        # 那份文档的段距：docDefaults 没写，Normal 段前 3 磅、单倍行距。
+        spacing = '<w:pPr><w:spacing w:before="60" w:after="0" w:line="240" w:lineRule="auto"/></w:pPr>'
+        paragraphs = f'<w:p {W}>{spacing}<w:r><w:rPr><w:sz w:val="48"/></w:rPr><w:t>{line}</w:t></w:r></w:p>'
+        with TemporaryDirectory() as temp_dir:
+            texts, sizes, issues = self._write(
+                Path(temp_dir), "cahier", paragraphs, cx=5986780, cy=445135,
+                translations={line: "专用条款"},
+            )
+        self.assertEqual(texts, [f"{line}（专用条款）"])
+        self.assertEqual(issues, [])
+        self.assertTrue(all(29 <= size < 48 for size in sizes), sizes)
+
+
 class TimeFieldTests(unittest.TestCase):
     def test_paragraph_with_auto_date_field_is_not_translated(self) -> None:
         with TemporaryDirectory() as temp_dir:

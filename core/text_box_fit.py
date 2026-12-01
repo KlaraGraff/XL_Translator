@@ -31,6 +31,7 @@ class ParagraphMetrics:
     line_factor: float = 1.0
     exact_line_pt: float | None = None
     spacing_pt: float = 0.0
+    space_after_pt: float = 0.0  # spacing_pt 里段后的那部分
 
 
 def _char_em(char: str) -> float:

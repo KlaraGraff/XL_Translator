@@ -145,7 +145,8 @@ class WordStoryTests(unittest.TestCase):
         self.addCleanup(self._tmp.cleanup)
         self.root = Path(self._tmp.name)
         self.source = self.root / "source.docx"
-        build_document(self.source)
+        # 框留够高度：译文另起一段放得下，不触发「同一行」和缩字。
+        build_document(self.source, cy=3 * 914400)
 
     def _write(self, source: Path | None = None, *, only: bool = False, issues: list | None = None, name: str = "out") -> Path:
         return write_bilingual_docx(
@@ -197,10 +198,13 @@ class WordStoryTests(unittest.TestCase):
 
     def test_small_box_shrinks_font_then_grows_when_still_too_small(self) -> None:
         issues: list[dict] = []
-        roomy = self._write(name="roomy", issues=issues)
+        roomy_source = self.root / "roomy.docx"
+        build_document(roomy_source)
+        roomy = self._write(roomy_source, name="roomy", issues=issues)
         sizes = set(re.findall(r'<w:sz w:val="(\d+)"/>', _xml(roomy, "word/document.xml")))
-        # 2.5 英寸 × 1 英寸：四段放得下（译文会折行），缩一点。
-        self.assertTrue(sizes and all(12 <= int(size) < 22 for size in sizes), sizes)
+        # 2.5 英寸 × 1 英寸：另起一段要缩字，改成同一行「原文 (译文)」，最多缩一点。
+        self.assertEqual(len(_box_texts(_xml(roomy, "word/document.xml"))[0]), 2)
+        self.assertTrue(sizes and all(12 <= int(size) <= 22 for size in sizes), sizes)
         self.assertEqual(issues, [])
 
         # 1 英寸 × 0.25 英寸：缩到 60% 还放不下，框往下加高（正本、VML 备份一起），正文绕着框排、
