@@ -264,12 +264,12 @@ class WordStoryTests(unittest.TestCase):
             output = self._write(source, name=name)
             sizes[name] = set(re.findall(r'<w:sz w:val="(\d+)"/>', _xml(output, "word/document.xml")))
             sizes[name + "_boxes"] = len(_box_texts(_xml(output, "word/document.xml"))[0])
-        # 同样大的框：单倍行距另起一段放得下；1.5 倍行距放不下，译文改接在原文同一行
-        # 的括号里（这样不缩字就放得下），框里只剩原来两段。
+        # 同样大的框：单倍行距另起一段放得下；1.5 倍行距放不下，缩字后仍另起一段（缩字放得下就
+        # 不改成同一行，见 maple 2026-12-01「两行，都在色条里」）。
         self.assertEqual(sizes["single"], {"22"})
         self.assertEqual(sizes["single_boxes"], 4)
-        self.assertEqual(sizes["wide"], {"22"})
-        self.assertEqual(sizes["wide_boxes"], 2)
+        self.assertTrue(sizes["wide"] and all(int(size) < 22 for size in sizes["wide"]), sizes["wide"])
+        self.assertEqual(sizes["wide_boxes"], 4)
 
     def test_document_default_spacing_counts_when_judging_room(self) -> None:
         # Word 默认模板把段后 10 磅、1.15 倍行距写在 docDefaults 里，不在样式上：同样大的框，
@@ -288,10 +288,12 @@ class WordStoryTests(unittest.TestCase):
                 for item, data in items.items():
                     archive.writestr(item, data)
             output = self._write(source, name=name)
-            sizes[name] = len(_box_texts(_xml(output, "word/document.xml"))[0])
-        # 没有默认段距时另起一段放得下（4 段）；有了就放不下，改接在同一行（2 段）。
-        self.assertEqual(sizes["plain"], 4)
-        self.assertEqual(sizes["word_default"], 2)
+            xml = _xml(output, "word/document.xml")
+            sizes[name] = (len(_box_texts(xml)[0]), set(re.findall(r'<w:sz w:val="(\d+)"/>', xml)))
+        # 没有默认段距时另起一段放得下，不缩字；有了就得缩字（仍另起一段，4 段）。
+        self.assertEqual(sizes["plain"], (4, {"22"}))
+        self.assertEqual(sizes["word_default"][0], 4)
+        self.assertTrue(all(int(size) < 22 for size in sizes["word_default"][1]), sizes["word_default"])
 
     def test_exact_line_spacing_shrinks_with_the_font(self) -> None:
         source = self.root / "exact.docx"
