@@ -49,7 +49,7 @@ class _ReviewingEngine:
                 if text == ACCEPT:
                     out[text] = "Three floors in total"
                 elif text == FIX:
-                    out[text] = "Mortar screed 1:2.5" if "【重译要求】" not in system_prompt else "Mortar screed 1:2.5, 25 mm thick"
+                    out[text] = "Mortar screed 1:2.5" if "【改稿要求】" not in system_prompt else "Mortar screed 1:2.5, 25 mm thick"
                 elif text == UNSURE:
                     out[text] = "Equipment"
                 else:
@@ -134,8 +134,9 @@ class ExcelRuleReviewTests(unittest.TestCase):
 
         self.assertIn("Three floors in total", cells[ACCEPT].value)
         self.assertIn("Mortar screed 1:2.5, 25 mm thick", cells[FIX].value)
-        self.assertEqual(cells[UNSURE].value, UNSURE)
-        # 复查采用的不涂底色；拿不准的照旧标需复核
+        # 拿不准的：写入最后一版译文、标需复核（maple 2026-12-01：不再整格写回原文）
+        self.assertIn("Equipment", cells[UNSURE].value)
+        # 复查采用的不涂底色；拿不准的标需复核
         self.assertFalse(cells[ACCEPT].fill and cells[ACCEPT].fill.fgColor and cells[ACCEPT].fill.fill_type)
         self.assertTrue(cells[UNSURE].fill.fill_type)
 
@@ -143,16 +144,19 @@ class ExcelRuleReviewTests(unittest.TestCase):
         accepted = issues["model_review_accepted"]
         self.assertEqual(accepted["severity"], "resolved")
         self.assertEqual(accepted["count"], 1)
-        reset = issues["quality_filter_reset"]
-        self.assertEqual(reset["count"], 1)
-        self.assertIn("数字", reset["failed_sources"][0]["error"])
-        self.assertIn("复查：理由", reset["failed_sources"][0]["error"])
+        self.assertNotIn("quality_filter_reset", issues)
+        drafted = issues["model_review_draft"]
+        self.assertEqual(drafted["severity"], "needs_review")
+        self.assertEqual(drafted["count"], 1)
+        self.assertIn("数字", drafted["sources"][0]["reason"])
+        self.assertIn("复查：理由", drafted["sources"][0]["reason"])
 
         # 只有没过规则的三条送去复查（重译后那一稿通过了规则，不再复查）
         self.assertEqual(sorted(set(engine.reviewed)), sorted([ACCEPT, FIX, UNSURE]))
         # 记忆库：复查采用的不存
         stored = {pair[0] for pair in inserted}
         self.assertNotIn(ACCEPT, stored)
+        self.assertNotIn(UNSURE, stored)
         self.assertIn(FIX, stored)
 
 

@@ -15,5 +15,7 @@
   "导出 Translator 格式": {"en": "Export in Translator format", "fr": "Exporter au format Translator"},
   "恢复完整备份": {"en": "Restore full backup", "fr": "Restaurer la sauvegarde complète"},
   "无法读取拖入的配置文件 {0}：{1}": {"en": "Could not read the dropped settings file {0}: {1}", "fr": "Impossible de lire le fichier de configuration déposé {0} : {1}"},
-  "这不是 Translator 导出的记忆库文件。": {"en": "This is not a translation memory file exported by Translator.", "fr": "Ce fichier n’est pas une mémoire de traduction exportée par Translator."}
+  "这不是 Translator 导出的记忆库文件。": {"en": "This is not a translation memory file exported by Translator.", "fr": "Ce fichier n’est pas une mémoire de traduction exportée par Translator."},
+  "导回本软件时，拖进窗口任何位置即可。": {"en": "To bring it back into Translator, drop it anywhere on the window.", "fr": "Pour le réimporter dans Translator, déposez-le n’importe où dans la fenêtre."},
+  "通用格式，方便其他软件读取。": {"en": "A common format that other software can read.", "fr": "Un format courant, lisible par d’autres logiciels."}
 }

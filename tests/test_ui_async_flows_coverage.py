@@ -83,5 +83,12 @@ class WatchTaskReconnectTests(unittest.TestCase):
         _run_scenario("watch_task_reconnects_across_rounds_without_a_cap")
 
 
+class RunningModelsSummaryTests(unittest.TestCase):
+    """④ 顶栏「正在用的模型」：按用途汇总、去重，换了备用连接的标出来。"""
+
+    def test_running_tasks_are_summed_up_by_use(self) -> None:
+        _run_scenario("running_models_summary")
+
+
 if __name__ == "__main__":
     unittest.main(verbosity=2)

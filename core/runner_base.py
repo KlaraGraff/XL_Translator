@@ -21,8 +21,9 @@ from typing import Any
 
 from loguru import logger
 
+from core.connection_switch_report import connection_switch_reporting
 from core.prompt_cache import usage_metering
-from core.task_runner_messages import LogMsg
+from core.task_runner_messages import ConnectionSwitchMsg, LogMsg
 from settings import provider_key_overrides
 
 
@@ -59,12 +60,20 @@ class BaseTaskRunner:
 
     def _thread_main(self) -> None:
         # 任务里所有模型请求读回的缓存命中数，由 core.request_log 按翻译步骤写进日志。
-        with usage_metering():
+        # 中途换到备用连接时报回任务（顶栏「正在用的模型」读它），见 core.connection_switch_report。
+        with usage_metering(), connection_switch_reporting(self._report_live_connection):
             if self._uses_key_overrides:
                 with provider_key_overrides(getattr(self, "_key_overrides", None) or {}):
                     self._run()
             else:
                 self._run()
+
+    def _report_live_connection(self, role: str, connection_id: str, label: str, model: str) -> None:
+        self._queue.put(
+            ConnectionSwitchMsg(
+                role=role, connection_id=connection_id, connection_label=label, model=model
+            )
+        )
 
     def _run(self) -> None:
         raise NotImplementedError

@@ -17,6 +17,7 @@ from core.residual_classifier import (
     NUMBER_TOKEN_RE,
     is_residual_exempt_target,
     NumberGroup,
+    absorb_chinese_numerals,
     match_number_groups,
     months_written_as_names,
     normalize_dotted_dates,
@@ -162,7 +163,7 @@ def _missing_number_tokens(
             months_as_names.remove(int(value))
             continue
         still_missing.append(token)
-    return still_missing
+    return absorb_chinese_numerals(still_missing, translated, lambda token: token.token)
 
 
 def _number_context_fragment(text: str, start: int, end: int) -> str:

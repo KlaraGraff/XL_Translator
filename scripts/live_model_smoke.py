@@ -134,6 +134,46 @@ def _preflight(api_key: str, model: str, base_url: str, app_data: Path) -> str:
     return ""
 
 
+# 复查（所有格式共用）和改稿：意思错了的译文不许判一致；按清单给出的意见交给翻译模型改稿后要改对。
+REVIEW_CASES = [
+    # (期望, 原文语言, 原文, 译文)
+    ("bad", "fr", "Le béton sera dosé à 350 kg de ciment par mètre cube.", "混凝土水泥用量为 kg。"),
+    ("bad", "en", "The pump shall not be stopped or restarted by the operator.", "操作员应停止和重启水泵。"),
+    ("ok", "fr", "Enduit appliqué sur les 4 côtés.", "四边均抹灰。"),
+]
+
+
+def _check_review(api_key: str, model: str, base_url: str) -> list[str]:
+    from core.translation_review import ReviewItem, retranslation_hint, review_translations
+    from engines.claude_engine import ClaudeEngine
+
+    engine = ClaudeEngine(api_key=api_key, model=model, base_url=base_url)
+    problems: list[str] = []
+    verdicts = {}
+    for index, (expected, source_lang, source, translation) in enumerate(REVIEW_CASES):
+        verdict = review_translations(
+            engine, [ReviewItem(str(index), source, translation, "自动检查未通过")],
+            source_lang=source_lang, target_lang="zh",
+        )[str(index)]
+        verdicts[index] = verdict
+        print(f"  review [{expected}] {source} -> {verdict.verdict}: {verdict.objection}", flush=True)
+        if expected == "bad" and verdict.equivalent:
+            problems.append(f"review: a wrong translation was judged equivalent: {translation!r}")
+        if expected == "bad" and verdict.not_equivalent and not verdict.problems:
+            _notice("notice", f"review gave no checklist problems for {source!r}")
+    first = verdicts[0]
+    if first.not_equivalent:
+        _, source_lang, source, draft = REVIEW_CASES[0]
+        revised = engine.translate_batch(
+            [source], "zh", "你是专业翻译。" + retranslation_hint(draft, [first.objection], source=source),
+            source_lang=source_lang,
+        ).get(source, "")
+        print(f"  revision: {draft} -> {revised}", flush=True)
+        if "350" not in str(revised):
+            problems.append(f"revision: the revised draft still misses 350: {revised!r}")
+    return problems
+
+
 def main() -> int:
     api_key = os.environ.get(KEY_ENV, "").strip()
     if not api_key:
@@ -174,7 +214,8 @@ def main() -> int:
             return 0
 
         xlsx, docx = _make_inputs(tmp_path)
-        problems: list[str] = []
+        print(f"Reviewing and revising with {model} …", flush=True)
+        problems: list[str] = _check_review(api_key, model, base_url)
         # The CLI starts its own engine and the engine ends with it.
         for kind, source in (("excel", xlsx), ("word", docx)):
             print(f"Translating {source.name} with {model} …", flush=True)

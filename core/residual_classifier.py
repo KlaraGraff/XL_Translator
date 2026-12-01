@@ -761,6 +761,80 @@ def months_written_as_names(original: str, translated: str) -> list[int]:
     return kept
 
 
+# 译文写成汉字的数（外译中：«4 côtés» → 「四边」、«1er choix» → 「一等品」、«12» → 「第十二条」、
+# «50 %» → 「百分之五十」）。只认以数字字开头的一串（「千克」「百分之」里单独的单位字不算），
+# 并先去掉「一些」「统一」「万一」这类不是数的常用词和「千克」「百分之」这类单位词。
+_CN_NUMERAL_DIGITS = {"零": 0, "〇": 0, "一": 1, "二": 2, "两": 2, "三": 3, "四": 4,
+                      "五": 5, "六": 6, "七": 7, "八": 8, "九": 9}
+_CN_NUMERAL_UNITS = {"十": 10, "百": 100, "千": 1000}
+_CN_NUMERAL_BIG_UNITS = {"万": 10_000, "亿": 100_000_000}
+_CN_NUMERAL_RUN_RE = re.compile(r"[零〇一二两三四五六七八九十][零〇一二两三四五六七八九十百千万亿]*")
+_CN_NUMERAL_NON_NUMBER_WORDS = (
+    "一些", "一般", "一致", "一起", "一旦", "一定", "一切", "统一", "唯一", "一直", "一同",
+    "一律", "一并", "进一步", "一边", "一面", "一下", "一样", "一体", "万一", "千万", "一再",
+    "一向", "一时", "一番", "一贯", "一概", "专一", "划一", "不一", "一经", "一方面", "之一般",
+    # 带「千」「百」的单位词：「两千克」是 2 kg，不是 2000
+    "千克", "千米", "千瓦", "千伏", "千帕", "千牛", "千焦", "千卡", "千赫", "百分之", "百分比", "百分点",
+)
+
+
+def _parse_cn_numeral_run(run: str) -> int | None:
+    """「三千五百」→ 3500、「十二」→ 12、「二〇二六」→ 2026；写法不成立返回 None。"""
+    if not run:
+        return None
+    if all(ch in _CN_NUMERAL_DIGITS for ch in run):
+        if len(run) == 1:
+            return _CN_NUMERAL_DIGITS[run]
+        if "两" in run:
+            return None
+        return int("".join(str(_CN_NUMERAL_DIGITS[ch]) for ch in run))
+    total = section = 0
+    digit: int | None = None
+    for ch in run:
+        if ch in _CN_NUMERAL_DIGITS:
+            if digit is not None and digit != 0:
+                return None
+            digit = _CN_NUMERAL_DIGITS[ch]
+        elif ch in _CN_NUMERAL_UNITS:
+            section += (1 if digit is None else digit) * _CN_NUMERAL_UNITS[ch]
+            digit = None
+        else:
+            section += digit or 0
+            total = (total + section) * _CN_NUMERAL_BIG_UNITS[ch]
+            section, digit = 0, None
+    return total + section + (digit or 0)
+
+
+def chinese_numeral_values(text: str) -> list[int]:
+    """译文里用汉字写的整数，按出现顺序。"""
+    cleaned = str(text or "")
+    for word in _CN_NUMERAL_NON_NUMBER_WORDS:
+        cleaned = cleaned.replace(word, " ")
+    values: list[int] = []
+    for match in _CN_NUMERAL_RUN_RE.finditer(cleaned):
+        value = _parse_cn_numeral_run(match.group(0))
+        if value is not None:
+            values.append(value)
+    return values
+
+
+def absorb_chinese_numerals(missing: list, translated: str, token_text) -> list:
+    """原文的整数在译文里写成了汉字（「4」→「四」）：每个这样的汉字数抵掉一个同值的缺失数字。"""
+    if not missing:
+        return missing
+    values = chinese_numeral_values(translated)
+    if not values:
+        return missing
+    still_missing = []
+    for item in missing:
+        value = str(token_text(item) or "").strip()
+        if value.isdigit() and int(value) in values:
+            values.remove(int(value))
+            continue
+        still_missing.append(item)
+    return still_missing
+
+
 def normalize_dotted_dates(text: str) -> str:
     """「12.10.2026」→「12/10/2026」，免得「12.10」被读成一个小数。"""
     return _DOTTED_DATE_RE.sub(r"\1/\2/\3", str(text or ""))
@@ -786,7 +860,7 @@ def missing_number_tokens(source_text: str, target_text: str) -> list[str]:
             months_as_names.remove(int(value))
             continue
         still_missing.append(token)
-    return still_missing
+    return absorb_chinese_numerals(still_missing, target_text, lambda token: token)
 
 
 def extract_number_tokens(text: str) -> list[str]:

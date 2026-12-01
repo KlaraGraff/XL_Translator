@@ -1613,6 +1613,12 @@ class WordTaskRunner(TextRunnerSharedMixin, BaseTaskRunner):
                             api_translations.pop(source, None)
                 else:
                     for source in recovery_outcome.unresolved_sources:
+                        draft = recovery_outcome.draft_translations.get(source, "")
+                        if draft:
+                            # 复查三轮没通过、但有过一版译文：写入最后一版并标需复核，意见进报告。
+                            # 往往只差一个词，整段写回原文等于让人从零开始译（maple 2026-12-01）。
+                            api_translations[source] = draft
+                            continue
                         api_translations[source] = source
                         identity_fallback_sources.add(source)
                 # 这两类都通过了复核：恢复规则认可、或语义仲裁判定与原文等义。文档里
@@ -1676,10 +1682,37 @@ class WordTaskRunner(TextRunnerSharedMixin, BaseTaskRunner):
                     unresolved_review_sources.update(recovery_outcome.unresolved_sources)
                     for source in recovery_outcome.unresolved_sources:
                         _set_review_mark(review_marks, source, MIXED_MARK_UNRESOLVED)
+                    drafted_sources = [
+                        source
+                        for source in recovery_outcome.unresolved_sources
+                        if source in recovery_outcome.draft_translations
+                    ]
+                    kept_source_sources = [
+                        source
+                        for source in recovery_outcome.unresolved_sources
+                        if source not in recovery_outcome.draft_translations
+                    ]
+                    for source in drafted_sources:
+                        objection = recovery_outcome.draft_objections.get(source, "")
+                        _add_quality_issues(
+                            quality_issues,
+                            segment_locations,
+                            [source],
+                            problem="复查未通过" + (f"：{objection}" if objection else ""),
+                            status=(
+                                f"已按复查意见改稿 {self._word_batch.strict_retry_attempts} "
+                                "轮仍未通过；已写入最后一版译文并标出，请按上面的意见核对修改。"
+                            ),
+                            severity="needs_review",
+                            validation_results=recovery_outcome.unresolved_validation_results,
+                        )
+                    for source in drafted_sources:
+                        for label in _iter_source_location_labels(source, segment_locations):
+                            self._log("WARN", f"{label} 复查未通过，已写入最后一版译文，需复核")
                     _add_quality_issues(
                         quality_issues,
                         segment_locations,
-                        recovery_outcome.unresolved_sources,
+                        kept_source_sources,
                         problem="重译后仍未获得有效译文",
                         status=(
                             f"已自动重译 {self._word_batch.strict_retry_attempts} "
@@ -1688,7 +1721,7 @@ class WordTaskRunner(TextRunnerSharedMixin, BaseTaskRunner):
                         severity="needs_review",
                         validation_results=recovery_outcome.unresolved_validation_results,
                     )
-                    for source in recovery_outcome.unresolved_sources:
+                    for source in kept_source_sources:
                         for label in _iter_source_location_labels(source, segment_locations):
                             self._log("WARN", f"{label} 保留原文，需复核")
                 self._mark_terms_not_applied(
@@ -1914,6 +1947,7 @@ class WordTaskRunner(TextRunnerSharedMixin, BaseTaskRunner):
                     source_root=source_root,
                     still_needs_review=still_needs_review,
                     target_lang=target_lang,
+                    unresolved_review_sources=unresolved_review_sources,
                     word_output=word_output,
                 )
 
@@ -3477,6 +3511,7 @@ class WordTaskRunner(TextRunnerSharedMixin, BaseTaskRunner):
         still_needs_review,
         target_lang,
         word_output,
+        unresolved_review_sources=frozenset(),
     ) -> None:
         """阶段 3 的一个文件：把已算好的译文写进它的 Word 副本，记下结果与质量问题。"""
         _note_stop_without_discarding(
@@ -3645,6 +3680,9 @@ class WordTaskRunner(TextRunnerSharedMixin, BaseTaskRunner):
                     unit.source_text.strip() for unit in still_needs_review
                 },
                 already_target_sources=already_target_sources,
+                # 重译、复查后仍未通过的段落已经逐位置报过「需复核」（带原因），成品体检不再
+                # 给同一段另报一条「输出文档仍存在未译源文」
+                pre_reported_source_texts=unresolved_review_sources,
                 # 用户停止后还是原文的段落是「停止时尚未翻译」，由续译补，不算需复核。
                 # 持续限流自行收尾时那些段落是真没翻成，照常标记复核。
                 report_untranslated=not self._user_stop_requested,
@@ -4622,7 +4660,7 @@ def _build_word_retry_prompt(system_prompt: str) -> str:
         f"{system_prompt}\n\n"
         "Word 文档段落重试规则：\n"
         "1. 当前输入是 Word 正文中的完整段落，不是 Excel 短单元格。\n"
-        "2. 只要原文含中文，就必须返回目标语言译文，不能返回空字符串，也不能返回原文。\n"
+        "2. 必须返回目标语言译文，不能返回空字符串，也不能原样返回原文（专有名词、型号、公式等按惯例不译的除外）。\n"
         "3. 必须完整保留原文中的所有数字、负号、小数、单位、钢筋规格、强度等级和轴线编号。\n"
         "4. 不要省略任何参数；若句子很长，也要完整翻译整段。"
     ).strip()

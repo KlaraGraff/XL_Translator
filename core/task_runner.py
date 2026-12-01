@@ -360,6 +360,8 @@ class TaskRunner(TextRunnerSharedMixin, BaseTaskRunner):
         self._marked_sources: dict[str, str] = {}
         # 规则没过、模型复查判意思一致而采用的原文：不存进记忆库（core/translation_review）。
         self._review_accepted_sources: set[str] = set()
+        #: 复查几轮仍没通过、写入最后一版译文的原文 → 复查意见（标需复核，不存记忆库）
+        self._review_draft_sources: dict[str, str] = {}
         self._inline_mark_engine: InlineMarkEngine | None = None
         # The pool entries this task may fall back to, frozen at start.
         self._connection_chain = tuple(connection_chain or ())
@@ -1674,6 +1676,8 @@ class TaskRunner(TextRunnerSharedMixin, BaseTaskRunner):
             batch_stats.record_untranslated([source], errors.get(source, ""))
         # 规则没过、复查判意思一致而采用的：不存进记忆库（见 _smart_skips_tm）。
         self._review_accepted_sources.update(stats.review_accepted)
+        # 复查几轮仍没通过、写入最后一版的：汇总时标需复核（见 _report_review_drafts）
+        self._review_draft_sources.update(stats.review_drafts)
         for source, translation in translated.items():
             if source in stats.stopped_sources:
                 continue
@@ -2242,6 +2246,26 @@ class TaskRunner(TextRunnerSharedMixin, BaseTaskRunner):
                     "INFO",
                     f"{len(batch_stats.review_fixed_sources)} 条译文经复查发现问题，已带着问题重译并通过检查。",
                 )
+            self._review_draft_sources.update(batch_stats.review_drafts)
+            drafted = [source for source in self._review_draft_sources if source in api_translations]
+            if drafted:
+                # 复查几轮仍没通过：写入最后一版译文、标需复核，复查意见和修改建议进报告
+                # （maple 2026-12-01：往往只差一个词，写回原文等于让人从零开始译）。
+                for source in drafted:
+                    _set_excel_review_mark(excel_review_marks, source, MIXED_MARK_UNRESOLVED)
+                quality_issues.append(
+                    {
+                        "type": "model_review_draft",
+                        "severity": "needs_review",
+                        "count": len(drafted),
+                        "message": f"{len(drafted)} 处复查未通过，已写入最后一版译文并标出，请按复查意见核对修改。",
+                        "sources": [
+                            {"source": _build_excel_source_excerpt(source), "reason": self._review_draft_sources[source]}
+                            for source in drafted[:50]
+                        ],
+                    }
+                )
+                self._log("WARN", f"{len(drafted)} 处复查未通过，已写入最后一版译文并标记需复核。")
             self._log("OK", f"模型翻译完成，共 {len(api_translations)} 处")
             self._task_logger.global_api_done(returned=len(api_translations), elapsed=api_elapsed)
         return normal_api_translations
@@ -3638,6 +3662,9 @@ class TaskRunner(TextRunnerSharedMixin, BaseTaskRunner):
             return True
         # 规则没过、模型复查判意思一致而采用的：这次可以用，但不当作以后复用的标准译法。
         if source_text in getattr(self, "_review_accepted_sources", ()):
+            return True
+        # 复查几轮仍没通过、写入最后一版的：已标需复核，更不能当标准译法存起来。
+        if source_text in getattr(self, "_review_draft_sources", {}):
             return True
         return bool(getattr(self, "_smart_mode", False)) and is_context_sensitive(source_text)
 

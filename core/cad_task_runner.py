@@ -736,6 +736,7 @@ class CadTaskRunner(BaseTaskRunner):
                     "status": "needs_review"
                     if result.unresolved
                     or getattr(result, "term_review", None)
+                    or getattr(result, "review_drafts", None)
                     or stats.replacement_characters
                     or stats.residual_foreign_text_count
                     or stats.unsupported_entities
@@ -779,6 +780,16 @@ class CadTaskRunner(BaseTaskRunner):
                         "reason": "term_not_applied",
                         "severity": "needs_review",
                         "problem": "未采用记忆库中设定的译法",
+                        "status": entry.get("reason", ""),
+                    })
+                for entry in getattr(result, "review_drafts", None) or ():
+                    # 复查几轮仍没通过：写入了最后一版译文，意见和修改建议列给用户核对
+                    issues.append({
+                        "file": source.name,
+                        "source": entry.get("source", ""),
+                        "reason": "review_draft",
+                        "severity": "needs_review",
+                        "problem": "复查未通过，已写入最后一版译文",
                         "status": entry.get("reason", ""),
                     })
                 review_accepted = getattr(result, "review_accepted", None) or []

@@ -1639,7 +1639,8 @@ function openCleanReviewModal(): void {
 // 导入 / 导出
 // ---------------------------------------------------------------------------
 
-async function exportTm(format: "json" | "csv"): Promise<void> {
+// xltpair：拖回本软件就能认出来的格式；json：同样的内容，给别的软件用（maple 2026-12-01 保留）。
+async function exportTm(format: "xltpair" | "json" | "csv"): Promise<void> {
   try {
     const client = await getClient();
     const payload = await client.request<JsonObject>(`/api/tm/export?lang_pair=${encodeURIComponent(tmLangPair())}`);
@@ -1651,9 +1652,10 @@ async function exportTm(format: "json" | "csv"): Promise<void> {
     // 那会让它不再是合法 JSON。导入侧（core/tm_import_parse.py）会把 BOM 剥掉，往返仍然成立。
     const saved = format === "csv"
       ? await saveTextFile(`translator-tm-${tmLangPair()}.csv`, `﻿${toTmCsv(list)}`)
-      : await saveJsonFile(`translator-tm-${tmLangPair()}.xltpair`, payload);
+      : await saveJsonFile(`translator-tm-${tmLangPair()}.${format}`, payload);
     if (!saved) return;
-    showToast({ message: t("已导出当前语言对的 {0} 文件到 {1}，共 {2} 条。", format === "csv" ? "CSV" : "Translator", saved, fmtNum(list.length)) });
+    const label = format === "xltpair" ? "Translator" : format.toUpperCase();
+    showToast({ message: t("已导出当前语言对的 {0} 文件到 {1}，共 {2} 条。", label, saved, fmtNum(list.length)) });
   } catch (error) {
     showToast({ message: t("导出失败：{0}", errorMessage(error)), error: true });
   }
@@ -2038,8 +2040,8 @@ async function resolveTmConflict(candidateId: number, action: string): Promise<v
 // 下拉菜单（导入 ▾ / 导出 ▾）
 // ---------------------------------------------------------------------------
 
-function openMenu(anchor: HTMLElement, items: Array<{ label: string; onClick: () => void }>): void {
-  openSharedMenu(anchor, items.map((item): MenuItem => ({ label: item.label, onSelect: item.onClick })));
+function openMenu(anchor: HTMLElement, items: Array<{ label: string; description?: string; onClick: () => void }>): void {
+  openSharedMenu(anchor, items.map((item): MenuItem => ({ label: item.label, description: item.description, onSelect: item.onClick })));
 }
 
 function closeMenus(): void {
@@ -2162,7 +2164,9 @@ function rebuildToolbar(): void {
     icon: "upload",
     onClick: (event) =>
       openMenu(event.currentTarget as HTMLElement, [
-        { label: t("导出 Translator 格式"), onClick: () => void exportTm("json") },
+        // 两种内容一样，只差后缀；小字说清各自给谁用（maple 2026-12-01）。
+        { label: t("导出 Translator 格式"), description: t("导回本软件时，拖进窗口任何位置即可。"), onClick: () => void exportTm("xltpair") },
+        { label: t("导出 JSON"), description: t("通用格式，方便其他软件读取。"), onClick: () => void exportTm("json") },
         { label: t("导出 CSV"), onClick: () => void exportTm("csv") },
         { label: t("导出完整备份"), onClick: () => void exportFullTm() },
       ]),

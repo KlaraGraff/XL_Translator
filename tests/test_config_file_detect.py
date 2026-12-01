@@ -49,7 +49,10 @@ class SuffixTableTest(unittest.TestCase):
         self.assertIn('saveJsonFile("translator-document-config.xltparams"', models)
         self.assertIn('saveJsonFile("translator-prompt-config.xltprompt"', settings)
         self.assertIn('saveJsonFile("translator-tm-full.xltmem"', library)
-        self.assertIn("translator-tm-${tmLangPair()}.xltpair", library)
+        self.assertIn("translator-tm-${tmLangPair()}.${format}", library)
+        # 单个语言对：Translator 格式拖回来认得出；JSON、CSV 保留给别的软件用。
+        for fmt in ("xltpair", "json", "csv"):
+            self.assertIn(f'exportTm("{fmt}")', library)
         for text in (models, settings, library):
             self.assertNotRegex(text, r'saveJsonFile\(\s*[`"]translator-[^`"]*\.json')
 

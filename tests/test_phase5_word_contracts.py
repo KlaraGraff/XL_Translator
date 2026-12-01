@@ -980,6 +980,8 @@ class WordTaskResultContractTests(IsolatedAppDataTestCase):
                             unresolved: SimpleNamespace(review_fragments=())
                         },
                         semantic_check_count=1,
+                        draft_translations={},
+                        draft_objections={},
                     )
 
             recovery_pool = _RecoveryPool()
@@ -1060,6 +1062,8 @@ class WordTaskResultContractTests(IsolatedAppDataTestCase):
                     semantic_review_results={},
                     unresolved_validation_results={},
                     semantic_check_count=0,
+                    draft_translations={},
+                    draft_objections={},
                 )
 
         return _RecoveryPool()
@@ -1337,6 +1341,8 @@ class WordTaskResultContractTests(IsolatedAppDataTestCase):
                             unresolved: SimpleNamespace(review_fragments=())
                         },
                         semantic_check_count=1,
+                        draft_translations={},
+                        draft_objections={},
                     )
 
             def translate_with_all_results(texts, *_args, **kwargs):

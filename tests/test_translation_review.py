@@ -110,13 +110,41 @@ def test_cad_still_rejects_a_changed_number():
     ("source", "translation", "target", "source_lang"),
     [
         ("共3层", "Three floors in total", "en", "zh"),
-        ("Article 12", "第十二条", "zh", "en"),
-        ("50%", "百分之五十", "zh", "en"),
+        ("Bolt 2.5", "螺栓二点五", "zh", "en"),
         ("Schneider Electric", "Schneider Electric", "zh", "en"),
     ],
 )
 def test_correct_translations_the_rules_cannot_pass_go_to_review(source, translation, target, source_lang):
     assert quality_rule_problem(source, translation, target, source_lang=source_lang)
+
+
+@pytest.mark.parametrize(
+    ("source", "translation"),
+    [
+        ("Article 12", "第十二条"),
+        ("50%", "百分之五十"),
+        ("appliqué sur les 4 côtés", "四边涂抹"),
+        ("1er choix", "一等品"),
+        ("2 pompes", "两台泵"),
+        ("3500 m", "三千五百米"),
+        ("2 kg", "两千克"),
+    ],
+)
+def test_numbers_written_in_chinese_pass_the_number_rule(source, translation):
+    # 外译中时数字写成汉字是对的，以前一律判「数字没找到」送复查（法文合同 41 条被误拦）。
+    assert quality_rule_problem(source, translation, "zh", source_lang="fr") == ""
+
+
+@pytest.mark.parametrize(
+    ("source", "translation"),
+    [
+        ("1 pompe", "统一的泵"),  # 「统一」不是数
+        ("5 kg", "千克"),  # 单独的「千」不是数
+        ("4 côtés", "三边"),  # 数值不对
+    ],
+)
+def test_chinese_words_that_are_not_the_number_still_fail(source, translation):
+    assert quality_rule_problem(source, translation, "zh", source_lang="fr")
 
 
 def test_an_unchanged_line_that_is_not_source_text_passes_without_review():
@@ -185,7 +213,9 @@ def test_repair_retranslates_with_the_reason_up_to_the_retry_count():
         target_lang="en",
     )
     assert outcomes["共3层"].status == OUTCOME_REJECTED
-    assert len(calls) == 2 and calls[0][2] == "漏了 3"
+    # 第二轮在上一稿上改，带着历轮意见（复查翻来覆去时也看得到前面说过什么）
+    assert len(calls) == 2 and calls[0][2] == ["漏了 3"] and calls[1][2] == ["漏了 3", "漏了 3"]
+    assert calls[1][1] == "still wrong"
     # 每一稿都复查：第一稿 + 两次重译后的稿子
     assert len(engine.chats) == 3
 
@@ -216,19 +246,23 @@ def test_not_equivalent_is_retranslated_with_the_problem_and_the_fix_is_used():
     assert "漏了厚度 25" in retry_prompt and "Mortar screed 1:2.5" in retry_prompt
 
 
-@pytest.mark.parametrize(
-    "engine",
-    [
-        ReviewEngine({"共3层": "Floors"}, {"共3层": "uncertain"}),
-        ReviewEngine({"共3层": "Floors"}, chat_error=RuntimeError("超时")),
-    ],
-    ids=["uncertain", "error"],
-)
-def test_unsure_or_failed_review_falls_back_to_the_old_behaviour(engine):
+def test_failed_review_falls_back_to_the_old_behaviour():
+    # 复查请求出错：没人看过这一版，照旧写回原文
+    engine = ReviewEngine({"共3层": "Floors"}, chat_error=RuntimeError("超时"))
     results, stats = _translate(engine, ["共3层"])
     assert results["共3层"] == "共3层"
     assert stats.quality_reset_count == 1
-    assert "共3层" in stats.quality_reset_reasons and not stats.review_accepted
+    assert "共3层" in stats.quality_reset_reasons and not stats.review_accepted and not stats.review_drafts
+
+
+@pytest.mark.parametrize("verdict", ["uncertain", "not_equivalent"])
+def test_reviewed_draft_is_written_for_review_instead_of_the_source(verdict):
+    # 复查看过、模型也答了，轮数用完仍不过：写入最后一版、交给调用方标需复核（maple 2026-12-01）
+    engine = ReviewEngine({"共3层": "Floors"}, {"共3层": (verdict, "漏了 3")})
+    results, stats = _translate(engine, ["共3层"])
+    assert results["共3层"] == "Floors"
+    assert stats.quality_reset_count == 0
+    assert "漏了 3" in stats.review_drafts["共3层"]
 
 
 def test_stopping_skips_the_review():
@@ -257,10 +291,10 @@ def test_an_engine_without_chat_keeps_the_old_quality_gate():
 
 
 def test_extra_check_failures_are_reviewed_too():
-    engine = ReviewEngine({"Bolt 12": "螺栓十二"}, {"Bolt 12": "equivalent"})
-    results, stats = _translate(engine, ["Bolt 12"], target="zh", extra_check=cad_rule_problem)
-    assert results["Bolt 12"] == "螺栓十二" and "Bolt 12" in stats.review_accepted
-    assert "12" in engine.chats[0]["items"][0]["rule_finding"]
+    engine = ReviewEngine({"Bolt 2.5": "螺栓二点五"}, {"Bolt 2.5": "equivalent"})
+    results, stats = _translate(engine, ["Bolt 2.5"], target="zh", extra_check=cad_rule_problem)
+    assert results["Bolt 2.5"] == "螺栓二点五" and "Bolt 2.5" in stats.review_accepted
+    assert "2.5" in engine.chats[0]["items"][0]["rule_finding"]
 
 
 def test_review_requests_use_the_recovery_lane_of_the_shared_scheduler():
@@ -331,6 +365,34 @@ def test_pdf_inplace_writes_review_accepted_rows_and_lists_rejected_ones():
     assert by_id["b"]["review_note"] == "坡度数字丢了"
     check = seen_checks[0]
     assert check is not None and "2.5" in check("Pente 2,5 %", "坡度") + check("Pente 2,5 %", "坡度")
+
+
+def test_cad_writes_the_last_draft_and_lists_it_for_review(tmp_path):
+    def _dxf(*pairs):
+        return "".join(f"{code}\n{value}\n" for code, value in pairs)
+
+    source = tmp_path / "plan.dxf"
+    source.write_text(_dxf((0, "TEXT"), (1, "Room 101"), (0, "EOF")), encoding="utf-8")
+    output = tmp_path / "plan_zh.dxf"
+
+    def translator(texts, glossary):
+        return TranslationResults({"Room 101": "房间 102"}, drafts={"Room 101": "数字 101 改成了 102"})
+
+    result = CadTranslationPipeline(converter=None, translator=translator).translate_file(source, output)
+    assert "Room 101" not in output.read_text(encoding="utf-8")
+    assert result.unresolved == []
+    assert result.review_drafts == [{"source": "Room 101", "translation": "房间 102", "reason": "数字 101 改成了 102"}]
+
+
+def test_pdf_inplace_writes_the_last_draft_and_lists_it_for_review():
+    def translate(texts, prompt, extra_check=None):
+        return TranslationResults({"Pente 2,5 %": "坡度"}, drafts={"Pente 2,5 %": "坡度数字丢了"})
+
+    rows = [{"id": "b", "source_text": "Pente 2,5 %", "origin": "text", "display_rotation": 0}]
+    pdf_classify.classify_and_translate(rows, translate=translate, source_lang="fr", target_lang="zh")
+    row = rows[0]
+    assert row["decision"] == "write" and row["decision_reason"] == "model_review_draft"
+    assert row["translation"] == "坡度" and row["review_note"] == "坡度数字丢了"
 
 
 def test_word_meaning_check_goes_through_the_shared_reviewer():
@@ -425,7 +487,7 @@ def test_echo_the_review_says_is_untranslated_is_retranslated_with_the_reason():
         target_lang="zh",
     )
     assert outcomes["Pump"].status == OUTCOME_FIXED and outcomes["Pump"].translation == "泵"
-    assert reasons == ["没有翻译"]
+    assert reasons == [["没有翻译"]]
 
 
 def test_echo_kept_after_the_translator_saw_the_objection():
@@ -479,7 +541,7 @@ def test_echoed_passage_the_review_accepts_is_retranslated_once_first():
     )
     assert outcomes[_HALF_ENTRY].status == OUTCOME_FIXED
     assert outcomes[_HALF_ENTRY].translation.startswith("《都會警務》")
-    assert len(reasons) == 1 and "一字不差" in reasons[0]
+    assert len(reasons) == 1 and "一字不差" in reasons[0][0]
 
 
 def test_echoed_passage_kept_again_after_the_retry_is_accepted():

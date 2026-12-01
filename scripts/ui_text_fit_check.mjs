@@ -269,7 +269,9 @@ async function scan(page, run, name) {
     if (bad) result.screenshot = `shots/${file}`;
   }
   const counts = result.issues.length ? ` ${result.issues.length} 处` : "";
-  console.log(`${bad ? (run.blocking ? "✗" : "△") : "✓"} ${run.locale}/${run.size} ${name}${counts}${result.hscroll.length ? " 右栏横向滚动" : ""}${result.docOverflow ? " 整页横向滚动" : ""}`);
+  // 红项的明细也打进运行日志：报告 artifact 下载不了时（云端线程的网络出不去）照样看得到是哪个字。
+  const details = result.issues.map((issue) => `\n    · ${issue.kind}「${issue.text}」${issue.need ?? ""}/${issue.have ?? ""}px · ${issue.path}`).join("");
+  console.log(`${bad ? (run.blocking ? "✗" : "△") : "✓"} ${run.locale}/${run.size} ${name}${counts}${result.hscroll.length ? " 右栏横向滚动" : ""}${result.docOverflow ? " 整页横向滚动" : ""}${details}`);
 }
 
 /** 点遍当前页上的子页（设置左侧小导航）和页签，每个都查一次。 */
@@ -452,8 +454,69 @@ async function workedStates(browser, info, root, locale, size, pseudo) {
     }
     await closeOverlays(page);
   });
+
+  await step(run, "20_顶栏_正在用的模型", async () => {
+    // 有任务在跑时顶栏模型药丸写「主模型 +N」，点开按用途分行（ui/src/running-models.ts）。
+    // 假样例故意取长：本地长模型名、换到备用连接的审核模型，药丸和面板都要放得下。
+    await fakeRunningTasks(page);
+    // 假任务的事件流一结束界面就会重连，网络不会静下来：等到页面加载完、药丸出来就行。
+    await page.goto(`${UI}/`, { waitUntil: "load" });
+    await page.locator(".tb-right .model-pill").first().waitFor({ state: "visible", timeout: 15000 });
+    await page.waitForTimeout(1500);
+    await closeOverlays(page);
+    await closeOverlaysQuick(page);
+    await (await sideItem(page, pages.pdf)).click();
+    await page.waitForTimeout(900);
+    await page.locator(".tb-right .model-pill .pill-extra").first().waitFor({ state: "visible", timeout: 8000 });
+    await scan(page, run, "20_顶栏_正在用的模型");
+    await page.locator(".tb-right .model-pill").first().click();
+    await page.locator(".run-models").first().waitFor({ state: "visible", timeout: 3000 });
+    await settle(page, 300);
+    await scan(page, run, "21_面板_正在用的模型");
+    await page.keyboard.press("Escape");
+    await page.unroute("**/api/tasks**");
+  });
   await context.close();
   return run;
+}
+
+async function closeOverlaysQuick(page) {
+  for (let i = 0; i < 3 && (await page.locator(".overlay").count()); i += 1) {
+    await page.keyboard.press("Escape").catch(() => undefined);
+    await page.waitForTimeout(200);
+  }
+}
+
+/** 让任务列表里有两个正在跑的任务（Word + PDF），模型快照照后端 model_snapshot / live_connections 的样子。 */
+async function fakeRunningTasks(page) {
+  const now = Date.now() / 1000;
+  const tasks = [
+    {
+      task_id: "fit-run-word", surface: "word", state: "running", terminal: false, created_at: now - 60, logs: [],
+      model_snapshot: { translation: { model: "qwen3.6-35b-a3b-instruct-q4_K_M", mode: "local", pool_connection_id: "c-local", pool_connection_label: "Ollama" } },
+    },
+    {
+      // 用图像翻译模型的任务写成 CAD：PDF 页会把正在跑的 PDF 任务接过来、去拉逐页结果，假任务拉不到就一直
+      // 弹「找不到这个任务」，提示条什么时候在屏幕上不一定，检查结果就跟着时好时坏（#390 合并后 main 上
+      // 英法最小窗口的 21 号画面）。这里只查顶栏药丸和面板，任务是哪一类不要紧，不能让工作区接管它。
+      task_id: "fit-run-pdf", surface: "cad", state: "running", terminal: false, created_at: now - 30, logs: [],
+      model_snapshot: {
+        image: { model: "gpt-image-2.6-sunburst", pool_connection_id: "c-pixel", pool_connection_label: "pixel" },
+        pdf_review: { model: "gpt-6.1-sol", pool_connection_id: "c-pixel-2", pool_connection_label: "pixel" },
+      },
+      live_connections: { pdf_review: { connection_id: "c-club", connection_label: "apiclub (secours)", model: "gpt-6.1-sol" } },
+    },
+  ];
+  await page.route("**/api/tasks**", async (route) => {
+    const url = new URL(route.request().url());
+    if (route.request().method() !== "GET") return route.continue();
+    if (url.pathname === "/api/tasks") return route.fulfill({ json: { active: tasks, recent: [] } });
+    const match = /^\/api\/tasks\/([^/]+)(\/events)?$/.exec(url.pathname);
+    const task = match && tasks.find((item) => item.task_id === match[1]);
+    if (!task) return route.continue();
+    if (match[2]) return route.fulfill({ status: 200, headers: { "content-type": "text/event-stream" }, body: ": keep\n\n" });
+    return route.fulfill({ json: task });
+  });
 }
 
 function summarize() {

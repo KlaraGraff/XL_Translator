@@ -86,6 +86,8 @@ class _WordRetryEvaluation:
 class _SemanticArbitrationResult:
     verdict: str
     reason: str = ""
+    #: 模型真的答了（出错、超时、漏答、已停止时是 False）
+    answered: bool = True
 
     @property
     def equivalent(self) -> bool:
@@ -101,6 +103,11 @@ class _WordRecoveryOutcome:
     semantic_review_results: dict[str, TranslationValidationResult]
     unresolved_validation_results: dict[str, TranslationValidationResult]
     semantic_check_count: int = 0
+    #: 重译轮数用完、复查仍没通过，但有过一版真正的译文：{原文: 最后一版译文}。
+    #: 写进文档并标需复核，不再整段保留原文（maple 2026-12-01）。这些原文仍在 unresolved_sources 里。
+    draft_translations: dict[str, str] = field(default_factory=dict)
+    #: 同上，最后一条复查意见（含逐条问题和修改建议），写进质量报告
+    draft_objections: dict[str, str] = field(default_factory=dict)
 
 
 def _source_position_count(
@@ -285,9 +292,16 @@ class _WordRecoveryState:
     # 最近一稿未通过的候选译文：重试时据此提取残留片段做结构化反馈
     last_candidate: str = ""
     seen_semantic_candidates: set[str] = field(default_factory=set)
-    #: 原样还回的一稿被复查判「不一致」时给的理由；之后的重译带上它（和共用复查 review_and_repair 一样）
+    #: 最近一条复查「不一致」的意见；之后的重译带上它（和共用复查 review_and_repair 一样）
     review_objection: str = ""
     review_objected: bool = False
+    #: 历轮复查意见（按先后）。重译时全部带上，复查时也给它看，免得翻来覆去
+    objections: list[str] = field(default_factory=list)
+    #: 最近一条意见针对的那一稿：重译在它上面改
+    objection_draft: str = ""
+    #: 复查看过、模型也答了的最后一版真正的译文，和针对它的意见（轮数用完时写进文档）
+    final_draft: str = ""
+    final_objection: str = ""
     #: 已经有一轮重译带着这条意见跑过
     objection_heard: bool = False
     #: 翻译模型给过一稿真正的译文（不是原样还回）。给过的，后来再交回原文是翻译失败，
@@ -529,8 +543,9 @@ class _WordRecoveryPool:
                 state.last_validation = evaluation.validation
                 state.last_candidate = candidate_text
                 if self._started:
-                    self._schedule_semantic_locked(state, candidate_text, evaluation.validation)
-                    self._schedule_retry_locked(state)
+                    # 先复查、再重试：复查的意见回来之后才重试，每一轮都知道上一稿错在哪
+                    if not self._schedule_semantic_locked(state, candidate_text, evaluation.validation):
+                        self._schedule_retry_locked(state)
                 else:
                     state.pending_candidates.append((candidate_text, evaluation.validation))
                 self._emit_status_locked()
@@ -553,9 +568,11 @@ class _WordRecoveryPool:
                     if stopped:
                         state.attempts_done = self._max_attempts
                         continue
+                    reviewing = False
                     for candidate, validation in pending_candidates:
-                        self._schedule_semantic_locked(state, candidate, validation)
-                    self._schedule_retry_locked(state)
+                        reviewing = self._schedule_semantic_locked(state, candidate, validation) or reviewing
+                    if not reviewing:
+                        self._schedule_retry_locked(state)
                 self._emit_status_locked()
                 self._condition.notify_all()
         finally:
@@ -629,6 +646,8 @@ class _WordRecoveryPool:
             recovery_review_results: dict[str, TranslationValidationResult] = {}
             semantic_review_results: dict[str, TranslationValidationResult] = {}
             unresolved_validation_results: dict[str, TranslationValidationResult] = {}
+            draft_translations: dict[str, str] = {}
+            draft_objections: dict[str, str] = {}
 
             for source, state in self._states.items():
                 if state.accepted:
@@ -641,6 +660,9 @@ class _WordRecoveryPool:
                     continue
                 unresolved_sources.append(source)
                 unresolved_validation_results[source] = state.last_validation
+                if state.final_draft:
+                    draft_translations[source] = state.final_draft
+                    draft_objections[source] = state.final_objection
 
             return _WordRecoveryOutcome(
                 fixed_sources=fixed_sources,
@@ -650,6 +672,8 @@ class _WordRecoveryPool:
                 semantic_review_results=semantic_review_results,
                 unresolved_validation_results=unresolved_validation_results,
                 semantic_check_count=self._semantic_check_count,
+                draft_translations=draft_translations,
+                draft_objections=draft_objections,
             )
 
     def _accept_locked(
@@ -711,19 +735,20 @@ class _WordRecoveryPool:
         state: _WordRecoveryState,
         candidate: str,
         validation: TranslationValidationResult,
-    ) -> None:
+    ) -> bool:
+        """排一次复查；排上了返回 True（这时重试等复查的意见回来再排）。"""
         if not self._started:
-            return
+            return False
         if not self._enable_semantic or state.accepted:
-            return
+            return False
         if self._stop_requested():
             # 停止后不该再花钱发仲裁请求（与 _schedule_retry_locked 同口径）。
             # 少了这道闸，停止收尾期间还在跑的 retry worker 会继续往线程池排
             # 仲裁任务，白烧一轮 API 额度。
-            return
+            return False
         candidate_key = _candidate_validation_text(candidate)
         if candidate_key in state.seen_semantic_candidates:
-            return
+            return False
         if not _semantic_candidate_is_eligible(
             state.source,
             candidate,
@@ -731,12 +756,13 @@ class _WordRecoveryPool:
             source_lang=self._source_lang,
             validation=validation,
         ):
-            return
+            return False
         state.seen_semantic_candidates.add(candidate_key)
         state.semantic_inflight += 1
         ticket = _WordRecoveryTicket(kind="semantic", source=state.source)
-        self._submit_locked(self._run_semantic_check, ticket, candidate, validation)
+        self._submit_locked(self._run_semantic_check, ticket, candidate, validation, tuple(state.objections))
         self._emit_status_locked()
+        return True
 
     def _submit_locked(self, fn, ticket: _WordRecoveryTicket, *args) -> None:
         """持 `_condition` 时的排队入口：只记账，不碰线程池。
@@ -780,6 +806,9 @@ class _WordRecoveryPool:
             return
         if ticket.kind == "semantic":
             state.semantic_inflight = max(0, state.semantic_inflight - 1)
+            # 重试在等这次复查；复查排不下去 = 线程池已关停，剩下的轮次也没机会跑
+            if not state.retry_inflight:
+                state.attempts_done = self._max_attempts
             return
         # 重试排不下去 = 线程池已关停，剩下的轮次也没机会跑，按预算用尽处理。
         state.retry_inflight = False
@@ -813,6 +842,12 @@ class _WordRecoveryPool:
             return
         if ticket.kind == "semantic":
             state.semantic_inflight = max(0, state.semantic_inflight - 1)
+            # 重试在等这次复查的意见：复查崩了也要把重试接上，否则这一段永远 complete() 不了
+            if self._executor_shutdown or self._stop_requested():
+                if not state.retry_inflight:
+                    state.attempts_done = self._max_attempts
+            else:
+                self._schedule_retry_locked(state)
             self._emit_status_locked()
             return
         state.retry_inflight = False
@@ -861,20 +896,22 @@ class _WordRecoveryPool:
                 self._flush_pending_submits()
 
     def _build_attempt_retry_prompt(self, source: str, ticket: _WordRecoveryTicket | None = None) -> str:
-        """重试提示词，复查判过「不一致」的再接上复查的意见（core.translation_review.retranslation_hint，
-        和 Excel、PPT、CAD 的复查重译同一句话）。以前 Word 的重译和复查各跑各的，模型重译三轮
-        都不知道复查为什么不满意。"""
+        """重试提示词，复查判过「不一致」的再接上上一稿和历轮复查意见
+        （core.translation_review.retranslation_hint，和 Excel、PPT、CAD 的复查重译同一段话）：
+        上一稿是真译文时在它上面改稿，只改指出的问题；以前每轮从头重译，等于抽奖。"""
         prompt = self._build_attempt_retry_feedback_prompt(source)
         with self._condition:
             state = self._states.get(source)
             objected = bool(state and state.review_objected)
-            objection = state.review_objection if state else ""
-            previous = state.last_candidate if state else ""
+            objections = list(state.objections) if state else []
+            if state and not objections and state.review_objection:
+                objections = [state.review_objection]
+            previous = (state.objection_draft or state.last_candidate) if state else ""
         if not objected:
             return prompt
         if ticket is not None:
             ticket.saw_review_objection = True
-        return prompt + retranslation_hint(previous, objection)
+        return prompt + retranslation_hint(previous, objections, source=source)
 
     def _build_attempt_retry_feedback_prompt(self, source: str) -> str:
         """上一稿残留中文时，把残留片段作为结构化反馈附进重试 prompt。
@@ -1009,8 +1046,8 @@ class _WordRecoveryPool:
                     source,
                     f"重译未成功，继续重译（已完成 {attempt_index}/{self._max_attempts} 轮）",
                 )
-            self._schedule_semantic_locked(state, candidate, evaluation.validation)
-            self._schedule_retry_locked(state)
+            if not self._schedule_semantic_locked(state, candidate, evaluation.validation):
+                self._schedule_retry_locked(state)
             self._emit_status_locked()
             self._condition.notify_all()
 
@@ -1019,6 +1056,7 @@ class _WordRecoveryPool:
         ticket: _WordRecoveryTicket,
         candidate: str,
         validation: TranslationValidationResult,
+        history: tuple[str, ...] = (),
     ) -> None:
         source = ticket.source
         self._log_source_locations("INFO", source, "正在复查译文意思")
@@ -1037,6 +1075,7 @@ class _WordRecoveryPool:
             should_stop=self._should_stop,
             problem=describe_validation(validation),
             context=self._review_contexts.get(source, ""),
+            history=history,
         )
         with self._condition:
             # 记账已经由本函数接手，_future_done 不再兜底复位
@@ -1054,6 +1093,8 @@ class _WordRecoveryPool:
                 state.echo_retried = True
                 state.review_objected = True
                 state.review_objection = ECHO_OBJECTION
+                state.objections.append(ECHO_OBJECTION)
+                state.objection_draft = candidate
                 self._log_source_locations("INFO", source, "译文和原文一字不差，复查认为可以，先再重译一次")
                 self._ensure_objection_retry_locked(state)
                 self._schedule_retry_locked(state)
@@ -1071,15 +1112,27 @@ class _WordRecoveryPool:
                 )
             elif not state.accepted and not result.equivalent:
                 self._semantic_uncertain_sources.add(source)
-                if (
-                    result.verdict == _SEMANTIC_VERDICT_NOT_EQUIVALENT
-                    and not state.translated_once
-                    and is_kept_as_is(source, candidate)
+                real_draft = not is_kept_as_is(source, candidate)
+                if result.verdict == _SEMANTIC_VERDICT_NOT_EQUIVALENT and (
+                    real_draft or not state.translated_once
                 ):
-                    # 只记「原样还回」这一稿收到的反对意见（见 core/translation_review 模块说明）
+                    # 每一稿收到的意见都记下（以前只记「原样还回」那一稿的，已经有译文、只漏一处
+                    # 的那种，重译时模型不知道漏在哪，三轮从头抽奖）。上一稿是译文、重译却交回
+                    # 原文的那一稿不记：那是翻译失败，不是复查和翻译意见相左。
                     state.review_objected = True
                     state.review_objection = result.reason
-                    self._ensure_objection_retry_locked(state)
+                    if result.reason and result.reason not in state.objections:
+                        state.objections.append(result.reason)
+                    state.objection_draft = candidate
+                if real_draft and result.answered:
+                    state.final_draft = _candidate_validation_text(candidate)
+                    state.final_objection = (
+                        result.reason
+                        if result.verdict == _SEMANTIC_VERDICT_NOT_EQUIVALENT
+                        else "复查无法确定意思是否一致" + (f"：{result.reason}" if result.reason else "")
+                    )
+                self._ensure_objection_retry_locked(state)
+                self._schedule_retry_locked(state)
                 logger.info(f"语义仲裁未接受：verdict={result.verdict} reason={result.reason}")
                 self._log_source_locations(
                     "WARN",
@@ -1160,18 +1213,19 @@ def _run_semantic_arbitration(
     should_stop: Callable[[], bool] | None = None,
     problem: str = "",
     context: str = "",
+    history: tuple[str, ...] = (),
 ) -> _SemanticArbitrationResult:
     """一条译文的「意思是否一致」复查：请求、提示词和解析都在 core/translation_review，
     与 Excel、CAD、PDF 原位替换、扩展格式共用。拿不准、出错一律 uncertain。"""
     # 停止之后不再排队、不再发付费请求、不再限流重试：拿不准就按拿不准处理。
     if should_stop is not None and should_stop():
-        return _SemanticArbitrationResult(_SEMANTIC_VERDICT_UNCERTAIN, "任务已停止")
+        return _SemanticArbitrationResult(_SEMANTIC_VERDICT_UNCERTAIN, "任务已停止", answered=False)
     candidate_text = _candidate_validation_text(candidate)
     if not candidate_text:
-        return _SemanticArbitrationResult(_SEMANTIC_VERDICT_UNCERTAIN, "候选译文为空")
+        return _SemanticArbitrationResult(_SEMANTIC_VERDICT_UNCERTAIN, "候选译文为空", answered=False)
     verdict = review_translations(
         engine,
-        [ReviewItem("1", source, candidate_text, problem, context)],
+        [ReviewItem("1", source, candidate_text, problem, context, history=tuple(history))],
         source_lang=source_lang,
         target_lang=target_lang,
         api_scheduler=api_scheduler,
@@ -1180,10 +1234,11 @@ def _run_semantic_arbitration(
         context_label="Word 复查",
     ).get("1")
     if verdict is None:
-        return _SemanticArbitrationResult(_SEMANTIC_VERDICT_UNCERTAIN, "")
+        return _SemanticArbitrationResult(_SEMANTIC_VERDICT_UNCERTAIN, "", answered=False)
     if review_accepts(source, candidate_text, verdict):
         return _SemanticArbitrationResult(_SEMANTIC_VERDICT_EQUIVALENT, accepted_reason(verdict))
-    return _SemanticArbitrationResult(verdict.verdict, verdict.reason)
+    # 不一致时带上按清单列的逐条问题和修改建议：重译拿它改稿，报告里也写它
+    return _SemanticArbitrationResult(verdict.verdict, verdict.objection, answered=verdict.answered)
 
 
 def _build_semantic_arbitration_prompt() -> str:

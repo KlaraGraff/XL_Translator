@@ -194,6 +194,9 @@ class TranslationBatchRunStats:
     review_accepted: dict[str, str] = field(default_factory=dict)
     # 复查判「不一致」、带着问题重译后通过了规则的原文。
     review_fixed_sources: set[str] = field(default_factory=set)
+    # 重译轮数用完、复查仍没通过，但有一版复查看过的真正译文：原文 → 最后一条意见（含修改建议）。
+    # 译文写入（results 里是这一版），调用方标需复核、意见进报告、不存进记忆库（maple 2026-12-01）。
+    review_drafts: dict[str, str] = field(default_factory=dict)
     # 送去复查的条数（含后来采用、重译、退回的）。
     review_checked_count: int = 0
     # API 失败回退（译文=原文）的全量源文集合。failed_items 是限量采样，
@@ -251,6 +254,10 @@ class TranslationBatchRunStats:
     def record_review_accepted(self, source_text: str, reason: str = "") -> None:
         with self._lock:
             self.review_accepted[source_text] = str(reason or "")
+
+    def record_review_draft(self, source_text: str, reason: str = "") -> None:
+        with self._lock:
+            self.review_drafts[source_text] = str(reason or "")
 
     def record_review_fixed(self, source_text: str) -> None:
         with self._lock:
@@ -392,6 +399,11 @@ def build_role_engine(
     # re-enter it around every build so a running task keeps the credentials
     # it started with.
     key_overrides = current_key_overrides()
+    # The task's switch reporter lives on this (task) thread too; the switch
+    # itself fires on a pool worker, so capture it here like the keys above.
+    from core.connection_switch_report import current_switch_reporter
+
+    reporter = current_switch_reporter()
 
     def _engine_for(connection) -> TranslationEngine:
         role_settings = settings_for_text_role(
@@ -444,10 +456,25 @@ def build_role_engine(
 
     from core.failover_engine import FailoverTranslationEngine
 
+    def _on_switch(previous, current, failure_kind, error) -> None:
+        if on_switch is not None:
+            on_switch(previous, current, failure_kind, error)
+        if reporter is None:
+            return
+        try:
+            # A backup connection can carry a different model than the primary.
+            model = resolve_effective_model_config(settings, role, connection_id=current.id).model
+        except Exception:  # noqa: BLE001 - the report never fails a translation
+            model = ""
+        try:
+            reporter(role, str(current.id or ""), str(current.display_label or ""), str(model or ""))
+        except Exception as exc:  # noqa: BLE001 - the report never fails a translation
+            logger.debug(f"上报连接切换失败：{exc!r}")
+
     return FailoverTranslationEngine(
         build_engine_for=_engine_for,
         candidates=unique,
-        on_switch=on_switch,
+        on_switch=_on_switch,
     )
 
 
@@ -1816,14 +1843,14 @@ def quality_rule_problem(
 def _retranslate_one(
     source: str,
     previous: str,
-    reason: str,
+    reason: str | Sequence[str],
     *,
     review: _ReviewContext,
     target_lang: str,
     source_lang: str,
 ) -> str | None:
-    """带着复查指出的问题单独重译一条；失败返回 None（这一条按退回处理）。"""
-    prompt = review.system_prompt + retranslation_hint(previous, reason)
+    """带着复查历轮指出的问题单独改稿／重译一条；失败返回 None（这一条按退回处理）。"""
+    prompt = review.system_prompt + retranslation_hint(previous, reason, source=source)
     weight = _estimate_api_request_weight([source], prompt)
     try:
         if review.api_scheduler is None:
@@ -1934,12 +1961,17 @@ def _apply_quality_filter(
             elif outcome.status == OUTCOME_FIXED:
                 results[failure.source] = outcome.translation
                 stats.record_review_fixed(failure.source)
+            elif outcome.draft:
+                results[failure.source] = outcome.translation
+                stats.record_review_draft(failure.source, outcome.reason or failure.problem)
             else:
                 reset(failure.source, outcome.reason or failure.problem)
         accepted, fixed, rejected = summarize_outcomes(outcomes)
+        drafts = sum(1 for o in outcomes.values() if o.status not in {OUTCOME_ACCEPTED, OUTCOME_FIXED} and o.draft)
         logger.info(
             f"{review.context_label} 复查：{len(failures)} 条，意思一致已采用 {accepted} 条，"
             f"重译后通过 {fixed} 条，仍未通过 {len(failures) - accepted - fixed} 条"
+            f"（其中 {drafts} 条写入最后一版、需复核）"
         )
     if reset_count > 0:
         logger.warning(f"因质量校验未通过，已强制保留 {reset_count} 条原文")

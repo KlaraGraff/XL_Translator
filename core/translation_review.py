@@ -80,6 +80,48 @@ class ReviewItem:
     problem: str = ""
     #: 这一条在文档里前后紧挨着的原文（core/review_context），只用来看清它是什么。
     context: str = ""
+    #: 前几轮复查对之前译稿提的意见（按先后）。复查先核对这些是否已改正，不提相反的要求。
+    history: tuple[str, ...] = ()
+
+
+#: 复查清单的问题类型（给模型的说法，也原样写进日志和报告）。
+REVIEW_PROBLEM_TYPES = ("数字", "单位", "否定", "并列", "义务主体", "条件范围", "漏译", "其他")
+
+
+#: 意见写进报告、日志时的说法，跟着复查理由的语言（界面语言）走。
+_PROBLEM_WORDING = {
+    "zh": {"kinds": {}, "source": "原文「{0}」", "suggestion": "建议：{0}", "join": "，"},
+    "en": {
+        "kinds": {"数字": "Number", "单位": "Unit", "否定": "Negation", "并列": "And/or", "义务主体": "Obligation",
+                  "条件范围": "Condition/scope", "漏译": "Omission", "其他": "Other"},
+        "source": "source “{0}”", "suggestion": "suggested: {0}", "join": ", ",
+    },
+    "fr": {
+        "kinds": {"数字": "Nombre", "单位": "Unité", "否定": "Négation", "并列": "Et/ou", "义务主体": "Obligation",
+                  "条件范围": "Condition/portée", "漏译": "Omission", "其他": "Autre"},
+        "source": "source « {0} »", "suggestion": "suggestion : {0}", "join": ", ",
+    },
+}
+
+
+@dataclass(frozen=True)
+class ReviewProblem:
+    """复查按清单指出的一处问题：类型、原文里对应的片段、建议的改法。"""
+
+    kind: str = ""
+    source: str = ""
+    suggestion: str = ""
+    #: 写成哪种语言的说法（复查理由的语言）
+    lang: str = "zh"
+
+    def describe(self) -> str:
+        wording = _PROBLEM_WORDING.get(self.lang, _PROBLEM_WORDING["zh"])
+        kind = wording["kinds"].get(self.kind, self.kind)
+        head = f"[{kind}] " if kind else ""
+        body = wording["source"].format(self.source) if self.source else ""
+        if self.suggestion:
+            body += (wording["join"] if body else "") + wording["suggestion"].format(self.suggestion)
+        return (head + body).strip()
 
 
 @dataclass(frozen=True)
@@ -88,6 +130,13 @@ class ReviewVerdict:
     reason: str = ""
     #: 模型真的答了这一条。出错、超时、漏答、已停止时补上的「拿不准」是 False。
     answered: bool = False
+    #: 判「不一致」时按清单列出的问题（类型、原文片段、修改建议）
+    problems: tuple[ReviewProblem, ...] = ()
+
+    @property
+    def objection(self) -> str:
+        """交给重译、写进日志和报告的意见：一句话理由，后面接逐条问题和建议。"""
+        return objection_text(self.reason, self.problems)
 
     @property
     def equivalent(self) -> bool:
@@ -96,6 +145,15 @@ class ReviewVerdict:
     @property
     def not_equivalent(self) -> bool:
         return self.verdict == VERDICT_NOT_EQUIVALENT
+
+
+def objection_text(reason: str, problems: Sequence[ReviewProblem] = ()) -> str:
+    parts = [str(reason or "").strip().rstrip("。")] if str(reason or "").strip() else []
+    for problem in problems:
+        line = problem.describe()
+        if line and line not in parts:
+            parts.append(line)
+    return "；".join(parts)
 
 
 def is_kept_as_is(source: str, translation: str) -> bool:
@@ -166,6 +224,9 @@ class RepairOutcome:
     translation: str
     reason: str = ""
     rounds: int = 0
+    #: ``rejected`` 时：``translation`` 是复查看过、模型也答了的一版真正的译文（不是原文、没有硬伤）。
+    #: 调用方写入这一版并标需复核、意见进报告，不再整条写回原文（maple 2026-12-01）。
+    draft: bool = False
 
     @property
     def usable(self) -> bool:
@@ -237,13 +298,29 @@ def build_review_prompt(reason_lang: str = "zh") -> str:
         "- 整句或其中一部分没有翻译、只翻了一部分、只是摘要；\n"
         "- 译文夹杂既不属于原文也不属于目标语言的其他语言文字；\n"
         "- 遗漏主体、义务、条件、范围或关键限制。\n"
+        "不要只看大意，按下面的清单逐项核对每一条：\n"
+        "1. 数字：数值、编号、日期、金额、比例（写法不同但数值相同算一致）；\n"
+        "2. 单位：单位和计量对象是否齐全、正确；\n"
+        "3. 否定：不、无、禁止、除外等是否保留；\n"
+        "4. 并列：「或」与「和」「及」等是否原样保留、没有互换；\n"
+        "5. 义务主体：谁来做，「必须／应当／可以」的强弱；\n"
+        "6. 条件范围：条件、范围、期限和限制；\n"
+        "7. 漏译：有没有整句或部分没翻、只是摘要。\n"
+        "判定为 not_equivalent 时，在 problems 里逐条列出发现的问题：type 取"
+        + "、".join(REVIEW_PROBLEM_TYPES)
+        + "之一；source 原样摘录原文里对应的片段；suggestion 给出建议改成的译文写法"
+        "（用目标语言，只写需要改的那一处）。\n"
+        "有 earlier_findings 的条目：那是前几轮复查对之前译稿提出的问题，译文已按它们改过。"
+        "先逐条核对是否已经改正；已改正的不要再提，也不要提出和之前相反的要求。\n"
         "有 context 的条目，context 是这一条在文档里前后紧挨着的原文，只用来看清这一条是什么"
         "（下标变量、编号、名称，还是要翻译的词）；context 本身不用复查，也不要求译文包含它。\n"
         "无法确定时判定为 uncertain。\n"
         f"reason 用{reason_language}写一句话：一致时说明为什么程序的提示是误判，"
         "不一致时说清楚具体错在哪里（会原样交给翻译模型重译）。\n"
         "按 id 逐条作答，每个 id 都要回答。只输出一个 JSON 对象，不要输出 markdown 或其他文字。格式："
-        '{"results":[{"id":"1","verdict":"equivalent|not_equivalent|uncertain","reason":"一句话"}]}'
+        '{"results":[{"id":"1","verdict":"equivalent|not_equivalent|uncertain","reason":"一句话",'
+        '"problems":[{"type":"单位","source":"原文片段","suggestion":"建议的译法"}]}]}'
+        "（一致或拿不准时 problems 为空数组）"
     )
 
 
@@ -259,7 +336,7 @@ def build_review_batches(
     current_chars = 0
     max_items = max(1, int(max_items))
     for item in items:
-        size = len(item.source) + len(item.translation) + len(item.context)
+        size = len(item.source) + len(item.translation) + len(item.context) + sum(len(h) for h in item.history)
         if size >= max_chars:
             batches.append([item])
             continue
@@ -284,7 +361,7 @@ def _is_local(engine) -> bool:
     return str(getattr(engine, "engine_name", "") or "").startswith(("ollama/", "local_openai/"))
 
 
-def _parse_verdicts(raw: str, ids: set[str]) -> dict[str, ReviewVerdict]:
+def _parse_verdicts(raw: str, ids: set[str], reason_lang: str = "zh") -> dict[str, ReviewVerdict]:
     payload = json.loads(strip_markdown_json(raw))
     if isinstance(payload, dict):
         rows = payload.get("results")
@@ -308,8 +385,32 @@ def _parse_verdicts(raw: str, ids: set[str]) -> dict[str, ReviewVerdict]:
         verdict = str(row.get("verdict") or "").strip().lower()
         if verdict not in _VERDICTS:
             verdict = VERDICT_UNCERTAIN
-        verdicts[item_id] = ReviewVerdict(verdict, str(row.get("reason") or "").strip(), answered=True)
+        verdicts[item_id] = ReviewVerdict(
+            verdict,
+            str(row.get("reason") or "").strip(),
+            answered=True,
+            problems=_parse_problems(row.get("problems"), reason_lang) if verdict == VERDICT_NOT_EQUIVALENT else (),
+        )
     return verdicts
+
+
+def _parse_problems(rows, reason_lang: str = "zh") -> tuple[ReviewProblem, ...]:
+    if not isinstance(rows, list):
+        return ()
+    problems: list[ReviewProblem] = []
+    for row in rows[:8]:
+        if not isinstance(row, dict):
+            continue
+        kind = str(row.get("type") or "").strip()
+        problem = ReviewProblem(
+            kind=kind if kind in REVIEW_PROBLEM_TYPES else ("其他" if kind else ""),
+            source=str(row.get("source") or "").strip(),
+            suggestion=str(row.get("suggestion") or "").strip(),
+            lang=str(reason_lang or "zh").split("-", 1)[0],
+        )
+        if problem.source or problem.suggestion:
+            problems.append(problem)
+    return tuple(problems)
 
 
 def _review_batch(
@@ -323,6 +424,7 @@ def _review_batch(
     should_stop,
     error_callback,
     context_label: str,
+    reason_lang: str = "zh",
 ) -> dict[str, ReviewVerdict]:
     """一次请求复查一批；只返回模型答了的条目。出错返回空（调用方按拿不准处理）。"""
     payload = json.dumps(
@@ -336,6 +438,7 @@ def _review_batch(
                     "translation": item.translation,
                     "rule_finding": item.problem,
                     **({"context": item.context} if item.context else {}),
+                    **({"earlier_findings": list(item.history)} if item.history else {}),
                 }
                 for item in batch
             ],
@@ -357,7 +460,7 @@ def _review_batch(
                 ) as lease:
                     generation = lease.generation
                     raw = engine.chat(system_prompt, payload)
-            return _parse_verdicts(raw, ids)
+            return _parse_verdicts(raw, ids, reason_lang)
         except ApiKeyTemporarilyUnavailableError:
             raise
         except Exception as exc:  # noqa: BLE001 - a review that fails means "unsure", never "accept"
@@ -422,6 +525,7 @@ def review_translations(
             should_stop=should_stop,
             error_callback=error_callback,
             context_label=context_label,
+            reason_lang=reason_lang,
         )
 
     def run_all(batches: list[list[ReviewItem]]) -> dict[str, ReviewVerdict]:
@@ -448,13 +552,33 @@ def review_translations(
 # ── 复查 + 重译 ───────────────────────────────────────────────────────────
 
 
-def retranslation_hint(previous: str, reason: str) -> str:
-    """接在翻译提示词后面：上一稿和复查指出的问题。"""
-    lines = ["", "", "【重译要求】这一段上一次的译文复查没有通过，请重新完整翻译，改正下面指出的问题。"]
-    if previous:
-        lines.append(f"上一次的译文：{previous}")
-    if reason:
-        lines.append(f"问题：{reason}")
+def retranslation_hint(previous: str, reasons: str | Sequence[str], *, source: str = "") -> str:
+    """接在翻译提示词后面：上一稿和复查历轮指出的问题（按先后）。
+
+    上一稿是真正的译文时是「改稿」：在上一稿上只改指出的问题，其余不动——从头重译等于
+    再抽一次奖，上一轮已经对了的地方也可能被改坏。上一稿就是原文（模型原样还回）时没有
+    可改的，照旧要求完整翻译。
+    """
+    history = [reasons] if isinstance(reasons, str) else list(reasons)
+    history = [str(item).strip() for item in history if str(item or "").strip()]
+    revise = bool(previous) and not (source and is_kept_as_is(source, previous))
+    if revise:
+        lines = [
+            "",
+            "",
+            "【改稿要求】这一段上一稿的译文没有通过复查。请以上一稿为基础，只改正下面复查指出的问题，"
+            "其余已经正确的部分保持原样；输出改好后的完整译文，不要输出说明。",
+            f"上一稿译文：{previous}",
+        ]
+    else:
+        lines = ["", "", "【重译要求】这一段上一次的译文复查没有通过，请重新完整翻译，改正下面指出的问题。"]
+        if previous:
+            lines.append(f"上一次的译文：{previous}")
+    if len(history) == 1:
+        lines.append(f"问题：{history[0]}")
+    elif history:
+        lines.append("复查意见（按先后，前面的意见也要继续满足）：")
+        lines.extend(f"第 {index} 轮：{item}" for index, item in enumerate(history, 1))
     return "\n".join(lines)
 
 
@@ -463,7 +587,7 @@ def review_and_repair(
     *,
     engine,
     rule_problem: Callable[[str, str], str],
-    retranslate: Callable[[str, str, str], str | None] | None,
+    retranslate: Callable[[str, str, Sequence[str]], str | None] | None,
     max_rounds: int,
     source_lang: str,
     target_lang: str,
@@ -477,8 +601,9 @@ def review_and_repair(
     """规则没过的条目：复查 → 采用 / 带着问题重译 / 按老办法。返回 ``{原文: RepairOutcome}``。
 
     ``rule_problem(原文, 译文)`` 是这一处用的规则（空串 = 通过）；``retranslate(原文,
-    上一稿, 问题)`` 返回新译文，失败时为 ``None``。重译最多 ``max_rounds`` 轮；重译稿
-    没过规则时再复查一次，最后一稿复查仍不一致就按「仍不能用」交回。
+    上一稿, 历轮意见)`` 返回新译文，失败时为 ``None``。历轮意见按先后排，最后一条是这一轮的
+    （交给 ``retranslation_hint`` 做改稿）。重译最多 ``max_rounds`` 轮；重译稿没过规则时
+    再复查一次（复查也看得到历轮意见），最后一稿复查仍不一致就按「仍不能用」交回。
     """
     outcomes: dict[str, RepairOutcome] = {}
     pending: dict[str, tuple[str, str]] = {}
@@ -489,12 +614,14 @@ def review_and_repair(
     max_rounds = max(0, int(max_rounds or 0))
     #: 原样还回、复查判一致后先重译了一次的：{原文: 复查采用的理由}
     echo_retried: dict[str, str] = {}
+    #: 每条历轮的复查意见（按先后）：重译时全部带上，复查时也给它看
+    history: dict[str, list[str]] = {}
     while pending:
         sources = list(pending)
         ids = {source: str(index + 1) for index, source in enumerate(sources)}
         verdicts = review_translations(
             engine,
-            [ReviewItem(ids[s], s, pending[s][0], pending[s][1]) for s in sources],
+            [ReviewItem(ids[s], s, pending[s][0], pending[s][1], history=tuple(history.get(s, ()))) for s in sources],
             source_lang=source_lang,
             target_lang=target_lang,
             api_scheduler=api_scheduler,
@@ -517,20 +644,25 @@ def review_and_repair(
                     continue
                 outcomes[source] = RepairOutcome(OUTCOME_ACCEPTED, translation, accepted_reason(verdict), rounds)
             elif verdict.not_equivalent and retranslate is not None and rounds < max_rounds and not stopped:
-                redo[source] = (translation, verdict.reason or problem)
+                redo[source] = (translation, verdict.objection or problem)
             else:
                 outcomes[source] = RepairOutcome(
-                    OUTCOME_REJECTED, translation, _rejection_reason(problem, verdict.reason), rounds
+                    OUTCOME_REJECTED, translation, _rejection_reason(problem, verdict.objection), rounds,
+                    draft=verdict.answered and _usable_draft(source, translation),
                 )
         if not redo:
             break
         rounds += 1
 
+        for source, (_previous, reason) in redo.items():
+            if reason:
+                history.setdefault(source, []).append(reason)
+
         def again(source: str) -> str | None:
             previous, reason = redo[source]
             if should_stop is not None and should_stop():
                 return None
-            return retranslate(source, previous, reason)
+            return retranslate(source, previous, list(history.get(source) or [reason]))
 
         redo_sources = list(redo)
         workers = 1 if _is_local(engine) else max(1, min(int(concurrency or 1), len(redo_sources)))
@@ -544,7 +676,10 @@ def review_and_repair(
             previous, reason = redo[source]
             candidate = str(value or "").strip()
             if not candidate or hard_failure(candidate):
-                outcomes[source] = RepairOutcome(OUTCOME_REJECTED, previous, reason, rounds)
+                # 上一稿复查判过「不一致」（所以才重译），这一版是复查看过的
+                outcomes[source] = RepairOutcome(
+                    OUTCOME_REJECTED, previous, reason, rounds, draft=_usable_draft(source, previous)
+                )
                 continue
             if is_kept_as_is(source, previous) and is_kept_as_is(source, candidate):
                 # 翻译模型原样还回，复查说要译，翻译模型带着复查的理由重译还是原样还回（见模块说明）。
@@ -557,6 +692,13 @@ def review_and_repair(
             else:
                 pending[source] = (candidate, problem)
     return outcomes
+
+
+def _usable_draft(source: str, translation: str) -> bool:
+    """能当「最后一版」写进文件的：有字、没有乱码、不是原样还回的原文。"""
+    return bool(str(translation or "").strip()) and not hard_failure(translation) and not is_kept_as_is(
+        source, translation
+    )
 
 
 def _rejection_reason(problem: str, review_reason: str) -> str:

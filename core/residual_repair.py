@@ -111,10 +111,12 @@ def build_surgical_repair_messages(
 def build_feedback_note(span_texts) -> str:
     """结构化失败反馈，附在重译请求里（Word 的重试 prompt 与 Excel 共用这句话）。"""
     fragments = "、".join(f"«{str(t)}»" for t in span_texts)
+    # 不写死「中文」：源语言是日文等时残留的也是原文片段（「不得出现任何中文字符」在中译日、
+    # 外译中时根本做不到）
     return (
-        f"上一稿译文残留了未翻译的中文片段：{fragments}。"
-        "本稿必须把源文完整翻译成目标语言，不得出现任何中文字符"
-        "（数量单位「万/亿」除外），并保持所有数字与源文一致。"
+        f"上一稿译文残留了未翻译的原文片段：{fragments}。"
+        "本稿必须把原文完整翻译成目标语言，不得保留这些未翻译的片段"
+        "（数量单位「万/亿」除外），并保持所有数字与原文一致。"
     )
 
 
@@ -133,7 +135,7 @@ def build_feedback_retry_messages(
     if str(base_prompt or "").strip():
         parts.append(str(base_prompt).strip())
     parts.append(
-        f"请把用户给出的中文源文完整翻译为{lang_name}。\n"
+        f"请把用户给出的原文完整翻译为{lang_name}。\n"
         f"重要反馈：{feedback}\n"
         '只返回 JSON：{"repaired": "<译文>"}，不要任何解释。'
     )

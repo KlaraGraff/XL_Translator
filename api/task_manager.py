@@ -46,6 +46,7 @@ from core.task_runner import (
     WordRecoveryStatusMsg,
     user_facing_reason,
 )
+from core.task_runner_messages import ConnectionSwitchMsg
 from api.surfaces import RunnerRequest, get_surface
 from api.task_contracts import (  # noqa: F401 - re-exported
     Runner,
@@ -139,6 +140,10 @@ class ApiTask:
     # stopped（Word 持续限流），界面靠这个分清「用户停的」和「被迫停的」：
     # 后者要把后端说明的原因原样给用户看，不能换成「任务已停止」。
     stop_requested: bool = False
+    # 中途换过连接的用途：现在实际在用的连接和模型（role -> connection_id /
+    # connection_label / model）。没换过的用途不在这里，以 model_snapshot 为准。
+    # 顶栏「正在用的模型」据此标出「已换到备用连接」。
+    live_connections: dict[str, dict[str, str]] = field(default_factory=dict)
 
 
 class RetiredRunner:
@@ -1007,6 +1012,7 @@ class TranslationTaskManager:
             "created_at": task.created_at,
             "updated_at": task.updated_at,
             "model_snapshot": task.model_snapshot,
+            "live_connections": {role: dict(item) for role, item in task.live_connections.items()},
             "task_snapshot": task.task_snapshot,
             "logs": list(task.logs),
             "file_progress": {
@@ -1957,6 +1963,18 @@ class TranslationTaskManager:
                     if not task.terminal and task.state == "pausing":
                         task.state = "paused"
                         self._append_event(task, "paused", {"state": "paused"})
+        if isinstance(message, ConnectionSwitchMsg):
+            live = {
+                "connection_id": str(message.connection_id or ""),
+                "connection_label": str(message.connection_label or ""),
+                "model": str(message.model or ""),
+            }
+            with task.condition:
+                if task.terminal:
+                    return
+                task.live_connections[str(message.role or "")] = live
+                self._append_event(task, event_type, {"role": str(message.role or ""), **live})
+            return
         if isinstance(message, FileProgressMsg):
             with task.condition:
                 if task.terminal:
@@ -2351,6 +2369,7 @@ def _event_type_for_message(message: Any) -> str:
         (FileProgressMsg, "file_progress"),
         (ProgressMsg, "progress"),
         (StatusMsg, "status"),
+        (ConnectionSwitchMsg, "connection_switch"),
         (LogMsg, "log"),
         (WordRecoveryStatusMsg, "word_recovery"),
         (PdfReviewStatusMsg, "pdf_review"),
@@ -2479,7 +2498,8 @@ def _sanitize_task_data(value: Any, *, key: str = "") -> Any:
             if lowered in _SENSITIVE_VALUE_KEYS:
                 continue
             if (
-                normalized_key != "model_snapshot"
+                # 这两个字典的键是用途名（translation / image …），不是译文内容。
+                normalized_key not in {"model_snapshot", "live_connections"}
                 and lowered in {"source", "original", "translation", "translated", "content", "text"}
             ):
                 continue

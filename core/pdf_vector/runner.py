@@ -127,6 +127,7 @@ class InplaceResult:
     untranslated: int = 0       # the service gave up on it: source kept, listed for review
     answered: int = 0           # got a translation (model, memory or glossary), written or not
     term_review: int = 0        # written, but a set translation from the memory was not used
+    review_draft: int = 0       # written: the last draft after the review kept objecting, listed for review
     not_written: int = 0        # translated but could not be placed safely
     overflow_written: int = 0    # written despite insufficient verified space
     ocr_used: bool = False
@@ -163,6 +164,7 @@ _REASON_TEXT = {
     "no_fit": "空间不够，放不下译文",
     "overflow": "空间不够，仍写入译文，需复核",
     "term_not_applied": "未采用记忆库中的设定译法",
+    "model_review_draft": "复查未通过，已写入最后一版译文",
     "residual_source": "译文中仍有原文",
     "font_missing_glyph": "本机字体缺少译文中的字",
     "unsupported_script": "译文需要连写排版，暂不支持原位替换",
@@ -322,6 +324,13 @@ def translate_page_inplace(
         for r in rows
         if r.get("term_review") and r["id"] in written_ids
     ]
+    # 复查几轮仍没通过、写入了最后一版译文：列给用户复核，带复查意见和修改建议。
+    review_items += [
+        {"text": r["source_text"], "reason": reason_text("model_review_draft"), "detail": r.get("review_note", ""),
+         "kind": "review_draft", "box_px": r["display_box"]}
+        for r in rows
+        if r.get("decision_reason") == "model_review_draft" and r["id"] in written_ids
+    ]
     overflow_written = sum(1 for item in rep["written"] if item.get("fit") == "overflow")
     review_items += [
         {"text": r["source_text"], "reason": reason_text("overflow"),
@@ -344,6 +353,9 @@ def translate_page_inplace(
         not_written=len(decided_write - written_ids),
         overflow_written=overflow_written,
         term_review=sum(1 for r in rows if r.get("term_review") and r["id"] in written_ids),
+        review_draft=sum(
+            1 for r in rows if r.get("decision_reason") == "model_review_draft" and r["id"] in written_ids
+        ),
         ocr_used=bool(exe) or use_reader,
         ocr_skipped_cjk=bool(not latin_source and not native_only and not use_reader),
         ocr_latin_only=bool(auto_source and exe and not use_reader),
