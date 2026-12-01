@@ -36,6 +36,7 @@ from config import (
     PDF_PAGE_RENDER_AHEAD_COUNT,
     PDF_PAGE_RETRY_ATTEMPTS_DEFAULT,
     PDF_RENDER_DPI_DEFAULT,
+    SUPPORTED_SOURCE_LANGS,
     normalize_cloud_base_url,
 )
 from core import bilingual_writer
@@ -1010,7 +1011,7 @@ def determine_pdf_task_status(
 # 画成线条的中文、日文要「文字识别组件」的识别模型来读（以前一键安装的 Tesseract 只认西文）；
 # 识别模型不认韩文。
 _INPLACE_CJK_OCR_NOTE = "（画成线条的中文、日文未识别，保留原样；在「扩展 → 组件」安装或更新「文字识别组件」后可识别）"
-_INPLACE_KO_OCR_NOTE = "（画成线条的韩文暂不能识别，保留原样）"
+_INPLACE_SCRIPT_OCR_NOTE = "（画成线条的{name}暂不能识别，保留原样）"
 # 从旧版升级上来、还没在组件页点「更新」的：原文语言「自动识别」时线条中文按西文读成乱码
 _INPLACE_LATIN_OCR_HINT = (
     "当前的文字识别组件只能识别英文、法文等西方文字，画成线条的中文、日文需在"
@@ -1020,7 +1021,12 @@ _GARBAGE_REASON = "识别结果像乱码"
 
 
 def _inplace_cjk_ocr_note(result: Any) -> str:
-    return _INPLACE_KO_OCR_NOTE if getattr(result, "source_lang", "") == "ko" else _INPLACE_CJK_OCR_NOTE
+    """原文的文字没有去识别时的说明：中文、日文装上（或更新）组件就能读，别的文字暂不能。"""
+    lang = getattr(result, "source_lang", "")
+    if lang in ("zh", "ja"):
+        return _INPLACE_CJK_OCR_NOTE
+    name = next((name for name, code in SUPPORTED_SOURCE_LANGS.items() if code == lang), "这种文字")
+    return _INPLACE_SCRIPT_OCR_NOTE.format(name=name)
 
 
 def _inplace_nothing_written_message(

@@ -50,6 +50,9 @@ _SCRIPT_TARGET_PATTERNS = {
     "el": r"[Ͱ-Ͽ]",
 }
 
+# 不用拉丁字母书写的语言（中日韩和上面这些）。
+NON_LATIN_LANGS = frozenset(_CJK_TARGET_PATTERNS) | frozenset(_SCRIPT_TARGET_PATTERNS)
+
 # 图纸里大量出现 M10、Q235、GB/T、DN50、PVC 这类型号/规范代号。它们由拉丁字母
 # 组成，但不是"外文"，判断语言时不能把它们当成英文单词。
 _LATIN_WORD_RE = re.compile(r"(?<![A-Za-zÀ-ÿ0-9])[A-Za-zÀ-ÿ]+(?![A-Za-zÀ-ÿ0-9])")
