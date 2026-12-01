@@ -9,6 +9,7 @@ import { isChineseLocale, t, localized } from "./i18n";
 import { ariaKeyShortcut, shortcutLabel } from "./platform";
 import { version as PACKAGE_VERSION } from "../package.json";
 import { installWindowChrome } from "./window-chrome";
+import { FIT_CLIP } from "./text-fit";
 
 interface SideItemDef {
   id: ViewId;
@@ -61,6 +62,10 @@ export interface ModelPillConfig {
   tone?: "ok" | "idle" | "warn";
   /** Settings role opened when the pill is clicked. */
   role?: string;
+  /** 有任务在跑时：除了显示的这个，还有几个别的模型在用（显示成「+N」）。 */
+  extra?: number;
+  /** 有任务在跑时点药丸打开「正在用的模型」面板，代替跳设置页；参数是药丸本身。 */
+  onClick?: (pill: HTMLElement) => void;
 }
 
 const PILL_TONE_COLOR: Record<NonNullable<ModelPillConfig["tone"]>, string> = {
@@ -82,6 +87,7 @@ let topbarStatusHost: HTMLDivElement | null = null;
 let topbarSubEl: HTMLDivElement | null = null;
 let taskPillHost: HTMLDivElement | null = null;
 let modelPillHost: HTMLDivElement | null = null;
+let modelPillClick: ((pill: HTMLElement) => void) | null = null;
 let guideHost: HTMLDivElement | null = null;
 let toastHost: HTMLDivElement | null = null;
 /** 卡片位：每个具名位是栈里的一格，一直存在（空着不占高度），所以更新卡片重画时
@@ -463,14 +469,47 @@ export function setTaskPill(config: TaskPillConfig): void {
 /** 更新顶栏右侧「当前模型」药丸。 */
 export function setModelPill(config: ModelPillConfig): void {
   if (!modelPillHost) return;
-  const key = `${config.tone ?? "ok"}|${config.role ?? ""}|${config.label}`;
-  if (key === modelPillKey && modelPillHost.childElementCount) return;
+  const extra = Math.max(0, Math.floor(config.extra ?? 0));
+  const key = `${config.tone ?? "ok"}|${config.role ?? ""}|${config.label}|${extra}|${config.onClick ? "panel" : "settings"}`;
+  if (key === modelPillKey && modelPillHost.childElementCount) {
+    // 同样的显示，换的只是点开后要用的数据（面板按点的那一刻的任务画）。
+    if (config.onClick) modelPillClick = config.onClick;
+    return;
+  }
   modelPillKey = key;
+  modelPillClick = config.onClick ?? null;
   modelPillHost.innerHTML = "";
   const dotColor = PILL_TONE_COLOR[config.tone ?? "ok"];
-  modelPillHost.append(
-    createPill({ label: config.label, dotColor, onClick: () => navigate("settings", { page: "models", role: config.role }) }),
-  );
+  const pill = createPill({
+    label: "",
+    dotColor,
+    onClick: () => {
+      if (modelPillClick) modelPillClick(pill);
+      else navigate("settings", { page: "models", role: config.role });
+    },
+  });
+  pill.classList.add("model-pill");
+  // 模型名是用户的内容：太长就截断，悬停看全名；「+N」是名称，永远写全（docs/UI_TEXT_FIT.md）。
+  const name = document.createElement("span");
+  name.className = `pill-name ${FIT_CLIP}`;
+  name.textContent = config.label;
+  pill.append(name);
+  if (extra > 0) {
+    const more = document.createElement("span");
+    more.className = "pill-extra";
+    more.textContent = `+${extra}`;
+    pill.append(more);
+  }
+  if (config.onClick) {
+    pill.setAttribute("role", "button");
+    pill.setAttribute("aria-haspopup", "dialog");
+  }
+  modelPillHost.append(pill);
+}
+
+/** 现在的模型药丸（「正在用的模型」面板对齐用）；还没挂载时为 null。 */
+export function modelPillElement(): HTMLElement | null {
+  return (modelPillHost?.firstElementChild as HTMLElement | null) ?? null;
 }
 
 /**

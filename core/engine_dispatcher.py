@@ -392,6 +392,11 @@ def build_role_engine(
     # re-enter it around every build so a running task keeps the credentials
     # it started with.
     key_overrides = current_key_overrides()
+    # The task's switch reporter lives on this (task) thread too; the switch
+    # itself fires on a pool worker, so capture it here like the keys above.
+    from core.connection_switch_report import current_switch_reporter
+
+    reporter = current_switch_reporter()
 
     def _engine_for(connection) -> TranslationEngine:
         role_settings = settings_for_text_role(
@@ -444,10 +449,25 @@ def build_role_engine(
 
     from core.failover_engine import FailoverTranslationEngine
 
+    def _on_switch(previous, current, failure_kind, error) -> None:
+        if on_switch is not None:
+            on_switch(previous, current, failure_kind, error)
+        if reporter is None:
+            return
+        try:
+            # A backup connection can carry a different model than the primary.
+            model = resolve_effective_model_config(settings, role, connection_id=current.id).model
+        except Exception:  # noqa: BLE001 - the report never fails a translation
+            model = ""
+        try:
+            reporter(role, str(current.id or ""), str(current.display_label or ""), str(model or ""))
+        except Exception as exc:  # noqa: BLE001 - the report never fails a translation
+            logger.debug(f"上报连接切换失败：{exc!r}")
+
     return FailoverTranslationEngine(
         build_engine_for=_engine_for,
         candidates=unique,
-        on_switch=on_switch,
+        on_switch=_on_switch,
     )
 
 

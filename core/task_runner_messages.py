@@ -27,6 +27,15 @@ class StatusMsg:
 
 
 @dataclass
+class ConnectionSwitchMsg:
+    """A role moved to another connection mid-run (``core.connection_switch_report``)."""
+    role: str
+    connection_id: str
+    connection_label: str = ""
+    model: str = ""
+
+
+@dataclass
 class WordRecoveryStatusMsg:
     """Word recovery summary for the non-scrolling execution monitor."""
     retry_round: int = 0

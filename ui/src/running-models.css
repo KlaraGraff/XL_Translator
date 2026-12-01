@@ -1,0 +1,39 @@
+/* 顶栏模型药丸（shell.ts setModelPill）和点开后的「正在用的模型」面板（running-models.ts）。
+ * 模型名、连接名是内容：.fit-clip 单行截断、悬停看全文；用途名、任务数、「+N」是名称，写全或折行
+ * （docs/UI_TEXT_FIT.md）。 */
+
+/* 模型名最多占 200px；窗口窄到接近最小宽度 1080 时收到 130px，把地方留给左边的页面标题。 */
+.pill.model-pill { max-width: 100%; }
+.pill .pill-name { max-width: 200px; }
+@media (max-width: 1240px) {
+  .pill .pill-name { max-width: 130px; }
+}
+.pill .pill-extra {
+  flex: none; margin-left: -1px; padding: 1px 6px; border-radius: 99px;
+  background: var(--surface-3); color: var(--ink-2); font-size: 11px; font-weight: var(--fw-600);
+  font-variant-numeric: tabular-nums;
+}
+
+.menu.run-models { width: 380px; max-width: calc(100vw - 16px); padding: 10px 14px 8px; }
+.run-models .rm-head { font-size: 12px; color: var(--ink-3); padding: 2px 0 6px; }
+.run-models .rm-row {
+  display: grid; grid-template-columns: minmax(72px, max-content) minmax(0, 1fr); column-gap: 14px;
+  padding: 9px 0; border-top: 1px solid var(--line);
+}
+.run-models .rm-head + .rm-row { border-top: 0; }
+.run-models .rm-row.same-role { border-top: 0; padding-top: 2px; }
+/* 用途名写全：法文「Vérification des images」放不下就折行，最多占面板的四成。 */
+.run-models .rm-role { font-size: 12.5px; color: var(--ink-2); max-width: 140px; overflow-wrap: break-word; }
+.run-models .rm-body { min-width: 0; }
+.run-models .rm-model { display: flex; align-items: center; gap: 7px; min-width: 0; font-size: 12.5px; font-weight: var(--fw-600); color: var(--ink); }
+.run-models .rm-dot { flex: none; width: 7px; height: 7px; border-radius: 99px; background: var(--ok); }
+.run-models .rm-dot.warn { background: var(--warn); }
+/* 一行说明：「Word 1 个任务 · 连接「主连接」」，放不下按词折行（名称写全）；超长的连接名也只折行。 */
+.run-models .rm-meta { margin-top: 3px; padding-left: 14px; font-size: 11.5px; line-height: 1.45; color: var(--ink-3); overflow-wrap: anywhere; }
+.run-models .rm-conn.warn { color: var(--warn); }
+.run-models .rm-foot { display: flex; justify-content: flex-end; border-top: 1px solid var(--line); margin-top: 2px; padding-top: 7px; }
+.run-models .rm-settings {
+  display: inline-flex; align-items: center; gap: 4px; border: 0; background: none; padding: 2px 0;
+  font: inherit; font-size: 12.5px; color: var(--tint-ink); cursor: pointer;
+}
+.run-models .rm-settings:hover { text-decoration: underline; }
