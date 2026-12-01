@@ -390,6 +390,7 @@ class ChineseLetteringReadByTheComponentTests(_PageCase):
         read.packs = frozenset(packs)
         return read
 
+    @unittest.skipUnless(_latin_font(), "no Latin font on this machine")
     def test_with_the_language_pack_russian_strokes_are_read_and_translated(self):
         calls: list = []
         rows = (("ОХРАНА", 100, 100), ("ВХОД", 100, 160))
@@ -403,8 +404,8 @@ class ChineseLetteringReadByTheComponentTests(_PageCase):
 
         prompts: list[str] = []
         self.owns: list = []
-        result = translate_page_inplace(source, 0, self.root / "work-ru", source_lang="ru", target_lang="zh",
-                                        translate=_fake({"ОХРАНА": "保护", "ВХОД": "入口"}, prompts),
+        result = translate_page_inplace(source, 0, self.root / "work-ru", source_lang="ru", target_lang="en",
+                                        translate=_fake({"ОХРАНА": "Guard", "ВХОД": "Entry"}, prompts),
                                         ocr_reader=self._pack_reader(calls, rows))
         # 只带上俄文要的那个语言包，它就是原文语言的
         self.assertEqual(calls, [("cyrillic",)])
