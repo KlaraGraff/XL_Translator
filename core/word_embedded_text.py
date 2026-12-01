@@ -360,11 +360,13 @@ def apply_story_translations(
         after = _box_layout(story)
         scale, fits = _fitting_scale(before, after)
         inline = _inline_scale(before, after, inserted.get(id(story), []), target_lang) if scale < 1 else None
-        if inline is not None and not fits and inline[1]:
-            # 固定大小的文本框另起一段缩到底也放不下（页眉五行框、页脚大字框）：译文接在原文
-            # 同一行的括号里（maple 2026-12-01）。另起一段缩字放得下的，照旧另起一段：同一行
-            # 更长，封面业主、建筑师这类框的文字会越过框后面比框窄的色条（maple 2026-12-01 选
-            # 「两行，都在色条里」；ARCHITECTE 框同一行不用缩字，却压到了竖条上）。
+        if inline is not None and (inline[0] > scale or (not fits and inline[1])):
+            # 固定大小的文本框（封面上的业主、建筑师这类小框）另起一段放不下：译文接在原文
+            # 同一行的括号里（maple 2026-12-01）。只在同一行比另起一段缩得少，或另起一段
+            # 缩到底也放不下时才这样写；缩得一样多就照旧另起一段，两行更整齐。
+            # 只以文本框自己的宽度为界：框后面的色条、竖条是另外的形状，原文件把框放偏了
+            # 是原文件的事，不为它缩字（maple 2026-12-01）。
+            # 同一行仍放不下的，接着照旧缩字、加高。
             _join_translations_inline(
                 inserted[id(story)],
                 target_lang=target_lang,
