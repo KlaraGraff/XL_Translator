@@ -360,9 +360,11 @@ def apply_story_translations(
         after = _box_layout(story)
         scale, fits = _fitting_scale(before, after)
         inline = _inline_scale(before, after, inserted.get(id(story), []), target_lang) if scale < 1 else None
-        if inline is not None and inline >= scale:
+        if inline is not None and (inline[0] > scale or (not fits and inline[1])):
             # 固定大小的文本框（封面上的业主、建筑师这类小框）另起一段放不下：译文接在原文
-            # 同一行的括号里（maple 2026-12-01）。同一行少占行、少一段段距，要缩也缩得少；
+            # 同一行的括号里（maple 2026-12-01）。只在同一行比另起一段缩得少，或另起一段
+            # 缩到底也放不下时才这样写；缩得一样多就照旧另起一段——同一行更长，会越过
+            # 框旁边的装饰条（maple 2026-12-01 选的「两行，都在横条里」）。
             # 同一行仍放不下的，接着照旧缩字、加高。
             _join_translations_inline(
                 inserted[id(story)],
@@ -432,8 +434,10 @@ def _inline_addition(source_text: str, text: str, target_lang: str) -> str:
     return f"{'' if source_text[-1:].isspace() else ' '}({text.strip()})"
 
 
-def _inline_scale(before: _BoxLayout | None, after: _BoxLayout | None, entries, target_lang: str) -> float | None:
-    """译文都接在原文同一行的括号里时，字要缩到多少才放得下（按原框估算，不改文档）。"""
+def _inline_scale(
+    before: _BoxLayout | None, after: _BoxLayout | None, entries, target_lang: str
+) -> tuple[float, bool] | None:
+    """译文都接在原文同一行的括号里时，字要缩到多少、缩到下限放不放得下（按原框估算，不改文档）。"""
     if before is None or after is None or not entries:
         return None
     metrics = list(before.paragraphs)
@@ -443,8 +447,7 @@ def _inline_scale(before: _BoxLayout | None, after: _BoxLayout | None, entries, 
         joined = (source.text or "") + _inline_addition(source.text or "", text, target_lang)
         metrics[index] = replace(metrics[index], text=joined)
     candidate = _BoxLayout(after.width, after.height, tuple(metrics))
-    scale, _fits = _fitting_scale(before, candidate)
-    return scale
+    return _fitting_scale(before, candidate)
 
 
 def _join_translations_inline(
@@ -571,6 +574,12 @@ def _doc_default_format(paragraph: Paragraph, attr: str):
     return getattr(ParagraphFormat(holder), attr)
 
 
+# Word 单倍行距下西文一行的高度：Calibri 1.22、Arial/Times 1.15、Segoe UI 1.33 倍字号。
+# 通用的 1.4 是给中文字体留的；纯西文一行照它算，一行高的小框（封面 MAITRE 框，30 磅）
+# 里原文一行加中文一行就被算成放不下，真 Word 里却放得下（Mac 2026-12-01 实测）。
+_WORD_LATIN_LINE_EM = 1.3
+
+
 def _paragraph_metrics(paragraph: Paragraph) -> ParagraphMetrics:
     from docx.shared import Length
 
@@ -592,6 +601,7 @@ def _paragraph_metrics(paragraph: Paragraph) -> ParagraphMetrics:
         exact_line_pt=exact,
         spacing_pt=spacing,
         space_after_pt=after_pt,
+        latin_line_em=_WORD_LATIN_LINE_EM,
     )
 
 
