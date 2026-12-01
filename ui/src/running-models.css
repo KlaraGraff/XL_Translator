@@ -14,16 +14,19 @@
   font-variant-numeric: tabular-nums;
 }
 
-.menu.run-models { width: 380px; max-width: calc(100vw - 16px); padding: 10px 14px 8px; }
-.run-models .rm-head { font-size: 12px; color: var(--ink-3); padding: 2px 0 6px; }
-.run-models .rm-row {
-  display: grid; grid-template-columns: minmax(72px, max-content) minmax(0, 1fr); column-gap: 14px;
-  padding: 9px 0; border-top: 1px solid var(--line);
+/* 整个面板是一张两列的表：所有行共用同一条用途列，右边的模型名、说明在各行对齐到同一条线。
+   用途列按最长的用途名定宽，最宽 126px（含右边 14px 空当，分隔线连成一条）；法文「Vérification des images」这样放不下的折成两行（名称写全）。 */
+.menu.run-models {
+  width: 380px; max-width: calc(100vw - 16px); padding: 10px 14px 8px;
+  display: grid; grid-template-columns: fit-content(126px) minmax(0, 1fr);
 }
-.run-models .rm-head + .rm-row { border-top: 0; }
-.run-models .rm-row.same-role { border-top: 0; padding-top: 2px; }
-/* 用途名写全：法文「Vérification des images」放不下就折行，最多占面板的四成。 */
-.run-models .rm-role { font-size: 12.5px; color: var(--ink-2); max-width: 140px; overflow-wrap: break-word; }
+.run-models .rm-head, .run-models .rm-foot { grid-column: 1 / -1; }
+.run-models .rm-head { font-size: 12px; color: var(--ink-3); padding: 2px 0 6px; }
+.run-models .rm-row { display: contents; }
+.run-models .rm-role, .run-models .rm-body { padding: 9px 0; border-top: 1px solid var(--line); }
+.run-models .rm-head + .rm-row > * { border-top: 0; }
+.run-models .rm-row.same-role > * { border-top: 0; padding-top: 2px; }
+.run-models .rm-role { padding-right: 14px; font-size: 12.5px; line-height: 1.4; color: var(--ink-2); overflow-wrap: break-word; }
 .run-models .rm-body { min-width: 0; }
 .run-models .rm-model { display: flex; align-items: center; gap: 7px; min-width: 0; font-size: 12.5px; font-weight: var(--fw-600); color: var(--ink); }
 .run-models .rm-dot { flex: none; width: 7px; height: 7px; border-radius: 99px; background: var(--ok); }
