@@ -1,0 +1,79 @@
+# Temporary research workflow, part 3 (thread 「调研接入更好的 OCR 组件」, 2026-12): reruns of EasyOCR,
+# docTR and the PaddleOCR language pipeline after fixes. Research branch only.
+name: OCR research - extra (temporary)
+
+on:
+  push:
+    branches: [claude/project-thread-1cis3p]
+    paths: [research/ocr-2026-12-extra/**, .github/workflows/ocr-research-extra.yml]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ocr-research-extra
+  cancel-in-progress: true
+
+env:
+  R: research/ocr-2026-12-extra
+  PYTHONUTF8: "1"
+  PYTHONIOENCODING: utf-8
+  BASE_PKGS: pymupdf==2.2 pillow numpy opencv-python-headless==4.10.0.84 loguru psutil rapidfuzz huggingface_hub pyyaml
+
+jobs:
+  torch:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 150
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.11" }
+      - run: |
+          pip install torch torchvision --index-url https://download.pytorch.org/whl/cpu
+          pip install $BASE_PKGS easyocr "onnxtr[cpu]"
+          python $R/make_samples.py samples
+          mkdir -p res
+      - run: python $R/bench.py easyocr samples res/easyocr.json --label "EasyOCR (Linux)" --budget 4800
+      - run: python $R/bench.py onnxtr samples res/onnxtr.json --label "docTR/OnnxTR (Linux)" --langs en,fr,de,es
+        if: always()
+      - run: python $R/sizes.py res/sizes_torch.json torch torchvision easyocr onnxtr onnxruntime easyocr_models=~/.EasyOCR onnxtr_models=~/.cache/onnxtr
+        if: always()
+      - name: Scores as annotations
+        if: always()
+        run: |
+          mkdir -p loc && cp -r res loc/res-torch
+          python $R/score.py samples $(ls res/*.json | grep -v sizes) --json=loc/s.json > loc/s.md || true
+          cat loc/s.md >> $GITHUB_STEP_SUMMARY
+          python $R/annotate.py loc/s.md loc/s.json loc 0
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: res-torch, path: res }
+
+  paddle:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 150
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.11" }
+      - run: |
+          pip install $BASE_PKGS "paddlepaddle==3.2.2" paddleocr || pip install $BASE_PKGS paddlepaddle paddleocr
+          pip list 2>/dev/null | grep -i paddle
+          python $R/make_samples.py samples
+          mkdir -p res
+      - name: PaddleOCR default model for each language (PP-OCRv5 language models)
+        env: { PADDLE_NO_MKLDNN: "1", PADDLE_MODEL: lang }
+        run: python $R/bench.py paddleocr samples res/paddle_lang.json --label "PaddleOCR PP-OCRv5 per language (Linux)" --budget 6000
+      - run: python $R/sizes.py res/sizes_paddle.json paddlepaddle paddleocr paddlex models=~/.paddlex
+        if: always()
+      - name: Scores as annotations
+        if: always()
+        run: |
+          mkdir -p loc && cp -r res loc/res-paddle
+          python $R/score.py samples $(ls res/*.json | grep -v sizes) --json=loc/s.json > loc/s.md || true
+          cat loc/s.md >> $GITHUB_STEP_SUMMARY
+          python $R/annotate.py loc/s.md loc/s.json loc 0
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: res-paddle, path: res }
