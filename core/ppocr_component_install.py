@@ -7,7 +7,7 @@ NumPy 和 OpenCV 用「PDF 处理组件」里的那份（原位替换本来就�
 
 基础的识别模型认中文、日文和拉丁字母；韩文、西里尔文（俄、乌、保、塞等）、阿拉伯文
 （还有波斯文、乌尔都文）用 PaddleOCR PP-OCRv5 的三个语言包（RapidOCR 转好的 ONNX，
-同样 Apache-2.0），从 RapidOCR 3.10.0 在 ModelScope 的目录下载（国内站，国际站作备用）。
+同样 Apache-2.0），从 RapidOCR 3.10.0 在 ModelScope 的目录下载（国内外都能连）。
 
 装好的目录（``plugins/ppocr-component/<MANIFEST_VERSION>-<随机>/``）：
 ``site-packages/onnxruntime/``、``models/``（模型和它们的许可证）。识别在单独的子进程
@@ -65,10 +65,9 @@ MODEL_FILES: tuple[tuple[str, str, int, str], ...] = (
 )
 # 语言包：名字（core.ppocr_engine.PACK_SCRIPTS）-> 下载的文件。和基础包共用检测模型。
 _PACK_PATH = "onnx/PP-OCRv5/rec/"
-_PACK_HOSTS = (
-    "https://www.modelscope.cn/models/RapidAI/RapidOCR/resolve/v3.10.0/",
-    "https://www.modelscope.ai/models/RapidAI/RapidOCR/resolve/v3.10.0/",
-)
+# 这三个 ONNX 只有 RapidOCR 在 ModelScope 上发（国际站和 Hugging Face 上都没有同一份），
+# 只有一个下载源；照样核对大小和 SHA-256。
+_PACK_HOSTS = ("https://www.modelscope.cn/models/RapidAI/RapidOCR/resolve/v3.10.0/",)
 
 
 def _pack_file(name: str, size: int, sha256: str) -> RemoteFile:

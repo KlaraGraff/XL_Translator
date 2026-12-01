@@ -20,17 +20,6 @@ env:
   PYTHONIOENCODING: utf-8
 
 jobs:
-  sizes:
-    runs-on: ubuntu-24.04
-    timeout-minutes: 15
-    steps:
-      - uses: actions/checkout@v6.0.3
-      - uses: actions/setup-python@v6.2.0
-        with: { python-version: "3.11" }
-      - run: |
-          pip install httpx
-          python research/ocr-langpack/model_sizes.py
-
   bench:
     strategy:
       fail-fast: false
@@ -52,7 +41,7 @@ jobs:
         shell: bash
         run: |
           python -m pip install --constraint constraints-release-py311.txt --requirement requirements.txt
-          python -m pip install numpy==2.2.6 opencv-python-headless==4.10.0.84 rapidfuzz pyyaml
+          python -m pip install numpy==2.2.6 opencv-python-headless==4.10.0.84 rapidfuzz pyyaml pymupdf==2.2
           git fetch -q origin claude/project-thread-1cis3p
           git checkout FETCH_HEAD -- research/ocr-2026-12-mixed
           export TRANSLATOR_APP_DATA_DIR="$RUNNER_TEMP/appdata"

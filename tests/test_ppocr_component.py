@@ -361,8 +361,9 @@ def test_language_packs_are_pinned():
     assert set(installer.LANG_PACKS) == set(PACK_SCRIPTS)
     for item in installer.LANG_PACKS.values():
         assert len(item.sha256) == 64 and 5 * 2**20 < item.size < 20 * 2**20
-        assert item.urls[0].startswith("https://www.modelscope.cn/models/RapidAI/RapidOCR/resolve/v3.10.0/")
-        assert len(item.urls) >= 2, "a mirror must back up the official source"
+        # RapidOCR's own release of these exports: only on ModelScope, pinned to the v3.10.0 tag
+        assert item.urls == (f"https://www.modelscope.cn/models/RapidAI/RapidOCR/resolve/v3.10.0/onnx/PP-OCRv5/rec/"
+                             f"{item.name}",)
 
 
 def test_worker_rows_are_plain_json():
