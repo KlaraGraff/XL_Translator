@@ -555,3 +555,80 @@ def test_echoed_passage_kept_again_after_the_retry_is_accepted():
 def test_a_single_echoed_word_the_review_accepts_is_not_retried():
     outcome, calls = _echo_repair(ReviewEngine(verdicts={"Pump": ("equivalent", "型号")}), "Pump", "Pump")
     assert outcome.status == OUTCOME_ACCEPTED and calls == []
+
+
+# ── 中文译文里多写了一遍的词（法文合同封面页眉「胡塞马大区大区行政机构」，maple 2026-12-01）──
+
+WILAYA = "Wilaya de la Région Tanger-Tétouan-Al Hoceima"
+WILAYA_DOUBLED = "丹吉尔-得土安-胡塞马大区大区行政机构"
+WILAYA_FIXED = "丹吉尔-得土安-胡塞马大区行政机构"
+
+
+def _translate_to_chinese(engine, texts, *, retries=3):
+    stats = TranslationBatchRunStats()
+    results = translate_texts(
+        texts, engine, "zh", "SYSTEM", 10, 2, source_lang="fr", stats=stats, item_retries=retries,
+    )
+    return results, stats
+
+
+@pytest.mark.parametrize(
+    ("source", "translation", "fragment"),
+    [
+        (WILAYA, WILAYA_DOUBLED, "大区大区"),
+        ("contrat de travaux", "施工 合同 合同", "合同合同"),  # 中间夹空白也算
+        ("Il faut l'étudier", "需要研究研究", "研究研究"),  # 正常叠词也送复查，由复查放行
+    ],
+)
+def test_a_word_written_twice_in_a_chinese_translation_goes_to_review(source, translation, fragment):
+    problem = quality_rule_problem(source, translation, "zh", source_lang="fr")
+    assert fragment in problem and "重复" in problem
+
+
+@pytest.mark.parametrize(
+    ("source", "translation", "source_lang"),
+    [
+        (WILAYA, WILAYA_FIXED, "fr"),
+        ("pas à pas", "一步一步", "fr"),  # 一 + 量词
+        ("mot par mot", "一个字一个字地核对", "fr"),
+        ("haha", "哈哈哈哈", "en"),  # 同一个字连写
+        ("Chinese: 谢谢谢谢", "谢谢谢谢", "en"),  # 原文本来就这样重复
+        ("Délai de 30 jours", "期限30天", "fr"),
+    ],
+)
+def test_normal_chinese_writing_does_not_count_as_a_repeated_word(source, translation, source_lang):
+    assert quality_rule_problem(source, translation, "zh", source_lang=source_lang) == ""
+
+
+def test_repeated_word_rule_only_applies_to_a_chinese_target():
+    assert quality_rule_problem("大区行政机构", "Wilaya Wilaya", "fr", source_lang="zh") == ""
+
+
+def test_a_doubled_word_is_reviewed_and_retranslated_with_the_objection():
+    engine = ReviewEngine(
+        {WILAYA: [WILAYA_DOUBLED, WILAYA_FIXED]},
+        {WILAYA: ("not_equivalent", "「大区」多写了一遍")},
+    )
+    results, stats = _translate_to_chinese(engine, [WILAYA])
+    assert results[WILAYA] == WILAYA_FIXED
+    assert stats.review_fixed_sources == {WILAYA}
+    finding = engine.chats[0]["items"][0]["rule_finding"]
+    assert "大区大区" in finding
+    assert "「大区」多写了一遍" in engine.prompts[-1] and WILAYA_DOUBLED in engine.prompts[-1]
+
+
+def test_a_normal_reduplication_the_review_accepts_is_kept():
+    engine = ReviewEngine({"Il faut l'étudier": "需要研究研究"}, {"Il faut l'étudier": "equivalent"})
+    results, stats = _translate_to_chinese(engine, ["Il faut l'étudier"])
+    assert results["Il faut l'étudier"] == "需要研究研究"
+    assert stats.review_accepted == {"Il faut l'étudier": "测试理由"}
+    assert stats.quality_reset_count == 0
+
+
+def test_review_checklist_asks_about_repeated_words():
+    from core.translation_review import REVIEW_PROBLEM_TYPES, ReviewProblem, build_review_prompt
+
+    prompt = build_review_prompt()
+    assert "8. 重复" in prompt and "研究研究" in prompt
+    assert "重复" in REVIEW_PROBLEM_TYPES
+    assert ReviewProblem("重复", "Wilaya", "大区行政机构", lang="en").describe().startswith("[Repetition]")

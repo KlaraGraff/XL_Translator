@@ -701,6 +701,16 @@ def _validate_translation_strict(
         if missing_numbers:
             issues.append(_missing_number_issue(missing_numbers))
 
+        repeated = _repeated_chinese_words(orig, tran)
+        if repeated:
+            issues.append(
+                TranslationValidationIssue(
+                    code="repeated_word",
+                    message="译文里有紧挨着写了两遍的词，原文没有这样的重复，疑似多写了一遍。",
+                    fragments=repeated,
+                )
+            )
+
         return _validation_result_from_issues(issues)
 
     # 目标语言既不是中文也不是日文时，译文本身不应残留「数字 + 中文日期/数量
@@ -823,6 +833,30 @@ def _validate_translation_word_recovery(
             issues=tuple(issues),
         )
     return TranslationValidationResult()
+
+
+# 两个字以上的中文词紧挨着又写一遍（「胡塞马大区大区行政机构」：模型把「…大区」和「大区行政机构」
+# 两段提示直接拼在一起，法文合同 2026-12-01）。中间可以夹空白。
+_REPEATED_CHINESE_WORD_RE = re.compile(r"([\u4e00-\u9fff]{2,})\s*\1")
+
+
+def _repeated_chinese_words(original: str, translated: str) -> tuple[str, ...]:
+    """译文里紧挨着重复的中文词，原文里没有同样的重复。
+
+    只用来把这条送去模型复查（maple 2026-12-01）：复查认为是正常叠词（「研究研究」）就照常采用。
+    一眼就是正常写法的不送：同一个字连写（「哈哈哈哈」）、「一 + 量词」（「一步一步」「一个字一个字」）。
+    """
+    source = re.sub(r"\s+", "", str(original or ""))
+    found: list[str] = []
+    for match in _REPEATED_CHINESE_WORD_RE.finditer(str(translated or "")):
+        word = match.group(1)
+        if len(set(word)) == 1 or "一" in (word[0], word[-1]):
+            continue
+        doubled = word + word
+        if doubled in source or doubled in found:
+            continue
+        found.append(doubled)
+    return tuple(found)
 
 
 def _validation_result_from_issues(
