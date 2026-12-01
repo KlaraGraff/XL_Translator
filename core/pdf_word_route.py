@@ -29,6 +29,7 @@ from loguru import logger
 from core.math_words import TEX_MATH_FONT
 from core.pdf_word_bars import trim_bar_padding
 from core.pdf_word_box_lines import join_box_lines, join_line_pieces, join_split_lines
+from core.pdf_word_char_order import restore_char_order_from_pdf
 from core.pdf_word_cjk_room import make_room_above_tables
 from core.pdf_word_columns import columns_to_tables
 from core.pdf_word_guard import REASON_BROKEN_PAGE, BrokenPagesError, broken_docx_pages
@@ -1141,8 +1142,10 @@ def convert_pdf_to_docx(
     # 上划线和分数线（做成 Word 公式，放在 TeX 字符换 Unicode 之后，公式里的字也是换好的）。
     # 框里一行一张表、行高从框顶累加的，先改回每行自己的高度，再按原文收标题条的空白（core.pdf_word_stacked_rows）；
     # 原文排满的正文行不再标成居中（core.pdf_word_full_lines），框里同一段折下来的几行并进同一格（core.pdf_word_box_lines）
-    for fix in (refine_tables_from_pdf, recolor_cells_from_pdf, uncover_pictures, join_split_lines, justify_full_lines,
-                unstack_rows, trim_bar_padding, join_box_lines, restore_scripts_from_pdf, _upright_tex_symbols, _tex_glyphs,
+    # 整行倒着存的字（从右往左写的 Word 导出的编号「3.4」存成 4、.、3）最先按页面上的左右摆正，
+    # 这时转出的字还和 PDF 存的先后一字不差（core.pdf_word_char_order）
+    for fix in (restore_char_order_from_pdf, refine_tables_from_pdf, recolor_cells_from_pdf, uncover_pictures,
+                join_split_lines, justify_full_lines, unstack_rows, trim_bar_padding, join_box_lines, restore_scripts_from_pdf, _upright_tex_symbols, _tex_glyphs,
                 restore_rules_from_pdf):
         _try_fix(fix, docx_path, pdf_path)
     normalize_docx_fonts(docx_path, east_asian_locale(target_lang))
