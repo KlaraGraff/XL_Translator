@@ -488,6 +488,23 @@ def test_ocr_status_exposes_runtime_and_dependency_diagnostics(hermetic, monkeyp
     assert "当前运行环境" in status["one_click_reason"]
 
 
+def test_an_install_without_the_language_packs_shows_update(hermetic, monkeypatch):
+    """旧版组件（清单版本 1，没有韩文、西里尔文、阿拉伯文语言包）：状态里标出来，界面显示「更新」。"""
+    import json
+
+    from api import ocr_plugin
+
+    _fake_sources(monkeypatch)
+    monkeypatch.setattr(ppocr_component, "probe_in_subprocess", lambda *args: (True, "9.9.9", ""))
+    installer.install()
+    status = ocr_plugin.probe_status()
+    assert status["engine"] == "ppocr" and status["outdated"] is False
+    record = installer.component_root() / "installed.json"
+    data = json.loads(record.read_text(encoding="utf-8"))
+    record.write_text(json.dumps({**data, "version": "1"}), encoding="utf-8")
+    assert ocr_plugin.probe_status()["outdated"] is True
+
+
 def test_unsupported_reasons_have_english_and_french_entries(hermetic, monkeypatch):
     """不能一键安装的说明要能在英文、法文界面里整句翻出来（Intel Mac、Windows ARM 上会显示）。"""
     import re

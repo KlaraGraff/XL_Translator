@@ -84,8 +84,10 @@ export type OcrPluginStatus = {
   managed_installed?: boolean;
   one_click_supported?: boolean;
   download_bytes?: number;
-  /** ppocr：一键安装的识别模型（中文、日文、西文）；tesseract：只认西文，可更新。 */
+  /** ppocr：一键安装的识别模型（中文、日文、西文，加上韩文、西里尔文、阿拉伯文语言包）；tesseract：只认西文，可更新。 */
   engine?: "ppocr" | "tesseract" | "";
+  /** 装的是没有语言包的旧版识别模型：可更新。 */
+  outdated?: boolean;
   /** 识别模型要用「PDF 处理组件」里的 NumPy、OpenCV：没装它时不能一键安装。 */
   needs_pdf_component?: boolean;
   /** 缺少 PDF 处理组件时，一键安装是否能自动补齐它。 */
