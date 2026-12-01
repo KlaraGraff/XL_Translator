@@ -170,6 +170,26 @@ class ParagraphMarksTests(unittest.TestCase):
         paragraph.add_run("混凝土。")
         self.assertEqual(paragraph_marks(paragraph).groups, {})
 
+    def test_symbol_font_bullet_is_its_own_group_and_base_is_the_text_font(self) -> None:
+        # 反馈 #38：「•」用 Symbol、后面的话用 Times New Roman。当成一种格式时译文整段照第一截写成
+        # Symbol，「DRCT」显示成「ΔPXT」
+        doc = Document()
+        paragraph = doc.add_paragraph()
+        paragraph.add_run("\u2022").font.name = "Symbol"
+        paragraph.add_run("One set of 3 DRCT").font.name = "Times New Roman"
+        marks = paragraph_marks(paragraph)
+        self.assertEqual(marks.marked_text, "<g1>\u2022</g1>One set of 3 DRCT")
+        self.assertEqual(marks.base_rpr.find(qn("w:rFonts")).get(qn("w:ascii")), "Times New Roman")
+
+    def test_base_format_comes_from_the_run_with_the_most_text(self) -> None:
+        doc = Document()
+        paragraph = doc.add_paragraph()
+        paragraph.add_run("1.").font.name = "Arial"
+        paragraph.add_run("施工范围见附图。").font.name = "Times New Roman"
+        marks = paragraph_marks(paragraph)
+        self.assertEqual(marks.groups, {})
+        self.assertEqual(marks.base_rpr.find(qn("w:rFonts")).get(qn("w:ascii")), "Times New Roman")
+
     def test_middle_word_italic_and_hyperlink(self) -> None:
         doc = Document()
         paragraph = doc.add_paragraph()

@@ -210,12 +210,26 @@ def _on_off_value(element) -> bool:
     return value not in ("0", "false", "off", "none")
 
 
+#: 符号字体：字母在这些字体里画出来是别的符号（Symbol 的 D、R、C、T 是 Δ、Ρ、Χ、Τ），项目符号常用它们。
+_SYMBOL_FONTS = ("symbol", "wingding", "webding", "dingbat")
+
+
+def _symbol_font(child) -> bool:
+    return any(word in str(value).lower() for value in child.attrib.values() for word in _SYMBOL_FONTS)
+
+
 def _look_key(rpr) -> tuple:
+    """一截字的格式（比较用）。字体一般不算（同一句里西文、中文常分两种字体）；符号字体算：
+    项目符号「•」用 Symbol，后面的话用 Times，两截当成一种格式时，译文整段照第一截写成 Symbol，
+    「DRCT」显示成「ΔPXT」，圆点也换成别的字体变成小方框（反馈 #38 标书第 83 页）。"""
     if rpr is None:
         return ()
     items = []
     for child in rpr:
         tag = child.tag
+        if tag == qn("w:rFonts") and _symbol_font(child):
+            items.append(("symbol-font",))
+            continue
         if not isinstance(tag, str) or tag in _IGNORED_RPR or tag.startswith(_W14):
             continue
         if tag in _ON_OFF:
@@ -467,7 +481,9 @@ def _build_marks(items: list[_Item], base_look: tuple, plain_full: str, plain: s
                  start_slot: int) -> ParagraphMarks | None:
     """按每截的格式加标记；超出上限抛 _TooManyMarks，读不准返回 None。"""
     looks = [None if item.is_slot else _look_key(item.rpr) for item in items]
-    base_rpr = items[looks.index(base_look)].rpr
+    # 主体格式那几截里字最多的一截的格式（字体也照它，不照碰巧排在最前的那截）
+    base_rpr = max((item for item, look in zip(items, looks) if look == base_look),
+                   key=lambda item: len(item.text.strip())).rpr
 
     # 每一截归到哪一组：和主体格式一样、又不在链接里的不加标记。只有空白的那截和占位符
     # 夹在同一组中间就并进去，否则归主体

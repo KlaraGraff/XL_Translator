@@ -44,6 +44,7 @@ from core.pdf_word_rules import restore_rules_from_pdf
 from core.pdf_word_scripts import restore_scripts_from_pdf
 from core.pdf_word_shading import recolor_cells_from_pdf
 from core.pdf_word_stacked_rows import unstack_rows
+from core.pdf_word_symbol_fonts import unicode_out_of_symbol_fonts
 from core.pdf_word_symbols import MATH_FONT, math_symbols_in_math_font, tex_glyphs_to_unicode, upright_tex_symbols
 from core.wrapped_lines import LIST_START, SENTENCE_END
 
@@ -1144,8 +1145,10 @@ def convert_pdf_to_docx(
     # 原文排满的正文行不再标成居中（core.pdf_word_full_lines），框里同一段折下来的几行并进同一格（core.pdf_word_box_lines）
     # 整行倒着存的字（从右往左写的 Word 导出的编号「3.4」存成 4、.、3）最先按页面上的左右摆正，
     # 这时转出的字还和 PDF 存的先后一字不差（core.pdf_word_char_order）
-    for fix in (restore_char_order_from_pdf, refine_tables_from_pdf, recolor_cells_from_pdf, uncover_pictures,
-                join_split_lines, justify_full_lines, unstack_rows, trim_bar_padding, join_box_lines, restore_scripts_from_pdf, _upright_tex_symbols, _tex_glyphs,
+    # 项目符号「•」这类已是标准字符、却标着 Symbol 字体的，改用旁边正文的字体（core.pdf_word_symbol_fonts）
+    for fix in (restore_char_order_from_pdf, unicode_out_of_symbol_fonts, refine_tables_from_pdf,
+                recolor_cells_from_pdf, uncover_pictures, join_split_lines, justify_full_lines, unstack_rows,
+                trim_bar_padding, join_box_lines, restore_scripts_from_pdf, _upright_tex_symbols, _tex_glyphs,
                 restore_rules_from_pdf):
         _try_fix(fix, docx_path, pdf_path)
     normalize_docx_fonts(docx_path, east_asian_locale(target_lang))
