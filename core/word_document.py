@@ -37,6 +37,7 @@ from core.mixed_language import (
 )
 from core.ooxml_package_check import PackagePartsChanged, changed_untouched_parts
 from core.translation_filter import should_translate
+from core.tm_terms import is_cjk_target
 from core.word_code import code_only_texts
 from core.translation_protocol import extract_replace_translation, is_replace_translation
 from core.word_converter import is_legacy_word_doc
@@ -4508,7 +4509,28 @@ def _style_font_color(paragraph: Paragraph):
         return None
 
 
+# 艺术字的 3D 倒角/立体（w14:props3d、w14:scene3d）和描边（w14:textOutline）：Word 套到小字号
+# 的中日韩字上会画坏。法文合同页眉「摩洛哥王国」的「国」字上压出一个黑三角；Mac 真 Word
+# 对照：去掉 3D 三角就没了，但只留描边的中文糊成一团粗黑；3D 和描边一起去掉，中文清楚，
+# 颜色按原文写的颜色显示。译文只是沿用原文格式，不必连这几层艺术字效果一起抄。
+_W14_NS = "{http://schemas.microsoft.com/office/word/2010/wordml}"
+_CJK_UNSAFE_TEXT_EFFECTS = (f"{_W14_NS}props3d", f"{_W14_NS}scene3d", f"{_W14_NS}textOutline")
+
+
+def _drop_cjk_unsafe_text_effects(run, *, target_lang: str) -> None:
+    if not is_cjk_target(target_lang):
+        return
+    r_pr = run._r.find(qn("w:rPr"))
+    if r_pr is None:
+        return
+    for tag in _CJK_UNSAFE_TEXT_EFFECTS:
+        for node in r_pr.findall(tag):
+            r_pr.remove(node)
+
+
 def _set_latin_run_font(run, *, target_lang: str) -> None:
+    """译文 run 写好后按目标语言收尾：西文目标设 Times New Roman；中日韩目标去掉会画坏的艺术字效果。"""
+    _drop_cjk_unsafe_text_effects(run, target_lang=target_lang)
     if is_chinese_lang(target_lang):
         return
     try:

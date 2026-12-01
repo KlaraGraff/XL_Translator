@@ -182,6 +182,46 @@ class TranslationRunShapeTests(unittest.TestCase):
             self.assertEqual(r_pr.find(qn("w:color")).get(qn("w:val")), "C00000")
             self.assertIsNotNone(r_pr.find(qn("w:b")))
 
+    def test_cjk_translation_drops_3d_bevel_but_keeps_fill_and_color(self) -> None:
+        # 页眉艺术字「ROYAUME DU MAROC」：3D 倒角套到小字号中文上，Word 会在字上画出黑三角，
+        # 只留描边又糊成粗黑（Mac 真 Word 对照实验）。中文译文去掉 3D 和描边，颜色、文字填充照旧；
+        # 原文不动；西文译文不动。
+        w14 = "http://schemas.microsoft.com/office/word/2010/wordml"
+        effects = (
+            '<w:b/><w:color w:val="8064A2" w:themeColor="accent4"/>'
+            '<w14:textOutline w14:w="9525"><w14:solidFill><w14:srgbClr w14:val="000000"/></w14:solidFill></w14:textOutline>'
+            '<w14:textFill><w14:solidFill><w14:schemeClr w14:val="accent4"/></w14:solidFill></w14:textFill>'
+            '<w14:scene3d><w14:camera w14:prst="orthographicFront"/><w14:lightRig w14:rig="threePt" w14:dir="t"/></w14:scene3d>'
+            '<w14:props3d w14:extrusionH="57150" w14:contourW="0" w14:prstMaterial="softEdge">'
+            '<w14:bevelT w14:w="25400" w14:h="38100"/></w14:props3d>'
+        )
+        line = "ROYAUME DU MAROC ET SES REGIONS"
+        for target, translated, kept in (("zh", "摩洛哥王国及其各大区", False), ("en", "KINGDOM OF MOROCCO AND ITS REGIONS", True)):
+            with TemporaryDirectory() as temp_dir:
+                temp = Path(temp_dir)
+                source = temp / "wordart.docx"
+                doc = Document()
+                _body_add(
+                    doc,
+                    f'<w:p {W} xmlns:w14="{w14}"><w:r><w:rPr>{effects}</w:rPr><w:t>{line}</w:t></w:r></w:p>',
+                )
+                doc.save(source)
+                out = write_bilingual_docx(
+                    source_path=source,
+                    output_dir=temp,
+                    translations={line: translated},
+                    target_lang=target,
+                    source_lang="fr",
+                )
+                src, translation = _following(Document(str(out)).paragraphs, "ROYAUME")
+                r_pr = translation.runs[0]._r.find(qn("w:rPr"))
+                self.assertEqual(r_pr.find(f"{{{w14}}}props3d") is not None, kept, target)
+                self.assertEqual(r_pr.find(f"{{{w14}}}scene3d") is not None, kept, target)
+                self.assertEqual(r_pr.find(f"{{{w14}}}textOutline") is not None, kept, target)
+                self.assertIsNotNone(r_pr.find(f"{{{w14}}}textFill"))
+                self.assertEqual(r_pr.find(qn("w:color")).get(qn("w:val")), "8064A2")
+                self.assertIsNotNone(src.runs[0]._r.find(f"{qn('w:rPr')}/{{{w14}}}props3d"))
+
     def test_paragraph_mark_color_does_not_leak_into_translation(self) -> None:
         with TemporaryDirectory() as temp_dir:
             temp = Path(temp_dir)
