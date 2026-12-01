@@ -23,6 +23,7 @@ from pathlib import Path
 
 from core.cad_language import NON_LATIN_LANGS
 from core.cad_layout import FitSettings, default_fit_settings
+from core.ppocr_component_install import PACK_FOR_LANG
 
 from . import extract, qa, writeback
 from .classify import ProfileFn, TranslateFn, classify_and_translate
@@ -42,6 +43,8 @@ _OCR_LANGS = {"fr": "fra+eng", "en": "eng", "es": "spa+eng", "de": "deu+eng", "i
 # 和拉丁字母。原文是别的文字（韩文、俄文、阿拉伯文……）时，读出来的是长得像的拉丁字母
 # （ОХРАНА 读成 OXPAHA，把握还是满分），拿去翻只会翻错：这些字不读，保留原样。
 _READER_SCRIPTS = frozenset({"zh", "ja"})
+# 装了语言包时这些文字也能读
+_PACKS = PACK_FOR_LANG
 
 
 def ocr_languages(source_lang: str, installed: list[str] | None) -> str:
@@ -222,12 +225,30 @@ def translate_page_inplace(
         one.close()
 
     auto_source = source_lang in ("", "auto", None)
+    page_lang = ""
     if auto_source:
         with fitz.open(page_pdf) as one_doc:
-            source_lang = guess_language([one_doc[0].get_text()], fallback=fallback_lang or "fr")
+            page_lang = guess_language([one_doc[0].get_text()], fallback="")
+        source_lang = page_lang or fallback_lang or "fr"
+    available = frozenset(getattr(ocr_reader, "packs", None) or ())
+    own = ""
+    if auto_source and not page_lang:
+        # 这一页的文字层看不出原文语言：画成线条的字是什么文字都可能，装了的语言包都读
+        packs = tuple(sorted(available))
+    else:
+        packs = (_PACKS[source_lang],) if _PACKS.get(source_lang) in available else ()
+        own = packs[0] if packs else ""
     latin_source = source_lang not in NON_LATIN_LANGS
     use_reader = (ocr_reader is not None and not native_only
-                  and (latin_source or source_lang in _READER_SCRIPTS))
+                  and (latin_source or source_lang in _READER_SCRIPTS or bool(packs)))
+    reader: Callable[..., list[dict]] | None = ocr_reader if use_reader else None
+    if reader is not None and packs:
+        read_page = reader
+
+        def read_with_packs(gray, progress=None):
+            return read_page(gray, progress, packs=packs, own=own)
+
+        reader = read_with_packs
     langs = ""
     if tesseract and not native_only and latin_source and not use_reader:
         langs = ocr_languages(source_lang, tesseract_languages)
@@ -236,7 +257,7 @@ def translate_page_inplace(
     info = extract.run(page_pdf, work_dir / "extract", 200, langs or "eng", (0, 90, 270),
                        max(2, (os.cpu_count() or 4) - 2), exe,
                        progress=lambda done, total: tell("ocr", done, total),
-                       reader=ocr_reader if use_reader else None)
+                       reader=reader)
     rows = info["rows"]
     if use_reader and auto_source:
         # 画成线条的字也读出来了：原文语言按整页（文字层 + 识别结果）定，文字层只有

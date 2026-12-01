@@ -230,3 +230,72 @@ def test_a_box_that_ends_inside_the_lettering_is_read_again_grown():
     engine = _CountingEngine((100, 100, 300, 127), [short])
     rows = cjk_ocr.ppocr_rows(Image.fromarray(page), engine)
     assert len(engine.widths) == 1 and [r["source_text"] for r in rows] == ["Worksh"]
+
+
+# --------------------------------------------------------------------------- language packs
+
+
+def _engine_with_packs(base_reads, pack_reads):
+    """A PPOCR whose models are replaced by fixed readings (base, and per language pack)."""
+    from core import ppocr_engine
+
+    engine = object.__new__(ppocr_engine.PPOCR)
+    engine._pack_files = {name: f"{name}.onnx" for name in pack_reads}
+    engine._base = "base"
+    engine._pack = lambda name: name
+    reads = {"base": base_reads, **pack_reads}
+    engine._read = lambda model, crops: list(reads[model])
+    return engine
+
+
+def test_a_pack_reading_wins_only_with_its_script_and_about_the_same_certainty():
+    base = [_read("OXPAHA", 1.0), _read("Bxog", 0.8), _read("PAPER", 0.97), _read("OXPAHA", 1.0)]
+    cyr = [_read("ОХРАНА", 0.97), _read("Вход", 0.96), _read("PAPER", 0.99), _read("ОХРАНА", 0.9)]
+    engine = _engine_with_packs(base, {"cyrillic": cyr})
+    got = [r.text for r in engine.recognize([None] * 4, ("cyrillic",))]
+    # 1: Cyrillic and within 0.05 of the base; 2: Cyrillic and surer; 3: no Cyrillic in the
+    # pack's reading; 4: more than 0.05 less sure
+    assert got == ["ОХРАНА", "Вход", "PAPER", "OXPAHA"]
+    # without packs, or with a pack the reader does not have, the base reading stays
+    assert [r.text for r in engine.recognize([None] * 4)] == [r.text for r in base]
+    assert [r.text for r in engine.recognize([None] * 4, ("korean",))] == [r.text for r in base]
+
+
+def test_the_surest_of_several_packs_wins():
+    base = [_read("7|0", 0.6)]
+    engine = _engine_with_packs(base, {"korean": [_read("기계실", 0.95)], "cyrillic": [_read("Кл", 0.7)]})
+    assert engine.recognize([None], ("cyrillic", "korean"))[0].text == "기계실"
+    assert engine.recognize([None], ("korean", "cyrillic"))[0].text == "기계실"
+
+
+def test_right_to_left_lines_come_back_in_reading_order():
+    from core.ppocr_engine import logical_order
+
+    # CTC reads left to right; Latin runs and numbers keep their own order (PaddleOCR's pred_reverse)
+    assert logical_order("ﺏﺍﺏ") == "ﺏﺍﺏ"[::-1]
+    assert logical_order("جرد 120 باب") == "باب 120 درج"
+    assert logical_order("A-101") == "A-101"
+
+
+def test_a_right_to_left_read_is_written_in_reading_order_without_words():
+    from PIL import Image
+
+    page = _page_with_ink(rects=_letters(110, 280))
+    visual = "ﻝﺧﺩﻣ"            # what the model reads from left to right
+    read = LineRead(visual, 0.95, [(c, 0.95, 30 * n, 30 * n + 20) for n, c in enumerate(visual)], rtl=True)
+    rows = cjk_ocr.ppocr_rows(Image.fromarray(page), _FakeEngine((100, 100, 300, 127), [read]))
+    assert [r["source_text"] for r in rows] == [visual[::-1]]
+    # its words are in visual order: nothing may join them again
+    assert rows[0]["words"] is None
+
+
+def test_on_a_russian_page_capitals_that_look_latin_are_read_as_cyrillic():
+    # ОХРАНА: the base model is sure it is OXPAHA, the pack mixes both alphabets and is unsure
+    base = [_read("OXPAHA", 1.0), _read("A-101", 0.99), _read("Gaine technique", 0.99)]
+    cyr = [_read("OХPАНA", 0.54), _read("А-1О1", 0.6), _read("Gaine xechnigue", 0.87)]
+    engine = _engine_with_packs(base, {"cyrillic": cyr})
+    got = [r.text for r in engine.recognize([None] * 3, ("cyrillic",), "cyrillic")]
+    # a lone letter stays; words the pack does not read as Cyrillic stay
+    assert got == ["ОХРАНА", "A-101", "Gaine technique"]
+    # only where Cyrillic is the page's own language (not a page of unknown language)
+    assert engine.recognize([None], ("cyrillic",))[0].text == "OXPAHA"

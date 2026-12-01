@@ -28,6 +28,7 @@ Hugging Face 和 OpenAI 的公开下载地址，官方源连不上时用国内�
 | Tesseract OCR | 文字识别组件 | 识别图纸里画成线条的文字 | Apache-2.0 | https://github.com/tesseract-ocr/tesseract |
 | tessdata_fast（英、法、德、西、意、葡） | 文字识别组件 | Tesseract 的识别数据 | Apache-2.0 | https://github.com/tesseract-ocr/tessdata_fast |
 | PP-OCRv6 识别模型（检测、识别各一个，PaddleOCR 训练，取自 RapidOCR 3.10.0 的发布包） | 文字识别组件 | 识别图纸里画成线条的中文、日文和西文 | Apache-2.0 | https://github.com/PaddlePaddle/PaddleOCR 、https://github.com/RapidAI/RapidOCR |
+| PP-OCRv5 韩文、西里尔文、阿拉伯文识别模型（PaddleOCR 训练，RapidOCR 3.10.0 转成的 ONNX，取自它在 ModelScope 的发布目录） | 文字识别组件 | 识别图纸里画成线条的韩文、俄文等西里尔文、阿拉伯文 | Apache-2.0 | https://github.com/PaddlePaddle/PaddleOCR 、https://www.modelscope.cn/models/RapidAI/RapidOCR |
 | ONNX Runtime | 文字识别组件 | 运行识别模型 | MIT | https://github.com/microsoft/onnxruntime |
 | Microsoft Visual C++ 运行库（conda-forge 的 vc14_runtime，仅 Windows） | 文字识别组件 | ONNX Runtime 和 Tesseract 运行时要用 | Microsoft Visual C++ 可再发行组件许可 | https://github.com/conda-forge/vc-feedstock |
 | BabelDOC 0.7.1 | 段落重排组件 | 在原 PDF 上按段落重排译文，公式、图和表格线原样保留 | AGPL-3.0 | https://github.com/funstory-ai/BabelDOC |

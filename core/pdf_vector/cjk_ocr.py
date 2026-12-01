@@ -20,7 +20,7 @@ from collections.abc import Callable
 
 import numpy as np
 
-from core.ppocr_engine import PPOCR, crop_quad
+from core.ppocr_engine import PPOCR, crop_quad, logical_order
 
 from .common import join_words
 
@@ -484,8 +484,11 @@ def _hatch_read(text: str) -> bool:
             and len(set(letters)) <= 2)
 
 
-def ppocr_rows(gray, engine: PPOCR, progress: Callable[[int, int], None] | None = None) -> list[dict]:
-    """Rows of ``gray`` (PIL image, mode L); ``progress(done, total)`` follows the tiles."""
+def ppocr_rows(gray, engine: PPOCR, progress: Callable[[int, int], None] | None = None,
+               packs: tuple[str, ...] = (), own: str = "") -> list[dict]:
+    """Rows of ``gray`` (PIL image, mode L); ``progress(done, total)`` follows the tiles.
+    ``packs``: language packs that read every line again, ``own`` the one of the page's
+    own language (``PPOCR.recognize``)."""
     g = np.asarray(gray, dtype=np.uint8)
     H, W = g.shape
     xs = list(range(0, max(1, W - (TILE - STEP)), STEP)) or [0]
@@ -529,7 +532,7 @@ def ppocr_rows(gray, engine: PPOCR, progress: Callable[[int, int], None] | None 
         strip = _column_strip(c)
         plan.append((i, "col", len(crops), strip.shape[1]))
         crops.append(strip)
-    reads = engine.recognize(crops)
+    reads = engine.recognize(crops, packs, own) if packs else engine.recognize(crops)
     best: dict[int, tuple] = {}
     longer: dict[int, tuple] = {}
     for i, mode, k, length in plan:
@@ -565,6 +568,8 @@ def ppocr_rows(gray, engine: PPOCR, progress: Callable[[int, int], None] | None 
             text = _norm(join_words(part))
             if not text or _hatch_read(text):
                 continue
+            if r.rtl:
+                text = logical_order(text)
             sub = b if len(parts) == 1 else _part_box(b, part, mode, em)
             box = _tighten(g, sub, part, vertical=mode != "h")
             # a column of upright characters is written back turned (bottom to top) like
@@ -572,7 +577,8 @@ def ppocr_rows(gray, engine: PPOCR, progress: Callable[[int, int], None] | None 
             rot = {"h": 0, "up": 90, "down": 270, "col": 90}[mode]
             rows.append({
                 "origin": "ocr", "source_text": text, "display_box": box, "display_rotation": rot,
-                "words": None if mode == "col" else part, "ocr_score": float(r.score),
+                # right-to-left words are in visual order: nothing may re-join them
+                "words": None if mode == "col" or r.rtl else part, "ocr_score": float(r.score),
                 "source_passes": [f"ppocr_{mode}"], "clipped": False, "engine": "ppocr",
                 **({"vertical_column": True} if mode == "col" else {}),
                 **({"split_from_gap": True} if len(parts) > 1 else {}),

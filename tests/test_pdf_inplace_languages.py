@@ -381,6 +381,66 @@ class ChineseLetteringReadByTheComponentTests(_PageCase):
                 self.assertFalse(result.ocr_used)
                 self.assertTrue(result.ocr_skipped_cjk)
 
+    def _pack_reader(self, calls, rows, packs=("arabic", "cyrillic", "korean")):
+        def read(gray, progress=None, packs=(), own=""):
+            calls.append(tuple(packs))
+            self.owns.append(own)
+            return [_ocr_row(text, x, y, dpi=_raster_dpi(gray)) for text, x, y in rows]
+
+        read.packs = frozenset(packs)
+        return read
+
+    @unittest.skipUnless(_latin_font(), "no Latin font on this machine")
+    def test_with_the_language_pack_russian_strokes_are_read_and_translated(self):
+        calls: list = []
+        rows = (("ОХРАНА", 100, 100), ("ВХОД", 100, 160))
+        source = self.root / "source.pdf"
+        doc = fitz.open()
+        page = doc.new_page(width=842, height=595)
+        for text, x, y in rows:
+            _strokes(page, x, y, len(text))
+        doc.save(source)
+        from core.pdf_vector import translate_page_inplace
+
+        prompts: list[str] = []
+        self.owns: list = []
+        result = translate_page_inplace(source, 0, self.root / "work-ru", source_lang="ru", target_lang="en",
+                                        translate=_fake({"ОХРАНА": "Guard", "ВХОД": "Entry"}, prompts),
+                                        ocr_reader=self._pack_reader(calls, rows))
+        # 只带上俄文要的那个语言包，它就是原文语言的
+        self.assertEqual(calls, [("cyrillic",)])
+        self.assertEqual(self.owns, ["cyrillic"])
+        self.assertTrue(result.ocr_used)
+        self.assertFalse(result.ocr_skipped_cjk)
+        self.assertEqual(result.written, 2, result.review_items)
+        self.assertIn("俄语", prompts[0])
+
+    def test_language_packs_follow_the_source_language(self):
+        source = self.root / "source.pdf"
+        doc = fitz.open()
+        self._build(doc.new_page(width=842, height=595))
+        doc.save(source)
+        from core.pdf_vector import translate_page_inplace
+
+        def packs_for(lang, have=("arabic", "cyrillic", "korean")):
+            calls: list = []
+            self.owns = []
+            translate_page_inplace(source, 0, self.root / f"work-{lang}-{len(have)}", translate=_fake({}, []),
+                                   source_lang=lang, target_lang="en",
+                                   ocr_reader=self._pack_reader(calls, self.LABELS, have))
+            return calls
+
+        self.assertEqual(packs_for("ko"), [("korean",)])
+        self.assertEqual(packs_for("uk"), [("cyrillic",)])
+        self.assertEqual(packs_for("fa"), [("arabic",)])
+        # 中文、日文、拉丁字母语言不带语言包：结果和速度都和以前一样
+        self.assertEqual(packs_for("zh"), [()])
+        self.assertEqual(packs_for("fr"), [()])
+        # 「自动」而这一页没有文字层：什么文字都可能，装了的语言包都读
+        self.assertEqual(packs_for("auto"), [("arabic", "cyrillic", "korean")])
+        # 旧版组件没有这个语言包：不读（不再读成长得像的拉丁字母）
+        self.assertEqual(packs_for("ru", have=("korean",)), [])
+
     def test_cyrillic_and_arabic_text_layers_name_their_language(self):
         from core.pdf_vector.runner import guess_language
 
@@ -400,8 +460,10 @@ class ChineseLetteringReadByTheComponentTests(_PageCase):
         # 中文、日文：装上（或更新）文字识别组件就能读；韩文、俄文等：识别模型不认
         self.assertIn("安装或更新「文字识别组件」", message("zh"))
         self.assertIn("安装或更新「文字识别组件」", message("ja"))
-        self.assertIn("韩语暂不能识别", message("ko"))
-        self.assertIn("俄语暂不能识别", message("ru"))
+        # 韩文、俄文、阿拉伯文：组件里有语言包，更新组件就能读；希腊文等：还没有
+        self.assertIn("画成线条的韩语未识别", message("ko"))
+        self.assertIn("安装或更新「文字识别组件」", message("ru"))
+        self.assertIn("希腊语暂不能识别", message("el"))
         self.assertNotIn("韩语", message("zh"))
 
     def test_auto_source_with_only_the_old_latin_ocr_is_flagged(self):
@@ -641,6 +703,21 @@ class ClassifyTests(unittest.TestCase):
         self.assertEqual(decide("风管≥800", char=0.8), ("review", "ocr_operator_uncertain"))
         self.assertEqual(decide("竖排说明", score=0.7, rotation=90), ("review", "low_ocr_confidence"))
         self.assertEqual(decide("竖排说明", rotation=90), ("translate", "candidate"))
+
+    def test_lettering_read_by_a_language_pack_is_judged_by_its_scores_too(self):
+        # 韩文、俄文、阿拉伯文查不了词表：和中日文一样看模型自己的把握（公开样张实测
+        # 2026-12：整行 0.9、单字 0.6 时放行的行韩文 106 行错 2 行、俄文 93 行错 7 行）
+        def decide(text, lang, score=0.98, char=0.98):
+            row = _ocr_row(text, 100, 100, score=score)
+            for word in row["words"]:
+                word["score"] = min(word["score"], char)
+            return ct.classify(row, 0.45, lang, target_lang="zh")
+
+        for text, lang in (("기계실", "ko"), ("ОХРАНА", "ru"), ("المدخل الرئيسي", "ar")):
+            with self.subTest(text=text):
+                self.assertEqual(decide(text, lang), ("translate", "candidate"))
+                self.assertEqual(decide(text, lang, score=0.85), ("review", "low_ocr_confidence"))
+                self.assertEqual(decide(text, lang, char=0.5), ("review", "low_ocr_confidence"))
 
     def test_chinese_words_join_without_spaces(self):
         from core.pdf_vector.common import join_words
