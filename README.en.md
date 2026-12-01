@@ -223,7 +223,7 @@ Each kind of settings file has its own extension; the content is JSON in every c
 | Translation options | Settings → Translation options | `.xltparams` |
 | Prompts | Settings → Translation options → Export prompts | `.xltprompt` |
 | Full translation memory backup | Translation memory → Export full backup | `.xltmem` |
-| Translation memory for one language pair | Translation memory → Export in Translator format | `.xltpair` (`.csv` is also available) |
+| Translation memory for one language pair | Translation memory → Export in Translator format | `.xltpair` (`.json` and `.csv` are also available for other software) |
 
 To import, use the Import button on the matching page, or drop the file anywhere on the application window. The application recognizes the kind from the extension, opens the matching page and shows the same preview as the Import button; nothing is written until you confirm. `.json` settings files exported by earlier versions can still be imported; when dropped, their kind is recognized from the content. A file that is not a Translator settings file is reported as such. Translation files dropped together with settings files are read as usual. Versions 9.2.4 and earlier can only select `.json` files; to import model settings into those versions, rename the extension to `.json`.
 
