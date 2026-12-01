@@ -1,0 +1,293 @@
+# Temporary research workflow (thread 「调研接入更好的 OCR 组件」, 2026-12): compares OCR engines on
+# public synthetic test pages. Lives only on the research branch; nothing here ships in the app.
+name: OCR research (temporary)
+
+on:
+  push:
+    branches: [claude/project-thread-1cis3p]
+    paths: [research/ocr-2026-12/**, .github/workflows/ocr-research.yml]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ocr-research
+  cancel-in-progress: true
+
+env:
+  R: research/ocr-2026-12
+  PYTHONUTF8: "1"
+  PYTHONIOENCODING: utf-8
+  HF_HUB_DISABLE_PROGRESS_BARS: "1"
+  BASE_PKGS: pymupdf==2.2 pillow numpy opencv-python-headless==4.10.0.84 loguru psutil rapidfuzz huggingface_hub pyyaml
+
+jobs:
+  samples:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.11" }
+      - run: pip install $BASE_PKGS
+      - run: python $R/make_samples.py samples
+      - uses: actions/upload-artifact@v4
+        with: { name: samples, path: samples }
+
+  linux-light:
+    needs: samples
+    runs-on: ubuntu-24.04
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.11" }
+      - uses: actions/download-artifact@v4
+        with: { name: samples, path: samples }
+      - run: |
+          sudo apt-get update -q
+          sudo apt-get install -y -q tesseract-ocr tesseract-ocr-chi-sim tesseract-ocr-jpn tesseract-ocr-kor tesseract-ocr-fra tesseract-ocr-deu tesseract-ocr-spa tesseract-ocr-rus tesseract-ocr-ara
+          pip install $BASE_PKGS onnxruntime==1.19.2
+          python $R/fetch_models.py models
+          mkdir -p res
+          lscpu | head -20 > res/linux_cpu.txt; nproc >> res/linux_cpu.txt
+          python $R/sizes.py res/sizes_linux_light.json onnxruntime opencv-python-headless numpy tessdata=/usr/share/tesseract-ocr/5/tessdata
+      - run: python $R/bench.py tesseract samples res/tesseract.json --label "Tesseract 5 (Linux)"
+      - name: PP-OCRv6 via our production reader
+        run: |
+          for s in small tiny medium; do
+            if [ -f models/v6_${s}_det.onnx ] && [ -f models/v6_${s}_rec.onnx ]; then
+              PPOCR_DET=models/v6_${s}_det.onnx PPOCR_REC=models/v6_${s}_rec.onnx python $R/bench.py ppocr samples res/ppocr_${s}_linux.json --label "PP-OCRv6 ${s} (Linux)" --repo .
+            fi
+          done
+          cp models/sizes.json res/model_sizes.json
+      - name: Partial scores as annotations
+        if: always()
+        run: |
+          mkdir -p loc && cp -r res loc/res-linux-light
+          python $R/score.py samples $(ls res/*.json | grep -v -E "sizes") --json=loc/s.json > loc/s.md || true
+          python $R/annotate.py loc/s.md loc/s.json loc 0
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: res-linux-light, path: res }
+
+  linux-paddle:
+    needs: samples
+    runs-on: ubuntu-24.04
+    timeout-minutes: 150
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.11" }
+      - uses: actions/download-artifact@v4
+        with: { name: samples, path: samples }
+      - run: |
+          pip install $BASE_PKGS paddlepaddle paddleocr
+          pip list 2>/dev/null | grep -i -E "paddle" ; mkdir -p res
+      - name: PaddleOCR default model for each language (PP-OCRv5 language models)
+        run: PADDLE_MODEL=lang python $R/bench.py paddleocr samples res/paddle_lang.json --label "PaddleOCR PP-OCRv5 per language (Linux)" --budget 6000
+      - run: python $R/sizes.py res/sizes_linux_paddle.json paddlepaddle paddleocr paddlex models=~/.paddlex
+      - name: Partial scores as annotations
+        if: always()
+        run: |
+          mkdir -p loc && cp -r res loc/res-linux-paddle
+          python $R/score.py samples $(ls res/*.json | grep -v -E "sizes") --json=loc/s.json > loc/s.md || true
+          python $R/annotate.py loc/s.md loc/s.json loc 0
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: res-linux-paddle, path: res }
+
+  linux-torch:
+    needs: samples
+    runs-on: ubuntu-24.04
+    timeout-minutes: 150
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.11" }
+      - uses: actions/download-artifact@v4
+        with: { name: samples, path: samples }
+      - run: |
+          pip install torch torchvision --index-url https://download.pytorch.org/whl/cpu
+          pip install $BASE_PKGS easyocr "onnxtr[cpu]"
+          mkdir -p res
+      - run: python $R/bench.py easyocr samples res/easyocr.json --label "EasyOCR (Linux)" --budget 4800
+      - run: python $R/bench.py onnxtr samples res/onnxtr.json --label "docTR/OnnxTR (Linux)" --langs en,fr,de,es
+      - run: python $R/sizes.py res/sizes_linux_torch.json torch torchvision easyocr onnxtr onnxruntime easyocr_models=~/.EasyOCR onnxtr_models=~/.cache/onnxtr
+      - name: Partial scores as annotations
+        if: always()
+        run: |
+          mkdir -p loc && cp -r res loc/res-linux-torch
+          python $R/score.py samples $(ls res/*.json | grep -v -E "sizes") --json=loc/s.json > loc/s.md || true
+          python $R/annotate.py loc/s.md loc/s.json loc 0
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: res-linux-torch, path: res }
+
+  linux-xiaomi:
+    needs: samples
+    runs-on: ubuntu-24.04
+    timeout-minutes: 330
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.11" }
+      - uses: actions/download-artifact@v4
+        with: { name: samples, path: samples }
+      - run: |
+          pip install "torch==2.14.0" "torchvision==0.29.0" --index-url https://download.pytorch.org/whl/cpu || pip install torch torchvision --index-url https://download.pytorch.org/whl/cpu
+          pip install $BASE_PKGS "transformers==5.17.0" accelerate || pip install $BASE_PKGS transformers accelerate
+          mkdir -p res
+      - name: Xiaomi-OCR-0 on CPU (documents and drawings first, then the scans)
+        env: { XIAOMI_MAX_SIDE: "2560" }
+        run: |
+          python $R/bench.py xiaomi samples res/xiaomi_a.json --label "Xiaomi-OCR-0 (Linux CPU)" --kinds doc,drawing --budget 9000
+          python $R/bench.py xiaomi samples res/xiaomi_b.json --label "Xiaomi-OCR-0 (Linux CPU)" --kinds scan,drawscan --budget 6000
+      - run: python $R/sizes.py res/sizes_linux_xiaomi.json torch transformers hf_cache=~/.cache/huggingface
+      - name: Partial scores as annotations
+        if: always()
+        run: |
+          mkdir -p loc && cp -r res loc/res-linux-xiaomi
+          python $R/score.py samples $(ls res/*.json | grep -v -E "sizes") --json=loc/s.json > loc/s.md || true
+          python $R/annotate.py loc/s.md loc/s.json loc 0
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: res-linux-xiaomi, path: res }
+
+  linux-paddlevl:
+    needs: samples
+    runs-on: ubuntu-24.04
+    timeout-minutes: 300
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.11" }
+      - uses: actions/download-artifact@v4
+        with: { name: samples, path: samples }
+      - run: |
+          pip install $BASE_PKGS paddlepaddle "paddleocr[doc-parser]"
+          mkdir -p res
+      - name: PaddleOCR-VL on CPU
+        run: |
+          python $R/bench.py paddlevl samples res/paddlevl_a.json --label "PaddleOCR-VL (Linux CPU)" --kinds doc,drawing --budget 9000
+          python $R/bench.py paddlevl samples res/paddlevl_b.json --label "PaddleOCR-VL (Linux CPU)" --kinds scan,drawscan --budget 4000
+      - run: python $R/sizes.py res/sizes_linux_paddlevl.json paddlepaddle paddleocr paddlex models=~/.paddlex hf_cache=~/.cache/huggingface
+      - name: Partial scores as annotations
+        if: always()
+        run: |
+          mkdir -p loc && cp -r res loc/res-linux-paddlevl
+          python $R/score.py samples $(ls res/*.json | grep -v -E "sizes") --json=loc/s.json > loc/s.md || true
+          python $R/annotate.py loc/s.md loc/s.json loc 0
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: res-linux-paddlevl, path: res }
+
+  macos:
+    needs: samples
+    runs-on: macos-latest
+    timeout-minutes: 200
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.11" }
+      - uses: actions/download-artifact@v4
+        with: { name: samples, path: samples }
+      - run: |
+          pip install $BASE_PKGS onnxruntime==1.19.2 pyobjc-framework-Vision pyobjc-framework-Quartz
+          python $R/fetch_models.py models
+          mkdir -p res
+          (sysctl -n machdep.cpu.brand_string; sysctl -n hw.ncpu; sysctl -n hw.memsize; sw_vers) > res/macos_cpu.txt
+      - run: python $R/bench.py applevision samples res/applevision.json --label "Apple Vision (macOS)"
+      - name: PP-OCRv6 via our production reader
+        run: |
+          for s in small tiny medium; do
+            if [ -f models/v6_${s}_det.onnx ] && [ -f models/v6_${s}_rec.onnx ]; then
+              PPOCR_DET=models/v6_${s}_det.onnx PPOCR_REC=models/v6_${s}_rec.onnx python $R/bench.py ppocr samples res/ppocr_${s}_mac.json --label "PP-OCRv6 ${s} (macOS)" --repo .
+            fi
+          done
+      - name: Xiaomi-OCR-0 on Apple Silicon (MPS), a few pages
+        continue-on-error: true
+        env: { XIAOMI_MAX_SIDE: "2560" }
+        run: |
+          pip install "torch==2.14.0" "torchvision==0.29.0" "transformers==5.17.0" accelerate || pip install torch torchvision transformers accelerate
+          python $R/bench.py xiaomi samples res/xiaomi_mac.json --label "Xiaomi-OCR-0 (macOS MPS)" --langs zh,en,fr --kinds doc,drawing --budget 2400
+      - name: Partial scores as annotations
+        if: always()
+        run: |
+          mkdir -p loc && cp -r res loc/res-macos
+          python $R/score.py samples $(ls res/*.json | grep -v -E "sizes") --json=loc/s.json > loc/s.md || true
+          python $R/annotate.py loc/s.md loc/s.json loc 0
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: res-macos, path: res }
+
+  windows:
+    needs: samples
+    runs-on: windows-latest
+    timeout-minutes: 200
+    defaults:
+      run: { shell: bash }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.11" }
+      - uses: actions/download-artifact@v4
+        with: { name: samples, path: samples }
+      - name: Windows OCR language packs (best effort)
+        shell: pwsh
+        continue-on-error: true
+        run: |
+          Get-WindowsCapability -Online | Where-Object Name -like 'Language.OCR*' | Select-Object Name, State | Format-Table -AutoSize | Out-String -Width 200
+          foreach ($l in 'zh-CN','ja-JP','ko-KR','fr-FR','de-DE','es-ES','ru-RU','ar-SA') {
+            try { Add-WindowsCapability -Online -Name "Language.OCR~~~$l~0.0.1.0" | Out-Null; "added $l" } catch { "failed $l : $_" }
+          }
+      - run: |
+          pip install $BASE_PKGS onnxruntime==1.19.2 winrt-runtime winrt-Windows.Media.Ocr winrt-Windows.Globalization winrt-Windows.Graphics.Imaging winrt-Windows.Storage winrt-Windows.Storage.Streams winrt-Windows.Foundation winrt-Windows.Foundation.Collections
+          python $R/fetch_models.py models
+          mkdir -p res
+          (wmic cpu get name,numberofcores,numberoflogicalprocessors 2>/dev/null || powershell -c "Get-CimInstance Win32_Processor | Select Name,NumberOfCores,NumberOfLogicalProcessors") > res/windows_cpu.txt
+      - run: python $R/bench.py windowsocr samples res/windowsocr.json --label "Windows OCR (Windows)"
+      - name: PP-OCRv6 via our production reader
+        run: |
+          for s in small tiny medium; do
+            if [ -f models/v6_${s}_det.onnx ] && [ -f models/v6_${s}_rec.onnx ]; then
+              PPOCR_DET=models/v6_${s}_det.onnx PPOCR_REC=models/v6_${s}_rec.onnx python $R/bench.py ppocr samples res/ppocr_${s}_win.json --label "PP-OCRv6 ${s} (Windows)" --repo .
+            fi
+          done
+      - name: Xiaomi-OCR-0 on Windows CPU, a few pages
+        continue-on-error: true
+        env: { XIAOMI_MAX_SIDE: "2560" }
+        run: |
+          pip install "torch==2.14.0" "torchvision==0.29.0" "transformers==5.17.0" accelerate || pip install torch torchvision transformers accelerate
+          python $R/bench.py xiaomi samples res/xiaomi_win.json --label "Xiaomi-OCR-0 (Windows CPU)" --pages zh_doc,en_doc,fr_drawing --budget 1500
+      - name: Partial scores as annotations
+        if: always()
+        run: |
+          mkdir -p loc && cp -r res loc/res-windows
+          python $R/score.py samples $(ls res/*.json | grep -v -E "sizes") --json=loc/s.json > loc/s.md || true
+          python $R/annotate.py loc/s.md loc/s.json loc 0
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: res-windows, path: res }
+
+  collect:
+    needs: [samples, linux-light, linux-paddle, linux-torch, linux-xiaomi, linux-paddlevl, macos, windows]
+    if: always()
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.11" }
+      - uses: actions/download-artifact@v4
+        with: { path: art }
+      - run: |
+          pip install rapidfuzz
+          mkdir -p out
+          python $R/score.py art/samples $(ls art/res-*/*.json | grep -v -E "sizes") --json=out/scores.json > out/summary.md || true
+          cat out/summary.md >> $GITHUB_STEP_SUMMARY
+      - run: python $R/annotate.py out/summary.md out/scores.json art 0
+      - run: python $R/annotate.py out/summary.md out/scores.json art 10
+      - run: python $R/annotate.py out/summary.md out/scores.json art 20
+      - run: python $R/annotate.py out/summary.md out/scores.json art 30
+      - uses: actions/upload-artifact@v4
+        with: { name: scores, path: out }
