@@ -221,3 +221,37 @@ class RestoreRulesTests(unittest.TestCase):
         self.assertEqual(restore_rules_from_pdf(self.docx, self.pdf), 1)
         paragraph = Document(str(self.docx)).paragraphs[0]
         self.assertEqual(paragraph.text, "the region of A and B. Shaded: of , the complement of A.")
+
+
+@unittest.skipIf(pymupdf is None, "PyMuPDF not installed")
+class TableBorderTests(unittest.TestCase):
+    """反馈 #38 标书第 83 页：表格每格的上框线是单独一笔的细长方块，格里第一行两端对齐、紧贴上框线，
+    宽度、位置都像上划线（上一格最后一行还像分子），第一行被做成公式、没有翻译。框线两头接着竖框线和
+    旁边一格的框线，TeX 的上划线、分数线不接别的线。"""
+
+    def test_cell_top_border_is_not_an_overline_or_fraction_bar(self) -> None:
+        doc = pymupdf.open()
+        page = doc.new_page(width=595, height=842)
+        left, mid, right, top = 60.0, 110.0, 420.0, 100.0
+        text = "One energy analyzer with hand reset facility (class 0.5) with the"
+        size = 11 * (right - mid - 1.0) / pymupdf.get_text_length(text, "tiro", 11)
+        ascender = pymupdf.Font("tiro").ascender
+        page.insert_text((mid + 0.5, top - 4 * size), "last line of the cell above", fontname="tiro", fontsize=size)
+        page.insert_text((mid + 0.5, top + 0.3 + size * ascender), text, fontname="tiro", fontsize=size)
+        bottom = top + 3 * size
+        for x0, x1 in ((left, mid), (mid, right)):
+            page.draw_rect(pymupdf.Rect(x0, top - 0.25, x1, top + 0.25), color=None, fill=(0, 0, 0))
+        for x in (left, mid, right):
+            page.draw_rect(pymupdf.Rect(x - 0.25, top - 6 * size, x + 0.25, bottom), color=None, fill=(0, 0, 0))
+        _text, rules = pdf_rules(page)
+        self.assertEqual(rules, [])
+
+    def test_lone_overline_of_the_same_width_still_counts(self) -> None:
+        doc = pymupdf.open()
+        page = doc.new_page(width=595, height=842)
+        page.insert_text((110.5, 120), "AB", fontname="helv", fontsize=11)
+        box = _text_box(page, "AB")
+        line_top = page.get_text("dict")["blocks"][0]["lines"][0]["bbox"][1]
+        page.draw_rect(pymupdf.Rect(box.x0, line_top - 0.55, box.x1, line_top - 0.05), color=None, fill=(0, 0, 0))
+        text, rules = pdf_rules(page)
+        self.assertEqual([("".join(text[i] for i in indices), mark) for indices, mark, _f in rules], [("AB", OVERLINE)])
