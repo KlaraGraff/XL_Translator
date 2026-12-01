@@ -462,3 +462,63 @@ class TabNumberedItemTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+def _logo_run(x_emu: int) -> str:
+    """锚在段落里的一个浮动小图形（代替页眉里的 logo 图片），水平位置相对页面。"""
+    return (
+        f'<w:r {W} xmlns:wp="{WP}" xmlns:a="{A}" xmlns:wps="{WPS}"><w:drawing>'
+        '<wp:anchor distT="0" distB="0" distL="114300" distR="114300" simplePos="0" relativeHeight="1" '
+        'behindDoc="1" locked="0" layoutInCell="1" allowOverlap="1"><wp:simplePos x="0" y="0"/>'
+        f'<wp:positionH relativeFrom="page"><wp:posOffset>{x_emu}</wp:posOffset></wp:positionH>'
+        '<wp:positionV relativeFrom="paragraph"><wp:posOffset>-109855</wp:posOffset></wp:positionV>'
+        '<wp:extent cx="895350" cy="452120"/><wp:effectExtent l="0" t="0" r="0" b="0"/><wp:wrapNone/>'
+        f'<wp:docPr id="{x_emu % 1000 + 50}" name="logo"/><wp:cNvGraphicFramePr/><a:graphic><a:graphicData '
+        'uri="http://schemas.microsoft.com/office/word/2010/wordprocessingShape"><wps:wsp><wps:cNvSpPr/>'
+        '<wps:spPr><a:xfrm><a:off x="0" y="0"/><a:ext cx="895350" cy="452120"/></a:xfrm>'
+        '<a:prstGeom prst="ellipse"><a:avLst/></a:prstGeom></wps:spPr><wps:bodyPr/></wps:wsp>'
+        '</a:graphicData></a:graphic></wp:anchor></w:drawing></w:r>'
+    )
+
+
+class HeaderLogoTests(unittest.TestCase):
+    """法文合同第 2 页页眉：原文夹在左右两个 logo 中间（Mac 真 Word 2026-12-01 量的位置）。"""
+
+    LINE = "TRAVAUX DE CONSTRUCTION D'UNE UNITÉ INDUSTRIELLE DE COMPOSANTS DE SÉCURITÉ AUTOMOBILE"
+    ZH = "汽车安全部件工业厂房建设工程"
+
+    def _header_texts(self, temp: Path, *, logos: bool) -> list[str]:
+        from docx.shared import Pt
+
+        source = temp / f"logos_{logos}.docx"
+        doc = Document()
+        section = doc.sections[0]
+        section.page_width, section.left_margin, section.right_margin = Pt(595.3), Pt(70.9), Pt(70.9)
+        doc.add_paragraph("Le présent marché a pour objet des travaux.")
+        header = section.header
+        p = header.paragraphs[0]._p
+        p.append(parse_xml(f'<w:pPr {W}><w:jc w:val="center"/></w:pPr>'))
+        if logos:
+            p.append(parse_xml(_logo_run(415290)))
+            p.append(parse_xml(_logo_run(6297295)))
+        p.append(parse_xml(f'<w:r {W}><w:rPr><w:b/><w:sz w:val="16"/></w:rPr><w:t>{self.LINE}</w:t></w:r>'))
+        doc.save(source)
+        out = write_bilingual_docx(
+            source_path=source,
+            output_dir=temp / str(logos),
+            translations={self.LINE: self.ZH, "Le présent marché a pour objet des travaux.": "本合同的标的为工程施工。"},
+            target_lang="zh",
+            source_lang="fr",
+            translate_headers_footers=True,
+        )
+        return [p.text for p in Document(str(out)).sections[0].header.paragraphs]
+
+    def test_translation_takes_own_line_when_joined_line_would_hit_logos(self) -> None:
+        with TemporaryDirectory() as temp_dir:
+            texts = self._header_texts(Path(temp_dir), logos=True)
+        self.assertEqual(texts[:2], [self.LINE, self.ZH])
+
+    def test_translation_stays_on_same_line_without_logos(self) -> None:
+        with TemporaryDirectory() as temp_dir:
+            texts = self._header_texts(Path(temp_dir), logos=False)
+        self.assertEqual(texts[0], f"{self.LINE} / {self.ZH}")

@@ -929,6 +929,9 @@ def apply_header_footer_translations(
             # 含域的页眉：换掉作者写的那部分文字、域原样留在原位。追加会把整行原文
             # 留在译文前面，页眉高度是节边距定死的，多出一行不是跑版就是被裁掉。
             insertions += 1
+        elif _header_translation_needs_own_line(paragraph, resolved.text):
+            if _add_header_translation_line(paragraph, resolved.text, target_lang=target_lang):
+                insertions += 1
         elif _append_translation_inline(
             paragraph,
             resolved.text,
@@ -936,6 +939,34 @@ def apply_header_footer_translations(
         ):
             insertions += 1
     return insertions
+
+
+def _header_translation_needs_own_line(paragraph: Paragraph, text: str) -> bool:
+    """接在同一行会压到这段里的浮动图片（原文本来排在两个 logo 中间）时，译文另起一行。
+
+    maple 2026-12-01：法文合同第 2 页页眉，原文夹在左右两个 logo 之间，接上「 / 译文」后
+    这一行变长压到两个 logo 上；宁可页眉多一行，也不压图。其他页眉照旧接在同一行。
+    """
+    from core.word_header_layout import addition_hits_paragraph_images
+
+    raw = _paragraph_raw_text(paragraph)
+    translation = (text or "").strip()
+    if not raw.strip() or not translation:
+        return False
+    joined = f"{raw.rstrip()}{_HEADER_FOOTER_INLINE_SEPARATOR}{translation}"
+    size_pt = _paragraph_effective_half_points(paragraph) / 2
+    return addition_hits_paragraph_images(paragraph, raw.strip(), joined, size_pt)
+
+
+def _add_header_translation_line(paragraph: Paragraph, text: str, *, target_lang: str) -> bool:
+    translation = (text or "").strip()
+    following = paragraph._p.getnext()
+    if following is not None and following.tag == qn("w:p"):
+        # 重跑（补译模式）时下一段已经是这条译文了，不再加一遍。
+        if "".join(t.text or "" for t in following.iter(qn("w:t"))).strip() == translation:
+            return False
+    _insert_translation_paragraph_after(paragraph, translation, target_lang=target_lang)
+    return True
 
 
 def count_text_bearing_header_footer_parts(source: str | Path) -> int:
