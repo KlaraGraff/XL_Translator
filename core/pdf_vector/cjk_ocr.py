@@ -485,9 +485,10 @@ def _hatch_read(text: str) -> bool:
 
 
 def ppocr_rows(gray, engine: PPOCR, progress: Callable[[int, int], None] | None = None,
-               packs: tuple[str, ...] = ()) -> list[dict]:
+               packs: tuple[str, ...] = (), own: str = "") -> list[dict]:
     """Rows of ``gray`` (PIL image, mode L); ``progress(done, total)`` follows the tiles.
-    ``packs``: language packs that read every line again (``PPOCR.recognize``)."""
+    ``packs``: language packs that read every line again, ``own`` the one of the page's
+    own language (``PPOCR.recognize``)."""
     g = np.asarray(gray, dtype=np.uint8)
     H, W = g.shape
     xs = list(range(0, max(1, W - (TILE - STEP)), STEP)) or [0]
@@ -531,7 +532,7 @@ def ppocr_rows(gray, engine: PPOCR, progress: Callable[[int, int], None] | None 
         strip = _column_strip(c)
         plan.append((i, "col", len(crops), strip.shape[1]))
         crops.append(strip)
-    reads = engine.recognize(crops, packs) if packs else engine.recognize(crops)
+    reads = engine.recognize(crops, packs, own) if packs else engine.recognize(crops)
     best: dict[int, tuple] = {}
     longer: dict[int, tuple] = {}
     for i, mode, k, length in plan:

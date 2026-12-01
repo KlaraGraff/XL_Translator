@@ -287,3 +287,15 @@ def test_a_right_to_left_read_is_written_in_reading_order_without_words():
     assert [r["source_text"] for r in rows] == [visual[::-1]]
     # its words are in visual order: nothing may join them again
     assert rows[0]["words"] is None
+
+
+def test_on_a_russian_page_capitals_that_look_latin_are_read_as_cyrillic():
+    # ОХРАНА: the base model is sure it is OXPAHA, the pack mixes both alphabets and is unsure
+    base = [_read("OXPAHA", 1.0), _read("A-101", 0.99), _read("Gaine technique", 0.99)]
+    cyr = [_read("OХPАНA", 0.54), _read("А-1О1", 0.6), _read("Gaine xechnigue", 0.87)]
+    engine = _engine_with_packs(base, {"cyrillic": cyr})
+    got = [r.text for r in engine.recognize([None] * 3, ("cyrillic",), "cyrillic")]
+    # a lone letter stays; words the pack does not read as Cyrillic stay
+    assert got == ["ОХРАНА", "A-101", "Gaine technique"]
+    # only where Cyrillic is the page's own language (not a page of unknown language)
+    assert engine.recognize([None], ("cyrillic",))[0].text == "OXPAHA"

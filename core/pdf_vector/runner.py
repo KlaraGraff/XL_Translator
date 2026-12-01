@@ -231,18 +231,20 @@ def translate_page_inplace(
             page_lang = guess_language([one_doc[0].get_text()], fallback="")
         source_lang = page_lang or fallback_lang or "fr"
     available = frozenset(getattr(ocr_reader, "packs", None) or ())
+    own = ""
     if auto_source and not page_lang:
         # 这一页的文字层看不出原文语言：画成线条的字是什么文字都可能，装了的语言包都读
         packs = tuple(sorted(available))
     else:
         packs = (_PACKS[source_lang],) if _PACKS.get(source_lang) in available else ()
+        own = packs[0] if packs else ""
     latin_source = source_lang not in NON_LATIN_LANGS
     use_reader = (ocr_reader is not None and not native_only
                   and (latin_source or source_lang in _READER_SCRIPTS or bool(packs)))
     reader = ocr_reader
     if use_reader and packs:
         def reader(gray, progress=None):
-            return ocr_reader(gray, progress, packs=packs)
+            return ocr_reader(gray, progress, packs=packs, own=own)
     langs = ""
     if tesseract and not native_only and latin_source and not use_reader:
         langs = ocr_languages(source_lang, tesseract_languages)

@@ -46,6 +46,11 @@ PACK_SCRIPTS = {
     "arabic": re.compile(r"[\u0600-\u06ff\u0750-\u077f]"),
 }
 PACK_MARGIN = 0.05
+# Capital Russian words made only of letters that look Latin (ОХРАНА, ВЕНТКАМЕРА) are read
+# surely by the base model (OXPAHA, score 1.0) and unsurely by the pack, which mixes the two
+# alphabets.  On a page whose own language is written in Cyrillic, such a base reading is
+# the Cyrillic word.
+_LOOK_ALIKES = {"cyrillic": str.maketrans("ABCEHKMOPTXYacepoxy", "АВСЕНКМОРТХУасероху")}
 # CTC reads left to right: these packs' lines are written right to left
 RTL_PACKS = frozenset({"arabic"})
 
@@ -174,22 +179,29 @@ class PPOCR:
 
     # ---------------------------------------------------------- recognition
 
-    def recognize(self, crops: list[np.ndarray], packs=()) -> list[LineRead]:
+    def recognize(self, crops: list[np.ndarray], packs=(), own: str = "") -> list[LineRead]:
         """Read text lines; every crop is one horizontal line (uint8 gray, any size).
 
         With ``packs`` every line is read again by each of those language packs; a
         pack's reading wins when it holds the pack's script and its score is at most
-        PACK_MARGIN under the base reading's (the surest such pack wins)."""
+        PACK_MARGIN under the base reading's (the surest such pack wins).  ``own`` is
+        the pack of the page's own language: where it reads its script but loses, a
+        base reading made only of look-alike letters is taken as that script."""
         best = self._read(self._base, crops)
         base = list(best)
         for name in packs:
             if name not in self._pack_files:
                 continue
             script = PACK_SCRIPTS[name]
+            table = _LOOK_ALIKES.get(name) if name == own else None
             for i, read in enumerate(self._read(self._pack(name), crops)):
-                if (script.search(read.text) and read.score >= base[i].score - PACK_MARGIN
-                        and (best[i] is base[i] or read.score > best[i].score)):
-                    best[i] = read
+                if not script.search(read.text):
+                    continue
+                if read.score >= base[i].score - PACK_MARGIN:
+                    if best[i] is base[i] or read.score > best[i].score:
+                        best[i] = read
+                elif table and best[i] is base[i]:
+                    best[i] = _as_script(base[i], table) or best[i]
         return best
 
     def _read(self, model: _Recognizer, crops: list[np.ndarray]) -> list[LineRead]:
@@ -255,6 +267,15 @@ def logical_order(text: str) -> str:
     if run:
         parts.append(run)
     return "".join(reversed(parts))
+
+
+def _as_script(read: LineRead, table: dict) -> LineRead | None:
+    """``read`` in the other alphabet when all its letters (two or more) have a look-alike there."""
+    letters = [c for c in read.text if c.isalpha()]
+    if len(letters) < 2 or any(ord(c) not in table for c in letters):
+        return None
+    chars = [(c.translate(table), p, a, b) for c, p, a, b in read.chars]
+    return LineRead(read.text.translate(table), read.score, chars, rtl=read.rtl)
 
 
 def _order(pts: np.ndarray) -> np.ndarray:

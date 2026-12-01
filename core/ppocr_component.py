@@ -139,7 +139,7 @@ def worker_main(site_dir: str, models: str, numpy_site: str) -> int:
             with Image.open(request["image"]) as image:
                 gray = image.convert("L")
             rows = ppocr_rows(gray, engine, lambda done, total: _send({"progress": [done, total]}),
-                              packs=tuple(request.get("packs") or ()))
+                              packs=tuple(request.get("packs") or ()), own=str(request.get("own") or ""))
             Path(request["out"]).write_text(json.dumps(rows, ensure_ascii=False, default=_plain),
                                             encoding="utf-8")
             _send({"done": len(rows)})
@@ -198,11 +198,12 @@ class _Worker:
     def alive(self) -> bool:
         return self._proc.poll() is None
 
-    def read(self, gray, progress: Callable[[int, int], None] | None, packs: tuple[str, ...] = ()) -> list[dict]:
+    def read(self, gray, progress: Callable[[int, int], None] | None, packs: tuple[str, ...] = (),
+             own: str = "") -> list[dict]:
         with tempfile.TemporaryDirectory(prefix="translator-ocr-", ignore_cleanup_errors=True) as folder:
             image, out = Path(folder) / "page.png", Path(folder) / "rows.json"
             gray.save(image, compress_level=1)
-            request = json.dumps({"image": str(image), "out": str(out), "packs": list(packs)}) + "\n"
+            request = json.dumps({"image": str(image), "out": str(out), "packs": list(packs), "own": own}) + "\n"
             try:
                 assert self._proc.stdin is not None
                 self._proc.stdin.write(request.encode("ascii"))
@@ -260,7 +261,8 @@ class _Reader:
         self._timer: threading.Timer | None = None
 
     def read(self, paths: tuple[Path, Path, Path], gray,
-             progress: Callable[[int, int], None] | None = None, packs: tuple[str, ...] = ()) -> list[dict]:
+             progress: Callable[[int, int], None] | None = None, packs: tuple[str, ...] = (),
+             own: str = "") -> list[dict]:
         with self._lock:
             self._cancel_timer()
             try:
@@ -271,7 +273,7 @@ class _Reader:
                 if worker is None:
                     worker = self._worker = _Worker(paths)
                 try:
-                    return worker.read(gray, progress, packs)
+                    return worker.read(gray, progress, packs, own)
                 except OcrReaderError:
                     if not worker.alive():
                         self._worker = None
@@ -315,17 +317,18 @@ _READER = _Reader()
 
 
 def make_reader() -> ReaderFn | None:
-    """原位替换用的识别函数 ``reader(gray, progress, packs=()) -> rows``（见
-    core.pdf_vector.extract.run）；``packs`` 是要一起读的语言包，装了哪些在函数的
-    ``packs`` 属性里。识别包或「PDF 处理组件」没装时返回 None。"""
+    """原位替换用的识别函数 ``reader(gray, progress, packs=(), own="") -> rows``（见
+    core.pdf_vector.extract.run）；``packs`` 是要一起读的语言包，``own`` 是原文语言用的那个，
+    装了哪些在函数的 ``packs`` 属性里。识别包或「PDF 处理组件」没装时返回 None。"""
     from core.ppocr_component_install import installed_packs
 
     paths = reader_paths()
     if paths is None:
         return None
 
-    def read(gray, progress: Callable[[int, int], None] | None = None, packs: tuple[str, ...] = ()) -> list[dict]:
-        return _READER.read(paths, gray, progress, tuple(packs))
+    def read(gray, progress: Callable[[int, int], None] | None = None, packs: tuple[str, ...] = (),
+             own: str = "") -> list[dict]:
+        return _READER.read(paths, gray, progress, tuple(packs), own)
 
     read.packs = frozenset(installed_packs(paths[1]))  # type: ignore[attr-defined]
     return read

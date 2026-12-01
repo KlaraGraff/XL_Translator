@@ -47,7 +47,8 @@ def main() -> None:
         else:
             packs = LANG_PACKS.get(lang) or ((_PACKS[lang],) if lang in _PACKS else ())
         t = time.time()
-        rows = ppocr_rows(Image.open(samples / f"{page}.png").convert("L"), engine, packs=packs)
+        own = packs[0] if mode == "lang" and len(packs) == 1 else ""
+        rows = ppocr_rows(Image.open(samples / f"{page}.png").convert("L"), engine, packs=packs, own=own)
         dt = time.time() - t
         lines = [{"text": r["source_text"], "box": [float(v) for v in r["display_box"]],
                   "score": round(float(r["ocr_score"]), 3),
