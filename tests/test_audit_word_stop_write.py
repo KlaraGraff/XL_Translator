@@ -93,6 +93,8 @@ def _stub_recovery_pool(unresolved_sources: list[str] | None = None):
                 semantic_review_results={},
                 unresolved_validation_results={},
                 semantic_check_count=0,
+                draft_translations={},
+                draft_objections={},
             )
 
     return _RecoveryPool()
