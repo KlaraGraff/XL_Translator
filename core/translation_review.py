@@ -88,6 +88,22 @@ class ReviewItem:
 REVIEW_PROBLEM_TYPES = ("数字", "单位", "否定", "并列", "义务主体", "条件范围", "漏译", "其他")
 
 
+#: 意见写进报告、日志时的说法，跟着复查理由的语言（界面语言）走。
+_PROBLEM_WORDING = {
+    "zh": {"kinds": {}, "source": "原文「{0}」", "suggestion": "建议：{0}", "join": "，"},
+    "en": {
+        "kinds": {"数字": "Number", "单位": "Unit", "否定": "Negation", "并列": "And/or", "义务主体": "Obligation",
+                  "条件范围": "Condition/scope", "漏译": "Omission", "其他": "Other"},
+        "source": "source “{0}”", "suggestion": "suggested: {0}", "join": ", ",
+    },
+    "fr": {
+        "kinds": {"数字": "Nombre", "单位": "Unité", "否定": "Négation", "并列": "Et/ou", "义务主体": "Obligation",
+                  "条件范围": "Condition/portée", "漏译": "Omission", "其他": "Autre"},
+        "source": "source « {0} »", "suggestion": "suggestion : {0}", "join": ", ",
+    },
+}
+
+
 @dataclass(frozen=True)
 class ReviewProblem:
     """复查按清单指出的一处问题：类型、原文里对应的片段、建议的改法。"""
@@ -95,12 +111,16 @@ class ReviewProblem:
     kind: str = ""
     source: str = ""
     suggestion: str = ""
+    #: 写成哪种语言的说法（复查理由的语言）
+    lang: str = "zh"
 
     def describe(self) -> str:
-        head = f"[{self.kind}] " if self.kind else ""
-        body = f"原文「{self.source}」" if self.source else ""
+        wording = _PROBLEM_WORDING.get(self.lang, _PROBLEM_WORDING["zh"])
+        kind = wording["kinds"].get(self.kind, self.kind)
+        head = f"[{kind}] " if kind else ""
+        body = wording["source"].format(self.source) if self.source else ""
         if self.suggestion:
-            body += ("，" if body else "") + f"建议：{self.suggestion}"
+            body += (wording["join"] if body else "") + wording["suggestion"].format(self.suggestion)
         return (head + body).strip()
 
 
@@ -204,6 +224,9 @@ class RepairOutcome:
     translation: str
     reason: str = ""
     rounds: int = 0
+    #: ``rejected`` 时：``translation`` 是复查看过、模型也答了的一版真正的译文（不是原文、没有硬伤）。
+    #: 调用方写入这一版并标需复核、意见进报告，不再整条写回原文（maple 2026-12-01）。
+    draft: bool = False
 
     @property
     def usable(self) -> bool:
@@ -338,7 +361,7 @@ def _is_local(engine) -> bool:
     return str(getattr(engine, "engine_name", "") or "").startswith(("ollama/", "local_openai/"))
 
 
-def _parse_verdicts(raw: str, ids: set[str]) -> dict[str, ReviewVerdict]:
+def _parse_verdicts(raw: str, ids: set[str], reason_lang: str = "zh") -> dict[str, ReviewVerdict]:
     payload = json.loads(strip_markdown_json(raw))
     if isinstance(payload, dict):
         rows = payload.get("results")
@@ -366,12 +389,12 @@ def _parse_verdicts(raw: str, ids: set[str]) -> dict[str, ReviewVerdict]:
             verdict,
             str(row.get("reason") or "").strip(),
             answered=True,
-            problems=_parse_problems(row.get("problems")) if verdict == VERDICT_NOT_EQUIVALENT else (),
+            problems=_parse_problems(row.get("problems"), reason_lang) if verdict == VERDICT_NOT_EQUIVALENT else (),
         )
     return verdicts
 
 
-def _parse_problems(rows) -> tuple[ReviewProblem, ...]:
+def _parse_problems(rows, reason_lang: str = "zh") -> tuple[ReviewProblem, ...]:
     if not isinstance(rows, list):
         return ()
     problems: list[ReviewProblem] = []
@@ -383,6 +406,7 @@ def _parse_problems(rows) -> tuple[ReviewProblem, ...]:
             kind=kind if kind in REVIEW_PROBLEM_TYPES else ("其他" if kind else ""),
             source=str(row.get("source") or "").strip(),
             suggestion=str(row.get("suggestion") or "").strip(),
+            lang=str(reason_lang or "zh").split("-", 1)[0],
         )
         if problem.source or problem.suggestion:
             problems.append(problem)
@@ -400,6 +424,7 @@ def _review_batch(
     should_stop,
     error_callback,
     context_label: str,
+    reason_lang: str = "zh",
 ) -> dict[str, ReviewVerdict]:
     """一次请求复查一批；只返回模型答了的条目。出错返回空（调用方按拿不准处理）。"""
     payload = json.dumps(
@@ -435,7 +460,7 @@ def _review_batch(
                 ) as lease:
                     generation = lease.generation
                     raw = engine.chat(system_prompt, payload)
-            return _parse_verdicts(raw, ids)
+            return _parse_verdicts(raw, ids, reason_lang)
         except ApiKeyTemporarilyUnavailableError:
             raise
         except Exception as exc:  # noqa: BLE001 - a review that fails means "unsure", never "accept"
@@ -500,6 +525,7 @@ def review_translations(
             should_stop=should_stop,
             error_callback=error_callback,
             context_label=context_label,
+            reason_lang=reason_lang,
         )
 
     def run_all(batches: list[list[ReviewItem]]) -> dict[str, ReviewVerdict]:
@@ -621,7 +647,8 @@ def review_and_repair(
                 redo[source] = (translation, verdict.objection or problem)
             else:
                 outcomes[source] = RepairOutcome(
-                    OUTCOME_REJECTED, translation, _rejection_reason(problem, verdict.objection), rounds
+                    OUTCOME_REJECTED, translation, _rejection_reason(problem, verdict.objection), rounds,
+                    draft=verdict.answered and _usable_draft(source, translation),
                 )
         if not redo:
             break
@@ -649,7 +676,10 @@ def review_and_repair(
             previous, reason = redo[source]
             candidate = str(value or "").strip()
             if not candidate or hard_failure(candidate):
-                outcomes[source] = RepairOutcome(OUTCOME_REJECTED, previous, reason, rounds)
+                # 上一稿复查判过「不一致」（所以才重译），这一版是复查看过的
+                outcomes[source] = RepairOutcome(
+                    OUTCOME_REJECTED, previous, reason, rounds, draft=_usable_draft(source, previous)
+                )
                 continue
             if is_kept_as_is(source, previous) and is_kept_as_is(source, candidate):
                 # 翻译模型原样还回，复查说要译，翻译模型带着复查的理由重译还是原样还回（见模块说明）。
@@ -662,6 +692,13 @@ def review_and_repair(
             else:
                 pending[source] = (candidate, problem)
     return outcomes
+
+
+def _usable_draft(source: str, translation: str) -> bool:
+    """能当「最后一版」写进文件的：有字、没有乱码、不是原样还回的原文。"""
+    return bool(str(translation or "").strip()) and not hard_failure(translation) and not is_kept_as_is(
+        source, translation
+    )
 
 
 def _rejection_reason(problem: str, review_reason: str) -> str:

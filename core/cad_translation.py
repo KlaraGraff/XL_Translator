@@ -682,6 +682,8 @@ class CadTranslationResult:
     term_review: list[dict[str, str]] = field(default_factory=list)
     # 规则没过、模型复查判意思一致而采用的文字：{source, translation, reason}，不需复核。
     review_accepted: list[dict[str, str]] = field(default_factory=list)
+    # 复查几轮仍没通过、写入最后一版译文的文字：{source, translation, reason}（reason 是复查意见），需复核。
+    review_drafts: list[dict[str, str]] = field(default_factory=list)
 
 
 @dataclass(frozen=True)
@@ -2141,6 +2143,8 @@ class CadTranslationPipeline:
             invalid_reasons: dict[str, str] = {}
             # 规则没过、模型复查判意思一致而采用的 → 模型的理由（报告列一行，不存记忆库）。
             review_accepted: dict[str, str] = {}
+            # 复查几轮仍没通过、写入最后一版译文的 → 复查意见（标需复核，不存记忆库）。
+            review_drafts: dict[str, str] = {}
             for key, value in list(translations.items()):
                 valid, reason = _valid_translation(key, value)
                 if not valid:
@@ -2178,6 +2182,7 @@ class CadTranslationPipeline:
                 # 不再用这里的规则否决，复查也没确认的带着原因交回。
                 accepted = dict(getattr(raw_results, "review_accepted", {}) or {})
                 rejected = dict(getattr(raw_results, "rejected", {}) or {})
+                drafts = dict(getattr(raw_results, "drafts", {}) or {})
                 sent += len(plain)
                 translate_seconds += self.last_translate_seconds
                 for text in plain:
@@ -2185,11 +2190,16 @@ class CadTranslationPipeline:
                     if not value and text in rejected:
                         invalid_reasons[text] = rejected[text] or "译文未通过自动检查"
                         continue
-                    valid, _reason = self._check_translation(text, value, check_rules=text not in accepted)
+                    # 复查看过的（采用的、写最后一版的）只查硬伤，不再拿规则否决
+                    valid, _reason = self._check_translation(
+                        text, value, check_rules=text not in accepted and text not in drafts
+                    )
                     if valid:
                         translations[text] = value
                         if text in accepted:
                             review_accepted[text] = accepted[text]
+                        elif text in drafts:
+                            review_drafts[text] = drafts[text]
                     else:
                         invalid_reasons[text] = _reason
             if checked:
@@ -2270,7 +2280,7 @@ class CadTranslationPipeline:
                     {
                         text: translations[text]
                         for text in remaining
-                        if text in translations and text not in review_accepted
+                        if text in translations and text not in review_accepted and text not in review_drafts
                     },
                     counts=occurrences,
                 )
@@ -2562,7 +2572,9 @@ class CadTranslationPipeline:
                     if not source_text or source_text not in sent_texts:
                         continue
                     target_text = translations.get(source_text, "")
-                    if target_text and source_text in term_review:
+                    if target_text and source_text in review_drafts:
+                        unit_reports.append({"unit_id": unit.unit_id, "source": source_text, "translation": target_text, "status": "review", "reason": f"复查未通过，已写入最后一版译文：{review_drafts[source_text]}"})
+                    elif target_text and source_text in term_review:
                         unit_reports.append({"unit_id": unit.unit_id, "source": source_text, "translation": target_text, "status": "review", "reason": term_review[source_text]})
                     elif target_text:
                         why = f"未通过自动检查，经复查意思一致：{review_accepted[source_text]}" if source_text in review_accepted else ""
@@ -2598,6 +2610,7 @@ class CadTranslationPipeline:
                 f"- 输出：`{output.name}`", f"- 已翻译文字：{stats.changed} 处",
                 f"- 保留原文（已是目标语言或译文与原文相同）：{stats.kept_units} 处",
                 f"- 未译出：{len(unresolved)} 处", f"- 未采用记忆库设定译法：{len(term_review)} 处",
+                f"- 复查未通过、已写入最后一版译文：{sum(1 for text in review_drafts if text in translations)} 处",
                 f"- 译文中仍有原文：{stats.residual_foreign_text_count} 处",
                 f"- 缩到最小字号比例仍与相邻文字重叠或超出图框：{stats.layout_unresolved} 处", "",
                 "| 编号 | 原文 | 译文 | 状态 | 原因 |", "|---|---|---|---|---|",
@@ -2621,6 +2634,11 @@ class CadTranslationPipeline:
                 review_accepted=[
                     {"source": text, "translation": translations.get(text, ""), "reason": why}
                     for text, why in review_accepted.items()
+                    if text in translations
+                ],
+                review_drafts=[
+                    {"source": text, "translation": translations.get(text, ""), "reason": why}
+                    for text, why in review_drafts.items()
                     if text in translations
                 ],
             )

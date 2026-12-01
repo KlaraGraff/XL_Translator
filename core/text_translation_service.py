@@ -43,13 +43,17 @@ class TranslationResults(dict):
     * ``review_accepted``：规则没过、模型复查判「意思一致」而采用的原文 → 模型的理由。
       调用方不再拿自己的规则去否决它们，不标复核，报告里列一行，不存进记忆库；
     * ``rejected``：规则没过、复查也没采用的原文 → 原因。它们不在字典里（以前用
-      「译文 = 原文」表示，页面分不清是退回还是模型有意保留），调用方按「未获得译文」处理。
+      「译文 = 原文」表示，页面分不清是退回还是模型有意保留），调用方按「未获得译文」处理；
+    * ``drafts``：重译轮数用完、复查仍没通过，但有一版复查看过的真正译文的原文 → 最后一条
+      复查意见（含修改建议）。这一版**在**字典里：调用方写入它、标需复核、意见进报告、
+      不存进记忆库（maple 2026-12-01：往往只差一个词，写回原文等于让人从零开始译）。
     """
 
-    def __init__(self, *args, review_accepted=None, rejected=None, **kwargs) -> None:
+    def __init__(self, *args, review_accepted=None, rejected=None, drafts=None, **kwargs) -> None:
         super().__init__(*args, **kwargs)
         self.review_accepted: dict[str, str] = dict(review_accepted or {})
         self.rejected: dict[str, str] = dict(rejected or {})
+        self.drafts: dict[str, str] = dict(drafts or {})
 
 
 class TextTranslationService:
@@ -225,6 +229,7 @@ class TextTranslationService:
             results,
             review_accepted={k: v for k, v in stats.review_accepted.items() if k in results},
             rejected=rejected,
+            drafts={k: v for k, v in stats.review_drafts.items() if k in results},
         )
 
     def translate_with_sources(

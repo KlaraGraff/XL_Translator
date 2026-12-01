@@ -10,6 +10,8 @@ fragments come back unchanged, stop and pause act between files, a failing
 
 from __future__ import annotations
 
+import json
+
 import threading
 import time
 from pathlib import Path
@@ -362,6 +364,32 @@ class AdapterRunnerTests(IsolatedAppDataTestCase):
         result = self._end(messages).file_results[0]
         assert result["review_count"] == 1
         assert Path(result["output_path"]).read_text(encoding="utf-8") == "共 12 台设备\n"
+
+    def test_a_draft_the_review_keeps_objecting_to_is_written_and_listed(self) -> None:
+        # 复查几轮都说漏了 12：写入最后一版、列需复核，带复查意见；不再整段写回原文（maple 2026-12-01）
+        path = self._file("a.txt", "共 12 台设备\n")
+
+        class Objecting(FakeEngine):
+            def translate_batch(self, texts, target_lang, system_prompt, source_lang="zh"):
+                self.calls.append(list(texts))
+                return {text: "Équipements au total" for text in texts}
+
+            def chat(self, system, user):
+                if system == LANGUAGE_PREFLIGHT_SYSTEM_PROMPT:
+                    return '{"source_langs": ["zh"]}'
+                if '"items"' not in user:
+                    return "测试文档"
+                return json.dumps({"results": [{
+                    "id": "1", "verdict": "not_equivalent", "reason": "漏了 12",
+                    "problems": [{"type": "数字", "source": "12", "suggestion": "12 équipements"}],
+                }]}, ensure_ascii=False)
+
+        runner, messages = self._run(Objecting(), [path], source_lang="zh")
+        result = self._end(messages).file_results[0]
+        assert result["review_count"] == 1
+        assert Path(result["output_path"]).read_text(encoding="utf-8") == "Équipements au total\n"
+        reasons = [entry.reason for entry in runner._review]
+        assert any(reason.startswith("复查未通过，已写入最后一版译文：") and "复查：漏了 12" in reason for reason in reasons), reasons
 
     def test_text_already_in_the_target_language_may_come_back_unchanged(self) -> None:
         # 中译外文档里夹的英文行、英译英时的英文：原样回来是对的。

@@ -246,19 +246,23 @@ def test_not_equivalent_is_retranslated_with_the_problem_and_the_fix_is_used():
     assert "漏了厚度 25" in retry_prompt and "Mortar screed 1:2.5" in retry_prompt
 
 
-@pytest.mark.parametrize(
-    "engine",
-    [
-        ReviewEngine({"共3层": "Floors"}, {"共3层": "uncertain"}),
-        ReviewEngine({"共3层": "Floors"}, chat_error=RuntimeError("超时")),
-    ],
-    ids=["uncertain", "error"],
-)
-def test_unsure_or_failed_review_falls_back_to_the_old_behaviour(engine):
+def test_failed_review_falls_back_to_the_old_behaviour():
+    # 复查请求出错：没人看过这一版，照旧写回原文
+    engine = ReviewEngine({"共3层": "Floors"}, chat_error=RuntimeError("超时"))
     results, stats = _translate(engine, ["共3层"])
     assert results["共3层"] == "共3层"
     assert stats.quality_reset_count == 1
-    assert "共3层" in stats.quality_reset_reasons and not stats.review_accepted
+    assert "共3层" in stats.quality_reset_reasons and not stats.review_accepted and not stats.review_drafts
+
+
+@pytest.mark.parametrize("verdict", ["uncertain", "not_equivalent"])
+def test_reviewed_draft_is_written_for_review_instead_of_the_source(verdict):
+    # 复查看过、模型也答了，轮数用完仍不过：写入最后一版、交给调用方标需复核（maple 2026-12-01）
+    engine = ReviewEngine({"共3层": "Floors"}, {"共3层": (verdict, "漏了 3")})
+    results, stats = _translate(engine, ["共3层"])
+    assert results["共3层"] == "Floors"
+    assert stats.quality_reset_count == 0
+    assert "漏了 3" in stats.review_drafts["共3层"]
 
 
 def test_stopping_skips_the_review():
@@ -361,6 +365,34 @@ def test_pdf_inplace_writes_review_accepted_rows_and_lists_rejected_ones():
     assert by_id["b"]["review_note"] == "坡度数字丢了"
     check = seen_checks[0]
     assert check is not None and "2.5" in check("Pente 2,5 %", "坡度") + check("Pente 2,5 %", "坡度")
+
+
+def test_cad_writes_the_last_draft_and_lists_it_for_review(tmp_path):
+    def _dxf(*pairs):
+        return "".join(f"{code}\n{value}\n" for code, value in pairs)
+
+    source = tmp_path / "plan.dxf"
+    source.write_text(_dxf((0, "TEXT"), (1, "Room 101"), (0, "EOF")), encoding="utf-8")
+    output = tmp_path / "plan_zh.dxf"
+
+    def translator(texts, glossary):
+        return TranslationResults({"Room 101": "房间 102"}, drafts={"Room 101": "数字 101 改成了 102"})
+
+    result = CadTranslationPipeline(converter=None, translator=translator).translate_file(source, output)
+    assert "Room 101" not in output.read_text(encoding="utf-8")
+    assert result.unresolved == []
+    assert result.review_drafts == [{"source": "Room 101", "translation": "房间 102", "reason": "数字 101 改成了 102"}]
+
+
+def test_pdf_inplace_writes_the_last_draft_and_lists_it_for_review():
+    def translate(texts, prompt, extra_check=None):
+        return TranslationResults({"Pente 2,5 %": "坡度"}, drafts={"Pente 2,5 %": "坡度数字丢了"})
+
+    rows = [{"id": "b", "source_text": "Pente 2,5 %", "origin": "text", "display_rotation": 0}]
+    pdf_classify.classify_and_translate(rows, translate=translate, source_lang="fr", target_lang="zh")
+    row = rows[0]
+    assert row["decision"] == "write" and row["decision_reason"] == "model_review_draft"
+    assert row["translation"] == "坡度" and row["review_note"] == "坡度数字丢了"
 
 
 def test_word_meaning_check_goes_through_the_shared_reviewer():

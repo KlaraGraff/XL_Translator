@@ -156,6 +156,9 @@ class PdfInplacePagesMixin:
                 page.inplace_message += f"；{page.inplace_untranslated} 处未获得译文，需复核"
             if page.inplace_term_review:
                 page.inplace_message += f"；{page.inplace_term_review} 处未采用记忆库中的设定译法，需复核"
+            review_draft = int(getattr(result, "review_draft", 0) or 0)
+            if review_draft:
+                page.inplace_message += f"；{review_draft} 处复查未通过、已写入最后一版译文，需复核"
             self._log("OK", f"[{record.name}] 第 {page.page_number} 页：{page.inplace_message}")
         else:
             page.inplace_status = "kept_original"

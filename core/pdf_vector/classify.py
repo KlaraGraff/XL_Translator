@@ -374,12 +374,14 @@ def takes_extra_check(fn) -> bool:
         return False
 
 
-def _collect_review(result, accepted: dict | None, rejected: dict | None) -> None:
+def _collect_review(result, accepted: dict | None, rejected: dict | None, drafts: dict | None = None) -> None:
     """The app's service hands back what the model review decided (TranslationResults)."""
     if accepted is not None:
         accepted.update(getattr(result, "review_accepted", None) or {})
     if rejected is not None:
         rejected.update(getattr(result, "rejected", None) or {})
+    if drafts is not None:
+        drafts.update(getattr(result, "drafts", None) or {})
 
 
 def supports_resend_unchanged(fn) -> bool:
@@ -424,7 +426,7 @@ def _reason(exc: BaseException) -> str:
 
 def _translate_with_retry(texts: list[str], prompt: str, translate: TranslateFn, errors: list[str],
                           accepted: dict | None = None, rejected: dict | None = None,
-                          **extra) -> tuple[dict, int]:
+                          drafts: dict | None = None, **extra) -> tuple[dict, int]:
     """Texts the service gave up on are left out of the result (the app's
     translate hook drops them, see core/text_translation_service.py); words that
     came back untouched may be a model keeping a name.  Both get one more try
@@ -450,7 +452,7 @@ def _translate_with_retry(texts: list[str], prompt: str, translate: TranslateFn,
 
         try:
             raw = translate(texts, prompt, resend_unchanged=pick, **extra) or {}
-            _collect_review(raw, accepted, rejected)
+            _collect_review(raw, accepted, rejected, drafts)
             res = dict(raw)
         except Exception as exc:  # noqa: BLE001 - rows stay in review, the page keeps its source
             errors.append(_reason(exc))
@@ -458,7 +460,7 @@ def _translate_with_retry(texts: list[str], prompt: str, translate: TranslateFn,
         return res, len(picked)
     try:
         raw = translate(texts, prompt, **extra) or {}
-        _collect_review(raw, accepted, rejected)
+        _collect_review(raw, accepted, rejected, drafts)
         res = dict(raw)
     except Exception as exc:  # noqa: BLE001 - rows stay in review, the page keeps its source
         errors.append(_reason(exc))
@@ -472,6 +474,8 @@ def _translate_with_retry(texts: list[str], prompt: str, translate: TranslateFn,
             res.update(got)
             if accepted is not None:
                 accepted.update({k: v for k, v in (getattr(raw, "review_accepted", None) or {}).items()})
+            if drafts is not None:
+                drafts.update(getattr(raw, "drafts", None) or {})
             if rejected is not None:
                 for k in got:
                     rejected.pop(k, None)
@@ -519,6 +523,8 @@ def classify_and_translate(rows: list[dict], *, translate: TranslateFn | None, p
     # 规则没过、模型复查判意思一致的（不再用下面的规则否决）/ 复查也没确认的 → 理由。
     review_accepted: dict[str, str] = {}
     review_rejected: dict[str, str] = {}
+    # 复查几轮仍没通过、写入最后一版译文的 → 复查意见（写回、列复核、不存记忆库）
+    review_drafts: dict[str, str] = {}
     scene, retried, res = "", 0, {}
     session, from_memory = None, {}
     if to_model and translate is not None:
@@ -561,7 +567,8 @@ def classify_and_translate(rows: list[dict], *, translate: TranslateFn | None, p
                 # 这一页的数字、比较符号、残留原文：和公共规则一起只放行，没过的交给模型复查。
                 extra["extra_check"] = lambda src, dst: page_rule_problem(src, dst, target_lang)
             res, retried = _translate_with_retry(ask, prompt, translate, errors,
-                                                 accepted=review_accepted, rejected=review_rejected, **extra)
+                                                 accepted=review_accepted, rejected=review_rejected,
+                                                 drafts=review_drafts, **extra)
         res.update(from_memory)
     not_applied = session.not_applied_texts() if session is not None else set()
     for r in to_model:
@@ -575,6 +582,10 @@ def classify_and_translate(rows: list[dict], *, translate: TranslateFn | None, p
             r.update(decision="review", decision_reason="model_missing")
         elif problem == "retained_by_model":
             r.update(decision="keep_source", decision_reason="retained_by_model", translation_source="retained_by_model")
+        elif r["model_input"] in review_drafts:
+            # 写回最后一版译文，列给用户复核（带复查意见和修改建议）；不存进记忆库
+            r.update(translation=dst, translation_source="model", decision="write",
+                     decision_reason="model_review_draft", review_note=review_drafts[r["model_input"]])
         elif r["model_input"] in review_accepted:
             # 写回，不列复核；报告里记一行。这次可以用，但不存进记忆库。
             r.update(translation=dst, translation_source="model", decision="write",
@@ -597,7 +608,7 @@ def classify_and_translate(rows: list[dict], *, translate: TranslateFn | None, p
         # an OCR misread must never become a memory entry
         learned = {r["model_input"]: r["translation"] for r in to_model
                    if r["decision"] == "write" and r["translation_source"] == "model" and r.get("origin") != "ocr"
-                   and r["decision_reason"] != "model_review_accepted"}
+                   and r["decision_reason"] not in {"model_review_accepted", "model_review_draft"}}
         counts: dict[str, int] = {}
         for r in to_model:
             counts[r["model_input"]] = counts.get(r["model_input"], 0) + 1
@@ -618,4 +629,5 @@ def classify_and_translate(rows: list[dict], *, translate: TranslateFn | None, p
             "merged_variants": sum(1 for r in to_model if r.get("same_label_as")),
             "scene_profile": scene, "retried_unchanged": retried, "errors": errors[:5],
             "memory_hits": len(from_memory), "term_review": sum(1 for r in rows if r.get("term_review")),
-            "review_accepted": sum(1 for r in to_model if r["decision_reason"] == "model_review_accepted")}
+            "review_accepted": sum(1 for r in to_model if r["decision_reason"] == "model_review_accepted"),
+            "review_draft": sum(1 for r in to_model if r["decision_reason"] == "model_review_draft")}

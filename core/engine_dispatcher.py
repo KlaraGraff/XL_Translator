@@ -194,6 +194,9 @@ class TranslationBatchRunStats:
     review_accepted: dict[str, str] = field(default_factory=dict)
     # 复查判「不一致」、带着问题重译后通过了规则的原文。
     review_fixed_sources: set[str] = field(default_factory=set)
+    # 重译轮数用完、复查仍没通过，但有一版复查看过的真正译文：原文 → 最后一条意见（含修改建议）。
+    # 译文写入（results 里是这一版），调用方标需复核、意见进报告、不存进记忆库（maple 2026-12-01）。
+    review_drafts: dict[str, str] = field(default_factory=dict)
     # 送去复查的条数（含后来采用、重译、退回的）。
     review_checked_count: int = 0
     # API 失败回退（译文=原文）的全量源文集合。failed_items 是限量采样，
@@ -251,6 +254,10 @@ class TranslationBatchRunStats:
     def record_review_accepted(self, source_text: str, reason: str = "") -> None:
         with self._lock:
             self.review_accepted[source_text] = str(reason or "")
+
+    def record_review_draft(self, source_text: str, reason: str = "") -> None:
+        with self._lock:
+            self.review_drafts[source_text] = str(reason or "")
 
     def record_review_fixed(self, source_text: str) -> None:
         with self._lock:
@@ -1954,12 +1961,17 @@ def _apply_quality_filter(
             elif outcome.status == OUTCOME_FIXED:
                 results[failure.source] = outcome.translation
                 stats.record_review_fixed(failure.source)
+            elif outcome.draft:
+                results[failure.source] = outcome.translation
+                stats.record_review_draft(failure.source, outcome.reason or failure.problem)
             else:
                 reset(failure.source, outcome.reason or failure.problem)
         accepted, fixed, rejected = summarize_outcomes(outcomes)
+        drafts = sum(1 for o in outcomes.values() if o.status not in {OUTCOME_ACCEPTED, OUTCOME_FIXED} and o.draft)
         logger.info(
             f"{review.context_label} 复查：{len(failures)} 条，意思一致已采用 {accepted} 条，"
             f"重译后通过 {fixed} 条，仍未通过 {len(failures) - accepted - fixed} 条"
+            f"（其中 {drafts} 条写入最后一版、需复核）"
         )
     if reset_count > 0:
         logger.warning(f"因质量校验未通过，已强制保留 {reset_count} 条原文")
