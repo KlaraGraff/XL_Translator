@@ -1,0 +1,70 @@
+# Temporary research workflow, part 2 (thread 「调研接入更好的 OCR 组件」, 2026-12): the PP-OCR
+# language models (Korean, Cyrillic, Arabic, Latin) run through the app's own reader. Research branch only.
+name: OCR research - language models (temporary)
+
+on:
+  push:
+    branches: [claude/project-thread-1cis3p]
+    paths: [research/ocr-2026-12-lang/**, .github/workflows/ocr-research-lang.yml]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ocr-research-lang
+  cancel-in-progress: true
+
+env:
+  R: research/ocr-2026-12-lang
+  PYTHONUTF8: "1"
+  PYTHONIOENCODING: utf-8
+
+jobs:
+  lang:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.11" }
+      - run: |
+          pip install pymupdf==2.2 pillow numpy opencv-python-headless==4.10.0.84 loguru psutil rapidfuzz pyyaml onnxruntime==1.19.2 rapidocr==3.10.0
+          python $R/make_samples.py samples
+          python $R/ms_models.py ms
+          python - <<'PY'
+          import zipfile, glob, subprocess, sys
+          subprocess.run([sys.executable, "-m", "pip", "download", "rapidocr==3.10.0", "--no-deps", "-d", "whl"], check=True)
+          z = zipfile.ZipFile(glob.glob("whl/rapidocr-3.10.0-*.whl")[0])
+          open("ms/small_det.onnx", "wb").write(z.read("rapidocr/models/PP-OCRv6_det_small.onnx"))
+          open("ms/small_rec.onnx", "wb").write(z.read("rapidocr/models/PP-OCRv6_rec_small.onnx"))
+          PY
+          mkdir -p res
+      - name: Language models through our reader (detector = PP-OCRv6 small, as installed today)
+        run: |
+          run() { if [ -f "ms/$2.onnx" ]; then PPOCR_DET=ms/small_det.onnx PPOCR_REC=ms/$2.onnx PPOCR_REVERSE=$4 python $R/bench.py ppocr samples res/$1.json --label "$3" --langs $5 --repo .; fi; }
+          run ko korean_PP-OCRv5_rec_mobile "PP-OCRv6 small det + PP-OCRv5 korean rec" 0 ko
+          run ru_eslav eslav_PP-OCRv5_rec_mobile "PP-OCRv6 small det + PP-OCRv5 eslav rec" 0 ru
+          run ru_cyr cyrillic_PP-OCRv5_rec_mobile "PP-OCRv6 small det + PP-OCRv5 cyrillic rec" 0 ru
+          run ar arabic_PP-OCRv5_rec_mobile "PP-OCRv6 small det + PP-OCRv5 arabic rec" 1 ar
+          run ar_norev arabic_PP-OCRv5_rec_mobile "PP-OCRv6 small det + PP-OCRv5 arabic rec (no reversal)" 0 ar
+          run latin latin_PP-OCRv5_rec_mobile "PP-OCRv6 small det + PP-OCRv5 latin rec" 0 en,fr,de,es
+          run en en_PP-OCRv5_rec_mobile "PP-OCRv6 small det + PP-OCRv5 en rec" 0 en
+      - name: PP-OCRv6 medium and tiny (RapidOCR exports) through our reader
+        run: |
+          for s in medium tiny; do
+            if [ -f ms/multi_PP-OCRv6_det_$s.onnx ]; then
+              PPOCR_DET=ms/multi_PP-OCRv6_det_$s.onnx PPOCR_REC=ms/multi_PP-OCRv6_rec_$s.onnx python $R/bench.py ppocr samples res/v6_$s.json --label "PP-OCRv6 $s (RapidOCR export)" --repo .
+            fi
+          done
+          cp ms/ms_sizes.json res/sizes_ms.json
+      - name: Scores as annotations
+        if: always()
+        run: |
+          mkdir -p loc && cp -r res loc/res-lang
+          python $R/score.py samples $(ls res/*.json | grep -v sizes) --json=loc/s.json > loc/s.md || true
+          cat loc/s.md >> $GITHUB_STEP_SUMMARY
+          python $R/annotate.py loc/s.md loc/s.json loc 0
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: res-lang, path: res }
