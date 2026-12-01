@@ -50,5 +50,41 @@
   "  → {0}：有 {1} 条未通过自动检查的译文复查没有完成，按原来的办法处理。": {
     "en": "  → {0}: the second check of {1} {1|translation|translations} that failed the automatic check did not finish; {1|it is|they are} handled as before.",
     "fr": "  → {0} : la seconde vérification de {1} {1|traduction ayant|traductions ayant} échoué à la vérification automatique n'a pas abouti ; {1|elle est traitée|elles sont traitées} comme avant."
+  },
+  "复查未通过：{0}": {
+    "en": "Failed the second check: {0}",
+    "fr": "Échec de la seconde vérification : {0}"
+  },
+  "复查未通过，已写入最后一版译文": {
+    "en": "Failed the second check; the last draft was written",
+    "fr": "Échec de la seconde vérification ; la dernière version a été écrite"
+  },
+  "复查未通过，已写入最后一版译文：{0}": {
+    "en": "Failed the second check; the last draft was written: {0}",
+    "fr": "Échec de la seconde vérification ; la dernière version a été écrite : {0}"
+  },
+  "已按复查意见改稿 {0} 轮仍未通过；已写入最后一版译文并标出，请按上面的意见核对修改。": {
+    "en": "Revised {0} {0|time|times} following the check and still not passed; the last draft was written and marked. Please correct it using the notes above.",
+    "fr": "Révisée {0} fois selon la vérification sans succès ; la dernière version a été écrite et marquée. Corrigez-la à l'aide des remarques ci-dessus."
+  },
+  "{0} 复查未通过，已写入最后一版译文，需复核": {
+    "en": "{0} failed the second check; the last draft was written and needs review",
+    "fr": "{0} : échec de la seconde vérification ; la dernière version a été écrite et est à vérifier"
+  },
+  "{0} 处复查未通过，已写入最后一版译文并标出，请按复查意见核对修改。": {
+    "en": "{0} {0|item|items} failed the second check; the last draft was written and marked. Please correct {0|it|them} using the check's notes.",
+    "fr": "{0} {0|élément n'a pas passé|éléments n'ont pas passé} la seconde vérification ; la dernière version a été écrite et marquée. Corrigez à l'aide des remarques de la vérification."
+  },
+  "{0} 处复查未通过，已写入最后一版译文并标记需复核。": {
+    "en": "{0} {0|item|items} failed the second check; the last draft was written and marked for review.",
+    "fr": "{0} {0|élément n'a pas passé|éléments n'ont pas passé} la seconde vérification ; la dernière version a été écrite et marquée à vérifier."
+  },
+  "{0} 处复查未通过、已写入最后一版译文，需复核": {
+    "en": "{0} {0|item|items} failed the second check; the last draft was written and {0|needs|need} review",
+    "fr": "{0} {0|élément n'a pas passé|éléments n'ont pas passé} la seconde vérification ; la dernière version a été écrite, à vérifier"
+  },
+  "复查未通过，已写入最后一版": {
+    "en": "Last draft written after failed check",
+    "fr": "Dernière version écrite après échec de vérification"
   }
 }

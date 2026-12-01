@@ -109,6 +109,8 @@ REASON_UNTRANSLATED = "未获得译文"
 #: 结果报告里「复查后采用」这一类的类型名（界面按它显示，见 ui/src/views/tasks.ts）。
 REVIEW_ACCEPTED_TYPE = "model_review_accepted"
 REASON_CHECK_FAILED = "译文未通过自动检查，复查也未确认，已保留原文"
+#: 重译几轮复查仍没通过，写入的是最后一版译文（后面接复查意见和修改建议）
+REASON_REVIEW_DRAFT = "复查未通过，已写入最后一版译文"
 REASON_RESIDUAL = "译文中仍有原文"
 REASON_PROTECTED = "译文未原样保留代码或链接等内容，已保留原文"
 REASON_TERM = "未采用设定译法"
@@ -197,6 +199,8 @@ class _Translated:
     unfinished: set[str] = field(default_factory=set)
     #: 规则没过、模型复查判意思一致而采用的 → 模型的理由（不标复核，不存记忆库）。
     review_accepted: dict[str, str] = field(default_factory=dict)
+    #: 复查几轮仍没通过、写入最后一版译文的 → 复查意见（标需复核，不存记忆库）。
+    review_drafts: dict[str, str] = field(default_factory=dict)
     #: 包了段内格式标记的引擎（这个文件有带标记的单元时）；``marked_translations`` 是模型带回的标记。
     mark_engine: InlineMarkEngine | None = None
 
@@ -785,6 +789,11 @@ class AdapterTaskRunner(BaseTaskRunner):
                 for text, why in (getattr(model, "rejected", {}) or {}).items():
                     # 以前退回的译文按「译文 = 原文」交回，这里误报成「模型原样返回」。
                     reasons[text] = f"{REASON_CHECK_FAILED}：{why}" if why else REASON_CHECK_FAILED
+                drafts = dict(getattr(model, "drafts", {}) or {})
+                for text, why in drafts.items():
+                    # 写入最后一版译文、计入需复核，意见带着修改建议进报告；不存记忆库
+                    reasons[text] = f"{REASON_REVIEW_DRAFT}：{why}" if why else REASON_REVIEW_DRAFT
+                result.review_drafts.update(drafts)
                 if accepted:
                     result.review_accepted.update(accepted)
                     self._log(
@@ -828,7 +837,8 @@ class AdapterTaskRunner(BaseTaskRunner):
             for text in session.not_applied_texts():
                 if text in translations:
                     detail = str(session.not_applied_detail(text) or "").strip()
-                    reasons[text] = f"{REASON_TERM}：{detail}" if detail else REASON_TERM
+                    note = f"{REASON_TERM}：{detail}" if detail else REASON_TERM
+                    reasons[text] = f"{reasons[text]}；{note}" if text in reasons else note
             # 证件号、日期、人名与原文对不上的：保留译文、计入需复核，不改、不重译。
             final = {text: translations[text] for text in texts if text in translations}
             for text in session.check_key_info(final, source_lang=self._source_lang):
@@ -841,6 +851,7 @@ class AdapterTaskRunner(BaseTaskRunner):
                     text: translations[text]
                     for text in remaining
                     if text in translations and text not in result.review_accepted
+                    and text not in result.review_drafts
                 },
                 counts=Counter(text for text in plan.sent.values() if text not in mixed_set),
             )
