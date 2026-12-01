@@ -85,7 +85,7 @@ class ReviewItem:
 
 
 #: 复查清单的问题类型（给模型的说法，也原样写进日志和报告）。
-REVIEW_PROBLEM_TYPES = ("数字", "单位", "否定", "并列", "义务主体", "条件范围", "漏译", "其他")
+REVIEW_PROBLEM_TYPES = ("数字", "单位", "否定", "并列", "义务主体", "条件范围", "漏译", "重复", "其他")
 
 
 #: 意见写进报告、日志时的说法，跟着复查理由的语言（界面语言）走。
@@ -93,12 +93,12 @@ _PROBLEM_WORDING = {
     "zh": {"kinds": {}, "source": "原文「{0}」", "suggestion": "建议：{0}", "join": "，"},
     "en": {
         "kinds": {"数字": "Number", "单位": "Unit", "否定": "Negation", "并列": "And/or", "义务主体": "Obligation",
-                  "条件范围": "Condition/scope", "漏译": "Omission", "其他": "Other"},
+                  "条件范围": "Condition/scope", "漏译": "Omission", "重复": "Repetition", "其他": "Other"},
         "source": "source “{0}”", "suggestion": "suggested: {0}", "join": ", ",
     },
     "fr": {
         "kinds": {"数字": "Nombre", "单位": "Unité", "否定": "Négation", "并列": "Et/ou", "义务主体": "Obligation",
-                  "条件范围": "Condition/portée", "漏译": "Omission", "其他": "Autre"},
+                  "条件范围": "Condition/portée", "漏译": "Omission", "重复": "Répétition", "其他": "Autre"},
         "source": "source « {0} »", "suggestion": "suggestion : {0}", "join": ", ",
     },
 }
@@ -297,7 +297,8 @@ def build_review_prompt(reason_lang: str = "zh") -> str:
         "- 数字、日期、金额、比例或事实被改动或遗漏；\n"
         "- 整句或其中一部分没有翻译、只翻了一部分、只是摘要；\n"
         "- 译文夹杂既不属于原文也不属于目标语言的其他语言文字；\n"
-        "- 遗漏主体、义务、条件、范围或关键限制。\n"
+        "- 遗漏主体、义务、条件、范围或关键限制；\n"
+        "- 同一个词或片段多写了一遍（如「胡塞马大区大区行政机构」），原文没有这样的重复。\n"
         "不要只看大意，按下面的清单逐项核对每一条：\n"
         "1. 数字：数值、编号、日期、金额、比例（写法不同但数值相同算一致）；\n"
         "2. 单位：单位和计量对象是否齐全、正确；\n"
@@ -305,7 +306,8 @@ def build_review_prompt(reason_lang: str = "zh") -> str:
         "4. 并列：「或」与「和」「及」等是否原样保留、没有互换；\n"
         "5. 义务主体：谁来做，「必须／应当／可以」的强弱；\n"
         "6. 条件范围：条件、范围、期限和限制；\n"
-        "7. 漏译：有没有整句或部分没翻、只是摘要。\n"
+        "7. 漏译：有没有整句或部分没翻、只是摘要；\n"
+        "8. 重复：有没有把同一个词或片段多写一遍（目标语言里正常的叠词，如「研究研究」，不算）。\n"
         "判定为 not_equivalent 时，在 problems 里逐条列出发现的问题：type 取"
         + "、".join(REVIEW_PROBLEM_TYPES)
         + "之一；source 原样摘录原文里对应的片段；suggestion 给出建议改成的译文写法"
