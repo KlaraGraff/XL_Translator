@@ -1,0 +1,57 @@
+# Temporary research workflow, part 4 (thread 「调研接入更好的 OCR 组件」, 2026-12): language packs on
+# bilingual drawings (Chinese + Russian, Chinese + Korean) with one detector and two recognizers.
+# Research branch only.
+name: OCR research - bilingual drawings (temporary)
+
+on:
+  push:
+    branches: [claude/project-thread-1cis3p]
+    paths: [research/ocr-2026-12-mixed/**, .github/workflows/ocr-research-mixed.yml]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ocr-research-mixed
+  cancel-in-progress: true
+
+env:
+  R: research/ocr-2026-12-mixed
+  PYTHONUTF8: "1"
+  PYTHONIOENCODING: utf-8
+
+jobs:
+  mixed:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.11" }
+      - run: |
+          pip install pymupdf==2.2 pillow numpy opencv-python-headless==4.10.0.84 loguru psutil rapidfuzz pyyaml onnxruntime==1.19.2 rapidocr==3.10.0
+          python $R/make_samples.py samples
+          python $R/ms_models.py ms
+          python - <<'PY'
+          import zipfile, glob, subprocess, sys
+          subprocess.run([sys.executable, "-m", "pip", "download", "rapidocr==3.10.0", "--no-deps", "-d", "whl"], check=True)
+          z = zipfile.ZipFile(glob.glob("whl/rapidocr-3.10.0-*.whl")[0])
+          open("ms/small_det.onnx", "wb").write(z.read("rapidocr/models/PP-OCRv6_det_small.onnx"))
+          open("ms/small_rec.onnx", "wb").write(z.read("rapidocr/models/PP-OCRv6_rec_small.onnx"))
+          PY
+          mkdir -p res
+      - name: Base, pack alone, base + pack per line
+        run: |
+          export PPOCR_DET=ms/small_det.onnx
+          PPOCR_REC=ms/small_rec.onnx python $R/bench.py ppocr samples res/base.json --label "A. 现有组件 (v6 small)" --pages zhru_drawing,zhru_drawscan,zhko_drawing,zhko_drawscan,ru_drawing,ko_drawing,zh_drawing,en_drawing,zh_doc,en_doc --repo .
+          PPOCR_REC=ms/cyrillic_PP-OCRv5_rec_mobile.onnx python $R/bench.py ppocr samples res/cyr.json --label "B1. 只用俄文包" --pages zhru_drawing,zhru_drawscan,ru_drawing --repo .
+          PPOCR_REC=ms/korean_PP-OCRv5_rec_mobile.onnx python $R/bench.py ppocr samples res/kor.json --label "B2. 只用韩文包" --pages zhko_drawing,zhko_drawscan,ko_drawing --repo .
+          PPOCR_REC=ms/small_rec.onnx PPOCR_REC2=ms/cyrillic_PP-OCRv5_rec_mobile.onnx PPOCR_SCRIPT=cyrillic python $R/bench.py ppocr_dual samples res/dual_cyr.json --label "C1. 现有组件 + 俄文包 逐行择优" --pages zhru_drawing,zhru_drawscan,ru_drawing,zh_drawing,en_drawing,zh_doc,en_doc --repo .
+          PPOCR_REC=ms/small_rec.onnx PPOCR_REC2=ms/korean_PP-OCRv5_rec_mobile.onnx PPOCR_SCRIPT=hangul python $R/bench.py ppocr_dual samples res/dual_kor.json --label "C2. 现有组件 + 韩文包 逐行择优" --pages zhko_drawing,zhko_drawscan,ko_drawing,zh_drawing,en_drawing,zh_doc,en_doc --repo .
+      - name: Scores (plain log)
+        if: always()
+        run: |
+          python $R/score.py samples $(ls res/*.json) --json=scores.json | tee summary.md
+          echo "=====SCORES_JSON_BEGIN====="; cat scores.json; echo; echo "=====SCORES_JSON_END====="
+          cat summary.md >> $GITHUB_STEP_SUMMARY
