@@ -362,9 +362,10 @@ class CoverBoxTests(unittest.TestCase):
         sizes = {int(sz.get(qn("w:val"))) for r in box.iter(qn("w:r")) for sz in r.iter(qn("w:sz"))}
         return texts, sizes, issues
 
-    def test_one_line_box_with_trailing_empty_paragraph_joins_on_the_same_line(self) -> None:
-        # 468 × 30 磅、一行 14 磅的框，后面还有个看不见的空段：另起一段放不下，接在同一行，
-        # 不再报「放不下」。
+    def test_one_line_box_keeps_two_lines_when_same_line_saves_nothing(self) -> None:
+        # 468 × 30 磅、一行 14 磅的框，后面还有个看不见的空段。同一行和另起一段都要缩到 6 成，
+        # 同一行更长、会越过框旁的装饰竖条，所以照旧另起一段：原文一行、中文一行（maple
+        # 2026-12-01 选「两行，都在横条里」）。真 Word 里两行放得下，不报「放不下」。
         line = "MAITRE D’OUVRAGE : xxxxxxx xxxxxx xxxxxxxxxx xxxxxx"
         rpr = '<w:rPr><w:sz w:val="28"/></w:rPr>'
         spacing = '<w:spacing w:before="0" w:after="0" w:line="240" w:lineRule="auto"/>'
@@ -377,13 +378,13 @@ class CoverBoxTests(unittest.TestCase):
                 Path(temp_dir), "maitre", paragraphs, cx=5946140, cy=381635,
                 translations={line: "建设单位：xxxxxxx xxxxxx xxxxxxxxxx xxxxxx"},
             )
-        self.assertEqual(texts[0], f"{line}（建设单位：xxxxxxx xxxxxx xxxxxxxxxx xxxxxx）")
-        self.assertEqual(texts[1:], [""])
+        self.assertEqual(texts, [line, "建设单位：xxxxxxx xxxxxx xxxxxxxxxx xxxxxx", ""])
         self.assertEqual(issues, [])
         self.assertTrue(all(17 <= size <= 28 for size in sizes), sizes)
 
     def test_last_paragraph_space_after_does_not_count_as_overflow(self) -> None:
-        # 同一个一行高的框，段后 10 磅、1.15 倍行距（Word 默认正文样式也有段后）：段后只是框底空白，同样接在同一行、不报放不下。
+        # 同一个一行高的框，段后 10 磅、1.15 倍行距（Word 默认正文样式也有段后）：另起一段缩到底
+        # 也放不下，接在同一行；段后只是框底空白，不算超出、不报放不下。
         line = "MAITRE D’OUVRAGE : xxxxxxx xxxxxx xxxxxxxxxx xxxxxx"
         spacing = '<w:spacing w:before="0" w:after="200" w:line="276" w:lineRule="auto"/>'
         paragraphs = f'<w:p {W}><w:pPr>{spacing}</w:pPr><w:r><w:rPr><w:sz w:val="28"/></w:rPr><w:t>{line}</w:t></w:r></w:p>'

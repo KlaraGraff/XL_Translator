@@ -32,6 +32,8 @@ class ParagraphMetrics:
     exact_line_pt: float | None = None
     spacing_pt: float = 0.0
     space_after_pt: float = 0.0  # spacing_pt 里段后的那部分
+    # 没有全角字的一段按这个单倍行高（em）算；None 用通用的 _SINGLE_LINE_EM。
+    latin_line_em: float | None = None
 
 
 def _char_em(char: str) -> float:
@@ -99,7 +101,10 @@ def paragraphs_height(paragraphs: list[ParagraphMetrics], width_pt: float | None
         if paragraph.exact_line_pt is not None:
             line_height = paragraph.exact_line_pt * scale
         else:
-            line_height = _SINGLE_LINE_EM * size * paragraph.line_factor
+            em = _SINGLE_LINE_EM
+            if paragraph.latin_line_em is not None and not any(_char_em(char) == 1.0 for char in paragraph.text or ""):
+                em = paragraph.latin_line_em
+            line_height = em * size * paragraph.line_factor
         total += lines * line_height + paragraph.spacing_pt
     return total
 
