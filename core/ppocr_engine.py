@@ -3,9 +3,16 @@
 Tesseract's Chinese data reads drawing lettering badly (wrong characters, junk
 around table lines); the PP-OCR models (PaddleOCR, Apache-2.0, as shipped by
 RapidOCR) read Chinese, Japanese and Latin script in one pass.  This module is
-only the two networks and their pre/post-processing -- text detection (DB) and
+only the networks and their pre/post-processing -- text detection (DB) and
 line recognition (CTC) -- following RapidOCR / PaddleOCR; how a drawing is cut
 into tiles and how the lines become rows lives in ``core.pdf_vector.extract``.
+
+The base recogniser has no Korean, Cyrillic or Arabic letters (Russian comes out
+as Latin look-alikes: ОХРАНА -> OXPAHA).  Language packs -- PaddleOCR's PP-OCRv5
+recognisers for those scripts, on the same detector -- read the same line crops
+again when asked, and a pack's reading replaces the base one line by line when it
+holds the pack's script and is about as sure (``recognize(crops, packs)``), so a
+Chinese-Russian drawing keeps its Chinese lines from the base model.
 
 Needs ``onnxruntime``, ``numpy`` and ``cv2`` (the last two come with the PDF
 component).  This module lives under ``core`` and must never import from ``api``.
@@ -13,6 +20,7 @@ component).  This module lives under ``core`` and must never import from ``api``
 from __future__ import annotations
 
 import math
+import re
 import threading
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -29,6 +37,18 @@ REC_HEIGHT = 48
 REC_MIN_WIDTH = 320
 REC_BATCH = 8
 
+# language packs: the script a pack's reading must hold to replace the base reading,
+# and how much less sure than the base it may be (measured on public sample pages,
+# 2026-12: Korean 15 -> 94 %, Russian 8 -> 83 %, Arabic 0 -> 80 % of lines exactly right)
+PACK_SCRIPTS = {
+    "korean": re.compile(r"[\uac00-\ud7af\u1100-\u11ff\u3130-\u318f]"),
+    "cyrillic": re.compile(r"[\u0400-\u04ff]"),
+    "arabic": re.compile(r"[\u0600-\u06ff\u0750-\u077f]"),
+}
+PACK_MARGIN = 0.05
+# CTC reads left to right: these packs' lines are written right to left
+RTL_PACKS = frozenset({"arabic"})
+
 
 @dataclass
 class LineRead:
@@ -36,6 +56,9 @@ class LineRead:
     score: float
     # per character: probability and position (x from the left edge of the crop, px)
     chars: list[tuple[str, float, float, float]] = field(default_factory=list)
+    # read by a right-to-left pack: text and chars are in visual (left to right)
+    # order, ``logical_order`` gives the reading order
+    rtl: bool = False
 
 
 def _cv2():
@@ -50,31 +73,61 @@ def _ort():
     return onnxruntime
 
 
-class PPOCR:
-    """One detector and one recogniser; ``detect`` / ``recognize`` are thread-safe."""
+def _session_options(threads: int | None):
+    ort = _ort()
+    opts = ort.SessionOptions()
+    if threads:
+        opts.intra_op_num_threads = int(threads)
+    opts.inter_op_num_threads = 1
+    opts.log_severity_level = 3
+    # no memory arena: tiles and line widths vary, and an arena keeps its largest
+    # allocation for the life of the process (RapidOCR's setting too)
+    opts.enable_cpu_mem_arena = False
+    return opts
 
-    def __init__(self, det_model: Path | str, rec_model: Path | str, threads: int | None = None):
-        ort = _ort()
-        opts = ort.SessionOptions()
-        if threads:
-            opts.intra_op_num_threads = int(threads)
-        opts.inter_op_num_threads = 1
-        opts.log_severity_level = 3
-        # no memory arena: tiles and line widths vary, and an arena keeps its largest
-        # allocation for the life of the process (RapidOCR's setting too)
-        opts.enable_cpu_mem_arena = False
-        providers = ["CPUExecutionProvider"]
-        self.det = ort.InferenceSession(str(det_model), sess_options=opts, providers=providers)
-        self.rec = ort.InferenceSession(str(rec_model), sess_options=opts, providers=providers)
-        meta = self.rec.get_modelmeta().custom_metadata_map
+
+class _Recognizer:
+    """One line-recognition model and its character list."""
+
+    def __init__(self, model: Path | str, opts, rtl: bool = False):
+        self.session = _ort().InferenceSession(str(model), sess_options=opts, providers=["CPUExecutionProvider"])
+        meta = self.session.get_modelmeta().custom_metadata_map
         keys = (meta.get("character") or "").splitlines()
         if not keys:
             raise ValueError("recognition model has no character list")
         # CTC: index 0 is the blank, the space comes last (PaddleOCR's dictionary convention)
         self.chars = ["", *keys, " "]
+        self.input = self.session.get_inputs()[0].name
+        self.rtl = rtl
+
+
+class PPOCR:
+    """One detector, the base recogniser and optional language packs (``packs``:
+    pack name -> model file, loaded on first use); ``detect`` / ``recognize`` are
+    thread-safe."""
+
+    def __init__(self, det_model: Path | str, rec_model: Path | str, threads: int | None = None,
+                 packs: dict[str, Path | str] | None = None):
+        self._opts = _session_options(threads)
+        self.det = _ort().InferenceSession(str(det_model), sess_options=self._opts,
+                                           providers=["CPUExecutionProvider"])
+        self._base = _Recognizer(rec_model, self._opts)
+        self.chars = self._base.chars
         self._det_in = self.det.get_inputs()[0].name
-        self._rec_in = self.rec.get_inputs()[0].name
+        self._pack_files = {name: path for name, path in (packs or {}).items() if name in PACK_SCRIPTS}
+        self._packs: dict[str, _Recognizer] = {}
         self._lock = threading.Lock()
+
+    @property
+    def packs(self) -> frozenset[str]:
+        """The language packs this reader has."""
+        return frozenset(self._pack_files)
+
+    def _pack(self, name: str) -> _Recognizer:
+        with self._lock:
+            if name not in self._packs:
+                self._packs[name] = _Recognizer(self._pack_files[name], self._opts, rtl=name in RTL_PACKS)
+            return self._packs[name]
 
     # ------------------------------------------------------------ detection
 
@@ -121,8 +174,25 @@ class PPOCR:
 
     # ---------------------------------------------------------- recognition
 
-    def recognize(self, crops: list[np.ndarray]) -> list[LineRead]:
-        """Read text lines; every crop is one horizontal line (uint8 gray, any size)."""
+    def recognize(self, crops: list[np.ndarray], packs=()) -> list[LineRead]:
+        """Read text lines; every crop is one horizontal line (uint8 gray, any size).
+
+        With ``packs`` every line is read again by each of those language packs; a
+        pack's reading wins when it holds the pack's script and its score is at most
+        PACK_MARGIN under the base reading's (the surest such pack wins)."""
+        best = self._read(self._base, crops)
+        base = list(best)
+        for name in packs:
+            if name not in self._pack_files:
+                continue
+            script = PACK_SCRIPTS[name]
+            for i, read in enumerate(self._read(self._pack(name), crops)):
+                if (script.search(read.text) and read.score >= base[i].score - PACK_MARGIN
+                        and (best[i] is base[i] or read.score > best[i].score)):
+                    best[i] = read
+        return best
+
+    def _read(self, model: _Recognizer, crops: list[np.ndarray]) -> list[LineRead]:
         cv2 = _cv2()
         results: list[LineRead | None] = [None] * len(crops)
         order = sorted(range(len(crops)), key=lambda i: crops[i].shape[1] / max(1, crops[i].shape[0]))
@@ -139,32 +209,52 @@ class PPOCR:
                 img = cv2.resize(c, (rw, REC_HEIGHT)).astype(np.float32)
                 batch[n, :, :, :rw] = ((img / 255.0) - 0.5) / 0.5
                 used.append(rw)
-            preds = self.rec.run(None, {self._rec_in: batch})[0]
+            preds = model.session.run(None, {model.input: batch})[0]
             frames = preds.shape[1]
             for n, i in enumerate(idx):
-                results[i] = self._decode(preds[n], width / frames, crops[i].shape[1] / used[n])
+                results[i] = _decode(model, preds[n], width / frames, crops[i].shape[1] / used[n])
         return [r or LineRead("", 0.0) for r in results]
 
-    def _decode(self, pred: np.ndarray, frame_px: float, scale: float) -> LineRead:
-        ids = pred.argmax(axis=1)
-        probs = pred.max(axis=1)
-        chars = []
-        prev = -1
-        for t, k in enumerate(ids):
-            k = int(k)
-            if k != prev and k != 0:
-                chars.append([self.chars[k] if k < len(self.chars) else "", float(probs[t]), t, t])
-            elif k == prev and k != 0 and chars:
-                chars[-1][3] = t
-            prev = k
-        out = []
-        for ch, p, t0, t1 in chars:
-            if not ch:
-                continue
-            out.append((ch, p, t0 * frame_px * scale, (t1 + 1) * frame_px * scale))
-        text = "".join(c[0] for c in out)
-        score = float(np.mean([c[1] for c in out])) if out else 0.0
-        return LineRead(text, score, out)
+
+def _decode(model: _Recognizer, pred: np.ndarray, frame_px: float, scale: float) -> LineRead:
+    ids = pred.argmax(axis=1)
+    probs = pred.max(axis=1)
+    chars = []
+    prev = -1
+    for t, k in enumerate(ids):
+        k = int(k)
+        if k != prev and k != 0:
+            chars.append([model.chars[k] if k < len(model.chars) else "", float(probs[t]), t, t])
+        elif k == prev and k != 0 and chars:
+            chars[-1][3] = t
+        prev = k
+    out = []
+    for ch, p, t0, t1 in chars:
+        if not ch:
+            continue
+        out.append((ch, p, t0 * frame_px * scale, (t1 + 1) * frame_px * scale))
+    text = "".join(c[0] for c in out)
+    score = float(np.mean([c[1] for c in out])) if out else 0.0
+    return LineRead(text, score, out, rtl=model.rtl)
+
+
+def logical_order(text: str) -> str:
+    """A right-to-left line read left to right, in reading order: runs of Latin
+    letters, digits and the signs between them stay as they are, everything else
+    turns around (PaddleOCR's ``CTCLabelDecode.pred_reverse``)."""
+    parts: list[str] = []
+    run = ""
+    for ch in text:
+        if re.match(r"[a-zA-Z0-9 :*./%+-]", ch):
+            run += ch
+            continue
+        if run:
+            parts.append(run)
+            run = ""
+        parts.append(ch)
+    if run:
+        parts.append(run)
+    return "".join(reversed(parts))
 
 
 def _order(pts: np.ndarray) -> np.ndarray:

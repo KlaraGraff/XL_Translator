@@ -1,4 +1,5 @@
-"""中文、日文线条字识别（PP-OCR）：在单独的子进程里跑。
+"""画成线条的字的识别（PP-OCR，中文、日文、拉丁字母，加上韩文、西里尔文、阿拉伯文语言包）：
+在单独的子进程里跑。
 
 翻译引擎的安装包里没有 NumPy（见 packaging/sidecar 的 excludes）。识别用的 NumPy、OpenCV
 来自「PDF 处理组件」，ONNX Runtime 和模型来自一键安装的识别包
@@ -120,11 +121,11 @@ def worker_main(site_dir: str, models: str, numpy_site: str) -> int:
         from PIL import Image
 
         from core.pdf_vector.cjk_ocr import ppocr_rows
-        from core.ppocr_component_install import DET_MODEL, REC_MODEL
+        from core.ppocr_component_install import DET_MODEL, REC_MODEL, installed_packs
         from core.ppocr_engine import PPOCR
 
         Image.MAX_IMAGE_PIXELS = None
-        engine = PPOCR(Path(models) / DET_MODEL, Path(models) / REC_MODEL)
+        engine = PPOCR(Path(models) / DET_MODEL, Path(models) / REC_MODEL, packs=installed_packs(Path(models)))
     except BaseException as exc:  # noqa: BLE001 - report every failure to the parent
         _send({"ok": False, "error": f"{type(exc).__name__}: {exc}"[:400]})
         return 1
@@ -137,7 +138,8 @@ def worker_main(site_dir: str, models: str, numpy_site: str) -> int:
             request = json.loads(line.decode("utf-8"))
             with Image.open(request["image"]) as image:
                 gray = image.convert("L")
-            rows = ppocr_rows(gray, engine, lambda done, total: _send({"progress": [done, total]}))
+            rows = ppocr_rows(gray, engine, lambda done, total: _send({"progress": [done, total]}),
+                              packs=tuple(request.get("packs") or ()))
             Path(request["out"]).write_text(json.dumps(rows, ensure_ascii=False, default=_plain),
                                             encoding="utf-8")
             _send({"done": len(rows)})
@@ -196,11 +198,11 @@ class _Worker:
     def alive(self) -> bool:
         return self._proc.poll() is None
 
-    def read(self, gray, progress: Callable[[int, int], None] | None) -> list[dict]:
+    def read(self, gray, progress: Callable[[int, int], None] | None, packs: tuple[str, ...] = ()) -> list[dict]:
         with tempfile.TemporaryDirectory(prefix="translator-ocr-", ignore_cleanup_errors=True) as folder:
             image, out = Path(folder) / "page.png", Path(folder) / "rows.json"
             gray.save(image, compress_level=1)
-            request = json.dumps({"image": str(image), "out": str(out)}) + "\n"
+            request = json.dumps({"image": str(image), "out": str(out), "packs": list(packs)}) + "\n"
             try:
                 assert self._proc.stdin is not None
                 self._proc.stdin.write(request.encode("ascii"))
@@ -258,7 +260,7 @@ class _Reader:
         self._timer: threading.Timer | None = None
 
     def read(self, paths: tuple[Path, Path, Path], gray,
-             progress: Callable[[int, int], None] | None = None) -> list[dict]:
+             progress: Callable[[int, int], None] | None = None, packs: tuple[str, ...] = ()) -> list[dict]:
         with self._lock:
             self._cancel_timer()
             try:
@@ -269,7 +271,7 @@ class _Reader:
                 if worker is None:
                     worker = self._worker = _Worker(paths)
                 try:
-                    return worker.read(gray, progress)
+                    return worker.read(gray, progress, packs)
                 except OcrReaderError:
                     if not worker.alive():
                         self._worker = None
@@ -313,15 +315,19 @@ _READER = _Reader()
 
 
 def make_reader() -> ReaderFn | None:
-    """原位替换用的识别函数 ``reader(gray, progress) -> rows``（见 core.pdf_vector.extract.run）；
-    识别包或「PDF 处理组件」没装时返回 None。"""
+    """原位替换用的识别函数 ``reader(gray, progress, packs=()) -> rows``（见
+    core.pdf_vector.extract.run）；``packs`` 是要一起读的语言包，装了哪些在函数的
+    ``packs`` 属性里。识别包或「PDF 处理组件」没装时返回 None。"""
+    from core.ppocr_component_install import installed_packs
+
     paths = reader_paths()
     if paths is None:
         return None
 
-    def read(gray, progress: Callable[[int, int], None] | None = None) -> list[dict]:
-        return _READER.read(paths, gray, progress)
+    def read(gray, progress: Callable[[int, int], None] | None = None, packs: tuple[str, ...] = ()) -> list[dict]:
+        return _READER.read(paths, gray, progress, tuple(packs))
 
+    read.packs = frozenset(installed_packs(paths[1]))  # type: ignore[attr-defined]
     return read
 
 
@@ -331,7 +337,9 @@ def shutdown_reader() -> None:
 
 
 def probe_in_subprocess(site_dir: Path, models: Path, numpy_site: Path) -> tuple[bool, str, str]:
-    """(ok, ONNX Runtime 版本, detail)：开一个识别进程认一行字，再关掉。"""
+    """(ok, ONNX Runtime 版本, detail)：开一个识别进程认一行字（装了的语言包也一起读），再关掉。"""
+    from core.ppocr_component_install import installed_packs
+
     from PIL import Image, ImageDraw, ImageFont
 
     image = Image.new("L", (900, 160), 255)
@@ -341,7 +349,7 @@ def probe_in_subprocess(site_dir: Path, models: Path, numpy_site: Path) -> tuple
     except OcrReaderError as exc:
         return False, "", str(exc)
     try:
-        rows = worker.read(image, None)
+        rows = worker.read(image, None, tuple(sorted(installed_packs(models))))
     except OcrReaderError as exc:
         return False, worker.version, f"{exc} {worker.stderr_tail()}".strip()
     finally:

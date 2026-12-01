@@ -13,8 +13,9 @@ The target language is any language whose text is written letter after letter
 follows CAD (core.cad_language.classify_text_language).  The source may be any
 language the PDF text layer holds, Chinese included.  Outline lettering is read
 by Tesseract (Latin script, checked against word lists) or by the PP-OCR models
-of the text recognition component (Chinese, Japanese and Latin script; Chinese and
-Japanese lines are checked on the model's own character probabilities).
+of the text recognition component (Chinese, Japanese and Latin script, with language
+packs Korean, Cyrillic and Arabic; lines in those scripts other than Latin are checked
+on the model's own character probabilities).
 
 translation_source: model | memory | glossary | retained_identifier | retained_numeric
                     | retained_by_model | none
@@ -101,6 +102,10 @@ def in_lexicon(tok: str, lang: str) -> bool:
 # PP-OCR reads (core.pdf_vector.cjk_ocr) of Chinese / Japanese lines: the model's
 # own character probabilities stand in for the word lists used on Latin script.
 CJK_RE = re.compile(r"[\u3040-\u30ff\u3400-\u9fff\uf900-\ufaff]")
+# 语言包读出的韩文、西里尔文、阿拉伯文（core.ppocr_engine.PACK_SCRIPTS）也一样：
+# 查不了词表，看模型自己的把握。
+SCRIPT_READ_RE = re.compile(r"[\u3040-\u30ff\u3400-\u9fff\uf900-\ufaff"
+                            r"\uac00-\ud7af\u1100-\u11ff\u3130-\u318f\u0400-\u04ff\u0600-\u06ff\u0750-\u077f]")
 # Measured on real drawings with a text layer as the answer (2026-10): of the lines
 # that would be translated, those under 0.9 were mostly misread (5 of 8), and a
 # character under 0.6 marks a likely look-alike (「压」 read as 「分」).
@@ -115,7 +120,7 @@ SYMBOL_LIKE = set("口囗回田日目一二三十丁丨工土士王干川人八�
 def _classify_cjk_read(row: dict, t: str) -> tuple[str, str]:
     words = row.get("words") or []
     score = row.get("ocr_score") or 0.0
-    probs = [w["score"] for w in words if CJK_RE.search(w["text"])]
+    probs = [w["score"] for w in words if SCRIPT_READ_RE.search(w["text"])]
     if score < CJK_MIN_SCORE or (probs and min(probs) < CJK_MIN_CHAR):
         return "review", "low_ocr_confidence"
     letters = [c for c in t if c.isalpha()]
@@ -146,7 +151,7 @@ def classify(row: dict, min_ocr: float, lang: str = "fr", strong_texts: set | No
     if classify_text_language(t, target_lang) == TARGET:
         # 已是目标语言（中文图纸译成中文时的中文标注、法文图纸里的法文）；拿不准的照常翻译
         return "keep_source", "already_target"
-    if row.get("origin") == "ocr" and row.get("engine") == "ppocr" and CJK_RE.search(t):
+    if row.get("origin") == "ocr" and row.get("engine") == "ppocr" and SCRIPT_READ_RE.search(t):
         return _classify_cjk_read(row, t)
     if row.get("origin") == "ocr":
         score = row.get("ocr_score") or 0.0
@@ -288,7 +293,8 @@ def canonicalize(rows: list[dict]) -> dict[str, str]:
 TranslateFn = Callable[[list[str], str], dict]
 ProfileFn = Callable[[list[str]], str]
 SOURCE_LANG_NAMES = {"fr": "法语", "en": "英语", "es": "西班牙语", "de": "德语", "it": "意大利语", "pt": "葡萄牙语",
-                     "zh": "中文", "ja": "日语", "ko": "韩语"}
+                     "zh": "中文", "ja": "日语", "ko": "韩语", "ru": "俄语", "uk": "乌克兰语", "bg": "保加利亚语",
+                     "sr": "塞尔维亚语", "kk": "哈萨克语", "mn": "蒙古语", "ar": "阿拉伯语", "fa": "波斯语", "ur": "乌尔都语"}
 
 
 def target_language_name(target_lang: str) -> str:

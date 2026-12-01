@@ -1,12 +1,16 @@
-"""中文、日文线条字识别（PP-OCR 模型 + ONNX Runtime）的一键安装。
+"""画成线条的字的识别（PP-OCR 模型 + ONNX Runtime）的一键安装。
 
 识别模型是 PaddleOCR 的 PP-OCRv6 small（检测、识别各一个，Apache-2.0），取自 RapidOCR
 3.10.0 的 wheel（里面打着这两个模型，PyPI 和国内镜像都有）；运行模型用 ONNX Runtime
 1.19.2（MIT，还支持 macOS 12 的最后一版）。都固定版本、整包核对 SHA-256，模型再逐个核对。
 NumPy 和 OpenCV 用「PDF 处理组件」里的那份（原位替换本来就要它），不再下载一份。
 
+基础的识别模型认中文、日文和拉丁字母；韩文、西里尔文（俄、乌、保、塞等）、阿拉伯文
+（还有波斯文、乌尔都文）用 PaddleOCR PP-OCRv5 的三个语言包（RapidOCR 转好的 ONNX，
+同样 Apache-2.0），从 RapidOCR 3.10.0 在 ModelScope 的目录下载，Hugging Face 上的同一份作备用。
+
 装好的目录（``plugins/ppocr-component/<MANIFEST_VERSION>-<随机>/``）：
-``site-packages/onnxruntime/``、``models/``（两个模型和它们的许可证）。识别在单独的子进程
+``site-packages/onnxruntime/``、``models/``（模型和它们的许可证）。识别在单独的子进程
 里跑（``core.ppocr_component``）。
 
 本模块在 ``core`` 下，不能从 ``api`` 导入。
@@ -39,9 +43,9 @@ from core.component_download import (
     replace_file,
 )
 
-MANIFEST_VERSION = "1"
+MANIFEST_VERSION = "2"
 ONNXRUNTIME_VERSION = "1.19.2"
-MODEL_NAME = "PP-OCRv6 small"
+MODEL_NAME = "PP-OCRv6 small + PP-OCRv5 korean / cyrillic / arabic"
 
 DET_MODEL = "PP-OCRv6_det_small.onnx"
 REC_MODEL = "PP-OCRv6_rec_small.onnx"
@@ -59,6 +63,27 @@ MODEL_FILES: tuple[tuple[str, str, int, str], ...] = (
     ("rapidocr/models/PP-OCRv6_rec_small.onnx", REC_MODEL,
      21234383, "6f327246b50388f3c176ae304bd95767ea6dc0c9ae92153ef8cbe210b3c14884"),
 )
+# 语言包：名字（core.ppocr_engine.PACK_SCRIPTS）-> 下载的文件。和基础包共用检测模型。
+_PACK_PATH = "onnx/PP-OCRv5/rec/"
+_PACK_HOSTS = (
+    "https://www.modelscope.cn/models/RapidAI/RapidOCR/resolve/v3.10.0/",
+    "https://huggingface.co/RapidAI/RapidOCR/resolve/@HF_REV@/",
+)
+
+
+def _pack_file(name: str, size: int, sha256: str) -> RemoteFile:
+    return RemoteFile(name, tuple(host + _PACK_PATH + name for host in _PACK_HOSTS), size, sha256)
+
+
+LANG_PACKS: dict[str, RemoteFile] = {
+    "korean": _pack_file("korean_PP-OCRv5_rec_mobile.onnx",
+                         @SIZE_korean@, "cd6e2ea50f6943ca7271eb8c56a877a5a90720b7047fe9c41a2e541a25773c9b"),
+    "cyrillic": _pack_file("cyrillic_PP-OCRv5_rec_mobile.onnx",
+                           @SIZE_cyrillic@, "90f761b4bfcce0c8c561c0cb5c887b0971d3ec01c32164bdf7374a35b0982711"),
+    "arabic": _pack_file("arabic_PP-OCRv5_rec_mobile.onnx",
+                         @SIZE_arabic@, "c1192e632d0baa9146ae5b756a0e635e3dc63c1733737ebfd1629e87144e9295"),
+}
+
 LICENSE_FILES: tuple[tuple[str, str], ...] = (
     ("rapidocr-3.10.0.dist-info/licenses/LICENSE", "LICENSE"),
     ("rapidocr-3.10.0.dist-info/licenses/MODEL_LICENSES.md", "MODEL_LICENSES.md"),
@@ -120,7 +145,8 @@ def platform_key() -> str:
 
 
 def manifest_files() -> tuple[RemoteFile, ...]:
-    return MANIFEST.get(platform_key(), ())
+    files = MANIFEST.get(platform_key(), ())
+    return (*files, *LANG_PACKS.values()) if files else ()
 
 
 def download_size() -> int:
@@ -152,6 +178,11 @@ def installed_dirs() -> tuple[Path, Path] | None:
     site_dir, models = base / "site-packages", base / "models"
     required = (site_dir / "onnxruntime" / "__init__.py", models / DET_MODEL, models / REC_MODEL)
     return (site_dir, models) if all(path.is_file() for path in required) else None
+
+
+def installed_packs(models: Path) -> dict[str, Path]:
+    """装在 ``models`` 里的语言包：名字 -> 模型文件（旧版组件没有）。"""
+    return {name: models / item.name for name, item in LANG_PACKS.items() if (models / item.name).is_file()}
 
 
 def installed_info() -> dict[str, Any]:
@@ -229,17 +260,21 @@ def install(*, progress: ProgressFn | None = None, cancel: threading.Event | Non
                 progress("download", done, total)
 
         try:
-            paths = download_files(files, downloads, progress=on_bytes, cancel=cancel, client=_http_client())
+            paths = dict(zip((item.name for item in files), download_files(
+                files, downloads, progress=on_bytes, cancel=cancel, client=_http_client()), strict=True))
             site_dir, models = final_dir / "site-packages", final_dir / "models"
             site_dir.mkdir(parents=True, exist_ok=True)
             if progress:
                 progress("extract", 0, 2)
-            extract_wheel(paths[0], site_dir)
+            extract_wheel(paths[files[0].name], site_dir)
             if progress:
                 progress("extract", 1, 2)
-            _extract_models(paths[1], models)
-            if len(paths) > 2:
-                extract_conda(paths[2], site_dir / "onnxruntime" / "capi", {name: name for name in WINDOWS_RUNTIME})
+            _extract_models(paths[_RAPIDOCR.name], models)
+            for item in LANG_PACKS.values():
+                shutil.copyfile(paths[item.name], models / item.name)
+            if WINDOWS_RUNTIME_PACKAGE.name in paths:
+                extract_conda(paths[WINDOWS_RUNTIME_PACKAGE.name], site_dir / "onnxruntime" / "capi",
+                              {name: name for name in WINDOWS_RUNTIME})
         except ComponentDownloadError as exc:
             raise ComponentInstallError(str(exc)) from exc
         if progress:
