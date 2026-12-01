@@ -11,6 +11,8 @@
 import type { ViewId, ViewParams } from "../router";
 import { hasView, navigate } from "../router";
 import { setTopbar, setTaskBadge, setTaskPill } from "../shell";
+import { setRunningTaskModels } from "../model-pill";
+import type { RunningTaskModels } from "../running-models";
 import {
   clearElement,
   patchKeyedChildren,
@@ -1036,6 +1038,20 @@ function updateBadge(): void {
   const count = activeCount();
   setTaskBadge(count);
   setTaskPill({ count });
+  // 顶栏模型药丸跟着运行中任务走：交出每个任务冻结的模型和中途换过的连接（model-pill.ts）。
+  const running: RunningTaskModels[] = [];
+  for (const id of order) {
+    const entry = tasks.get(id);
+    if (!entry || !isTaskActive(entry.task)) continue;
+    const task = entry.task;
+    running.push({
+      surfaceLabel: () => taskSurfaceLabel(task.surface, task.task_snapshot),
+      modelSnapshot: task.model_snapshot,
+      liveConnections: task.live_connections,
+    });
+  }
+  // 最早开始的排前面：药丸上的「主模型」不会因为新开一个任务就换掉。
+  setRunningTaskModels(running.reverse());
 }
 
 /** 任务落在哪个筛选里。进行中优先（已暂停的任务徽章是橙色，但它还没结束，不算需复核）；
@@ -1176,6 +1192,19 @@ function handleEvent(taskId: string, event: SseEvent): void {
     const current = new Map((entry.task.file_progress?.files ?? []).map((item) => [item.file_id, item]));
     const merged = reduceFileProgress(current, data as unknown as FileProgress);
     entry.task = { ...entry.task, file_progress: { revision: Math.max(entry.task.file_progress?.revision ?? 0, num(data.revision)), files: [...merged.values()] } };
+  }
+  if (event.type === "connection_switch") {
+    // 任务中途换到了另一条连接：记下这个用途现在实际在用的连接和模型（顶栏药丸据此标橙）。
+    const role = text(data.role);
+    if (role) {
+      entry.task = {
+        ...entry.task,
+        live_connections: {
+          ...(entry.task.live_connections ?? {}),
+          [role]: { connection_id: text(data.connection_id), connection_label: text(data.connection_label), model: text(data.model) },
+        },
+      };
+    }
   }
   if (event.type === "stopping") entry.task = { ...entry.task, state: "stopping" };
   if (event.type === "paused") {

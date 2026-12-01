@@ -4,10 +4,22 @@
 // 连接测通了也不会变。药丸读的是翻译角色的生效配置：它就是文档翻译真正会拨的
 // 那一路，和设置页详情卡看到的是同一份 /api/models/roles 数据。
 
+//
+// 有任务在跑时（2026-12-01 maple 选的方案一）药丸改说「正在用的模型」：所有运行中任务
+// 实际在用的模型按用途汇总，一个就写名字，多个写「主模型 +N」，点开是按用途分行的小面板
+// （running-models.ts）。没有任务时照旧按所在页面显示。
+
 import { ApiClient } from "./api-client";
-import { setModelPill } from "./shell";
-import { currentView, onNavigate, type ViewId } from "./router";
+import { modelPillElement, setModelPill } from "./shell";
+import { currentView, navigate, onNavigate, type ViewId } from "./router";
 import { t } from "./i18n";
+import {
+  type RunningTaskModels,
+  refreshRunningModelsPanel,
+  runningPillSummary,
+  summarizeRunningModels,
+  toggleRunningModelsPanel,
+} from "./running-models";
 
 type RolePayload = {
   model?: unknown;
@@ -51,8 +63,33 @@ async function getClient(): Promise<ApiClient> {
   return connecting;
 }
 
+let runningTasks: RunningTaskModels[] = [];
+
+/** 任务登记册变了（tasks.ts 的 updateBadge）：传进所有运行中任务，重算药丸。 */
+export function setRunningTaskModels(running: RunningTaskModels[]): void {
+  runningTasks = running;
+  renderModelPill();
+}
+
 /** 用缓存的角色表 + 当前视图重算一次药丸，不发请求。*/
 function renderModelPill(): void {
+  const rows = summarizeRunningModels(runningTasks);
+  const summary = runningPillSummary(rows);
+  if (summary) {
+    setModelPill({
+      label: summary.label,
+      extra: summary.extra,
+      // 换到备用连接的用途标橙；其余在跑就是连得上（绿）。
+      tone: summary.switched ? "warn" : "ok",
+      onClick: (pill) =>
+        toggleRunningModelsPanel(pill, summarizeRunningModels(runningTasks), () =>
+          navigate("settings", { page: "models", role: rows[0]?.role }),
+        ),
+    });
+    refreshRunningModelsPanel(modelPillElement(), rows);
+    return;
+  }
+  refreshRunningModelsPanel(null, rows);
   const roleKey = currentView()?.id === "settings" && settingsRoleOverride
     ? settingsRoleOverride
     : roleKeyForView(currentView()?.id);
@@ -95,7 +132,9 @@ export async function refreshModelPill(): Promise<void> {
     const payload = await api.request<{ roles: Record<string, unknown> }>("/api/models/roles");
     applyModelPillFromRoles(payload.roles);
   } catch {
-    setModelPill({ label: t("未连接模型"), tone: "idle" });
+    // 有任务在跑时药丸说的是任务的模型，不看角色表，拿不到也不该被盖成「未连接模型」。
+    if (runningTasks.length) renderModelPill();
+    else setModelPill({ label: t("未连接模型"), tone: "idle" });
   }
 }
 

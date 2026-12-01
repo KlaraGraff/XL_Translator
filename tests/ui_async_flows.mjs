@@ -467,7 +467,73 @@ async function watch_task_reconnects_across_rounds_without_a_cap() {
   return `${streamAttempts} 次事件流尝试 / ${taskReads} 次任务详情`;
 }
 
+// ④ 顶栏「正在用的模型」（ui/src/running-models.ts）：运行中任务按用途汇总、去重，
+//    中途换到备用连接的那一行标出来，药丸写「主模型 +N」。
+async function running_models_summary() {
+  const { summarizeRunningModels, runningPillSummary } = await import(
+    pathToFileURL(resolvePath(UI, "running-models.ts")).href
+  );
+  const word = {
+    surfaceLabel: () => "Word",
+    modelSnapshot: { translation: { model: "gpt-6-luna", pool_connection_id: "c-main", pool_connection_label: "主连接" } },
+    liveConnections: {},
+  };
+  const pdf = {
+    surfaceLabel: () => "PDF",
+    modelSnapshot: {
+      image: { model: "gpt-image-2.6-sunburst", pool_connection_id: "c-pixel", pool_connection_label: "pixel" },
+      pdf_review: { model: "gpt-6.1-sol", pool_connection_id: "c-pixel2", pool_connection_label: "pixel" },
+      translation: { model: "gpt-6-luna", pool_connection_id: "c-main", pool_connection_label: "主连接" },
+    },
+    liveConnections: {},
+  };
+  const excel = {
+    surfaceLabel: () => "Excel",
+    modelSnapshot: { translation: { model: "gpt-6-luna", pool_connection_id: "c-main", pool_connection_label: "主连接" } },
+    // 这个任务的文本翻译中途换到了备用连接，备用上配的是另一个模型。
+    liveConnections: { translation: { connection_id: "c-club", connection_label: "apiclub", model: "deepseek-v4" } },
+  };
+  const local = {
+    surfaceLabel: () => "CAD",
+    modelSnapshot: { translation: { model: "qwen3.6-35b", mode: "local", pool_connection_id: "c-local" } },
+    // 换回了开始时那条：不算换过。
+    liveConnections: { translation: { connection_id: "c-local", connection_label: "Ollama", model: "qwen3.6-35b" } },
+  };
+
+  // 没有任务、只有老记录（没有模型快照）：不接管药丸。
+  assert.equal(runningPillSummary(summarizeRunningModels([])), null);
+  assert.equal(runningPillSummary(summarizeRunningModels([{ surfaceLabel: () => "Word", modelSnapshot: undefined }])), null);
+
+  // 只有一个模型：药丸只写名字，不带「+N」。
+  assert.deepEqual(runningPillSummary(summarizeRunningModels([word])), { label: "gpt-6-luna", extra: 0, switched: false });
+
+  const rows = summarizeRunningModels([word, pdf]);
+  assert.deepEqual(rows.map((row) => [row.role, row.model]), [
+    ["translation", "gpt-6-luna"],
+    ["image", "gpt-image-2.6-sunburst"],
+    ["pdf_review", "gpt-6.1-sol"],
+  ], "按用途排：文本翻译、图像翻译、图像翻译审核");
+  assert.deepEqual(rows[0].tasks, [{ label: "Word", count: 1 }, { label: "PDF", count: 1 }], "同模型同连接的任务合成一行，分类型计数");
+  assert.equal(rows[0].connectionLabel, "主连接");
+  assert.deepEqual(runningPillSummary(rows), { label: "gpt-6-luna", extra: 2, switched: false });
+
+  const switched = summarizeRunningModels([word, excel]);
+  assert.equal(switched.length, 2, "换了备用连接的任务单独一行");
+  assert.deepEqual(
+    switched.map((row) => [row.model, row.connectionLabel, row.switched]),
+    [["gpt-6-luna", "主连接", false], ["deepseek-v4", "apiclub", true]],
+  );
+  assert.deepEqual(runningPillSummary(switched), { label: "gpt-6-luna", extra: 1, switched: true });
+
+  const back = summarizeRunningModels([local]);
+  assert.equal(back[0].switched, false, "换回开始时那条连接不算换过");
+  assert.match(back[0].model, /qwen3\.6-35b/);
+  assert.notEqual(back[0].model, "qwen3.6-35b", "本地模型和空闲时一样带「本地 · 」前缀");
+  return `${rows.length} 行 / 药丸 ${runningPillSummary(rows).label} +${runningPillSummary(rows).extra}`;
+}
+
 const SCENARIOS = {
+  running_models_summary,
   save_binary_download_prefers_server_filename,
   batch_rerun_skips_the_slot_wait_after_a_failure,
   watch_task_reconnects_across_rounds_without_a_cap,

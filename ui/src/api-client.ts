@@ -30,6 +30,8 @@ export type TaskStatus = {
   created_at?: number;
   updated_at?: number;
   model_snapshot?: Record<string, unknown>;
+  /** 中途换过连接的用途现在实际在用的连接和模型；没换过的用途不在里面。 */
+  live_connections?: Record<string, { connection_id?: string; connection_label?: string; model?: string }>;
   task_snapshot?: Record<string, unknown>;
   resource_groups?: Array<Record<string, unknown>>;
   logs?: Array<Record<string, unknown>>;
