@@ -537,9 +537,11 @@ async function removeOcrComponent(): Promise<void> {
   }
 }
 
-/** 连着的是只认西文的 Tesseract（以前一键安装的或用户自己装的）：可以更新成识别模型。 */
+/** 连着的是只认西文的 Tesseract（以前一键安装的或用户自己装的），或是没有韩文、俄文、阿拉伯文
+ * 语言包的旧版识别模型：可以更新。 */
 function ocrCanUpdate(): boolean {
-  return ocrCapability?.engine === "tesseract" && ocrCanOneClick();
+  const old = ocrCapability?.engine === "tesseract" || (ocrCapability?.engine === "ppocr" && ocrCapability.outdated === true);
+  return old && ocrCanOneClick();
 }
 
 function ocrCanOneClick(): boolean {
@@ -591,9 +593,9 @@ function renderOcrItem(index: number): HTMLElement {
   betaTag.textContent = t("Beta");
   title.append(betaTag);
   const sizeMb = megabytes(ocrCapability?.download_bytes ?? 0);
-  title.append(createHintBadge(t("识别模型：PP-OCRv6（PaddleOCR，开源，Apache-2.0），由 ONNX Runtime（开源，MIT）在本机运行，可识别中文、日文和英文、法文等西方文字，缺少时一键安装会先自动安装「PDF 处理组件」。一键安装：下载固定版本的识别模型和运行库（约 {0} MB），核对文件后安装到本软件的数据目录；官方源无法连接时改用国内镜像。未安装时：「原位替换」只处理图纸里本来就能提取的文字，画成线条的字保留原样。项目主页：{1}", sizeMb, OFFICIAL_OCR_URL)));
+  title.append(createHintBadge(t("识别模型：PaddleOCR PP-OCRv6，加韩文、西里尔文、阿拉伯文语言包（PP-OCRv5），均开源（Apache-2.0），由 ONNX Runtime（开源，MIT）在本机运行，缺少时一键安装会先自动安装「PDF 处理组件」。一键安装：下载固定版本的识别模型和运行库（约 {0} MB），核对文件后安装到本软件的数据目录；官方源无法连接时改用国内镜像。未安装时：「原位替换」只处理图纸里本来就能提取的文字，画成线条的字保留原样。项目主页：{1}", sizeMb, OFFICIAL_OCR_URL)));
   const desc = document.createElement("p");
-  desc.textContent = t("识别 PDF 图纸里画成线条的文字，供「原位替换文字」使用。只在本机运行，不上传图纸。");
+  desc.textContent = t("用 PaddleOCR 识别 PDF 图纸里画成线条的文字，供「原位替换文字」使用。只在本机运行，不上传图纸。");
   copy.append(title, desc);
   const groupItem = groupItemState("ocr");
   if (groupItem) titleRow.append(createStatus(groupItem));
@@ -615,9 +617,11 @@ function renderOcrItem(index: number): HTMLElement {
   } else if (ocrCanUpdate()) {
     const warn = document.createElement("div");
     warn.className = "plugins-notice warn";
-    warn.textContent = ocrCapability?.needs_pdf_component
-      ? t("当前的文字识别组件只能识别英文、法文等西方文字。新版还可识别中文和日文：一键安装会先补齐上面的「PDF 处理组件」，再点「更新」。")
-      : t("当前的文字识别组件只能识别英文、法文等西方文字。点「更新」换成新版后，还可识别中文和日文（约 {0} MB）。", sizeMb);
+    warn.textContent = ocrCapability?.engine === "ppocr"
+      ? t("当前的文字识别组件还不能识别韩文、俄文、阿拉伯文。点「更新」后可识别（约 {0} MB）。", sizeMb)
+      : ocrCapability?.needs_pdf_component
+      ? t("当前的文字识别组件只能识别英文、法文等西方文字。新版还可识别中文、日文、韩文、俄文和阿拉伯文：一键安装会先补齐上面的「PDF 处理组件」，再点「更新」。")
+      : t("当前的文字识别组件只能识别英文、法文等西方文字。点「更新」换成新版后，还可识别中文、日文、韩文、俄文和阿拉伯文（约 {0} MB）。", sizeMb);
     body.append(warn);
   } else if (ocrCapability?.state === "connected") {
     const ok = document.createElement("div");
@@ -628,7 +632,7 @@ function renderOcrItem(index: number): HTMLElement {
       ok.className = "plugins-notice warn";
       ok.textContent = t("文字识别组件要用「PDF 处理组件」才能运行，请安装上面的「PDF 处理组件」。");
     } else if (ocrCapability.engine === "ppocr") {
-      ok.textContent = t("文字识别组件已安装，可识别中文、日文和英文、法文等文字。");
+      ok.textContent = t("文字识别组件（PaddleOCR）已安装，可识别中文、日文、韩文、俄文、阿拉伯文和英文、法文等文字。");
     } else if (ocrCapability.source === "managed") {
       ok.textContent = ocrCapability.version
         ? t("文字识别组件已安装（Tesseract {0}，{1} 种语言）。", ocrCapability.version, languageCount)

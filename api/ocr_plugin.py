@@ -133,7 +133,9 @@ def probe_status() -> dict[str, Any]:
         status["one_click_reason"] = status["dependency_one_click_reason"]
     if models["installed"]:
         status.update(state="connected", source="managed", engine="ppocr", path=models["path"],
-                      version=models["models"], message="文字识别组件已安装。")
+                      version=models["models"], message="文字识别组件已安装。",
+                      # 旧版（没有韩文、西里尔文、阿拉伯文语言包）：界面显示「更新」
+                      outdated=bool(models["outdated"]))
     else:
         status["engine"] = "tesseract" if status.get("state") == "connected" else ""
     status["install"] = install_progress()
