@@ -185,7 +185,7 @@ class WordHyperlinkParagraphTests(unittest.TestCase):
             # 修复前：标签写进 paragraph.runs[0]（超链接之后的那个 run），
             # 变成 'Reference standard 1. applies to this section.'
             self.assertTrue(
-                text.startswith("1. Reference standard"),
+                text.startswith("1.\tReference standard"),
                 f"编号标签没有落在段首：{text!r}",
             )
 
@@ -346,9 +346,9 @@ class WordDocumentOrderTests(unittest.TestCase):
             body_texts = [p.text for p in out_doc.paragraphs if p.text.strip()]
             table_text = out_doc.tables[0].rows[0].cells[0].paragraphs[0].text
             # 修复前表格段落被排到全部正文之后，拿到的是 3.，而表格后的正文拿到 2.
-            self.assertEqual(body_texts[0], "1. Body item before the table")
-            self.assertEqual(table_text, "2. Table item in the middle")
-            self.assertEqual(body_texts[1], "3. Body item after the table")
+            self.assertEqual(body_texts[0], "1.\tBody item before the table")
+            self.assertEqual(table_text, "2.\tTable item in the middle")
+            self.assertEqual(body_texts[1], "3.\tBody item after the table")
 
 
 class WordFrontMatterProtectionTests(unittest.TestCase):
@@ -385,7 +385,7 @@ class WordFrontMatterProtectionTests(unittest.TestCase):
                 "受保护段落的 numPr 被删掉了——那也是一次改写",
             )
             # 保护边界之外仍按原设计扁平化。
-            self.assertEqual(translated_body.text, "2. Body list entry")
+            self.assertEqual(translated_body.text, "2.\tBody list entry")
             self.assertEqual(_paragraph_num_id(translated_body), "0")
 
     def test_unprotected_run_still_flattens_the_whole_document(self) -> None:
@@ -408,7 +408,7 @@ class WordFrontMatterProtectionTests(unittest.TestCase):
                 protect_front_matter=False,
             )
             out_doc = Document(str(out_path))
-            self.assertEqual(out_doc.paragraphs[0].text, "1. Project cover list entry")
+            self.assertEqual(out_doc.paragraphs[0].text, "1.\tProject cover list entry")
 
     def test_numbering_preprocessing_keeps_front_matter_protected(self) -> None:
         """翻译链路的预处理入口同样受保护边界约束。
@@ -450,7 +450,7 @@ class WordFrontMatterProtectionTests(unittest.TestCase):
                     "受保护段落的 numPr 被删掉/改成抑制编号——那也是一次改写",
                 )
                 # 保护边界之外仍按原设计扁平化。
-                self.assertEqual(translated_body.text, "2. Body list entry")
+                self.assertEqual(translated_body.text, "2.\tBody list entry")
             finally:
                 for temp_path in prepared.temp_paths:
                     Path(temp_path).unlink(missing_ok=True)
@@ -486,7 +486,7 @@ class WordFrontMatterProtectionTests(unittest.TestCase):
                 self.assertEqual(protected_cell.text, "Cover table entry")
                 self.assertEqual(_paragraph_num_id(protected_cell), "9")
                 # 表格段落也参与编号计数，正文序号不能因此从头开始。
-                self.assertEqual(out_doc.paragraphs[2].text, "3. Body list entry")
+                self.assertEqual(out_doc.paragraphs[2].text, "3.\tBody list entry")
             finally:
                 for temp_path in prepared.temp_paths:
                     Path(temp_path).unlink(missing_ok=True)
@@ -513,7 +513,7 @@ class WordFrontMatterProtectionTests(unittest.TestCase):
 
             try:
                 out_doc = Document(str(prepared.path))
-                self.assertEqual(out_doc.paragraphs[0].text, "1. Project cover list entry")
+                self.assertEqual(out_doc.paragraphs[0].text, "1.\tProject cover list entry")
             finally:
                 for temp_path in prepared.temp_paths:
                     Path(temp_path).unlink(missing_ok=True)

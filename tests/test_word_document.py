@@ -788,16 +788,16 @@ class WordDocumentTests(unittest.TestCase):
                 source_lang="zh",
             )
             normalized_sources = {segment.source for segment in normalized_segments}
-            self.assertIn("a. 包括但不限于根据合同约定或确定的款项；", normalized_sources)
+            self.assertIn("a.\t包括但不限于根据合同约定或确定的款项；", normalized_sources)
 
             out_path = write_bilingual_docx(
                 source_path=normalized.path,
                 output_dir=output_dir,
                 translations={
-                    "a. 包括但不限于根据合同约定或确定的款项；": (
+                    "a.\t包括但不限于根据合同约定或确定的款项；": (
                         "a. y compris les montants prévus au contrat ;"
                     ),
-                    "b. 乙方未履行整改通知规定的违约补救义务；": (
+                    "b.\t乙方未履行整改通知规定的违约补救义务；": (
                         "b. La partie B n'a pas rempli les obligations de remédiation ;"
                     ),
                 },
@@ -807,9 +807,9 @@ class WordDocumentTests(unittest.TestCase):
 
             out_doc = Document(str(out_path))
             paragraph_texts = [paragraph.text for paragraph in out_doc.paragraphs]
-            self.assertIn("a. 包括但不限于根据合同约定或确定的款项；", paragraph_texts)
+            self.assertIn("a.\t包括但不限于根据合同约定或确定的款项；", paragraph_texts)
             self.assertIn("a. y compris les montants prévus au contrat ;", paragraph_texts)
-            self.assertIn("b. 乙方未履行整改通知规定的违约补救义务；", paragraph_texts)
+            self.assertIn("b.\t乙方未履行整改通知规定的违约补救义务；", paragraph_texts)
             self.assertIn(
                 "b. La partie B n'a pas rempli les obligations de remédiation ;",
                 paragraph_texts,
@@ -829,8 +829,8 @@ class WordDocumentTests(unittest.TestCase):
             paragraph_texts = [paragraph.text for paragraph in out_doc.paragraphs]
 
             self.assertIn("", paragraph_texts)
-            self.assertIn("第一章 裂缝开裂现状及成因分析", paragraph_texts)
-            self.assertIn("第二章 修复总体原则与目标", paragraph_texts)
+            self.assertIn("第一章\t裂缝开裂现状及成因分析", paragraph_texts)
+            self.assertIn("第二章\t修复总体原则与目标", paragraph_texts)
             self.assertNotIn("第1节 裂缝开裂现状及成因分析", paragraph_texts)
             self.assertNotIn("第2节 裂缝开裂现状及成因分析", paragraph_texts)
             self.assertTrue(all(self._paragraph_num_id(paragraph) == "0" for paragraph in out_doc.paragraphs))
@@ -845,8 +845,8 @@ class WordDocumentTests(unittest.TestCase):
             out_doc = Document(str(normalized.path))
             paragraph_texts = [paragraph.text for paragraph in out_doc.paragraphs]
 
-            self.assertIn("第一章 裂缝开裂现状及成因分析", paragraph_texts)
-            self.assertIn("第二章 修复总体原则与目标", paragraph_texts)
+            self.assertIn("第一章\t裂缝开裂现状及成因分析", paragraph_texts)
+            self.assertIn("第二章\t修复总体原则与目标", paragraph_texts)
             self.assertNotIn("第1节 裂缝开裂现状及成因分析", paragraph_texts)
             self.assertNotIn("第2节 修复总体原则与目标", paragraph_texts)
 
@@ -861,10 +861,10 @@ class WordDocumentTests(unittest.TestCase):
                 paragraph.text for paragraph in Document(str(normalized.path)).paragraphs
             ]
 
-            self.assertIn("第一章 工程概况", paragraph_texts)
-            self.assertIn("1.1 裂缝开裂现状及成因分析", paragraph_texts)
-            self.assertIn("1.1.1 夜间施工管理职责", paragraph_texts)
-            self.assertNotIn("一.1 裂缝开裂现状及成因分析", paragraph_texts)
+            self.assertIn("第一章\t工程概况", paragraph_texts)
+            self.assertIn("1.1\t裂缝开裂现状及成因分析", paragraph_texts)
+            self.assertIn("1.1.1\t夜间施工管理职责", paragraph_texts)
+            self.assertNotIn("一.1\t裂缝开裂现状及成因分析", paragraph_texts)
 
     def test_nested_chinese_section_fallback_keeps_section_unit(self) -> None:
         with tempfile.TemporaryDirectory() as temp_dir:
@@ -876,8 +876,8 @@ class WordDocumentTests(unittest.TestCase):
             out_doc = Document(str(normalized.path))
             paragraph_texts = [paragraph.text for paragraph in out_doc.paragraphs]
 
-            self.assertIn("第一章 工程概况", paragraph_texts)
-            self.assertIn("第一节 裂缝开裂现状及成因分析", paragraph_texts)
+            self.assertIn("第一章\t工程概况", paragraph_texts)
+            self.assertIn("第一节\t裂缝开裂现状及成因分析", paragraph_texts)
 
     def test_translation_inherits_manual_leading_spaces(self) -> None:
         with tempfile.TemporaryDirectory() as temp_dir:

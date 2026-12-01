@@ -13,7 +13,7 @@ import zipfile
 from copy import deepcopy
 
 from lxml import etree
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from functools import wraps
 from pathlib import Path
 
@@ -103,8 +103,10 @@ _HAND_TYPED_TOC_LEADER_RE = re.compile(
 # 整段内容都由 Word 自己生成的域：目录、索引、题录、页码。这类段落翻译了也会被域
 # 刷新覆盖，整段跳过。SEQ（题注编号）、STYLEREF（章号）、REF 不在此列——含这些域的
 # 表题注、图题注属于正文，早期版本「见到任何域就跳过」会让它们一个字不翻还不进报告。
+# TIME / DATE 是打开文件就刷新成当天日期的域：译成固定文字的那一段永远停在翻译那天，
+# 和原文段的日期对不上（法文合同封面的落款日期），整段同样跳过（maple 2026-12-01）。
 _GENERATED_BLOCK_FIELD_RE = re.compile(
-    r"\b(?:TOC|TOA|INDEX|XE|TC|BIBLIOGRAPHY|PAGE|PAGEREF|NUMPAGES|SECTIONPAGES)\b"
+    r"\b(?:TOC|TOA|INDEX|XE|TC|BIBLIOGRAPHY|PAGE|PAGEREF|NUMPAGES|SECTIONPAGES|TIME|DATE)\b"
 )
 # 去掉域结果后，段落自带的文字要有这么多才算「有正文要翻译」——挡住「详见 {REF}」
 # 这种去掉域就只剩两个字的引用句。
@@ -314,6 +316,18 @@ class NumberingLevelDefinition:
     number_format: str = "decimal"
     level_text: str = "%1."
     legal_numbering: bool = False
+    # 编号和正文之间的分隔（w:suff）：tab（默认）/ space / nothing。
+    suffix: str = "tab"
+    # 这一级自己的缩进（w:pPr/w:ind 的属性，原样），扁平化时写到段落上。
+    indent: tuple[tuple[str, str], ...] = ()
+    # 编号符号用的字体（w:rPr/w:rFonts 的 ascii/hAnsi），项目符号查表用。
+    symbol_font: str = ""
+
+
+@dataclass(frozen=True)
+class _NumberingLabel:
+    text: str
+    level: NumberingLevelDefinition
 
 
 @dataclass(frozen=True)
@@ -587,7 +601,12 @@ def extract_word_segments(
             seen.add(segment.source)
             segments.append(segment)
 
-    for segment in _collect_story_segments(doc, target_lang=target_lang, source_lang=source_lang):
+    for segment in _collect_story_segments(
+        doc,
+        target_lang=target_lang,
+        source_lang=source_lang,
+        include_headers_footers=include_headers_footers,
+    ):
         if segment.source in seen:
             continue
         seen.add(segment.source)
@@ -673,8 +692,11 @@ def extract_word_story_segments(
     source_lang: str = "zh",
     revision_mode: str = "skip",
     protect_front_matter: bool = False,
+    include_headers_footers: bool = False,
 ) -> list[WordSegment]:
     """补译模式：文本框、脚注/尾注和未接受修订里还没译过的段落。
+
+    ``include_headers_footers``：页眉页脚里的文本框也算（跟「翻译页眉页脚」开关走）。
 
     覆盖率计划只按正文段落和表格的下标定位，这几处不在计划里，要单独取一次。
     未接受的修订只在 ``revision_mode="translate"`` 时有内容——``skip`` 时它们本来
@@ -689,6 +711,7 @@ def extract_word_story_segments(
             target_lang=target_lang,
             source_lang=source_lang,
             untranslated_only=True,
+            include_headers_footers=include_headers_footers,
         )
     )
     if normalize_revision_mode(revision_mode) == REVISION_MODE_TRANSLATE:
@@ -716,6 +739,7 @@ def _collect_story_segments(
     target_lang: str,
     source_lang: str,
     untranslated_only: bool = False,
+    include_headers_footers: bool = False,
 ) -> list[WordSegment]:
     from core.word_embedded_text import extract_story_segments
 
@@ -725,6 +749,7 @@ def _collect_story_segments(
             target_lang=target_lang,
             source_lang=source_lang,
             untranslated_only=untranslated_only,
+            include_headers_footers=include_headers_footers,
         )
     except Exception as exc:  # noqa: BLE001 - 文本框和脚注异常不该拖垮正文翻译
         logger.warning(f"读取 Word 文本框和脚注/尾注失败：{exc!r}")
@@ -1603,6 +1628,7 @@ def write_bilingual_docx(
         target_lang=target_lang,
         source_lang=source_lang,
         output_translation_only=output_translation_only,
+        include_headers_footers=translate_headers_footers,
         review_mark_map=review_mark_map,
         highlight_policy=highlight_policy,
         review_color_map=review_color_map,
@@ -1742,6 +1768,10 @@ def log_story_summary(log_callback, file_name: str, stats) -> None:
         log_callback(f"  → {file_name}：已翻译文本框 {boxes} 段")
     elif notes:
         log_callback(f"  → {file_name}：已翻译脚注/尾注 {notes} 段")
+    if stats.inline_textboxes:
+        log_callback(
+            f"  → {file_name}：{stats.inline_textboxes} 个文本框另起一段放不下，译文改接在原文同一行的括号里"
+        )
     if stats.shrunk_textboxes:
         log_callback(f"  → {file_name}：{stats.shrunk_textboxes} 个文本框的译文放不下，已缩小字号")
     if stats.grown_textboxes:
@@ -2836,10 +2866,10 @@ def _format_section_path(section_stack: dict[int, str]) -> str:
 def _collect_numbering_labels(
     doc: Document,
     paragraphs: list[Paragraph],
-) -> dict[int, str]:
+) -> dict[int, _NumberingLabel]:
     level_definitions = _load_numbering_level_definitions(doc)
     counters: dict[tuple[str, int], int] = {}
-    labels: dict[int, str] = {}
+    labels: dict[int, _NumberingLabel] = {}
 
     for paragraph in paragraphs:
         numbering_info = _get_paragraph_numbering_info(paragraph)
@@ -2869,7 +2899,7 @@ def _collect_numbering_labels(
             level_definitions=level_definitions,
         )
         if label:
-            labels[id(paragraph)] = label
+            labels[id(paragraph)] = _NumberingLabel(label, level_definition)
 
     return labels
 
@@ -2904,14 +2934,12 @@ def _load_numbering_level_definitions(doc: Document) -> dict[tuple[str, int], Nu
                 levels[ilvl] = _read_numbering_level_definition(override.find(qn("w:lvl")))
             elif override.find(qn("w:startOverride")) is not None:
                 existing = levels.get(ilvl, NumberingLevelDefinition())
-                levels[ilvl] = NumberingLevelDefinition(
+                levels[ilvl] = replace(
+                    existing,
                     start=_to_int(
                         _child_val(override, "w:startOverride"),
                         fallback=existing.start,
                     ),
-                    number_format=existing.number_format,
-                    level_text=existing.level_text,
-                    legal_numbering=existing.legal_numbering,
                 )
 
         for ilvl, definition in levels.items():
@@ -2921,11 +2949,19 @@ def _load_numbering_level_definitions(doc: Document) -> dict[tuple[str, int], Nu
 
 
 def _read_numbering_level_definition(level) -> NumberingLevelDefinition:
+    ind = level.find(f"{qn('w:pPr')}/{qn('w:ind')}")
+    fonts = level.find(f"{qn('w:rPr')}/{qn('w:rFonts')}")
+    font = ""
+    if fonts is not None:
+        font = str(fonts.get(qn("w:ascii")) or fonts.get(qn("w:hAnsi")) or "")
     return NumberingLevelDefinition(
         start=_to_int(_child_val(level, "w:start"), fallback=1),
         number_format=_child_val(level, "w:numFmt", default="decimal"),
         level_text=_level_text(level),
         legal_numbering=_on_off_value(level.find(qn("w:isLgl"))) is True,
+        suffix=_child_val(level, "w:suff", default="tab") or "tab",
+        indent=tuple(sorted(ind.attrib.items())) if ind is not None else (),
+        symbol_font=font,
     )
 
 
@@ -3046,7 +3082,7 @@ def _format_numbering_label(
     if not label.strip() or (definition.number_format == "none" and "%" not in label):
         return label.strip()
     if definition.number_format == "bullet":
-        return _normalize_bullet_label(label)
+        return _normalize_bullet_label(label, definition.symbol_font)
 
     def replace_placeholder(match: re.Match[str]) -> str:
         level = max(0, _to_int(match.group(1), fallback=1) - 1)
@@ -3182,16 +3218,37 @@ def _format_roman_number(number: int) -> str:
     return "".join(result) or "I"
 
 
-def _normalize_bullet_label(label: str) -> str:
+# Symbol / Wingdings 字体的项目符号存的是私用区码位（U+F0xx），只有套着那个符号字体
+# 才画得出来。扁平化成正文文字后它跟着正文字体走，显示成方框或空白（法文合同里
+# Wingdings 的勾 U+F0FC 整列不见了），所以换成同样形状的普通 Unicode 字符。
+_WINGDINGS_BULLETS = {
+    "\uf06c": "●",
+    "\uf06e": "■",
+    "\uf071": "❑",
+    "\uf076": "❖",
+    "\uf0a7": "▪",
+    "\uf0d8": "➢",
+    "\uf0e8": "➔",
+    "\uf0fb": "✗",
+    "\uf0fc": "✔",
+    "\uf0fe": "☑",
+}
+
+
+def _normalize_bullet_label(label: str, font: str = "") -> str:
     cleaned = (label or "").strip()
-    if cleaned in {"\uf0b7", ""}:
+    if not cleaned or cleaned == "\uf0b7":
         return "•"
-    return cleaned or "•"
+    if len(cleaned) == 1 and "\uf000" <= cleaned <= "\uf0ff":
+        if font.strip().casefold() == "wingdings":
+            return _WINGDINGS_BULLETS.get(cleaned, "•")
+        return "•"
+    return cleaned
 
 
 def _flatten_automatic_numbering(
     paragraphs: list[Paragraph],
-    numbering_labels: dict[int, str],
+    numbering_labels: dict[int, _NumberingLabel],
     *,
     protected_paragraph_ids: set[int] | frozenset[int] | None = None,
 ) -> WordNumberingNormalizationStats:
@@ -3202,15 +3259,21 @@ def _flatten_automatic_numbering(
     for paragraph in paragraphs:
         if id(paragraph) in protected_ids:
             continue
-        label = numbering_labels.get(id(paragraph), "")
-        if not label:
+        label = numbering_labels.get(id(paragraph))
+        if label is None:
             if not _paragraph_source_text(paragraph) and _get_paragraph_numbering_info(paragraph):
                 if _remove_paragraph_numbering(paragraph):
                     numbering_removed += 1
             continue
         labels_seen += 1
-        if _prepend_paragraph_text(paragraph, label):
+        separator = _LABEL_SEPARATORS.get(label.level.suffix, "\t")
+        if _prepend_paragraph_text(paragraph, label.text, separator=separator):
             labels_prepended += 1
+        # 去掉自动编号后段落退回样式的缩进，编号原来「符号在 360、正文在 720」的
+        # 版式就没了，原文和译文各自对不齐（法文合同 314 段）。把这一级的缩进写到
+        # 段落上（段落自己写了的项照旧优先），编号后面照 w:suff 跟 Tab，正文落在
+        # 悬挂缩进处，和原来一样。
+        _materialize_numbering_indent(paragraph, label.level)
         if _remove_paragraph_numbering(paragraph):
             numbering_removed += 1
     return WordNumberingNormalizationStats(
@@ -3220,12 +3283,37 @@ def _flatten_automatic_numbering(
     )
 
 
-def _prepend_paragraph_text(paragraph: Paragraph, label: str) -> bool:
+_LABEL_SEPARATORS = {"tab": "\t", "space": " ", "nothing": ""}
+
+
+def _materialize_numbering_indent(paragraph: Paragraph, level: NumberingLevelDefinition) -> None:
+    if not level.indent:
+        return
+    p_pr = paragraph._p.get_or_add_pPr()
+    current = p_pr.find(qn("w:ind"))
+    ind = OxmlElement("w:ind")
+    for key, value in level.indent:
+        ind.set(key, value)
+    if current is not None:
+        current_attrs = dict(current.attrib)
+        # 段落自己写了首行或悬挂，编号那一级的另一种就不能留（两者互斥）。
+        if _indent_has_authoritative_first_line(current_attrs):
+            _remove_indent_attrs(ind, ("w:hanging", "w:hangingChars"))
+        if _indent_has_hanging(current_attrs):
+            _remove_indent_attrs(ind, ("w:firstLine", "w:firstLineChars"))
+        for key, value in current_attrs.items():
+            ind.set(key, value)
+        p_pr.remove(current)
+    p_pr.append(ind)
+    _sort_paragraph_properties(p_pr)
+
+
+def _prepend_paragraph_text(paragraph: Paragraph, label: str, *, separator: str = " ") -> bool:
     source = _paragraph_source_text(paragraph)
     if not source or _has_visible_numbering_prefix(source) or _text_starts_with_label(source, label):
         return False
 
-    prefix = f"{label} "
+    prefix = f"{label}{separator}"
     runs = _paragraph_content_runs(paragraph)
     if not runs:
         paragraph.add_run(prefix + source)
@@ -3331,9 +3419,27 @@ def _insert_translation_paragraph_after(
     new_para = Paragraph(new_p, paragraph._parent)
     _copy_translation_paragraph_shape(paragraph, new_para, target_lang=target_lang)
     _remove_paragraph_numbering(new_para)
+    _align_unlabelled_translation(paragraph, new_para, text)
     run = new_para.add_run(text)
     _copy_run_shape(paragraph, run, target_lang=target_lang)
     return new_para
+
+
+_LEADING_LABEL_RE = re.compile(r"^\s*([^\s\t]{1,12})\t")
+
+
+def _align_unlabelled_translation(source: Paragraph, translation: Paragraph, text: str) -> None:
+    """原文是「编号<Tab>正文」的悬挂缩进段、译文开头没有这个编号时，译文去掉悬挂，
+    整段对齐原文的正文那一列。不去掉的话译文第一行缩回到编号的位置，和原文正文错开。"""
+    match = _LEADING_LABEL_RE.match(_paragraph_raw_text(source))
+    if match is None or not (text or "").strip():
+        return
+    if (text or "").lstrip().startswith(match.group(1)):
+        return
+    p_pr = translation._p.pPr
+    ind = p_pr.find(qn("w:ind")) if p_pr is not None else None
+    if ind is not None and _indent_has_hanging(dict(ind.attrib)):
+        _remove_indent_attrs(ind, ("w:hanging", "w:hangingChars"))
 
 
 def _append_translation_to_cell(
@@ -4080,8 +4186,11 @@ def _strip_symbol_fonts_from_paragraph_properties(p_pr) -> None:
     glyphs.  Keep any non-symbol script font declarations intact.
     """
     r_pr = p_pr.find(qn("w:rPr"))
-    if r_pr is None:
-        return
+    if r_pr is not None:
+        _strip_symbol_fonts_from_run_properties(r_pr)
+
+
+def _strip_symbol_fonts_from_run_properties(r_pr) -> None:
     r_fonts = r_pr.find(qn("w:rFonts"))
     if r_fonts is None:
         return
@@ -4094,37 +4203,41 @@ def _strip_symbol_fonts_from_paragraph_properties(p_pr) -> None:
 
 
 def _copy_run_shape(source_paragraph: Paragraph, target_run, *, target_lang: str) -> None:
-    source_runs = [run for run in source_paragraph.runs if run.text.strip()]
-    if source_runs:
+    """新写的译文 run 沿用原文的字符格式。
+
+    和「仅输出译文」原地改写同一口径（``_adopt_dominant_run_shape``）：整份照搬原文里
+    覆盖字数最多的那种 run 格式（高亮、颜色、字体、字号一起带上），只属于个别字的
+    上标、颜色、高亮不到一半就摘掉。以前这里只挑加粗/斜体/下划线/字号/颜色五项重建，
+    整段黄色高亮、指定字体的原文配出来的译文就没了高亮和字体；几个 run 颜色不一样时
+    又退到段落标记的格式上——段落标记的格式只管那个看不见的段尾符，文本框封面标题
+    的段落标记常是白色，译文于是成了白字。
+
+    原文 run 没写的加粗/斜体/下划线/字号/颜色仍按样式补上：标题译文段去掉了标题样式
+    （免得进目录），不补就丢了样式给的格式。
+    """
+    lengths = [(len(run.text or ""), run) for run in _paragraph_content_runs(source_paragraph)]
+    if any(length and (run.text or "").strip() for length, run in lengths):
         try:
-            target_run.bold = _first_defined(
-                _uniform_run_value(source_runs, "bold"),
-                _paragraph_default_bool(source_paragraph, "b"),
-                _style_font_value(source_paragraph, "bold"),
-            )
-            target_run.italic = _first_defined(
-                _uniform_run_value(source_runs, "italic"),
-                _paragraph_default_bool(source_paragraph, "i"),
-                _style_font_value(source_paragraph, "italic"),
-            )
-            target_run.underline = _first_defined(
-                _uniform_run_value(source_runs, "underline"),
-                _paragraph_default_underline(source_paragraph),
-                _style_font_value(source_paragraph, "underline"),
-            )
-            target_run.font.size = _first_defined(
-                _uniform_run_font_value(source_runs, "size"),
-                _paragraph_default_size(source_paragraph),
-                _style_font_value(source_paragraph, "size"),
-            )
-            target_run.font.color.rgb = _first_defined(
-                _uniform_run_font_color(source_runs),
-                _paragraph_default_color(source_paragraph),
-                _style_font_color(source_paragraph),
-            )
+            _adopt_dominant_run_look(target_run, lengths)
+            r_pr = target_run._r.find(qn("w:rPr"))
+            if r_pr is not None:
+                # 格式修订记录属于原文那几个字，抄到译文上就成了一条凭空多出的修订。
+                for change in r_pr.findall(qn("w:rPrChange")):
+                    r_pr.remove(change)
+                _strip_symbol_fonts_from_run_properties(r_pr)
+            _drop_stray_run_emphasis(target_run, lengths)
+            if target_run.bold is None:
+                target_run.bold = _style_font_value(source_paragraph, "bold")
+            if target_run.italic is None:
+                target_run.italic = _style_font_value(source_paragraph, "italic")
+            if target_run.underline is None:
+                target_run.underline = _style_font_value(source_paragraph, "underline")
+            if target_run.font.size is None:
+                target_run.font.size = _style_font_value(source_paragraph, "size")
+            if target_run._r.find(f"{qn('w:rPr')}/{qn('w:color')}") is None:
+                target_run.font.color.rgb = _style_font_color(source_paragraph)
         except Exception as exc:
             logger.debug(f"复制文本字体格式失败，已忽略：{exc!r}")
-            pass
     _set_latin_run_font(target_run, target_lang=target_lang)
 
 
@@ -4275,25 +4388,10 @@ def _rpr_half_points(r_pr) -> int | None:
         return None
 
 
-def _uniform_run_value(runs, attr: str):
-    values = [getattr(run, attr) for run in runs]
-    if len(set(values)) == 1:
-        return values[0]
-    return None
 
 
-def _uniform_run_font_value(runs, attr: str):
-    values = [getattr(run.font, attr) for run in runs]
-    if len(set(values)) == 1:
-        return values[0]
-    return None
 
 
-def _uniform_run_font_color(runs):
-    values = [run.font.color.rgb for run in runs]
-    if len(set(values)) == 1:
-        return values[0]
-    return None
 
 
 def _paragraph_rpr(paragraph: Paragraph):
@@ -4303,44 +4401,12 @@ def _paragraph_rpr(paragraph: Paragraph):
     return p_pr.find(qn("w:rPr"))
 
 
-def _paragraph_default_bool(paragraph: Paragraph, tag: str) -> bool | None:
-    r_pr = _paragraph_rpr(paragraph)
-    if r_pr is None:
-        return None
-    return _on_off_value(r_pr.find(qn(f"w:{tag}")))
 
 
-def _paragraph_default_underline(paragraph: Paragraph) -> bool | None:
-    r_pr = _paragraph_rpr(paragraph)
-    if r_pr is None:
-        return None
-    underline = r_pr.find(qn("w:u"))
-    if underline is None:
-        return None
-    return str(underline.get(qn("w:val")) or "single").lower() != "none"
 
 
-def _paragraph_default_size(paragraph: Paragraph):
-    half_points = _paragraph_default_half_points(paragraph)
-    if half_points is None:
-        return None
-    return half_points * 6350
 
 
-def _paragraph_default_color(paragraph: Paragraph):
-    r_pr = _paragraph_rpr(paragraph)
-    if r_pr is None:
-        return None
-    color = r_pr.find(qn("w:color"))
-    if color is None:
-        return None
-    value = str(color.get(qn("w:val")) or "").strip()
-    if len(value) != 6 or value.lower() == "auto":
-        return None
-    try:
-        return RGBColor.from_string(value)
-    except ValueError:
-        return None
 
 
 def _on_off_value(element) -> bool | None:
@@ -4350,11 +4416,6 @@ def _on_off_value(element) -> bool | None:
     return value not in {"0", "false", "off", "none"}
 
 
-def _first_defined(*values):
-    for value in values:
-        if value is not None:
-            return value
-    return None
 
 
 def _style_font_value(paragraph: Paragraph, attr: str):

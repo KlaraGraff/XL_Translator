@@ -475,6 +475,7 @@ def write_untranslated_docx(
         source_lang=source_lang,
         output_translation_only=output_translation_only,
         untranslated_only=True,
+        include_headers_footers=translate_headers_footers,
         review_mark_map=review_mark_map,
         highlight_policy=highlight_policy,
         review_color_map=review_color_map,

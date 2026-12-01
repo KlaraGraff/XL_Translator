@@ -1599,6 +1599,10 @@
     "en": "  → {0}: translated {1} {1|comment|comments}",
     "fr": "  → {0} : {1} {1|commentaire traduit|commentaires traduits}"
   },
+  "  → {0}：{1} 个文本框另起一段放不下，译文改接在原文同一行的括号里": {
+    "en": "  → {0}: the translation did not fit as a separate paragraph in {1} text {1|box|boxes}; it now follows the original on the same line, in brackets",
+    "fr": "  → {0} : la traduction ne tenait pas en paragraphe séparé dans {1} {1|zone|zones} de texte ; elle suit désormais l’original sur la même ligne, entre parenthèses"
+  },
   "  → {0}：{1} 个文本框的译文放不下，已缩小字号": {
     "en": "  → {0}: the translation did not fit in {1} text {1|box|boxes}; font size reduced",
     "fr": "  → {0} : la traduction ne tenait pas dans {1} {1|zone|zones} de texte ; taille de police réduite"

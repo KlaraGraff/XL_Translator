@@ -506,7 +506,10 @@ def should_translate(
       6. 纯字母的单词 → 翻译（拉丁字母要长度 > 3，非拉丁文字见规则内注释）
       7. 其余 → 跳过
     """
-    text = text.strip()
+    # 制表符和空格一样是词与词的分隔：Word 手打编号「10.<Tab>Généralités」去掉 Tab
+    # 就成了「无空格、字母数字混合」，被下面的型号代码规则当成 A3B12 跳过，整条不译、
+    # 也不进复核报告。
+    text = text.strip().replace("\t", " ")
 
     # 规则 1：空字符串
     if not text:
