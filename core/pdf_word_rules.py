@@ -16,7 +16,10 @@ LaTeX 的 \\overline{A ∪ B}（补集）、\\frac{1}{1 − r} 的分数线在 P
 加上横线（分子比分母宽时给分子加下横线）。上下标跟着做成公式里的上下标。
 翻译时 Word 公式整个原样保留（core.word_inline_marks 当占位符发给模型）。
 
-框线、表格线不算：它们比上下的字宽得多，或者同时挨着好几行字。
+框线、表格线不算：它们比上下的字宽得多，或者同时挨着好几行字，或者两头接着别的线（表格每一格的
+上框线两头接着竖框线、旁边一格的框线；格里第一行字两端对齐、紧贴上框线时，宽度和位置都像上划线，
+反馈 #38 标书第 83 页 3.1、3.5、3.6 格的第一行因此成了公式，没有翻译）。TeX 的上划线、分数线是
+单独的一笔，两头不接别的线。
 那段字跨了超链接、夹着制表符或图片时不改。找不到对应的字、PDF 打不开、没有 PyMuPDF 时什么都不改。
 """
 from __future__ import annotations
@@ -53,8 +56,43 @@ _MIN_MATCH = 4
 _FRACTION_SLACK = 12.0
 
 
+#: 两条线的端点隔得不超过这么多磅算接上了（表格的框线）。
+_JOIN = 1.0
+
+
+def _segments(page) -> list[tuple[float, float, float, float]]:
+    """这一页所有的直线和细长方块（框线常是细长的实心方块），都当成一条线段：[(x0, y0, x1, y1)]。"""
+    found = []
+    for drawing in page.get_drawings():
+        for item in drawing.get("items", []):
+            if item[0] == "l":
+                a, b = item[1], item[2]
+                found.append((min(a.x, b.x), min(a.y, b.y), max(a.x, b.x), max(a.y, b.y)))
+            elif item[0] == "re":
+                rect = item[1]
+                if rect.height <= _MAX_THICKNESS:
+                    middle = (rect.y0 + rect.y1) / 2
+                    found.append((rect.x0, middle, rect.x1, middle))
+                elif rect.width <= _MAX_THICKNESS:
+                    middle = (rect.x0 + rect.x1) / 2
+                    found.append((middle, rect.y0, middle, rect.y1))
+    return found
+
+
+def _joined(x0: float, x1: float, y: float, segments) -> bool:
+    """横线 (x0, x1, y) 的一头接着别的线：竖线从这头经过，或者同一高度另一条横线从这头接下去。"""
+    for sx0, sy0, sx1, sy1 in segments:
+        if sx1 - sx0 <= _JOIN and sy1 - sy0 > _JOIN:  # 竖线
+            if sy0 - _JOIN <= y <= sy1 + _JOIN and min(abs(sx0 - x0), abs(sx0 - x1)) <= _JOIN:
+                return True
+        elif (sy1 - sy0 <= _JOIN and abs((sy0 + sy1) / 2 - y) <= _JOIN  # 同一高度的横线
+              and (sx0, sx1) != (x0, x1) and (abs(sx1 - x0) <= _JOIN or abs(sx0 - x1) <= _JOIN)):
+            return True
+    return False
+
+
 def _strokes(page) -> list[tuple[float, float, float]]:
-    """这一页的短细横线：[(左, 右, y)]。"""
+    """这一页的短细横线：[(左, 右, y)]。两头接着别的线的（表格框线）不算。"""
     found = []
     for drawing in page.get_drawings():
         items = drawing.get("items", [])
@@ -71,7 +109,10 @@ def _strokes(page) -> list[tuple[float, float, float]]:
                 if rect.height > _MAX_THICKNESS or rect.width < _MIN_LENGTH:
                     continue
                 found.append((rect.x0, rect.x1, (rect.y0 + rect.y1) / 2))
-    return found
+    if not found:
+        return found
+    segments = _segments(page)
+    return [(x0, x1, y) for x0, x1, y in found if not _joined(x0, x1, y, segments)]
 
 
 def _page_chars(page) -> list[tuple[str, tuple, int, int]]:
