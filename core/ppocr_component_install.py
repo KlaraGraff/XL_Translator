@@ -83,6 +83,13 @@ LANG_PACKS: dict[str, RemoteFile] = {
                          8023828, "c1192e632d0baa9146ae5b756a0e635e3dc63c1733737ebfd1629e87144e9295"),
 }
 
+# 原文是这些语言时读画成线条的字要用哪个语言包
+PACK_FOR_LANG: dict[str, str] = {
+    "ko": "korean",
+    **dict.fromkeys(("ru", "uk", "bg", "be", "sr", "mk", "kk", "ky", "mn", "tg"), "cyrillic"),
+    **dict.fromkeys(("ar", "fa", "ur"), "arabic"),
+}
+
 LICENSE_FILES: tuple[tuple[str, str], ...] = (
     ("rapidocr-3.10.0.dist-info/licenses/LICENSE", "LICENSE"),
     ("rapidocr-3.10.0.dist-info/licenses/MODEL_LICENSES.md", "MODEL_LICENSES.md"),

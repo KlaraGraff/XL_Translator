@@ -23,6 +23,7 @@ from pathlib import Path
 
 from core.cad_language import NON_LATIN_LANGS
 from core.cad_layout import FitSettings, default_fit_settings
+from core.ppocr_component_install import PACK_FOR_LANG
 
 from . import extract, qa, writeback
 from .classify import ProfileFn, TranslateFn, classify_and_translate
@@ -42,12 +43,8 @@ _OCR_LANGS = {"fr": "fra+eng", "en": "eng", "es": "spa+eng", "de": "deu+eng", "i
 # 和拉丁字母。原文是别的文字（韩文、俄文、阿拉伯文……）时，读出来的是长得像的拉丁字母
 # （ОХРАНА 读成 OXPAHA，把握还是满分），拿去翻只会翻错：这些字不读，保留原样。
 _READER_SCRIPTS = frozenset({"zh", "ja"})
-# 装了语言包时这些文字也能读（core.ppocr_engine.PACK_SCRIPTS）
-_PACKS = {
-    "ko": "korean",
-    **dict.fromkeys(("ru", "uk", "bg", "be", "sr", "mk", "kk", "ky", "mn", "tg"), "cyrillic"),
-    **dict.fromkeys(("ar", "fa", "ur"), "arabic"),
-}
+# 装了语言包时这些文字也能读
+_PACKS = PACK_FOR_LANG
 
 
 def ocr_languages(source_lang: str, installed: list[str] | None) -> str:

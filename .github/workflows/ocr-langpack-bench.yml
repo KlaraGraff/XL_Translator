@@ -53,6 +53,7 @@ jobs:
         shell: bash
         run: |
           mkdir -p res
+          echo "== losers"; python research/ocr-langpack/losers.py samples
           for m in base lang auto; do python research/ocr-langpack/bench.py samples res/$m.json $m; done
           python research/ocr-2026-12-mixed/score.py samples res/base.json res/lang.json res/auto.json --json=scores.json | tee -a $GITHUB_STEP_SUMMARY
           echo "== thresholds (lang)"; python research/ocr-langpack/thresholds.py samples res/lang.json

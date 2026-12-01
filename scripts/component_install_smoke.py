@@ -113,12 +113,29 @@ def _ppocr() -> bool:
         rows = []
     read = " ".join(row["source_text"] for row in rows)
     print(f"[ppocr] font: {font_path}; read in {time.monotonic() - started:.1f}s: {read!r}")
+    # 俄文要带上西里尔文语言包读（基础包会读成长得像的拉丁字母 OXPAHA）
+    cyrillic_ok = True
+    arial = next((p for p in (Path("C:/Windows/Fonts/arial.ttf"), Path("/System/Library/Fonts/Supplemental/Arial.ttf"),
+                              Path("/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf")) if p.is_file()), None)
+    if arial is not None and reader is not None:
+        image = Image.new("L", (1400, 2400), 255)
+        ImageDraw.Draw(image).text((60, 1000), "ОХРАНА ТРУДА", fill=0, font=ImageFont.truetype(str(arial), 56))
+        started = time.monotonic()
+        try:
+            rows = reader(image, packs=("cyrillic",))
+        except ppocr_component.OcrReaderError as exc:
+            print(f"[ppocr] CYRILLIC READ FAILED: {exc}")
+            rows = []
+        cyrillic = " ".join(row["source_text"] for row in rows)
+        print(f"[ppocr] packs: {sorted(getattr(reader, 'packs', ()))}; "
+              f"Cyrillic read in {time.monotonic() - started:.1f}s: {cyrillic!r}")
+        cyrillic_ok = "ОХРАНА" in cyrillic
     ppocr_component.shutdown_reader()
     installer.uninstall()
     if own_pdf:
         pdf_installer.uninstall()
     expected = ["配电", "Salle"] if font_path else ["Salle", "repos"]
-    return all(word in read for word in expected) and installer.installed_dirs() is None
+    return all(word in read for word in expected) and cyrillic_ok and installer.installed_dirs() is None
 
 
 def _babeldoc() -> bool:
