@@ -363,6 +363,31 @@ class ChineseLetteringReadByTheComponentTests(_PageCase):
         self.assertFalse(result.ocr_used)
         self.assertTrue(result.ocr_skipped_cjk)
 
+    def test_russian_and_arabic_strokes_are_not_read_as_latin_look_alikes(self):
+        # 识别模型和 Tesseract 都只认拉丁字母：俄文 ОХРАНА 会读成 OXPAHA（把握满分）拿去乱翻。
+        from core.pdf_vector import translate_page_inplace
+
+        source = self.root / "source.pdf"
+        doc = fitz.open()
+        self._build(doc.new_page(width=842, height=595))
+        doc.save(source)
+        for lang in ("ru", "ar", "el"):
+            calls: list = []
+            with self.subTest(lang=lang):
+                result = translate_page_inplace(source, 0, self.root / f"work-{lang}", translate=_fake({}, []),
+                                                source_lang=lang, target_lang="zh", ocr_reader=self._reader(calls),
+                                                tesseract="/no/tesseract/here")
+                self.assertEqual(calls, [])
+                self.assertFalse(result.ocr_used)
+                self.assertTrue(result.ocr_skipped_cjk)
+
+    def test_cyrillic_and_arabic_text_layers_name_their_language(self):
+        from core.pdf_vector.runner import guess_language
+
+        self.assertEqual(guess_language(["ПЛАН ПЕРВОГО ЭТАЖА", "M 1:100"]), "ru")
+        self.assertEqual(guess_language(["مخطط الطابق الأرضي", "A-101"]), "ar")
+        self.assertEqual(guess_language(["Plan de toiture", "Mur coupe feu de la cage"]), "fr")
+
     def test_the_page_note_says_what_would_read_the_strokes(self):
         from types import SimpleNamespace
 
@@ -372,11 +397,12 @@ class ChineseLetteringReadByTheComponentTests(_PageCase):
             result = SimpleNamespace(review_items=[], kept=0, source_lang=lang)
             return _inplace_nothing_written_message(result, cjk_ocr_skipped=True)
 
-        # 中文、日文：装上（或更新）文字识别组件就能读；韩文：识别模型不认
+        # 中文、日文：装上（或更新）文字识别组件就能读；韩文、俄文等：识别模型不认
         self.assertIn("安装或更新「文字识别组件」", message("zh"))
         self.assertIn("安装或更新「文字识别组件」", message("ja"))
-        self.assertIn("韩文暂不能识别", message("ko"))
-        self.assertNotIn("韩文", message("zh"))
+        self.assertIn("韩语暂不能识别", message("ko"))
+        self.assertIn("俄语暂不能识别", message("ru"))
+        self.assertNotIn("韩语", message("zh"))
 
     def test_auto_source_with_only_the_old_latin_ocr_is_flagged(self):
         # 只装了旧 Tesseract、原文「自动识别」：结果要带上标记，页面说明据此提示更新组件。

@@ -7,8 +7,8 @@
 译成哪种语言都行，只要那种文字是一个字一个字从左往右写的（fonts.target_supported）；
 放不下时按 CAD 的那套比例缩小、再换行（core.cad_layout.FitSettings）。原文能从文字层
 读到的，中文也照样翻。画成线条的字：文字识别组件装的是 PP-OCR 时中文、日文和西文都认
-（core.ppocr_component）；只有 Tesseract 时只认拉丁字母（只带了西文的识别数据），
-原文是中日韩文字的页不跑识别。
+（core.ppocr_component）；只有 Tesseract 时只认拉丁字母（只带了西文的识别数据）。
+原文是认不了的文字（只有 Tesseract 时的中日文，韩文、俄文、阿拉伯文等）时不跑识别。
 
 PDF 的读写用 PyMuPDF（AGPL-3.0，沿用其原许可，见 THIRD_PARTY_NOTICES.md），它属于「PDF 处理组件」，不随安装包分发。
 """
@@ -21,6 +21,7 @@ from collections.abc import Callable
 from dataclasses import asdict, dataclass, field
 from pathlib import Path
 
+from core.cad_language import NON_LATIN_LANGS
 from core.cad_layout import FitSettings, default_fit_settings
 
 from . import extract, qa, writeback
@@ -37,9 +38,10 @@ ReportFn = Callable[..., None]
 # Which Tesseract languages to read with, by document language.
 _OCR_LANGS = {"fr": "fra+eng", "en": "eng", "es": "spa+eng", "de": "deu+eng", "it": "ita+eng", "pt": "por+eng"}
 
-# 原文是这几种文字时不跑识别：识别数据只有西文的，读画成线条的汉字只会读出乱码。
-_CJK_SOURCES = frozenset({"zh", "ja", "ko"})
-_READER_UNSUPPORTED = frozenset({"ko"})
+# 识别画成线条的字：Tesseract 只带了西文的识别数据，文字识别组件（PP-OCR）认中文、日文
+# 和拉丁字母。原文是别的文字（韩文、俄文、阿拉伯文……）时，读出来的是长得像的拉丁字母
+# （ОХРАНА 读成 OXPAHA，把握还是满分），拿去翻只会翻错：这些字不读，保留原样。
+_READER_SCRIPTS = frozenset({"zh", "ja"})
 
 
 def ocr_languages(source_lang: str, installed: list[str] | None) -> str:
@@ -91,8 +93,8 @@ _STOPWORDS = {
 
 def guess_language(texts: list[str], fallback: str = "fr") -> str:
     """Pick the source language: Chinese, Japanese or Korean by their characters (one
-    such character carries about as much as three Latin letters), else from common
-    short words (enough for drawings)."""
+    such character carries about as much as three Latin letters), Russian or Arabic by
+    their letters, else from common short words (enough for drawings)."""
     import re
 
     joined = "".join(texts)
@@ -100,6 +102,11 @@ def guess_language(texts: list[str], fallback: str = "fr") -> str:
     for lang, pattern in (("ko", r"[\uac00-\ud7af]"), ("ja", r"[\u3040-\u30ff]"), ("zh", r"[\u3400-\u9fff]")):
         count = len(re.findall(pattern, joined))
         if count >= 2 and count * 3 >= latin:
+            return lang
+    # 俄文、阿拉伯文一个字母顶一个拉丁字母
+    for lang, pattern in (("ru", r"[\u0400-\u04ff]"), ("ar", r"[\u0600-\u06ff]")):
+        count = len(re.findall(pattern, joined))
+        if count >= 4 and count >= latin:
             return lang
     words = [w.casefold() for t in texts for w in re.findall(r"[^\W\d_]+", t)]
     scores = {lang: sum(1 for w in words if w in stop) for lang, stop in _STOPWORDS.items()}
@@ -120,7 +127,8 @@ class InplaceResult:
     not_written: int = 0        # translated but could not be placed safely
     overflow_written: int = 0    # written despite insufficient verified space
     ocr_used: bool = False
-    # 原文是中日韩文字，画成线条的字没有去识别（只有西文的识别数据）
+    # 原文不是拉丁字母（中日韩、俄文、阿拉伯文……），画成线条的字没有去识别：
+    # 只有西文的识别数据，或文字识别组件不认这种文字
     ocr_skipped_cjk: bool = False
     # 原文语言为「自动识别」，画成线条的字只交给了旧的 Tesseract（只认西文）：
     # 页面是画成线条的中文、日文时一处都读不对，要提示更新文字识别组件
@@ -217,11 +225,11 @@ def translate_page_inplace(
     if auto_source:
         with fitz.open(page_pdf) as one_doc:
             source_lang = guess_language([one_doc[0].get_text()], fallback=fallback_lang or "fr")
-    cjk_source = source_lang in _CJK_SOURCES
-    # PP-OCR 的识别模型认中文、日文和拉丁字母，不认韩文
-    use_reader = ocr_reader is not None and not native_only and source_lang not in _READER_UNSUPPORTED
+    latin_source = source_lang not in NON_LATIN_LANGS
+    use_reader = (ocr_reader is not None and not native_only
+                  and (latin_source or source_lang in _READER_SCRIPTS))
     langs = ""
-    if tesseract and not native_only and not cjk_source and not use_reader:
+    if tesseract and not native_only and latin_source and not use_reader:
         langs = ocr_languages(source_lang, tesseract_languages)
     exe = tesseract if langs else None
     started = time.monotonic()
@@ -316,7 +324,7 @@ def translate_page_inplace(
         overflow_written=overflow_written,
         term_review=sum(1 for r in rows if r.get("term_review") and r["id"] in written_ids),
         ocr_used=bool(exe) or use_reader,
-        ocr_skipped_cjk=bool(cjk_source and not native_only and not use_reader),
+        ocr_skipped_cjk=bool(not latin_source and not native_only and not use_reader),
         ocr_latin_only=bool(auto_source and exe and not use_reader),
         source_lang=source_lang,
         unrecognized_regions=int((check.get("unrecognized_text") or {}).get("candidates") or 0),
