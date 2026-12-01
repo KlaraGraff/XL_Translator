@@ -32,6 +32,11 @@ class ClassifySourcesRequest(BaseModel):
     paths: list[str] = Field(min_length=1, max_length=500)
 
 
+class InspectConfigFilesRequest(BaseModel):
+    """拖进窗口的配置文件（按后缀或 .json 挑出来的），逐个读出内容、认类型。"""
+    paths: list[str] = Field(min_length=1, max_length=100)
+
+
 class ScanRequest(BaseModel):
     path: str = Field(min_length=1)
     # The file-based pages registered in api/surfaces/.

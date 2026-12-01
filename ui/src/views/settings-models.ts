@@ -1269,11 +1269,10 @@ async function exportModelConfig(includeApiKey: boolean): Promise<void> {
     // 写进文件的只有 document。回执（哪条连接的密钥带走了、哪条被扣下了）只给本机
     // 用户看：混进导出文件等于额外附送一份本机连接清单给对方。
     // 成功 toast 必须等真的写完盘：文件里带着密钥，谎报「已导出」比不导出更糟。
-    // 不含 Key 的文件仍是纯 JSON，扩展名照旧留 .json。换成 .xltcfg 没有收益，代价却
-    // 是实打实的：9.2.4 及更早版本的导入选择器只接受 .json，收到 .xltcfg 的旧版用户
-    // 在文件框里根本选不中它，得自己改名——而这条路径正是发给「可能还没升级的人」用的。
-    // .xltcfg 留给含 Key 的加密文件：那种文件打开确实只有乱码，值得一个自己的扩展名。
-    const saved = await saveJsonFile("translator-model-config.json", response.document);
+    // 含不含 Key 都用 .xltcfg（maple 2026-12-01）：拖进窗口按后缀就能认出是模型配置
+    // （config-drop.ts）。内容仍是纯 JSON；9.2.5 起导入框就接受 .xltcfg，只有 9.2.4 及更早
+    // 的版本选不中它，那些版本的用户把后缀改成 .json 即可导入。
+    const saved = await saveJsonFile("translator-model-config.xltcfg", response.document);
     if (!saved) return; // 用户在保存框里取消：静默返回，不弹任何提示
     showToast({ message: t("模型配置已导出到 {0}；默认不包含 API 密钥。", saved) });
   } catch (error) {
@@ -1420,25 +1419,28 @@ function openApiKeyExportReportModal(savedPath: string, response: ModelConfigExp
 }
 
 function importModelConfig(): void {
-  pickJsonFile(async (fileName, payload) => {
-    let preview: Omit<ModelImportPreview, "fileName" | "payload">;
-    try {
-      preview = await client.request<Omit<ModelImportPreview, "fileName" | "payload">>(
-        "/api/model-config/import/preview",
-        { method: "POST", body: JSON.stringify(payload) },
-      );
-    } catch (error) {
-      // 后端在这句原话上给的是 422：文件被篡改或损坏，AAD 校验没过。这种情况有专门的
-      // 弹窗（样张界面 8），不走下面 pickJsonFile 自带的通用红色 toast。
-      if ((error instanceof ApiError ? error.rawMessage : errorMessage(error)) === CORRUPT_IMPORT_DETAIL) {
-        openImportCorruptModal();
-        return;
-      }
-      throw error;
+  pickJsonFile(previewModelConfigImport, t("模型配置导入预览失败"), "application/json,.json,.xltcfg");
+}
+
+/** 读出来的模型配置先给后端看一遍，再弹预览；选文件导入和拖进窗口（config-drop.ts）共用。失败时抛出。 */
+export async function previewModelConfigImport(fileName: string, payload: JsonObject): Promise<void> {
+  let preview: Omit<ModelImportPreview, "fileName" | "payload">;
+  try {
+    preview = await client.request<Omit<ModelImportPreview, "fileName" | "payload">>(
+      "/api/model-config/import/preview",
+      { method: "POST", body: JSON.stringify(payload) },
+    );
+  } catch (error) {
+    // 后端在这句原话上给的是 422：文件被篡改或损坏，AAD 校验没过。这种情况有专门的
+    // 弹窗（样张界面 8），不走调用方（pickJsonFile、拖入）的通用红色 toast。
+    if ((error instanceof ApiError ? error.rawMessage : errorMessage(error)) === CORRUPT_IMPORT_DETAIL) {
+      openImportCorruptModal();
+      return;
     }
-    setModelImportPreview({ fileName, payload, ...preview });
-    openImportPreviewModal();
-  }, t("模型配置导入预览失败"), "application/json,.json,.xltcfg");
+    throw error;
+  }
+  setModelImportPreview({ fileName, payload, ...preview });
+  openImportPreviewModal();
 }
 
 function openImportCorruptModal(): void {
@@ -1605,7 +1607,7 @@ function openImportUnsupportedModal(preview: ModelImportPreview): void {
 export async function exportDocumentConfig(): Promise<void> {
   try {
     const payload = await client.request<JsonObject>("/api/document-config/export");
-    const saved = await saveJsonFile("translator-document-config.json", payload);
+    const saved = await saveJsonFile("translator-document-config.xltparams", payload);
     if (!saved) return; // 用户在保存框里取消：静默返回
     showToast({ message: t("已导出文档翻译配置到 {0}；不含模型、密钥和本机输出目录。", saved) });
   } catch (error) {
@@ -1613,14 +1615,20 @@ export async function exportDocumentConfig(): Promise<void> {
   }
 }
 
+/** 翻译参数和提示词文件都能从这里导入（内容是同一种），所以两个后缀都接受。 */
+export const DOCUMENT_CONFIG_ACCEPT = "application/json,.json,.xltparams,.xltprompt";
+
 export function importDocumentConfig(): void {
-  pickJsonFile(async (fileName, payload) => {
-    const preview = await client.request<{ areas: string[]; app_version: string }>(
-      "/api/document-config/import/preview",
-      { method: "POST", body: JSON.stringify(payload) },
-    );
-    openDocumentImportPreviewModal(fileName, payload, preview.areas);
-  }, t("文档翻译配置导入预览失败"));
+  pickJsonFile(previewDocumentConfigImport, t("文档翻译配置导入预览失败"), DOCUMENT_CONFIG_ACCEPT);
+}
+
+/** 翻译参数、提示词文件的导入预览；选文件导入和拖进窗口（config-drop.ts）共用。失败时抛出。 */
+export async function previewDocumentConfigImport(fileName: string, payload: JsonObject): Promise<void> {
+  const preview = await client.request<{ areas: string[]; app_version: string }>(
+    "/api/document-config/import/preview",
+    { method: "POST", body: JSON.stringify(payload) },
+  );
+  openDocumentImportPreviewModal(fileName, payload, preview.areas);
 }
 
 export function openDocumentImportPreviewModal(fileName: string, payload: JsonObject, areas: string[]): void {

@@ -213,7 +213,19 @@ Before translating, configure a model service under Settings → Models and test
 
 ### Exporting and importing configurations
 
-The complete model configuration can be exported under Settings → Models for use by others. Exports without keys are plain `.json` files. Exports with keys are encrypted `.xltcfg` files: the keys are encrypted with a key built into the application, and a modified file cannot be imported. Exports can be valid for 7, 30 or 90 days, or without expiry.
+The complete model configuration can be exported under Settings → Models for use by others. Exports are `.xltcfg` files. Without keys the content is plain text; with keys, the keys are encrypted with a key built into the application, and a modified file cannot be imported. Exports can be valid for 7, 30 or 90 days, or without expiry.
+
+Each kind of settings file has its own extension; the content is JSON in every case:
+
+| Settings | Exported from | Extension |
+|---|---|---|
+| Model settings (with or without keys) | Settings → Models | `.xltcfg` |
+| Translation options | Settings → Translation options | `.xltparams` |
+| Prompts | Settings → Translation options → Export prompts | `.xltprompt` |
+| Full translation memory backup | Translation memory → Export full backup | `.xltmem` |
+| Translation memory for one language pair | Translation memory → Export in Translator format | `.xltpair` (`.csv` is also available) |
+
+To import, use the Import button on the matching page, or drop the file anywhere on the application window. The application recognizes the kind from the extension, opens the matching page and shows the same preview as the Import button; nothing is written until you confirm. `.json` settings files exported by earlier versions can still be imported; when dropped, their kind is recognized from the content. A file that is not a Translator settings file is reported as such. Translation files dropped together with settings files are read as usual. Versions 9.2.4 and earlier can only select `.json` files; to import model settings into those versions, rename the extension to `.json`.
 
 Security note: any user with the application installed can decrypt an `.xltcfg` file. The encryption only protects the file from unrelated parties during transfer, not from users who have the application. Do not share configuration files containing keys in public groups or cloud folders. Exports include only keys entered manually on the local computer; keys imported from another configuration are never exported again.
 
