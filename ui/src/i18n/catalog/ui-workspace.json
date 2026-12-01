@@ -75,14 +75,6 @@
     "en": "When on, output files contain only the translation; when off, they contain both source and translation.",
     "fr": "Si activé, les fichiers de sortie ne contiennent que la traduction ; sinon, ils contiennent le texte source et la traduction."
   },
-  "用 Word / LibreOffice 处理编号": {
-    "en": "Use Word / LibreOffice for numbering",
-    "fr": "Numérotation via Word / LibreOffice"
-  },
-  "翻译前将自动编号（如 1.1、（一））转换为普通文本，以免译后编号错乱。开启时优先使用本机的 Word 或 LibreOffice，效果更准确；两者均未安装时自动改用内置方式。关闭时始终使用内置方式。仅处理临时副本，源文件保持不变。": {
-    "en": "Before translating, automatic numbering (such as 1.1 or (a)) is converted to plain text so that it is not scrambled. When on, Word or LibreOffice on this computer is used first for better accuracy, falling back to the built-in method if neither is available. When off, the built-in method is always used. Only a temporary copy is processed; the source file is not changed.",
-    "fr": "Avant la traduction, la numérotation automatique (par ex. 1.1 ou (a)) est convertie en texte simple pour éviter qu'elle soit désordonnée. Si activé, Word ou LibreOffice sur cet ordinateur est utilisé en priorité pour plus de précision, avec la méthode intégrée en secours. Si désactivé, la méthode intégrée est toujours utilisée. Seule une copie temporaire est traitée ; l'original n'est pas modifié."
-  },
   "为保留原文或质量校验未通过的段落加高亮，便于人工复核。": {
     "en": "Highlights paragraphs that kept the source text or failed the quality check, for manual review.",
     "fr": "Surligne les paragraphes qui ont gardé le texte source ou qui n'ont pas passé le contrôle qualité, pour une vérification manuelle."
@@ -2050,5 +2042,13 @@
   "其中 {0} 个文件每页都按设置原样保留，未翻译任何内容": {
     "en": "{0} of them {0|was|were} kept as is on every page by setting, with nothing translated",
     "fr": "dont {0} entièrement {0|conservé|conservés} tel(s) quel(s) selon les réglages, sans rien de traduit"
+  },
+  "第 5 级及以下的译文编号是文字": {
+    "en": "Level 5+ numbers in the translation are plain text",
+    "fr": "Numéros de niveau 5 et plus en texte dans la traduction"
+  },
+  "本文档有超过 4 级的编号，第 5 级及以下的译文编号已写成文字，原文增删条款后不会自动更新，需要手动改。": {
+    "en": "This document has numbering deeper than 4 levels. From level 5 down, the numbers in the translation were written as plain text and will not update automatically if clauses are added to or removed from the original; adjust them by hand.",
+    "fr": "Ce document comporte une numérotation de plus de 4 niveaux. À partir du niveau 5, les numéros de la traduction sont écrits en texte et ne se mettront pas à jour automatiquement si des clauses sont ajoutées ou supprimées dans l’original ; corrigez-les à la main."
   }
 }

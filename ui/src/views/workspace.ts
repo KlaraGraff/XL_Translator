@@ -242,7 +242,6 @@ const WORD_TOGGLES: ToggleDef[] = localized(() => ([
   { key: "untranslated", label: t("仅补译未翻译内容"), hint: t("仅翻译尚无译文的内容，已翻译部分保持不变。"), default: false, pathKind: "none" },
   { key: "translationOnly", label: t("仅显示译文"), hint: t("开启后输出文件只保留译文；关闭时保留原文与译文。"), default: false, pathKind: "output", path: "output_translation_only" },
   { key: "translateOutputFilename", label: t("翻译文件名"), hint: t("将输出文件名翻译为目标语言；关闭时沿用原文件名。"), default: false, pathKind: "output", path: "translate_output_filename" },
-  { key: "wordNativePreprocessing", label: t("用 Word / LibreOffice 处理编号"), hint: t("翻译前将自动编号（如 1.1、（一））转换为普通文本，以免译后编号错乱。开启时优先使用本机的 Word 或 LibreOffice，效果更准确；两者均未安装时自动改用内置方式。关闭时始终使用内置方式。仅处理临时副本，源文件保持不变。"), default: true, pathKind: "flat", path: "word_conversion.use_native_preprocessing" },
   { key: "wordHighlight", label: t("标记需复核内容"), hint: t("为保留原文或质量校验未通过的段落加高亮，便于人工复核。"), default: true, pathKind: "flat", path: "word_review.highlight_unresolved" },
   { key: "protectFrontMatter", label: t("保护封面和目录"), hint: t("从文档开头到正文第一个章节标题之前的内容（封面、批准页、目录、前言）不翻译。章节标题按「第一章」「1 概述」「1.1」「（一）」和 Word 标题样式识别；未找到正文起点时不启用，并在日志中说明。"), default: true, pathKind: "none" },
   { key: "translateHeadersFooters", label: t("翻译页眉页脚"), hint: t("开启后同时翻译页眉页脚，译文以「 / 」接在原文同一行，以免页眉增高导致正文下移。页码和目录类页眉页脚不翻译。"), default: false, pathKind: "none" },
@@ -3337,6 +3336,15 @@ function buildFileSkipChips(result: JsonObject, path: string): HTMLElement[] {
   const oversized = num(item.skipped_oversize_page_count);
   // 按设置原样保留的页：大幅面开了跳过开关，或图纸、扫描页选了原样保留，不一定是 A3+（反馈 #34）。
   if (oversized > 0) chips.push(createChip({ label: t("原样保留 {0} 页", oversized), tone: "tint" }));
+
+  // Word 保留自动编号（core/word_numbering.py）：双语里出现第 5 级及以下时，译文那几级的
+  // 号是写死的文字，以后改原文不会跟着变——只在真出现时提醒，整句放在悬停提示里。
+  const numbering = record(item.numbering);
+  if (text(numbering.notice)) {
+    const chip = createChip({ label: t("第 5 级及以下的译文编号是文字"), tone: "warn", icon: "warn" });
+    chip.title = t("本文档有超过 4 级的编号，第 5 级及以下的译文编号已写成文字，原文增删条款后不会自动更新，需要手动改。");
+    chips.push(chip);
+  }
 
   // Word 修订的处理结果（状态⑤）：跑完之后这一行要说清这份文件当时是跳过还是连修订
   // 一起翻的——运行日志会滚走，任务记录里留一句才查得到。

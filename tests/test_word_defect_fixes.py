@@ -429,15 +429,11 @@ class WordFrontMatterProtectionTests(unittest.TestCase):
             _set_num_pr(body)
             doc.save(source)
 
-            with patch(
-                "core.word_task_runner.convert_numbering_to_text_with_native_apps",
-                return_value=WordConversionResult(path=source, method="本地 Word"),
-            ):
-                prepared = _prepare_word_source_for_translation(
-                    source,
-                    use_native_preprocessing=True,
-                    protect_front_matter=True,
-                )
+            prepared = _prepare_word_source_for_translation(
+                source,
+                use_native_preprocessing=True,
+                protect_front_matter=True,
+            )
 
             try:
                 out_doc = Document(str(prepared.path))
@@ -449,7 +445,7 @@ class WordFrontMatterProtectionTests(unittest.TestCase):
                     "9",
                     "受保护段落的 numPr 被删掉/改成抑制编号——那也是一次改写",
                 )
-                # 保护边界之外仍按原设计扁平化。
+                # 和受保护段落同一个列表：正文这边照旧转成文字，序号接着封面数。
                 self.assertEqual(translated_body.text, "2.\tBody list entry")
             finally:
                 for temp_path in prepared.temp_paths:
@@ -491,7 +487,8 @@ class WordFrontMatterProtectionTests(unittest.TestCase):
                 for temp_path in prepared.temp_paths:
                     Path(temp_path).unlink(missing_ok=True)
 
-    def test_numbering_preprocessing_still_flattens_without_protection(self) -> None:
+    def test_numbering_preprocessing_keeps_numbering_without_protection(self) -> None:
+        """不开「保护封面和目录」时，所有编号都保留为 Word 自动编号（core/word_numbering.py）。"""
         with tempfile.TemporaryDirectory() as temporary:
             source = Path(temporary) / "front_matter.docx"
             doc = Document()
@@ -501,19 +498,16 @@ class WordFrontMatterProtectionTests(unittest.TestCase):
             doc.add_paragraph("第一章 工程概况")
             doc.save(source)
 
-            with patch(
-                "core.word_task_runner.convert_numbering_to_text_with_native_apps",
-                return_value=WordConversionResult(path=source, method="本地 Word"),
-            ):
-                prepared = _prepare_word_source_for_translation(
-                    source,
-                    use_native_preprocessing=True,
-                    protect_front_matter=False,
-                )
+            prepared = _prepare_word_source_for_translation(
+                source,
+                use_native_preprocessing=True,
+                protect_front_matter=False,
+            )
 
             try:
                 out_doc = Document(str(prepared.path))
-                self.assertEqual(out_doc.paragraphs[0].text, "1.\tProject cover list entry")
+                self.assertEqual(out_doc.paragraphs[0].text, "Project cover list entry")
+                self.assertEqual(_paragraph_num_id(out_doc.paragraphs[0]), "9")
             finally:
                 for temp_path in prepared.temp_paths:
                     Path(temp_path).unlink(missing_ok=True)
@@ -1553,29 +1547,31 @@ class WordReviewPositionCountTests(IsolatedAppDataTestCase):
 
 
 class WordNumberingPreprocessSelectionTests(unittest.TestCase):
-    def test_plain_docx_skips_native_numbering_preprocessing(self) -> None:
+    """成品保留 Word 自动编号（core/word_numbering.py）：预处理不再请本机 Word /
+    LibreOffice 把编号转成文字，``use_native_preprocessing`` 开着也不调用。"""
+
+    def _prepare(self, source: Path):
+        with patch("core.word_converter.convert_numbering_to_text_with_native_apps") as native_preprocess:
+            prepared = _prepare_word_source_for_translation(source, use_native_preprocessing=True)
+        native_preprocess.assert_not_called()
+        return prepared
+
+    def test_plain_docx_skips_numbering_preprocessing(self) -> None:
         with tempfile.TemporaryDirectory() as temporary:
             source = Path(temporary) / "plain.docx"
             doc = Document()
             doc.add_paragraph("普通正文段落")
             doc.save(source)
 
-            with patch(
-                "core.word_task_runner.convert_numbering_to_text_with_native_apps"
-            ) as native_preprocess:
-                prepared = _prepare_word_source_for_translation(
-                    source,
-                    use_native_preprocessing=True,
-                )
+            prepared = self._prepare(source)
 
-            native_preprocess.assert_not_called()
             self.assertEqual(prepared.numbering_method, "not_needed")
             self.assertEqual(prepared.numbering_fallback_messages, ())
             self.assertIn("自动编号：未检测到", prepared.method)
             for temp_path in prepared.temp_paths:
                 temp_path.unlink(missing_ok=True)
 
-    def test_numbered_docx_keeps_native_numbering_preprocessing(self) -> None:
+    def test_numbered_docx_keeps_automatic_numbering(self) -> None:
         with tempfile.TemporaryDirectory() as temporary:
             source = Path(temporary) / "numbered.docx"
             doc = Document()
@@ -1583,42 +1579,32 @@ class WordNumberingPreprocessSelectionTests(unittest.TestCase):
             paragraph = doc.add_paragraph("编号正文")
             _set_num_pr(paragraph, num_id="9", ilvl="0")
             doc.save(source)
-            native_result = WordConversionResult(path=source, method="本地 Word")
 
-            with patch(
-                "core.word_task_runner.convert_numbering_to_text_with_native_apps",
-                return_value=native_result,
-            ) as native_preprocess:
-                prepared = _prepare_word_source_for_translation(
-                    source,
-                    use_native_preprocessing=True,
-                )
+            prepared = self._prepare(source)
 
-            native_preprocess.assert_called_once()
-            self.assertEqual(prepared.numbering_method, "本地 Word")
-            for temp_path in prepared.temp_paths:
-                temp_path.unlink(missing_ok=True)
+            try:
+                self.assertEqual(prepared.numbering_method, "kept")
+                self.assertEqual(prepared.numbering_kept, 1)
+                self.assertIn("自动编号：保留为 Word 自动编号", prepared.method)
+                out = Document(str(prepared.path)).paragraphs[0]
+                self.assertEqual(out.text, "编号正文")
+                self.assertEqual(_paragraph_num_id(out), "9")
+            finally:
+                for temp_path in prepared.temp_paths:
+                    temp_path.unlink(missing_ok=True)
 
-    def test_unrecognized_numbering_reference_still_tries_native_preprocessing(self) -> None:
+    def test_unrecognized_numbering_reference_is_left_as_is(self) -> None:
         with tempfile.TemporaryDirectory() as temporary:
             source = Path(temporary) / "unrecognized-numbering.docx"
             doc = Document()
             paragraph = doc.add_paragraph("定义缺失的编号正文")
             _set_num_pr(paragraph, num_id="999", ilvl="0")
             doc.save(source)
-            native_result = WordConversionResult(path=source, method="本地 Word")
 
-            with patch(
-                "core.word_task_runner.convert_numbering_to_text_with_native_apps",
-                return_value=native_result,
-            ) as native_preprocess:
-                prepared = _prepare_word_source_for_translation(
-                    source,
-                    use_native_preprocessing=True,
-                )
+            prepared = self._prepare(source)
 
-            native_preprocess.assert_called_once()
-            self.assertEqual(prepared.numbering_method, "本地 Word")
+            self.assertEqual(prepared.numbering_method, "kept")
+            self.assertEqual(Document(str(prepared.path)).paragraphs[0].text, "定义缺失的编号正文")
 
     def test_failed_preprocessing_still_hands_back_its_temp_paths(self) -> None:
         """预处理中途抛出时，已经生成的临时 docx 必须被删掉。
@@ -1665,7 +1651,7 @@ class WordNumberingPreprocessSelectionTests(unittest.TestCase):
                 "预处理抛出后，先前生成的临时 docx 没人回收",
             )
 
-    def test_style_inherited_numbering_reference_tries_native_preprocessing(self) -> None:
+    def test_style_inherited_numbering_reference_is_kept(self) -> None:
         with tempfile.TemporaryDirectory() as temporary:
             source = Path(temporary) / "inherited-numbering.docx"
             doc = Document()
@@ -1684,19 +1670,10 @@ class WordNumberingPreprocessSelectionTests(unittest.TestCase):
             paragraph = doc.add_paragraph("样式继承的编号正文")
             paragraph.style = inherited_style
             doc.save(source)
-            native_result = WordConversionResult(path=source, method="本地 Word")
 
-            with patch(
-                "core.word_task_runner.convert_numbering_to_text_with_native_apps",
-                return_value=native_result,
-            ) as native_preprocess:
-                prepared = _prepare_word_source_for_translation(
-                    source,
-                    use_native_preprocessing=True,
-                )
+            prepared = self._prepare(source)
 
-            native_preprocess.assert_called_once()
-            self.assertEqual(prepared.numbering_method, "本地 Word")
+            self.assertEqual(prepared.numbering_method, "kept")
 
 
 if __name__ == "__main__":

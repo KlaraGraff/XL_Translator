@@ -143,9 +143,6 @@ from core.translation_protocol import (
     should_store_translation_in_tm,
 )
 from core.word_converter import (
-    WordConversionError,
-    WordConversionResult,
-    convert_numbering_to_text_with_native_apps,
     convert_doc_to_docx,
     is_legacy_word_doc,
 )
@@ -191,6 +188,12 @@ from core.word_batching import (
     translate_word_texts,
 )
 from core.output_name_translation import avoid_bilingual_name_collision, translate_output_stem
+from core.word_numbering import (
+    DEEP_LEVEL_NOTICE,
+    NumberingWriteStats,
+    collect_numbering_templates,
+    translate_numbering_templates,
+)
 from core.phase_progress import PhaseProgress
 from core.prompt_cache import carry_meter
 from core.request_log import BatchRequestLog
@@ -315,6 +318,8 @@ class _PreparedWordSource:
     conversion_fidelity: str = "not_required"
     numbering_method: str = "python_conservative"
     numbering_fallback_messages: tuple[str, ...] = ()
+    # 保留为 Word 自动编号的段数（成品里仍是自动编号，见 core/word_numbering.py）。
+    numbering_kept: int = 0
 
 
 _CJK_TARGET_PREFIXES = ("zh", "ja", "ko")
@@ -2720,18 +2725,17 @@ class WordTaskRunner(TextRunnerSharedMixin, BaseTaskRunner):
                     f"物化 {prepared.labels_prepended} 段，"
                     f"耗时 {(datetime.now() - t0).total_seconds():.2f}s"
                 )
-                self._log(
-                    "INFO",
-                    (
-                        f"{file_item.name} 准备完成"
-                        + (
-                            f"：自动编号 {prepared.labels_seen} 段，"
-                            f"其中 {prepared.labels_prepended} 段的编号已转成文字"
-                            if prepared.labels_seen
-                            else ""
-                        )
-                    ),
-                )
+                kept_count = getattr(prepared, "numbering_kept", 0)
+                if prepared.labels_prepended:
+                    prepare_message = (
+                        f"{file_item.name} 准备完成：自动编号 {kept_count} 段，成品里保留为自动编号；"
+                        f"和封面目录共用的 {prepared.labels_prepended} 段编号已转成文字"
+                    )
+                elif kept_count:
+                    prepare_message = f"{file_item.name} 准备完成：自动编号 {kept_count} 段，成品里保留为自动编号"
+                else:
+                    prepare_message = f"{file_item.name} 准备完成"
+                self._log("INFO", prepare_message)
             process_paths.append(process_path)
             hidden_content = detect_hidden_word_content(process_path)
             if hidden_content.found:
@@ -3481,6 +3485,26 @@ class WordTaskRunner(TextRunnerSharedMixin, BaseTaskRunner):
             if written:
                 self._log("INFO", f"已存入记忆库 {written} 条")
 
+    def _numbering_templates(self, engine, source_path, target_lang: str, source_lang: str | None, file_name: str) -> dict[str, str]:
+        """这份文件编号格式里的字（「Article %1」）请模型翻一次；翻不出来的沿用原格式。"""
+        try:
+            from docx import Document
+
+            templates = collect_numbering_templates(Document(str(source_path)))
+        except Exception as exc:  # noqa: BLE001 - 读不出编号格式就照原样写，不挡成品。
+            logger.debug(f"Word 编号格式读取失败 {file_name}：{exc!r}")
+            return {}
+        if not templates:
+            return {}
+        translated = translate_numbering_templates(engine, templates, target_lang, source_lang or "auto")
+        missing = [item for item in templates if item not in translated]
+        if missing:
+            self._log(
+                "WARN",
+                f"{file_name}：{len(missing)} 种编号格式没能翻译，成品里沿用原文（如「{missing[0]}」）。",
+            )
+        return translated
+
     def _write_file_output(
         self,
         *,
@@ -3591,6 +3615,7 @@ class WordTaskRunner(TextRunnerSharedMixin, BaseTaskRunner):
             # 写回时按这份文件实际有几处修订统计：扫描期那份计数用的是扫描时的副本，
             # 这份是真正要写出去的那一份，数对不上就按实际的报。
             revision_stats_box: list[RevisionWriteStats] = []
+            numbering_stats: NumberingWriteStats | None = None
             if self._untranslated_only:
                 coverage_plan = coverage_plans[index] if index < len(coverage_plans) else None
                 if coverage_plan is None:
@@ -3625,6 +3650,7 @@ class WordTaskRunner(TextRunnerSharedMixin, BaseTaskRunner):
                     revision_callback=revision_stats_box.append,
                 )
             else:
+                numbering_box: list[NumberingWriteStats] = []
                 out_path = write_bilingual_docx(
                     source_path=source_path,
                     output_dir=staged_output_dir,
@@ -3658,7 +3684,13 @@ class WordTaskRunner(TextRunnerSharedMixin, BaseTaskRunner):
                     layout_only_cells=self._layout_only_cells or None,
                     revision_mode=self._revision_mode,
                     revision_callback=revision_stats_box.append,
+                    keep_numbering=True,
+                    numbering_templates=self._numbering_templates(
+                        engine, source_path, target_lang, file_source_lang, file_item.name
+                    ),
+                    numbering_callback=numbering_box.append,
                 )
+                numbering_stats = numbering_box[0] if numbering_box else None
             revision_stats = revision_stats_box[0] if revision_stats_box else None
             residual_count = _append_post_write_coverage_issues(
                 issues=quality_issues,
@@ -3717,6 +3749,11 @@ class WordTaskRunner(TextRunnerSharedMixin, BaseTaskRunner):
                     if revision_stats is not None
                     else {}
                 ),
+                # 保留自动编号的结果；双语出现第 5 级及以下时带 notice，界面在这份文件下面提醒。
+                "numbering": _numbering_record(
+                    numbering_stats,
+                    translation_only=settings.word_output.output_translation_only,
+                ),
                 "issues": [
                     issue
                     for issue in quality_issues
@@ -3749,6 +3786,9 @@ class WordTaskRunner(TextRunnerSharedMixin, BaseTaskRunner):
             try:
                 for message in write_log_messages:
                     self._log(*split_log_prefix(message))
+                numbering_notice = success_record["numbering"].get("notice")
+                if numbering_notice:
+                    self._log("WARN", f"{file_item.name}：{numbering_notice}")
                 for count in mark_counts:
                     self._log(
                         "INFO",
@@ -4164,33 +4204,15 @@ def _build_prepared_word_source(
         fallback_messages.extend(conversion.fallback_messages)
 
     has_automatic_numbering = docx_has_possible_automatic_numbering(process_path)
-    native_result: WordConversionResult | None = None
-    if use_native_preprocessing and has_automatic_numbering:
-        try:
-            native_result = convert_numbering_to_text_with_native_apps(
-                process_path,
-                prefer_native_word=True,
-            )
-            process_path = native_result.path
-            temp_paths.append(native_result.path)
-            fallback_messages.extend(native_result.fallback_messages)
-        except WordConversionError as exc:
-            logger.debug(f"本地 Office 编号预处理不可用原始错误：{exc!r}")
-            message = (
-                "本机 Office 未能处理自动编号，已改用内置方式："
-                + user_facing_reason(
-                    exc,
-                    fallback="本机 Office 未能完成处理，编号已由程序自动还原。",
-                )
-            )
-            fallback_messages.append(message)
-            numbering_fallback_messages.append(message)
-
+    # 成品保留 Word 自动编号（core/word_numbering.py，maple 2026-12-01）：不再在翻译前用
+    # 本机 Word / LibreOffice 把编号转成文字，``use_native_preprocessing`` 只剩兼容旧设置。
+    # 只有和受保护的封面/目录共用一个列表的编号，照旧由程序转成文字。
     # 「保护封面和目录」也必须管到这一步：预处理产物就是抽取和写回读的那份源文件，
     # 这里对全文扁平化等于在翻译之前就把封面/目录的自动编号改写成正文文字。
     normalized = normalize_docx_automatic_numbering(
         process_path,
         protect_front_matter=protect_front_matter,
+        keep_numbering=True,
     )
     process_path = normalized.path
     temp_paths.append(normalized.path)
@@ -4204,12 +4226,10 @@ def _build_prepared_word_source(
         method_parts.append(f".doc 转换：{conversion_method}")
     if not has_automatic_numbering:
         method_parts.append("自动编号：未检测到")
-    elif native_result is not None:
-        method_parts.append(f"自动编号：由{native_result.method}处理")
+    else:
+        method_parts.append("自动编号：保留为 Word 自动编号")
         if normalized.stats.labels_seen:
-            method_parts.append("剩余编号由程序补齐")
-    elif has_automatic_numbering:
-        method_parts.append("自动编号：由程序自行处理")
+            method_parts.append("和封面目录共用的编号已转成文字")
 
     return _PreparedWordSource(
         path=process_path,
@@ -4220,13 +4240,19 @@ def _build_prepared_word_source(
         labels_prepended=normalized.stats.labels_prepended,
         conversion_method=conversion_method,
         conversion_fidelity=conversion_fidelity,
-        numbering_method=(
-            native_result.method
-            if native_result is not None
-            else ("python_conservative" if has_automatic_numbering else "not_needed")
-        ),
+        numbering_method="kept" if has_automatic_numbering else "not_needed",
+        numbering_kept=normalized.stats.numbering_kept,
         numbering_fallback_messages=tuple(numbering_fallback_messages),
     )
+
+
+def _numbering_record(stats: NumberingWriteStats | None, *, translation_only: bool) -> dict:
+    if stats is None:
+        return {}
+    record = stats.as_dict()
+    if not translation_only and stats.deep_text_paragraphs:
+        record["notice"] = DEEP_LEVEL_NOTICE
+    return record
 
 
 def _word_output_source_name(path: Path) -> str:

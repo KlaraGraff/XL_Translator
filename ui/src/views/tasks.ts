@@ -820,6 +820,9 @@ interface FileRow {
   /** Word 修订的处理结果（core/word_revisions.py）：这份文件当时跳过了几处、还是连
    *  修订一起翻的。空串表示这份文件没有未接受的修订，这一列不显示。 */
   revisions: string;
+  /** 保留自动编号的提醒（core/word_numbering.py）：双语里出现第 5 级及以下时才有，
+   *  空串不显示。 */
+  numberingNotice: string;
 }
 
 /** 后端逐文件状态枚举 → 用户读得懂的中文。文件级只说「已生成 / 未生成」（CONTEXT.md
@@ -850,6 +853,7 @@ function fileRows(task: TaskStatus): FileRow[] {
       const compressedOutputPath = realPath(firstText(fileResult, ["compressed_output", "compressed_output_path", "compressed_pdf_path"]));
       const error = plainFailureText(firstText(fileResult, ["error", "error_message", "message", "detail"]));
       const revisions = revisionSummary(fileResult);
+      const numberingNotice = numberingNoticeText(fileResult);
       const displayProgress: FileProgress = {
         ...progress,
         result: fileResult,
@@ -864,6 +868,7 @@ function fileRows(task: TaskStatus): FileRow[] {
         compressedOutputPath,
         error,
         revisions,
+        numberingNotice,
       };
     });
   }
@@ -893,6 +898,7 @@ function fileRows(task: TaskStatus): FileRow[] {
       compressedOutputPath,
       error: plainFailureText(firstText(entry, ["error", "error_message", "message", "detail"])),
       revisions: revisionSummary(entry),
+      numberingNotice: numberingNoticeText(entry),
     };
   });
 }
@@ -907,6 +913,14 @@ function revisionSummary(entry: JsonObject): string {
   return text(revisions.mode) === "translate"
     ? t("翻译了 {0} 处修订（保留修订标记）", fmtNum(count))
     : t("跳过了 {0} 处修订（保持原文）", fmtNum(count));
+}
+
+/** 逐文件结果里保留自动编号的提醒（后端 word_task_runner._numbering_record）。后端只在
+ *  双语、真出现第 5 级及以下编号时带 notice；界面按当前语言重画这一句。 */
+function numberingNoticeText(entry: JsonObject): string {
+  return text(record(entry.numbering).notice)
+    ? t("本文档有超过 4 级的编号，第 5 级及以下的译文编号已写成文字，原文增删条款后不会自动更新，需要手动改。")
+    : "";
 }
 
 // ---------------------------------------------------------------------------
@@ -2166,6 +2180,13 @@ function renderDetail(): void {
         revisionLine.style.margin = "2px 0 0";
         revisionLine.textContent = file.revisions;
         nameTd.append(revisionLine);
+      }
+      if (file.numberingNotice) {
+        const numberingLine = document.createElement("div");
+        numberingLine.className = "tk-note warn";
+        numberingLine.style.margin = "2px 0 0";
+        numberingLine.textContent = file.numberingNotice;
+        nameTd.append(numberingLine);
       }
       tr.append(nameTd);
       // 状态是枚举，用徽章上色；纯文字的「未生成」和「已生成」在窄表里几乎分不出轻重。
