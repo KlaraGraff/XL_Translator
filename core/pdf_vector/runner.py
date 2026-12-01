@@ -241,10 +241,14 @@ def translate_page_inplace(
     latin_source = source_lang not in NON_LATIN_LANGS
     use_reader = (ocr_reader is not None and not native_only
                   and (latin_source or source_lang in _READER_SCRIPTS or bool(packs)))
-    reader = ocr_reader
-    if use_reader and packs:
-        def reader(gray, progress=None):
-            return ocr_reader(gray, progress, packs=packs, own=own)
+    reader: Callable[..., list[dict]] | None = ocr_reader if use_reader else None
+    if reader is not None and packs:
+        read_page = reader
+
+        def read_with_packs(gray, progress=None):
+            return read_page(gray, progress, packs=packs, own=own)
+
+        reader = read_with_packs
     langs = ""
     if tesseract and not native_only and latin_source and not use_reader:
         langs = ocr_languages(source_lang, tesseract_languages)
@@ -253,7 +257,7 @@ def translate_page_inplace(
     info = extract.run(page_pdf, work_dir / "extract", 200, langs or "eng", (0, 90, 270),
                        max(2, (os.cpu_count() or 4) - 2), exe,
                        progress=lambda done, total: tell("ocr", done, total),
-                       reader=reader if use_reader else None)
+                       reader=reader)
     rows = info["rows"]
     if use_reader and auto_source:
         # 画成线条的字也读出来了：原文语言按整页（文字层 + 识别结果）定，文字层只有

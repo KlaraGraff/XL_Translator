@@ -22,6 +22,7 @@ from __future__ import annotations
 import math
 import re
 import threading
+from collections.abc import Mapping
 from dataclasses import dataclass, field
 from pathlib import Path
 
@@ -112,7 +113,7 @@ class PPOCR:
     thread-safe."""
 
     def __init__(self, det_model: Path | str, rec_model: Path | str, threads: int | None = None,
-                 packs: dict[str, Path | str] | None = None):
+                 packs: Mapping[str, Path | str] | None = None):
         self._opts = _session_options(threads)
         self.det = _ort().InferenceSession(str(det_model), sess_options=self._opts,
                                            providers=["CPUExecutionProvider"])
