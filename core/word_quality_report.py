@@ -182,6 +182,7 @@ def _append_post_write_coverage_issues(
     pre_reported_residual_sources: set[str] | None = None,
     already_target_sources: set[str] | None = None,
     report_untranslated: bool = True,
+    pre_reported_source_texts: set[str] | frozenset[str] | None = None,
 ) -> int:
     """成品文档体检：先按体检结果往文档上涂复核标记，再把同一批位置写进报告。
 
@@ -233,6 +234,12 @@ def _append_post_write_coverage_issues(
     if not source_units and not residual_units:
         return 0
     reported_source_units = source_units if report_untranslated else []
+    if pre_reported_source_texts:
+        # 翻译阶段已经逐位置报过「需复核」（带原因）的段落，这里不再另报一条坐标和措辞都不同的
+        # 「未译源文」：报告里同一段写两条，用户会以为是两处问题。复核标记照样涂。
+        reported_source_units = [
+            unit for unit in reported_source_units if unit.source_text.strip() not in pre_reported_source_texts
+        ]
 
     existing_keys = {
         (

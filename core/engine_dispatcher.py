@@ -1836,14 +1836,14 @@ def quality_rule_problem(
 def _retranslate_one(
     source: str,
     previous: str,
-    reason: str,
+    reason: str | Sequence[str],
     *,
     review: _ReviewContext,
     target_lang: str,
     source_lang: str,
 ) -> str | None:
-    """带着复查指出的问题单独重译一条；失败返回 None（这一条按退回处理）。"""
-    prompt = review.system_prompt + retranslation_hint(previous, reason)
+    """带着复查历轮指出的问题单独改稿／重译一条；失败返回 None（这一条按退回处理）。"""
+    prompt = review.system_prompt + retranslation_hint(previous, reason, source=source)
     weight = _estimate_api_request_weight([source], prompt)
     try:
         if review.api_scheduler is None:

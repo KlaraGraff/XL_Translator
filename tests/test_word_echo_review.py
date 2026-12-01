@@ -153,12 +153,14 @@ class EchoReviewTests(unittest.TestCase):
         self.assertTrue(any("没有翻译" in prompt for prompt in prompts))
         self.assertTrue(any("看过复查意见，仍原样保留" in line for line in logs), logs)
 
-    def test_late_objection_still_gets_one_retry(self) -> None:
-        # 两轮重译在复查答复之前就跑完了：留出一轮带着意见重译，结果不取决于谁先跑完。
+    def test_retry_waits_for_a_slow_review(self) -> None:
+        # 复查答得慢：重译等复查的意见回来再发，第一轮就带着意见，结果不取决于谁先跑完
+        # （以前两边同时跑，第一轮重译常在意见回来之前就发出去了，等于抽奖）。
         outcome, prompts, logs = self._objection_run(lambda prompt: "Pump", review_delay=0.3)
         self.assertEqual(outcome.accepted_translations.get("Pump"), "Pump")
-        self.assertIn("没有翻译", prompts[-1])
-        self.assertTrue(any("带着复查意见再重译一轮" in line for line in logs), logs)
+        self.assertTrue(prompts)
+        self.assertIn("没有翻译", prompts[0])
+        self.assertEqual(len(prompts), 1)
 
     def test_translation_turned_back_into_source_is_not_kept(self) -> None:
         # 上一稿是译文、复查不满意，重译却交回原文：那是翻译失败，不是「原样保留」。
