@@ -781,7 +781,10 @@ def smooth_em(rows, dpi):
             if abs(s - s2) <= max(4, 0.5 * t) and abs(c - c2) <= 5 * max(t, t2) and 0.6 <= o["_em0"] / r["_em0"] <= 1.6:
                 sib.append(o["_em0"])
         med = statistics.median(sib)
-        r["_em"] = med if len(sib) >= 3 and abs(r["_em0"] - med) > 0.1 * med else r["_em0"]
+        # a size read from the text layer is exact: a 12 pt heading above 9.5 pt body
+        # text stays 12 pt (反馈 #36, RFQ 「1. Rated data」 came out body-sized)
+        exact = bool(r.get("font_size_pt"))
+        r["_em"] = med if not exact and len(sib) >= 3 and abs(r["_em0"] - med) > 0.1 * med else r["_em0"]
 
 
 def _fit_ladder(fit: FitSettings) -> tuple[list[float], list[float]]:
@@ -971,15 +974,18 @@ def layout_row(
 
 
 def row_base_size(row) -> float:
-    """The 100 % size of a row's translation (pt): the source size, and for Chinese,
-    Japanese or Korean written over Latin source a little smaller, so the glyphs
-    stand as tall as the source capitals."""
+    """The 100 % size of a row's translation (pt): the source size.  Chinese, Japanese
+    or Korean written over an ALL-CAPS Latin label (drawings) is a little smaller, so
+    the glyphs stand as tall as the source capitals.  Over ordinary mixed-case text
+    it keeps the source size, as Chinese documents set it next to Latin text: at
+    0.82 the translated lines of a table came out clearly smaller than the numbers
+    and codes kept in the source font next to them (反馈 #36, RFQ「一行大一行小」)."""
     em = row["_em"]
     if not has_cjk(row.get("translation", "")) or has_cjk(row.get("source_text", "")):
         return em
     letters = [c for c in row.get("source_text", "") if c.isalpha()]
     caps = bool(letters) and all(not c.islower() for c in letters)
-    return (0.86 if caps else 0.82) * em
+    return 0.86 * em if caps else em
 
 
 def pick_fonts(rows, fonts: FontSet) -> dict[str, str]:
