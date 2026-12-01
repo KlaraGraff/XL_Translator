@@ -2886,6 +2886,7 @@ class WordTaskRunner(TextRunnerSharedMixin, BaseTaskRunner):
                     source_lang=source_lang,
                     revision_mode=self._revision_mode,
                     protect_front_matter=self._protect_front_matter,
+                    include_headers_footers=self._translate_headers_footers,
                 )
                 _remember_segment_locations(
                     segment_locations,

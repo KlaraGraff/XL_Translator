@@ -26,7 +26,7 @@ from __future__ import annotations
 import math
 import re
 from copy import deepcopy
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 
 from docx.opc.part import XmlPart
 from docx.oxml import parse_xml
@@ -80,6 +80,7 @@ class StoryWriteStats:
     note_paragraphs: int = 0
     shrunk_textboxes: int = 0
     grown_textboxes: int = 0
+    inline_textboxes: int = 0
     highlight_count: int = 0
     highlight_skip_count: int = 0
 
@@ -104,9 +105,12 @@ class WordStories:
     _note_parts: list[_NotePart] = field(default_factory=list)
 
     @classmethod
-    def load(cls, doc) -> "WordStories":
+    def load(cls, doc, *, include_headers_footers: bool = False) -> "WordStories":
+        """``include_headers_footers``：页眉页脚里的文本框也算（跟「翻译页眉页脚」开关走）。"""
         result = cls(doc)
         result.stories.extend(_textbox_stories(doc))
+        if include_headers_footers:
+            result.stories.extend(_header_footer_textbox_stories(doc))
         for part in doc.part.package.iter_parts():
             spec = _NOTE_PARTS.get(str(part.partname))
             if spec is None:
@@ -168,6 +172,40 @@ def _textbox_stories(doc) -> list[_Story]:
     return stories
 
 
+_HEADER_FOOTER_PARTNAME_RE = re.compile(r"^/word/(header|footer)(\d*)\.xml$")
+
+
+def _header_footer_textbox_stories(doc) -> list[_Story]:
+    """页眉页脚里的文本框。封面常把「ROYAUME DU MAROC」这类抬头放在首页页眉的文本框里，
+    页眉页脚的段落遍历只走直接段落，走不到框里。按 part 各收一次（链接到前一节的页眉
+    指向同一个 part），写法和正文文本框一样：原段后插译文段，放不下就缩字或加高。"""
+    stories: list[_Story] = []
+    parts = []
+    for part in doc.part.package.iter_parts():
+        match = _HEADER_FOOTER_PARTNAME_RE.match(str(part.partname))
+        if match is not None and isinstance(part, XmlPart):
+            parts.append((str(part.partname), match, part))
+    for _name, match, part in sorted(parts, key=lambda item: item[0]):
+        kind = match.group(1)
+        stem = f"{kind}{match.group(2)}"
+        label = "页眉" if kind == "header" else "页脚"
+        boxes = [box for box in part.element.iter(qn("w:txbxContent")) if not _inside_fallback(box)]
+        for index, box in enumerate(boxes):
+            paragraphs = _story_paragraphs(box, doc, "w:txbxContent")
+            if paragraphs:
+                stories.append(
+                    _Story(
+                        KIND_TEXTBOX,
+                        f"{kind}[{stem}].textbox[{index}]",
+                        f"{label}文本框 {index + 1}",
+                        paragraphs,
+                        doc,
+                        box,
+                    )
+                )
+    return stories
+
+
 def _note_label(kind: str, note_id: str) -> str:
     return f"脚注 {note_id}" if kind == KIND_FOOTNOTE else f"尾注 {note_id}"
 
@@ -184,8 +222,17 @@ def _note_stories(doc, root, note_tag: str, kind: str) -> list[_Story]:
     return stories
 
 
+_INLINE_TRANSLATION_RE = re.compile(r"[（(]([^（）()]+)[）)]\s*$")
+
+
 def _already_translated(paragraphs: list[Paragraph], index: int, *, target_lang: str, source_lang: str) -> bool:
-    """补译：这一段后面紧跟着一段目标语言的段落，说明上次已经译过。"""
+    """补译：这一段后面紧跟着一段目标语言的段落，或段尾括号里已经接了译文（放不下
+    另起一段的小文本框），说明上次已经译过。"""
+    inline = _INLINE_TRANSLATION_RE.search((paragraphs[index].text or "").strip())
+    if inline is not None and looks_like_target_text(
+        inline.group(1), source_lang=source_lang, target_lang=target_lang
+    ) and not looks_like_source_text(inline.group(1), source_lang=source_lang, target_lang=target_lang):
+        return True
     if index + 1 >= len(paragraphs):
         return False
     following = (paragraphs[index + 1].text or "").strip()
@@ -233,6 +280,7 @@ def apply_story_translations(
     source_lang: str,
     output_translation_only: bool = False,
     untranslated_only: bool = False,
+    include_headers_footers: bool = False,
     review_mark_map: dict[str, str] | None = None,
     highlight_policy: str = "",
     review_color_map: dict[str, str] | None = None,
@@ -249,7 +297,7 @@ def apply_story_translations(
     )
 
     stats = StoryWriteStats()
-    stories = WordStories.load(doc)
+    stories = WordStories.load(doc, include_headers_footers=include_headers_footers)
     review_mark_map = review_mark_map or {}
     review_color_map = review_color_map or {}
     plan = list(
@@ -268,7 +316,9 @@ def apply_story_translations(
         changed[key] = (story, _box_layout(story))
 
     written: set[int] = set()
-    for story, _index, paragraph, source in plan:
+    # 双语版式里新插的译文段，按文本框记下：框放不下时改写成同一行「原文（译文）」。
+    inserted: dict[int, list[tuple[int, Paragraph, Paragraph, str, str | None]]] = {}
+    for story, index, paragraph, source in plan:
         resolved = _resolve_translation(source, translations)
         review_mark = review_mark_map.get(source.strip())
         marked_paragraph = paragraph
@@ -283,6 +333,9 @@ def apply_story_translations(
             else:
                 marked_paragraph = _insert_translation_paragraph_after(
                     paragraph, resolved.text, target_lang=target_lang
+                )
+                inserted.setdefault(id(story), []).append(
+                    (index, paragraph, marked_paragraph, resolved.text, review_mark)
                 )
             written.add(id(story))
             if story.kind == KIND_TEXTBOX:
@@ -306,6 +359,19 @@ def apply_story_translations(
             continue
         after = _box_layout(story)
         scale, fits = _fitting_scale(before, after)
+        if scale < 1 and _inline_fits(before, after, inserted.get(id(story), []), target_lang):
+            # 固定大小的文本框（封面上的业主、建筑师这类小框）另起一段放不下、接在原文同一行
+            # 的括号里不缩字就放得下：照这样写（maple 2026-12-01）。同一行也放不下的，照旧
+            # 另起一段再缩字、加高——那时同一行省不下字号，只会更难读。
+            _join_translations_inline(
+                inserted[id(story)],
+                target_lang=target_lang,
+                highlight_policy=highlight_policy,
+                review_color_map=review_color_map,
+            )
+            stats.inline_textboxes += 1
+            after = _box_layout(story)
+            scale, fits = _fitting_scale(before, after)
         if scale < 1:
             _shrink_story_text(story, scale)
             stats.shrunk_textboxes += 1
@@ -335,11 +401,12 @@ def extract_story_segments(
     target_lang: str,
     source_lang: str,
     untranslated_only: bool = False,
+    include_headers_footers: bool = False,
 ):
     """文本框和脚注/尾注里要翻译的段落，作为 WordSegment 列表（不去重）。"""
     from core.word_document import WordSegment
 
-    stories = WordStories.load(doc)
+    stories = WordStories.load(doc, include_headers_footers=include_headers_footers)
     return [
         WordSegment(
             source=source,
@@ -354,6 +421,52 @@ def extract_story_segments(
             untranslated_only=untranslated_only,
         )
     ]
+
+
+def _inline_addition(source_text: str, text: str, target_lang: str) -> str:
+    from core.zh_hant import is_chinese_lang
+
+    if is_chinese_lang(target_lang):
+        return f"（{text.strip()}）"
+    return f"{'' if source_text[-1:].isspace() else ' '}({text.strip()})"
+
+
+def _inline_fits(before: _BoxLayout | None, after: _BoxLayout | None, entries, target_lang: str) -> bool:
+    """译文都接在原文同一行的括号里，不缩字是否放得下（按原框估算，不改文档）。"""
+    if before is None or after is None or not entries:
+        return False
+    metrics = list(before.paragraphs)
+    for index, source, _translation, text, _mark in entries:
+        if index >= len(metrics):
+            return False
+        joined = (source.text or "") + _inline_addition(source.text or "", text, target_lang)
+        metrics[index] = replace(metrics[index], text=joined)
+    candidate = _BoxLayout(after.width, after.height, tuple(metrics))
+    scale, _fits = _fitting_scale(before, candidate)
+    return scale >= 1
+
+
+def _join_translations_inline(
+    entries: list[tuple[int, Paragraph, Paragraph, str, str | None]],
+    *,
+    target_lang: str,
+    highlight_policy: str,
+    review_color_map: dict[str, str],
+) -> None:
+    """把框里另起的译文段收回原文段末尾：「原文（译文）」，格式沿用原文。"""
+    from core.word_document import _apply_paragraph_review_mark, _copy_run_shape
+
+    for _index, source, translation, text, review_mark in entries:
+        parent = translation._p.getparent()
+        if parent is not None:
+            parent.remove(translation._p)
+        addition = _inline_addition(source.text or "", text, target_lang)
+        # 先加空 run 再取格式：_copy_run_shape 只看有文字的 run。
+        run = source.add_run("")
+        _copy_run_shape(source, run, target_lang=target_lang)
+        run.text = addition
+        if review_mark:
+            _apply_paragraph_review_mark(source, review_mark, highlight_policy, review_color_map)
 
 
 # ── VML 备份同步 ─────────────────────────────────────────────────────
