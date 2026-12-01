@@ -327,10 +327,16 @@ class SmallTextboxSameLineTests(unittest.TestCase):
         self.assertEqual(extract_word_story_segments(out, target_lang="zh", source_lang="fr"), [])
         return texts + sorted(sizes)
 
-    def test_small_fixed_box_joins_translation_on_same_line_without_shrinking(self) -> None:
+    def test_small_fixed_box_shrinks_to_two_lines_when_they_fit(self) -> None:
         with TemporaryDirectory() as temp_dir:
-            # 一行高的小框：另起一段放不下，改成同一行「原文（译文）」，字号不动。
-            self.assertEqual(self._run(Path(temp_dir), cy=480000), ["Maître d’ouvrage（业主）", "22"])
+            # 一行高的小框：另起一段缩字放得下，就照旧两行（maple 2026-12-01：两行都在色条里，
+            # 同一行会越过框后面比框窄的色条）。
+            self.assertEqual(self._run(Path(temp_dir), cy=480000), ["Maître d’ouvrage", "业主", "13"])
+
+    def test_tiny_fixed_box_joins_translation_on_same_line(self) -> None:
+        with TemporaryDirectory() as temp_dir:
+            # 更矮的框：两行缩到底也放不下，同一行「原文（译文）」缩一点就放得下。
+            self.assertEqual(self._run(Path(temp_dir), cy=300000), ["Maître d’ouvrage（业主）", "20"])
 
     def test_box_with_room_keeps_translation_paragraph(self) -> None:
         with TemporaryDirectory() as temp_dir:
@@ -381,6 +387,25 @@ class CoverBoxTests(unittest.TestCase):
         self.assertEqual(texts, [line, "建设单位：xxxxxxx xxxxxx xxxxxxxxxx xxxxxx", ""])
         self.assertEqual(issues, [])
         self.assertTrue(all(17 <= size <= 28 for size in sizes), sizes)
+
+    def test_short_role_line_that_fits_on_one_line_still_takes_two_lines(self) -> None:
+        # 同样大小的 ARCHITECTE 框：原文短，同一行不用缩字就放得下，但这一行会越过框后面比框窄的
+        # 色条（Mac 2026-12-01 实测压到竖条上）。两行缩字放得下，就写两行。
+        line = "ARCHITECTE : xxxxx xxxxxxxx"
+        rpr = '<w:rPr><w:sz w:val="28"/></w:rPr>'
+        spacing = '<w:spacing w:before="0" w:after="0" w:line="240" w:lineRule="auto"/>'
+        paragraphs = (
+            f'<w:p {W}><w:pPr>{spacing}<w:jc w:val="center"/></w:pPr><w:r>{rpr}<w:t>{line}</w:t></w:r></w:p>'
+            f'<w:p {W}><w:pPr>{spacing}<w:jc w:val="center"/>{rpr}</w:pPr></w:p>'
+        )
+        with TemporaryDirectory() as temp_dir:
+            texts, sizes, issues = self._write(
+                Path(temp_dir), "architecte", paragraphs, cx=5946140, cy=381635,
+                translations={line: "建筑师：xxxxx xxxxxxxx"},
+            )
+        self.assertEqual(texts, [line, "建筑师：xxxxx xxxxxxxx", ""])
+        self.assertEqual(issues, [])
+        self.assertTrue(all(17 <= size < 28 for size in sizes), sizes)
 
     def test_last_paragraph_space_after_does_not_count_as_overflow(self) -> None:
         # 同一个一行高的框，段后 10 磅、1.15 倍行距（Word 默认正文样式也有段后）：另起一段缩到底
