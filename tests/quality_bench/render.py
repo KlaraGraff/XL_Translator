@@ -10,7 +10,11 @@ from tests.quality_bench.spec import H, P, Sheet, T
 def render(doc, folder: Path) -> Path:
     folder.mkdir(parents=True, exist_ok=True)
     path = folder / doc.filename
-    if doc.kind == "docx":
+    if doc.fmt:
+        from tests.quality_bench.formats import render_format
+
+        render_format(doc, path)
+    elif doc.kind == "docx":
         _render_docx(doc, path)
     else:
         _render_xlsx(doc, path)

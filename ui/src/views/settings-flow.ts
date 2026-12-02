@@ -31,7 +31,7 @@ const STAGES: FlowStage[] = localized(() => ([
     steps: [
       { name: t("旧格式（.xls、.doc、.ppt、DWG）先转换为新格式"), cells: [true, true, true, true] }, // S3
       { name: t("自动识别原文语言"), cells: [true, true, true, true] }, // S5
-      { name: t("跳过数字、型号代码、标准号、网址等不需要翻译的内容"), cells: [true, true, t("仅网址、邮箱、代码"), true] }, // R1.1
+      { name: t("跳过数字、型号代码、标准号、网址等不需要翻译的内容"), cells: [true, true, true, true] }, // R1.1
       { name: t("跳过已经是目标语言的内容"), cells: [true, true, false, true] }, // R1.2
       { name: t("相同的句子只翻译一次，各处译法相同"), cells: [t("整批文件"), t("整批文件"), t("单个文件内"), t("单张图纸内")] }, // S4
       { name: t("记忆库中已有的整句直接采用"), cells: [true, true, true, true] }, // S7
@@ -42,7 +42,7 @@ const STAGES: FlowStage[] = localized(() => ([
     desc: t("把有助于译准的信息随每批内容一起发给模型。"),
     steps: [
       { name: t("开启「自动识别场景」时先通读全文，写一段文档说明"), cells: [true, true, true, true] }, // S6 R3.1
-      { name: t("反复出现的词先确定统一译法"), cells: [true, true, false, true] }, // R7.1
+      { name: t("反复出现的词先确定统一译法"), cells: [true, true, true, true] }, // R7.1
       { name: t("附上本批涉及的记忆库词条和您的补充要求"), cells: [true, true, true, true] }, // R4.1 R4.6
       { name: t("加粗、链接等段内格式随文字发出，译后放回原位"), cells: [true, true, true, false] }, // R2.1 R2.2
     ],
@@ -61,8 +61,8 @@ const STAGES: FlowStage[] = localized(() => ([
     steps: [
       { name: t("规则检查：译文为空、与原文相同、数字对不上、出现乱码"), cells: [true, true, true, true] }, // R5.2 R5.9
       { name: t("规则未通过的交给模型复查，意思一致即采用"), cells: [true, true, true, true] }, // R5.3
-      { name: t("复查时附上前后文"), cells: [false, true, false, false] }, // R3.2
-      { name: t("核对证件号、日期、人名等关键信息"), cells: [true, true, true, false] }, // R5.12
+      { name: t("复查时附上前后文"), cells: [false, true, true, true] }, // R3.2
+      { name: t("核对证件号、日期、人名等关键信息"), cells: [true, true, true, true] }, // R5.12
       { name: t("「始终采用」的词条未被采用时重新翻译"), cells: [true, true, true, true] }, // R5.11
     ],
   },
@@ -71,7 +71,7 @@ const STAGES: FlowStage[] = localized(() => ([
     desc: t("把检查出的问题改好；改不好的标为需复核。"),
     steps: [
       { name: t("带着复查意见重新翻译；多轮仍未通过的保留最后一版并标为需复核"), cells: [true, true, true, true] }, // R6.3 R6.4
-      { name: t("译文中残留的原文自动补译"), cells: [true, true, false, false] }, // R6.2
+      { name: t("译文中残留的原文自动补译"), cells: [true, true, true, true] }, // R6.2
       { name: t("目标为繁体中文时，把简体字改为繁体"), cells: [true, true, true, true] }, // R6.5
     ],
   },
@@ -90,8 +90,8 @@ const STAGES: FlowStage[] = localized(() => ([
       { name: t("按原排版写回，可选双语对照或仅译文"), cells: [true, true, true, true] }, // S12 R8.1
       { name: t("需复核的位置在文件中标出底色"), cells: [true, true, false, false] }, // R8.2
       { name: t("列出需复核的位置"), cells: [true, true, true, true] }, // S14
-      { name: t("写完后检查成品中是否还有未翻译的原文"), cells: [false, true, false, true] }, // R5.15
-      { name: t("整句译文存入记忆库，供以后复用"), cells: [true, true, false, false] }, // R9.1
+      { name: t("写完后检查成品中是否还有未翻译的原文"), cells: [true, true, true, true] }, // R5.15
+      { name: t("整句译文存入记忆库，供以后复用"), cells: [true, true, true, true] }, // R9.1
       { name: t("中途停止后可以继续，只翻译未完成的部分"), cells: [true, true, false, true] }, // S16
     ],
   },

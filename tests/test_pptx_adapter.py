@@ -250,6 +250,9 @@ class PptxTaskTests(IsolatedAppDataTestCase):
         path = self.source / "项目进展汇报.pptx"
         shutil.copyfile(FIXTURES / "mixed.pptx", path)
         for options, copies in (({}, 1), ({"bilingual": True}, 2)):
+            # 两遍都要模型带回标记：上一遍存进记忆库的整句先清掉（R9.1）。
+            tm_manager.discard_database()
+            tm_manager.init_db()
             engine = MarkKeepingEngine()
             messages = self._run(engine, [path], options=options)
             assert "<g1>注意：</g1>所有图纸以最新版本为准。" in [text for batch in engine.calls for text in batch]

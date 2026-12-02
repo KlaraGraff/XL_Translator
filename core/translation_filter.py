@@ -624,6 +624,35 @@ def should_translate(
     return False
 
 
+_LONG_LETTER_RUN_RE = re.compile(r"[^\W\d_]{3,}")
+
+
+def is_standalone_literal(text: str, target_lang: str = "", source_lang: str = "zh") -> bool:
+    """整段只是一个型号代码、标准号、网址路径：任何语言里都原样保留，不必送去翻译。
+
+    扩展格式（PPT、文本、字幕）用（工序 R1.1）。比 :func:`should_translate` 收得更紧：
+    PPT 里单独一页的「Q&A」「KPI」「Q3 2024」是要译的标题（法文要译成 T3 2024），
+    Excel 的跳过规则对它们太宽。所以只有 ``should_translate`` 也说不送、并且是下面三种之一时
+    才跳过：
+
+    - 标准号（GB/T 700-2006、ISO 9001:2015）；
+    - 网址、邮箱、文件路径、带扩展名的文件名；
+    - 不带空格、至少两个数字、没有三个以上连在一起的字母的代码（A3B12、IP67、DN100、v2.1）。
+    """
+    value = str(text or "").strip().replace("\t", " ")
+    if not value:
+        return False
+    if should_translate(value, target_lang, source_lang):
+        return False
+    if _STANDARD_CODE_RE.match(value) or _is_structured_literal(value):
+        return True
+    if any(char.isspace() for char in value):
+        return False
+    letters = sum(1 for char in value if char.isalpha())
+    digits = sum(1 for char in value if char.isdigit())
+    return letters >= 1 and digits >= 2 and not _LONG_LETTER_RUN_RE.search(value)
+
+
 def validate_translation(
     original: str,
     translated: str,

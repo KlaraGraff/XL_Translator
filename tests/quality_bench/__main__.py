@@ -6,6 +6,7 @@
     python -m tests.quality_bench e0-judge --label NAME    # redo only the judging of a stored E0
     python -m tests.quality_bench compare OLD NEW          # item-by-item comparison + verdict
     python -m tests.quality_bench summary NAME             # the four numbers of one run
+    python -m tests.quality_bench rescore NAME…            # score stored translations again (scoring code changed)
 
 The model connection comes from the environment (never from the repo), the
 names of maple's GitHub Actions secrets: ``RELAY_BASE_URL`` (OpenAI-compatible
@@ -37,8 +38,8 @@ from tests.quality_bench.runner import (
     run_bench,
     save_run,
 )
-from tests.quality_bench.samples import all_docs
-from tests.quality_bench.score import items, summarize
+from tests.quality_bench.samples import all_docs, format_docs
+from tests.quality_bench.score import items, score_checks, score_terms, summarize
 
 HERE = Path(__file__).resolve().parent
 RESULTS = HERE / "results"
@@ -72,9 +73,12 @@ def _connection(args) -> dict:
 
 
 def _select(names: list[str] | None):
+    """Sample ids or groups; ``formats`` / ``pptx`` / ``txt`` / ``dxf`` pick the other file types."""
     docs = all_docs()
     if names:
-        docs = [d for d in docs if d.id in names or d.group in names]
+        docs = [d for d in docs if d.id in names or d.group in names] + [
+            d for d in format_docs() if d.id in names or d.fmt in names or "formats" in names
+        ]
         if not docs:
             raise SystemExit(f"no sample matches {names}")
     return docs
@@ -124,7 +128,7 @@ def _judgments(old: dict, new: dict, conn: dict, *, fake: bool) -> dict[str, dic
     cache: dict[str, dict] = {}
     if path.exists():
         cache = json.loads(path.read_text(encoding="utf-8")).get("cache", {})
-    blind = items(all_docs())["blind"]
+    blind = items(all_docs() + format_docs())["blind"]
     pairs = []
     meta = {}
     for entry in blind:
@@ -202,6 +206,40 @@ def _fluctuation(label: str, runs: list[dict], conn: dict) -> int:
     return 1 if total and errors > 0.1 * total else 0
 
 
+def _rescore(args) -> None:
+    """Checkpoints and terms again from each run's stored translations (the jobs' units).
+
+    For when the scoring code changes after a run (a key clash, a wider list of
+    accepted renderings).  Translations, needs-review counts and blind
+    judgments are kept as they are.
+    """
+    docs = all_docs() + format_docs()
+    folder = runs_dir(args.fake)
+    for label in args.labels:
+        path = folder / f"{label}.json"
+        run = load_run(path)
+        jobs = {key for key in run["jobs"]}
+        picked = [d for d in docs if any(key.startswith(f"{d.id}@") for key in jobs)]
+        translations = {key: job.get("units") or {} for key, job in run["jobs"].items() if job.get("ok")}
+        run["checks"] = score_checks(picked, translations)
+        run["terms"] = score_terms(picked, translations)
+        path.write_text(json.dumps(run, ensure_ascii=False, indent=1, sort_keys=True), encoding="utf-8")
+        _print_summary(run, "all")
+    if args.e0:
+        base = SCRATCH if args.fake else RESULTS
+        fluct = base / "fluctuation" / f"{args.e0}.json"
+        out = json.loads(fluct.read_text(encoding="utf-8"))
+        runs = [load_run(folder / f"{name}.json") for name in out["runs"]]
+        judged = {}
+        for i, j in ((0, 1), (0, 2), (1, 2)):
+            jpath = base / "judgments" / f"{runs[i]['label']}__{runs[j]['label']}.json"
+            judged[(i, j)] = json.loads(jpath.read_text(encoding="utf-8"))["verdicts"]
+        for half in ("all", "dev", "holdout"):
+            out[half] = cmp.fluctuation(runs, judged, half=half)
+        fluct.write_text(json.dumps(out, ensure_ascii=False, indent=1), encoding="utf-8")
+        print(json.dumps(out["all"], ensure_ascii=False, indent=1))
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(prog="python -m tests.quality_bench", description=__doc__,
                                      formatter_class=argparse.RawDescriptionHelpFormatter)
@@ -212,7 +250,8 @@ def main(argv: list[str] | None = None) -> int:
         p = sub.add_parser(name)
         p.add_argument("--label", required=True)
         p.add_argument("--fake", action="store_true")
-        p.add_argument("--docs", nargs="*", help="only these sample ids or groups")
+        p.add_argument("--docs", nargs="*",
+                       help="only these sample ids or groups; formats / pptx / txt / dxf = the other file types")
         p.add_argument("--workers", type=int, default=4, help="documents translated at once")
         p.add_argument("--concurrency", type=int, default=0, help="app requests at once per document (default: app)")
     j = sub.add_parser("e0-judge", help="judge and measure the fluctuation of an e0 whose runs are stored")
@@ -224,6 +263,10 @@ def main(argv: list[str] | None = None) -> int:
     c.add_argument("--ranges", help="fluctuation file name under results/fluctuation (default: newest)")
     c.add_argument("--half", choices=("all", "dev", "holdout"), default="all")
     c.add_argument("--fake", action="store_true")
+    r = sub.add_parser("rescore", help="score the stored translations of these runs again, no model calls")
+    r.add_argument("labels", nargs="+")
+    r.add_argument("--e0", help="also recompute this e0 label's fluctuation from its runs and stored judgments")
+    r.add_argument("--fake", action="store_true")
     s = sub.add_parser("summary")
     s.add_argument("label")
     s.add_argument("--half", choices=("all", "dev", "holdout"), default="all")
@@ -231,8 +274,11 @@ def main(argv: list[str] | None = None) -> int:
     args = parser.parse_args(argv)
 
     if args.command == "build":
-        for doc in all_docs():
+        for doc in all_docs() + format_docs():
             print(render(doc, args.out))
+        return 0
+    if args.command == "rescore":
+        _rescore(args)
         return 0
     if args.command == "summary":
         _print_summary(load_run(runs_dir(args.fake) / f"{args.label}.json"), args.half)

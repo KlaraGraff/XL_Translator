@@ -158,8 +158,11 @@ class CadTaskRunner(BaseTaskRunner):
         resume_output_dir: Path | None = None,
         translation_identity: Mapping[str, Any] | None = None,
         dxf_cache: Any = None,
+        quality_steps: Any = None,
     ) -> None:
         self._files = files
+        # 补齐的质量工序（残留补译、整句存记忆库），见 core.aligned_quality_steps。
+        self._quality_steps = quality_steps
         self._dxf_cache = dxf_cache
         self._source_root = Path(source_root)
         # ``output_dir`` is already the unique task root selected by the
@@ -671,6 +674,7 @@ class CadTaskRunner(BaseTaskRunner):
                     progress=progress,
                     pause_gate=lambda: self._wait_while_paused(CAD_PAUSED_IN_FILE_STATUS),
                     dxf_cache=self._dxf_cache,
+                    quality_steps=self._quality_steps,
                 )
                 try:
                     work_output = self._run_dir / relative.parent / output.name
@@ -737,6 +741,7 @@ class CadTaskRunner(BaseTaskRunner):
                     if result.unresolved
                     or getattr(result, "term_review", None)
                     or getattr(result, "review_drafts", None)
+                    or getattr(result, "quality_review", None)
                     or stats.replacement_characters
                     or stats.residual_foreign_text_count
                     or stats.unsupported_entities
@@ -790,6 +795,16 @@ class CadTaskRunner(BaseTaskRunner):
                         "reason": "review_draft",
                         "severity": "needs_review",
                         "problem": "复查未通过，已写入最后一版译文",
+                        "status": entry.get("reason", ""),
+                    })
+                for entry in getattr(result, "quality_review", None) or ():
+                    # 关键信息对不上（R5.12）、补译后仍夹着原文（R6.2）：译文已写入，逐条列给用户核对。
+                    issues.append({
+                        "file": source.name,
+                        "source": entry.get("source", ""),
+                        "reason": "key_info" if entry.get("kind") == "key_info" else "residual_foreign_text",
+                        "severity": "needs_review",
+                        "problem": entry.get("problem", ""),
                         "status": entry.get("reason", ""),
                     })
                 review_accepted = getattr(result, "review_accepted", None) or []

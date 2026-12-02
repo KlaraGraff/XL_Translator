@@ -330,6 +330,61 @@ def test_bench_runs_through_the_app_and_reads_every_checked_unit(tmp_path):
     assert all(entry["pass"] is not None for entry in run["checks"].values())
 
 
+# ── PowerPoint / text / CAD samples (formats.py) ─────────────────────────
+
+
+def test_format_samples_read_back_their_own_text_by_position(tmp_path):
+    """Rendered then read back without translating, every unit is its own source."""
+    from tests.quality_bench.samples import format_docs
+
+    docs = format_docs()
+    assert {d.fmt for d in docs} == {"pptx", "txt", "dxf"}
+    for doc in docs:
+        path = render(doc, tmp_path)
+        assert path.suffix == f".{doc.fmt}"
+        got = extract(doc, path)
+        for unit in doc.units():
+            assert " ".join(str(got[unit.id] or "").split()) == " ".join(unit.text.split()), (doc.id, unit.id)
+
+
+def test_format_samples_keep_the_ids_checks_and_terms_of_their_source():
+    from tests.quality_bench.samples import format_docs
+
+    by_id = {d.id: d for d in all_docs()}
+    for doc in format_docs():
+        if doc.id == "fr-c-pptx":
+            assert [t.id for t in doc.terms] == [t.id for t in by_id["fr-c1"].terms + by_id["fr-c2"].terms]
+            continue
+        base = by_id[doc.id.rsplit("-", 1)[0]]
+        assert [(u.id, u.text, u.check) for u in doc.units()] == [(u.id, u.text, u.check) for u in base.units()]
+
+
+def test_txt_with_a_broken_paragraph_layout_is_missing_not_misaligned(tmp_path):
+    from tests.quality_bench.samples import format_docs
+
+    doc = next(d for d in format_docs() if d.fmt == "txt")
+    out = tmp_path / "out.txt"
+    out.write_text("only\n\ntwo paragraphs\n", encoding="utf-8")
+    assert set(extract(doc, out).values()) == {None}
+
+
+def test_format_samples_run_through_the_app_translation_only(tmp_path):
+    from tests.quality_bench.fake_model import FakeModelServer
+    from tests.quality_bench.runner import run_bench
+    from tests.quality_bench.samples import format_docs
+
+    docs = [d for d in format_docs() if d.id in ("fr-a1-pptx", "fr-a2-txt", "fr-d1-dxf")]
+    with FakeModelServer() as server:
+        run = run_bench(docs, label="t", model="fake-model", cleaner="", base_url=server.base_url,
+                        api_key="sk-fake", workers=3, fake=True, log=lambda *_: None)
+    assert all(job["ok"] for job in run["jobs"].values()), run["jobs"]
+    for job in run["jobs"].values():
+        units = job["units"]
+        assert units and all(v is not None for v in units.values())
+        # Translation-only output: the stand-in model's Chinese, not the French source.
+        assert sum(1 for v in units.values() if any("一" <= ch <= "鿿" for ch in v)) > len(units) // 2
+
+
 def test_judge_parse_accepts_labelled_ids():
     """gpt-6.2-sol answered with "条目 1" instead of "1": that must still count."""
     from tests.quality_bench.judge import _parse
@@ -351,3 +406,13 @@ def test_verdict_uses_minimum_range():
     assert verdict({"zh-en": numbers(checks=MIN_RANGE)}, zero)["zh-en"]["verdict"] == "unchanged"
     assert verdict({"zh-en": numbers(checks=MIN_RANGE + 1)}, zero)["zh-en"]["verdict"] == "better"
     assert verdict({"zh-en": numbers(terms=-(MIN_RANGE + 1))}, zero)["zh-en"]["verdict"] == "worse"
+
+
+def test_a_sample_and_its_other_file_type_are_scored_separately():
+    """zh-d1 and zh-d1-dxf share check ids; one must not overwrite the other."""
+    from tests.quality_bench.samples import format_docs
+
+    base = next(d for d in all_docs() if d.id == "zh-d1")
+    other = next(d for d in format_docs() if d.id == "zh-d1-dxf")
+    keys = [e["key"] for e in items([base, other])["checks"]]
+    assert len(keys) == len(set(keys)) == 2 * len(items([base])["checks"])

@@ -113,6 +113,9 @@ from core.residual_repair import (
 from core.tm_hygiene import sanitize_tm_pairs, tm_hygiene_log_lines
 from engines.base_engine import engine_supports_chat
 from core.translation_protocol import should_store_translation_in_tm
+from core.internal_switches import ALIGN_POST_WRITE_CHECK, is_enabled
+from core.post_write_check import ISSUE_LIMIT as POST_WRITE_ISSUE_LIMIT
+from core.post_write_check import PROBLEM_EXCEL, excel_cells_still_source
 from core.concurrent_calls import map_concurrently, run_in_background, wait_result  # noqa: F401
 from core.document_profile import (
     append_profile,
@@ -264,6 +267,8 @@ _EXCEL_REVIEW_MARK_PRIORITY = {
 
 # 修复方法中文名只在 core/residual_repair 维护一份（Word 共用）
 _RESIDUAL_REPAIR_METHOD_LABELS = REPAIR_METHOD_LABELS
+#: 成品体检（R5.15）发现拿到译文却仍是原文的格子：复核项类别和结果报告里的 type。
+POST_WRITE_UNTRANSLATED = "post_write_untranslated"
 
 # 残留修复阶梯的护栏值只在 core/residual_repair 维护一份（Word 共用）
 _RESIDUAL_REPAIR_MAX_UNITS = DEFAULT_REPAIR_MAX_UNITS
@@ -1329,6 +1334,16 @@ class TaskRunner(TextRunnerSharedMixin, BaseTaskRunner):
                     mixed_texts=mixed_texts,
                     file_conversion_modes=file_conversion_modes,
                     _cleanup_excel_conversion_temp=_cleanup_excel_conversion_temp,
+                )
+
+            # 成品体检（R5.15，与 Word 相同）：拿到了译文的格子在写好的表格里还是原文，说明没写进去。
+            # 停止时没翻完的格子本来就是原文，留给续译，不查。
+            if is_enabled(ALIGN_POST_WRITE_CHECK) and not self._stop_event.is_set():
+                self._post_write_check(
+                    file_results,
+                    global_translations=global_translations,
+                    excel_review_marks=excel_review_marks,
+                    quality_issues=quality_issues,
                 )
 
             # 阶段 3 收尾进度
@@ -2657,6 +2672,66 @@ class TaskRunner(TextRunnerSharedMixin, BaseTaskRunner):
 
         global_unique_texts.update(text_set)
         return xls_file_count, total_sheet_count, raw_text_count
+
+    def _post_write_check(
+        self,
+        file_results: list[dict],
+        *,
+        global_translations: dict[str, str],
+        excel_review_marks: dict[str, str],
+        quality_issues: list[dict],
+    ) -> None:
+        """读一遍写好的表格：拿到了译文、没标需复核的原文还原样留在哪一格，就列进需复核。
+
+        只认文字一字不差，不重新判断语言（见 core/post_write_check.py）。读不了成品只记日志。
+        """
+        translated = {
+            source: extract_replace_translation(str(target or ""))
+            for source, target in global_translations.items()
+            if source not in excel_review_marks
+            and str(extract_replace_translation(str(target or ""))).strip()
+            and str(extract_replace_translation(str(target or ""))).strip() != str(source).strip()
+        }
+        if not translated:
+            return
+        for result in file_results:
+            output = str(result.get("output") or "")
+            if not result.get("success", True) or result.get("status") != "succeeded" or not output:
+                continue
+            try:
+                leftovers = excel_cells_still_source(
+                    output,
+                    translated,
+                    original_sheet_names=workbook_sheet_titles(result.get("source_path") or output),
+                )
+            except Exception as exc:  # noqa: BLE001 - a check never fails a written workbook
+                logger.warning(f"成品体检读不了 {Path(output).name}：{exc!r}")
+                self._log("WARN", f"{result.get('name') or Path(output).name}：未能重新读取写好的表格做体检，请打开文件核对译文是否完整")
+                continue
+            if not leftovers:
+                continue
+            name = str(result.get("name") or Path(output).name)
+            items = result.setdefault("review_items", [])
+            for leftover in leftovers:
+                items.append({
+                    "worksheet": leftover.sheet,
+                    "cell": leftover.cell,
+                    "category": POST_WRITE_UNTRANSLATED,
+                    "action": "listed_only",
+                })
+            result["review_count"] = int(result.get("review_count") or 0) + len(leftovers)
+            quality_issues.append({
+                "type": POST_WRITE_UNTRANSLATED,
+                "file": name,
+                "severity": "needs_review",
+                "count": len(leftovers),
+                "message": f"写出的表格里有 {len(leftovers)} 格拿到了译文却仍是原文，请打开文件核对。",
+                "failed_sources": [
+                    {"source": leftover.text, "error": f"{PROBLEM_EXCEL}（{leftover.sheet}!{leftover.cell}）"}
+                    for leftover in leftovers[:POST_WRITE_ISSUE_LIMIT]
+                ],
+            })
+            self._log("WARN", f"{name}：写出的表格里有 {len(leftovers)} 格拿到了译文却仍是原文，已列入需复核")
 
     def _write_file_output(
         self,

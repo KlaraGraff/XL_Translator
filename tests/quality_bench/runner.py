@@ -19,6 +19,7 @@ from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 from tests.quality_bench.extract import extract
+from tests.quality_bench.formats import RUN_OPTIONS
 from tests.quality_bench.render import render
 from tests.quality_bench.score import direction, score_checks, score_terms
 
@@ -80,9 +81,10 @@ def run_job(doc, target: str, *, model: str, cleaner: str, base_url: str, api_ke
         try:
             _seed(app_data, env, model=model, cleaner=cleaner, base_url=base_url, concurrency=concurrency)
             source = render(doc, tmp_path / "in")
+            options = [arg for value in RUN_OPTIONS.get(doc.fmt, ()) for arg in ("--option", value)]
             done = subprocess.run(
                 [sys.executable, "-m", "cli", "translate", str(source), "--from", doc.source, "--to", target,
-                 "--wait", "--yes", "--json"],
+                 *options, "--wait", "--yes", "--json"],
                 cwd=ROOT, env=env, capture_output=True, text=True, timeout=timeout, check=False,
             )
             if done.returncode != 0:
@@ -159,6 +161,8 @@ def run_bench(docs, *, label: str, model: str, cleaner: str, base_url: str, api_
         "model": model,
         "cleaner_model": cleaner,
         "concurrency": concurrency or "app default",
+        # Internal switches set for this run (core/internal_switches.py); the app reads them from the environment.
+        "switches": {k: v for k, v in sorted(os.environ.items()) if k.startswith("TRANSLATOR_SWITCH_")},
         "void": void_reasons,
         "jobs": jobs,
         "checks": checks,

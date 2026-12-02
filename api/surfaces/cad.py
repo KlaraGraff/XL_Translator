@@ -33,6 +33,7 @@ from core.cad_translation import (
     scan_cad_paths,
 )
 from core.cad_cache import default_cad_cache
+from core.aligned_quality_steps import ServiceQualitySteps
 from core.document_terms import make_term_picker
 from core.output_metadata import is_translation_output
 from core.text_translation_service import TextTranslationService
@@ -430,6 +431,7 @@ class CadSurface(Surface):
             request_callback: Callable[[Any], None] | None = None,
             context: str = "",
             term_session: Any = None,
+            review_contexts: dict[str, str] | None = None,
         ) -> dict[str, str]:
             # 接口放弃、停止时没发出去的条目不在结果里：管线记为「未获得译文」，图纸里保留
             # 原文，结果标为需复核（不再当成「已翻译」计数）。
@@ -447,6 +449,8 @@ class CadSurface(Surface):
                 extra_check=cad_rule_problem,
                 # 每一条都因为请求失败没拿到译文：这张图纸算失败，不输出原样的图纸。
                 fail_if_nothing_translated=True,
+                # 复查时随条目附上图纸里前后几条文字（R3.2）。
+                review_contexts=review_contexts,
             )
 
         def translate_batch_with_sources(
@@ -519,6 +523,8 @@ class CadSurface(Surface):
             ),
             # 扫描页逐张统计时转换好的 DWG 存在这里，任务直接复用，不再转一遍。
             dxf_cache=default_cad_cache(),
+            # 残留补译、整句存记忆库（与扩展格式共用，见 core.aligned_quality_steps）。
+            quality_steps=ServiceQualitySteps(service),
             resume_output_dir=options.resume_output_dir,
             translate_output_filename=options.cad_translate_output_filename,
             translation_identity={
