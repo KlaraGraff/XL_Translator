@@ -39,6 +39,7 @@ from config import (
     SUPPORTED_SOURCE_LANGS,
     normalize_cloud_base_url,
 )
+from core.prompt_cache import carry_meter
 from core import bilingual_writer
 from core.safe_filename import clean_filename_fragment
 from core.pdf_page_content_scale import content_scale, is_content_shrunk
@@ -3452,7 +3453,7 @@ class PdfImageTranslationRunner(
                             visible=False,
                         )
                         future = executor.submit(
-                            self._generate_page_with_retries,
+                            carry_meter(self._generate_page_with_retries),
                             page_record,
                             prepared.record.page_count,
                             prepared.translated_pages_dir,
@@ -4550,7 +4551,7 @@ class PdfImageTranslationRunner(
                 logger.debug(f"[PDF] 文档说明请求失败原始错误：{exc!r}")
                 return ""
 
-        return executor.submit(request)
+        return executor.submit(carry_meter(request))
 
     def _generate_page_with_retries(self, page_record: PdfPageRecord, *args: Any, **kwargs: Any) -> PdfPageRecord:
         """Generate one page (``_generate_page_attempts``) and close its request bookkeeping."""

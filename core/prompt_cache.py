@@ -37,6 +37,8 @@ from dataclasses import dataclass
 from functools import wraps
 from typing import TypeVar
 
+from core import call_ledger
+
 # ── 排列 ────────────────────────────────────────────────────────────────────
 
 _CONTEXT_MARK = "xlt:context"
@@ -243,7 +245,35 @@ def usage_metering():
         _METER.reset(token)
 
 
+def parse_output_tokens(usage: object) -> int | None:
+    """回答用了多少 token：OpenAI chat 叫 ``completion_tokens``，Responses 和 Anthropic 叫 ``output_tokens``。"""
+    if not isinstance(usage, Mapping):
+        return None
+    value = _int(usage.get("completion_tokens"))
+    if value is None:
+        value = _int(usage.get("output_tokens"))
+    return value
+
+
+def _parse_input_tokens(usage: Mapping) -> int | None:
+    parsed = parse_usage(usage)
+    if parsed is not None:
+        return parsed.input_tokens
+    total = _int(usage.get("prompt_tokens"))
+    if total is None:
+        total = _int(usage.get("input_tokens"))
+    return total
+
+
 def record_usage(usage: object) -> None:
+    if isinstance(usage, Mapping):
+        # 账本（core.call_ledger）记每次调用的输入、输出、缓存命中；读不到命中数时那一项留空。
+        parsed = parse_usage(usage)
+        call_ledger.note_usage(
+            _parse_input_tokens(usage),
+            parse_output_tokens(usage),
+            parsed.cached_tokens if parsed is not None else None,
+        )
     meter = _METER.get()
     if meter is None:
         return
@@ -256,16 +286,18 @@ F = TypeVar("F", bound=Callable)
 
 
 def carry_meter(fn: F) -> F:
-    """把当前线程的计数器带进线程池里的 ``fn``（线程不继承 ContextVar）。"""
+    """把当前线程的计数器和账本（core.call_ledger）带进线程池里的 ``fn``（线程不继承 ContextVar）。"""
     meter = _METER.get()
-    if meter is None:
+    ledger_values = call_ledger.capture()
+    if meter is None and not call_ledger.has_carried_values(ledger_values):
         return fn
 
     @wraps(fn)
     def wrapped(*args, **kwargs):
         token = _METER.set(meter)
         try:
-            return fn(*args, **kwargs)
+            with call_ledger.restored(ledger_values):
+                return fn(*args, **kwargs)
         finally:
             _METER.reset(token)
 

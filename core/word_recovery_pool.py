@@ -31,6 +31,7 @@ from core.translation_filter import (
     validate_translation,
 )
 from core.translation_protocol import extract_replace_translation, is_replace_translation
+from core import call_ledger
 from core.translation_review import (
     ECHO_OBJECTION,
     ReviewItem,
@@ -706,6 +707,8 @@ class _WordRecoveryPool:
         state.retry_inflight = True
         attempt_index = state.attempts_done + 1
         self._latest_retry_round = max(self._latest_retry_round, attempt_index)
+        # 账本（core.call_ledger）：要重译，说明上一稿没采用；译出它的那次调用只采用了一部分。
+        call_ledger.note_rejected([state.source], call_ledger.REASON_RULE_FAILED)
         ticket = _WordRecoveryTicket(
             kind="retry",
             source=state.source,
@@ -944,6 +947,7 @@ class _WordRecoveryPool:
         note = build_feedback_note([span.text for span in residual.spans])
         return f"{self._retry_prompt}\n5. {note}"
 
+    @call_ledger.with_purpose("retranslate")
     def _run_retry_attempt(self, ticket: _WordRecoveryTicket) -> None:
         source = ticket.source
         attempt_index = ticket.attempt_index
@@ -1051,6 +1055,7 @@ class _WordRecoveryPool:
             self._emit_status_locked()
             self._condition.notify_all()
 
+    @call_ledger.with_purpose("review")
     def _run_semantic_check(
         self,
         ticket: _WordRecoveryTicket,

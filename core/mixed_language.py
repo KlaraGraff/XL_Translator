@@ -18,6 +18,7 @@ from config import (
     REVIEW_MARK_FOREIGN_NOISE,
     REVIEW_MARK_UNRESOLVED,
 )
+from core.call_ledger import with_purpose
 from core.zh_hant import is_chinese_lang
 from core.api_concurrency_control import (
     ApiKeyTemporarilyUnavailableError,
@@ -627,6 +628,7 @@ def _translate_mixed_batch_with_fallback(
         return {text: _uncertain_result(text, note=str(exc)) for text in batch}
 
 
+@with_purpose("mixed")
 def _translate_mixed_batch_once(
     batch: list[str],
     *,
@@ -898,6 +900,7 @@ def _retry_one_mixed_source(
     return last_result
 
 
+@with_purpose("review")
 def _semantic_review_mixed_result(
     result: MixedLanguageResult,
     *,

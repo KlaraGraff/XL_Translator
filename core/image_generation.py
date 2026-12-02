@@ -23,7 +23,8 @@ from config import (
     PDF_MIN_READABLE_SHORT_EDGE_PX,
     normalize_cloud_base_url,
 )
-from core import system_proxy
+from core import call_ledger, system_proxy
+from core.prompt_cache import record_usage
 from core.image_requests import (
     GPT_IMAGE_2_FAMILY,
     image_data_url,
@@ -179,6 +180,29 @@ class OpenAICompatibleImageGenerationClient:
             raise ImageModelUnavailableError(f"{model_config.label}尚未填写模型名称。")
 
         base_url = _normalize_base_url(model_config)
+        # 账本（core.call_ledger）：每生成一页记一行。
+        with call_ledger.external_call("pdf_page", model=model_config.model, base_url=base_url):
+            return self._generate_page(
+                source_image_path=source_image_path,
+                target_language=target_language,
+                target_lang_code=target_lang_code,
+                model_config=model_config,
+                review_feedback=review_feedback,
+                document_context=document_context,
+                base_url=base_url,
+            )
+
+    def _generate_page(
+        self,
+        *,
+        source_image_path: Path,
+        target_language: str,
+        target_lang_code: str | None,
+        model_config: EffectiveModelConfig,
+        review_feedback: str | None,
+        document_context: str | None,
+        base_url: str,
+    ) -> bytes:
         prompt = build_pdf_image_translation_prompt(
             target_language,
             target_lang_code=target_lang_code,
@@ -226,6 +250,8 @@ class OpenAICompatibleImageGenerationClient:
                 response = client.post(f"{base_url}/responses", headers=headers, json=payload)
                 response.raise_for_status()
                 response_payload = response.json()
+            if isinstance(response_payload, dict):
+                record_usage(response_payload.get("usage"))
         except Exception as exc:  # noqa: BLE001 - converted to page/model errors by caller.
             if is_model_unavailable_error(exc):
                 raise ImageModelUnavailableError(str(exc)) from exc

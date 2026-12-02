@@ -22,6 +22,7 @@ from zipfile import ZipFile
 from loguru import logger
 from lxml import etree
 
+from core.call_ledger import with_purpose
 from core import bilingual_writer
 from core.source_layout import SourceLayout
 from core.local_endpoint import runtime_mode, settings_runs_locally
@@ -164,6 +165,7 @@ _USER_REASON_URL_RE = re.compile(r"\b(?:https?|wss?)://", re.IGNORECASE)
 _USER_REASON_JSON_RE = re.compile(r"\{\s*[\"']")
 
 
+@with_purpose("language")
 def _detect_post_failure_source_language(
     *,
     engine,

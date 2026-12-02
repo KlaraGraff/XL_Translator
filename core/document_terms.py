@@ -34,6 +34,7 @@ from dataclasses import dataclass
 from loguru import logger
 
 from engines.base_engine import engine_supports_chat, strip_markdown_json
+from core.call_ledger import parsing_answer, with_purpose
 
 # 至少出现在几段不同的文字里才算「反复出现」。
 MIN_TEXTS = 3
@@ -530,6 +531,7 @@ class TermPicker:
                     self._primary = engine if engine_supports_chat(engine) else None
             return self._primary
 
+    @with_purpose("terms")
     def __call__(
         self,
         candidates: Sequence[TermCandidate],
@@ -557,7 +559,8 @@ class TermPicker:
                 reason = _failure_reason(exc)
             else:
                 try:
-                    terms = parse_pick_response(raw, candidates, target_is_cjk=self._target_is_cjk)
+                    with parsing_answer():
+                        terms = parse_pick_response(raw, candidates, target_is_cjk=self._target_is_cjk)
                 except Exception as exc:  # noqa: BLE001 - optional step, translation goes on
                     logger.info(f"统一用词返回无法解析（{role}）：{exc!r}")
                     reason = _BAD_REPLY

@@ -54,6 +54,7 @@ from core.api_concurrency_control import (
 from core.language_registry import append_prompt_block, build_target_lang_note_block
 from core.language_preflight import TranslationLanguageResult
 from core.local_endpoint import is_this_computer_url
+from core.call_ledger import REASON_RULE_FAILED, ledger_purpose, ledger_scope, note_plan, note_rejected
 from core.prompt_cache import carry_meter
 from core.surface_settings import is_extension_key, surface_setting
 from core.translation_protocol import should_apply_quality_filter
@@ -657,6 +658,7 @@ def translate_texts(
             request_callback,
             BatchRequestEvent(BATCH_EVENT_PLAN, batch_total=len(batches), items=total, concurrency=1),
         )
+        note_plan(items=total, batches=len(batches), batch_items=chunk, batch_chars=char_budget, concurrency=1)
         results: dict[str, str] = {}
         done = 0
         for batch_index, batch in enumerate(batches, start=1):
@@ -749,6 +751,8 @@ def translate_texts(
             concurrency=min(max_workers, len(batches)),
         ),
     )
+    note_plan(items=total, batches=len(batches), batch_items=chunk, batch_chars=char_budget,
+              concurrency=min(max_workers, len(batches)))
     with ThreadPoolExecutor(max_workers=max_workers) as executor:
         future_map: dict = {}
         batch_iter = iter(enumerate(batches, start=1))
@@ -919,6 +923,8 @@ def translate_texts_with_sources(
             request_callback,
             BatchRequestEvent(BATCH_EVENT_PLAN, batch_total=len(batches), items=len(texts), concurrency=1),
         )
+        note_plan(items=len(texts), batches=len(batches), batch_items=item_limit, batch_chars=char_budget,
+                  concurrency=1)
         # 本地引擎同 translate_texts：串行提交，并发交给引擎自己。
         for batch_index, batch in enumerate(batches, start=1):
             if should_stop and should_stop():
@@ -945,6 +951,8 @@ def translate_texts_with_sources(
             concurrency=min(max_workers, len(batches)),
         ),
     )
+    note_plan(items=len(texts), batches=len(batches), batch_items=item_limit, batch_chars=char_budget,
+              concurrency=min(max_workers, len(batches)))
     fatal: ApiKeyTemporarilyUnavailableError | None = None
     with ThreadPoolExecutor(max_workers=max_workers) as executor:
         future_map: dict = {}
@@ -1056,26 +1064,27 @@ def _translate_batch_with_fallback(
         return {text: text for text in batch}
     request_generation: int | None = None
     try:
-        request_weight = _estimate_api_request_weight(batch, system_prompt)
-        stats.record_request_weight(request_weight)
-        if api_scheduler is None:
-            partial = engine.translate_batch(
-                batch, target_lang, system_prompt, source_lang=source_lang
-            )
-        else:
-            with api_scheduler.slot(
-                request_weight,
-                category=request_category,
-                should_stop=should_stop,
-            ) as lease:
-                request_generation = lease.generation
-                if should_stop and should_stop():
-                    stats.record_stopped(batch)
-                    return {text: text for text in batch}
+        with ledger_scope(batch):
+            request_weight = _estimate_api_request_weight(batch, system_prompt)
+            stats.record_request_weight(request_weight)
+            if api_scheduler is None:
                 partial = engine.translate_batch(
                     batch, target_lang, system_prompt, source_lang=source_lang
                 )
-        _validate_batch_integrity(batch, partial)
+            else:
+                with api_scheduler.slot(
+                    request_weight,
+                    category=request_category,
+                    should_stop=should_stop,
+                ) as lease:
+                    request_generation = lease.generation
+                    if should_stop and should_stop():
+                        stats.record_stopped(batch)
+                        return {text: text for text in batch}
+                    partial = engine.translate_batch(
+                        batch, target_lang, system_prompt, source_lang=source_lang
+                    )
+            _validate_batch_integrity(batch, partial)
         return partial
     except Exception as exc:  # noqa: BLE001 - fallback decides the safest degradation
         if isinstance(exc, ApiSchedulerAcquireCancelled):
@@ -1219,10 +1228,11 @@ def _translate_batch_with_fallback(
             return {**left, **right}
         if item_retries > 0 and not _is_rate_limit_error(exc) and not (should_stop and should_stop()):
             def _send_one(text: str) -> str:
-                partial = engine.translate_batch(
-                    [text], target_lang, system_prompt, source_lang=source_lang
-                )
-                _validate_batch_integrity([text], partial)
+                with ledger_scope([text]):
+                    partial = engine.translate_batch(
+                        [text], target_lang, system_prompt, source_lang=source_lang
+                    )
+                    _validate_batch_integrity([text], partial)
                 return partial[text]
 
             recovered, failed, stopped, exc = _retry_items_individually(
@@ -1405,30 +1415,31 @@ def _translate_batch_with_sources_fallback(
         }
     request_generation: int | None = None
     try:
-        weight = _estimate_api_request_weight(batch, system_prompt)
-        stats.record_request_weight(weight)
-        if api_scheduler is None:
-            items = engine.translate_batch_with_sources(
-                batch, target_lang, system_prompt, source_lang="auto"
-            )
-        else:
-            with api_scheduler.slot(
-                weight,
-                category=request_category,
-                should_stop=should_stop,
-            ) as lease:
-                request_generation = lease.generation
-                if should_stop and should_stop():
-                    stats.record_stopped(batch)
-                    return {
-                        text: TranslationLanguageResult(text, text, source_lang="und", target_lang=target_lang)
-                        for text in batch
-                    }
+        with ledger_scope(batch):
+            weight = _estimate_api_request_weight(batch, system_prompt)
+            stats.record_request_weight(weight)
+            if api_scheduler is None:
                 items = engine.translate_batch_with_sources(
                     batch, target_lang, system_prompt, source_lang="auto"
                 )
-        if len(items) != len(batch):
-            raise ValueError(f"返回条数不足：输入 {len(batch)}，返回 {len(items)}")
+            else:
+                with api_scheduler.slot(
+                    weight,
+                    category=request_category,
+                    should_stop=should_stop,
+                ) as lease:
+                    request_generation = lease.generation
+                    if should_stop and should_stop():
+                        stats.record_stopped(batch)
+                        return {
+                            text: TranslationLanguageResult(text, text, source_lang="und", target_lang=target_lang)
+                            for text in batch
+                        }
+                    items = engine.translate_batch_with_sources(
+                        batch, target_lang, system_prompt, source_lang="auto"
+                    )
+            if len(items) != len(batch):
+                raise ValueError(f"返回条数不足：输入 {len(batch)}，返回 {len(items)}")
         return {item.source_text: item for item in items}
     except Exception as exc:  # noqa: BLE001 - retain a safe non-TM fallback
         if isinstance(exc, ApiSchedulerAcquireCancelled):
@@ -1853,13 +1864,14 @@ def _retranslate_one(
     prompt = review.system_prompt + retranslation_hint(previous, reason, source=source)
     weight = _estimate_api_request_weight([source], prompt)
     try:
-        if review.api_scheduler is None:
-            partial = review.engine.translate_batch([source], target_lang, prompt, source_lang=source_lang)
-        else:
-            with review.api_scheduler.slot(
-                weight, category=API_REQUEST_CATEGORY_RECOVERY, should_stop=review.should_stop
-            ):
+        with ledger_purpose("revise"):
+            if review.api_scheduler is None:
                 partial = review.engine.translate_batch([source], target_lang, prompt, source_lang=source_lang)
+            else:
+                with review.api_scheduler.slot(
+                    weight, category=API_REQUEST_CATEGORY_RECOVERY, should_stop=review.should_stop
+                ):
+                    partial = review.engine.translate_batch([source], target_lang, prompt, source_lang=source_lang)
     except ApiKeyTemporarilyUnavailableError:
         raise
     except Exception as exc:  # noqa: BLE001 - this one item keeps the old behaviour
@@ -1899,6 +1911,8 @@ def _apply_quality_filter(
         results[src] = src
         reset_count += 1
         stats.record_quality_reset(src, reason)
+        # 账本：译出这条的那次调用只采用了一部分（规则不过）。
+        note_rejected([src], REASON_RULE_FAILED)
 
     can_review = (
         review is not None
@@ -1961,9 +1975,12 @@ def _apply_quality_filter(
             elif outcome.status == OUTCOME_FIXED:
                 results[failure.source] = outcome.translation
                 stats.record_review_fixed(failure.source)
+                # 第一次的译文没用上（改稿后的才用上）：那次调用也算只采用了一部分。
+                note_rejected([failure.source], REASON_RULE_FAILED)
             elif outcome.draft:
                 results[failure.source] = outcome.translation
                 stats.record_review_draft(failure.source, outcome.reason or failure.problem)
+                note_rejected([failure.source], REASON_RULE_FAILED)
             else:
                 reset(failure.source, outcome.reason or failure.problem)
         accepted, fixed, rejected = summarize_outcomes(outcomes)

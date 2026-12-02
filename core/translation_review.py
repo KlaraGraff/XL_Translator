@@ -40,6 +40,8 @@ from dataclasses import dataclass
 
 from loguru import logger
 
+from core.call_ledger import parsing_answer, with_purpose
+from core.prompt_cache import carry_meter
 from core.api_concurrency_control import (
     ApiKeyTemporarilyUnavailableError,
     handle_api_concurrency_limit,
@@ -415,6 +417,7 @@ def _parse_problems(rows, reason_lang: str = "zh") -> tuple[ReviewProblem, ...]:
     return tuple(problems)
 
 
+@with_purpose("review")
 def _review_batch(
     engine,
     batch: Sequence[ReviewItem],
@@ -462,7 +465,8 @@ def _review_batch(
                 ) as lease:
                     generation = lease.generation
                     raw = engine.chat(system_prompt, payload)
-            return _parse_verdicts(raw, ids, reason_lang)
+            with parsing_answer():
+                return _parse_verdicts(raw, ids, reason_lang)
         except ApiKeyTemporarilyUnavailableError:
             raise
         except Exception as exc:  # noqa: BLE001 - a review that fails means "unsure", never "accept"
@@ -538,7 +542,7 @@ def review_translations(
                 found.update(run(batch))
             return found
         with ThreadPoolExecutor(max_workers=workers) as pool:
-            for part in pool.map(run, batches):
+            for part in pool.map(carry_meter(run), batches):
                 found.update(part)
         return found
 
@@ -672,7 +676,7 @@ def review_and_repair(
             new_values = [again(source) for source in redo_sources]
         else:
             with ThreadPoolExecutor(max_workers=workers) as pool:
-                new_values = list(pool.map(again, redo_sources))
+                new_values = list(pool.map(carry_meter(again), redo_sources))
         pending = {}
         for source, value in zip(redo_sources, new_values):
             previous, reason = redo[source]

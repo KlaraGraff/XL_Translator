@@ -30,6 +30,7 @@ from collections.abc import Callable, Iterable, Mapping
 
 from loguru import logger
 
+from core.call_ledger import with_purpose
 from core.concurrent_calls import run_in_background, wait_result
 from core.document_profile import is_context_sensitive
 from core.document_terms import (
@@ -523,6 +524,7 @@ class TaskTermSession:
                 f"记忆库：已自动保存 {short_saved} 个短词在本文档场景中的译法，备注取自文档说明",
             )
 
+    @with_purpose("scene_note")
     def _scene_notes(self, engine: TranslationEngine, items: list[tuple[str, str]]) -> dict[str, str]:
         if not items or not engine_supports_chat(engine):
             return {}

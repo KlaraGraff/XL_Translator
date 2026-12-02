@@ -34,7 +34,8 @@ from docx.oxml import OxmlElement
 from docx.oxml.ns import qn
 from loguru import logger
 
-from core.prompt_cache import append_batch_block
+from core.call_ledger import with_purpose
+from core.prompt_cache import append_batch_block, carry_meter
 
 # 一段里最多加几对标记；再多说明格式很碎，模型放错的概率也高，按整段写法处理
 MAX_GROUPS_PER_UNIT = 12
@@ -1605,6 +1606,7 @@ def place_marks(
     if pending and not chat:
         reasons.update((group.line.key[0], "no_answer") for group in pending)
 
+    @with_purpose("marks")
     def ask(batch: list[_PlaceGroup]):
         payload = json.dumps([_group_request(group) for group in batch], ensure_ascii=False)
         try:
@@ -1636,7 +1638,7 @@ def place_marks(
                 batches.append([group])
         counts["requests"] += len(batches)
         with ThreadPoolExecutor(max_workers=max(1, min(concurrency, len(batches)))) as pool:
-            results = list(pool.map(ask, batches))
+            results = list(pool.map(carry_meter(ask), batches))
         pending = []
         for batch, answers in results:
             for index, group in enumerate(batch):

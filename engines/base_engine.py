@@ -19,6 +19,7 @@ from loguru import logger
 
 from core.language_registry import get_source_lang_display, get_target_lang_prompt_name
 from core.language_preflight import TranslationLanguageResult, normalize_translation_language_result
+from core.call_ledger import REASON_BAD_FORMAT, REASON_COUNT_MISMATCH, ledger_call
 from core.prompt_cache import compose_system
 from core.zh_hant import is_traditional_chinese, to_traditional
 
@@ -104,6 +105,14 @@ def strip_markdown_json(raw: str) -> str:
     return raw
 
 
+class ResponseParseError(ValueError):
+    """回答解析不出来。``ledger_reason`` 给账本（core.call_ledger）分「格式不对」和「条数不对」。"""
+
+    def __init__(self, message: str, *, ledger_reason: str = REASON_BAD_FORMAT) -> None:
+        super().__init__(message)
+        self.ledger_reason = ledger_reason
+
+
 def parse_response(originals: list[str], raw: str, engine_label: str = "") -> dict[str, str]:
     """
     通用 JSON 数组响应解析。
@@ -118,8 +127,11 @@ def parse_response(originals: list[str], raw: str, engine_label: str = "") -> di
     """
     cleaned = strip_markdown_json(raw)
     label = f"{engine_label} " if engine_label else ""
+    reason = REASON_BAD_FORMAT
     try:
         translations = json.loads(cleaned)
+        if isinstance(translations, list) and len(translations) != len(originals):
+            reason = REASON_COUNT_MISMATCH
         if isinstance(translations, list) and len(translations) == len(originals):
             result: dict[str, str] = {}
             for index, (src, tgt) in enumerate(zip(originals, translations)):
@@ -128,7 +140,7 @@ def parse_response(originals: list[str], raw: str, engine_label: str = "") -> di
                 if tgt is None or isinstance(tgt, (dict, list)):
                     # 报错会进用户的运行日志（任务包、反馈包都可能带上）：只说第几项、什么类型，
                     # 不带模型返回的内容——那里面是客户文件的原文和译文。
-                    raise ValueError(
+                    raise ResponseParseError(
                         f"{label}响应解析失败：第 {index + 1} 项译文缺失或不是字符串"
                         f"（{type(tgt).__name__}），违反协议约定"
                     )
@@ -138,7 +150,9 @@ def parse_response(originals: list[str], raw: str, engine_label: str = "") -> di
         pass
     # 模型原样返回的内容只进调试日志：里面是客户文件的原文和译文（同上）。
     logger.debug(f"{label}响应解析失败，大模型原始内容：{raw[:200]}")
-    raise ValueError(f"{label}响应解析失败 (无法匹配为包含 {len(originals)} 条记录的数组)")
+    raise ResponseParseError(
+        f"{label}响应解析失败 (无法匹配为包含 {len(originals)} 条记录的数组)", ledger_reason=reason
+    )
 
 
 def parse_response_with_sources(
@@ -160,10 +174,13 @@ def parse_response_with_sources(
         payload = json.loads(cleaned)
     except json.JSONDecodeError as exc:
         label = f"{engine_label} " if engine_label else ""
-        raise ValueError(f"{label}响应解析失败：不是 JSON 数组") from exc
+        raise ResponseParseError(f"{label}响应解析失败：不是 JSON 数组") from exc
     if not isinstance(payload, list) or len(payload) != len(originals):
         label = f"{engine_label} " if engine_label else ""
-        raise ValueError(f"{label}响应解析失败：数组长度必须为 {len(originals)}")
+        raise ResponseParseError(
+            f"{label}响应解析失败：数组长度必须为 {len(originals)}",
+            ledger_reason=REASON_COUNT_MISMATCH if isinstance(payload, list) else REASON_BAD_FORMAT,
+        )
     return [
         normalize_translation_language_result(
             source,
@@ -248,8 +265,17 @@ class BatchTranslateMixin:
         return parse_response(texts, raw, self._response_label)
 
 
-BatchTranslateMixin.translate_batch = _wrap_traditional_fix(  # type: ignore[method-assign]
-    BatchTranslateMixin.translate_batch, with_sources=False
+BatchTranslateMixin.translate_batch = ledger_call("batch")(  # type: ignore[method-assign]
+    _wrap_traditional_fix(BatchTranslateMixin.translate_batch, with_sources=False)
+)
+
+# 账本（core.call_ledger）：真正发请求的 ``_call_api`` 记一行；外面这几个方法在回答用不了
+# （格式不对、条数不对）时把那一行改成作废。只记次数、字数、用量和时间，不记原文译文。
+_LEDGER_METHODS = (
+    ("_call_api", "leaf"),
+    ("translate_batch", "batch"),
+    ("translate_batch_with_sources", "batch"),
+    ("chat", "chat"),
 )
 
 
@@ -261,6 +287,10 @@ class TranslationEngine(ABC):
             method = cls.__dict__.get(name)
             if callable(method) and not getattr(method, "__isabstractmethod__", False):
                 setattr(cls, name, _wrap_traditional_fix(method, with_sources=with_sources))
+        for name, kind in _LEDGER_METHODS:
+            method = cls.__dict__.get(name)
+            if callable(method) and not getattr(method, "__isabstractmethod__", False):
+                setattr(cls, name, ledger_call(kind)(method))
 
     @abstractmethod
     def translate_batch(
@@ -322,8 +352,8 @@ class TranslationEngine(ABC):
         return self.__class__.__name__
 
 
-TranslationEngine.translate_batch_with_sources = _wrap_traditional_fix(  # type: ignore[method-assign]
-    TranslationEngine.translate_batch_with_sources, with_sources=True
+TranslationEngine.translate_batch_with_sources = ledger_call("batch")(  # type: ignore[method-assign]
+    _wrap_traditional_fix(TranslationEngine.translate_batch_with_sources, with_sources=True)
 )
 
 
