@@ -109,7 +109,8 @@ class AdaptiveConcurrency:
         """
         now = self._clock()
         capacity = max(1, int(capacity))
-        in_probation = self._raised_at is not None and now - self._raised_at < PROBATION_SECONDS
+        since_raise = None if self._raised_at is None else now - self._raised_at
+        in_probation = since_raise is not None and since_raise < PROBATION_SECONDS
         if (
             in_probation
             and self._level_before_raise is not None
@@ -118,7 +119,7 @@ class AdaptiveConcurrency:
             target = self._level_before_raise
             self.recovery_wait = min(RECOVERY_MAX_WAIT_SECONDS, self.recovery_wait * 2)
             logger.debug(
-                f"并发回升后 {now - self._raised_at:.0f}s 内又被限流：退回 {target}，"
+                f"并发回升后 {since_raise:.0f}s 内又被限流：退回 {target}，"
                 f"下次回升前等 {self.recovery_wait:.0f}s"
             )
         else:
