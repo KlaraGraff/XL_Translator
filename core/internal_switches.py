@@ -13,9 +13,12 @@ import os
 
 # 并发回升（工作包 1.1）：maple 2026-12-02 定为默认开。
 CONCURRENCY_RECOVERY = "concurrency_recovery"
+# 常驻连接、线路记录用着就续期、首个请求不再独占线路（工作包 1.5，core.http_pool）。
+PERSISTENT_TRANSPORT = "persistent_transport"
 
 _DEFAULTS: dict[str, bool] = {
     CONCURRENCY_RECOVERY: True,
+    PERSISTENT_TRANSPORT: True,
 }
 
 _TRUE = {"1", "true", "on", "yes"}
