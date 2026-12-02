@@ -525,12 +525,14 @@ def capture() -> tuple[Any, ...]:
 
 @contextmanager
 def restored(values: tuple[Any, ...]) -> Iterator[None]:
-    tokens = [var.set(value) for var, value in zip(_CARRIED, values)]
+    ledger, purpose = values
+    ledger_token = _LEDGER.set(ledger)
+    purpose_token = _PURPOSE.set(purpose)
     try:
         yield
     finally:
-        for var, token in reversed(list(zip(_CARRIED, tokens))):
-            var.reset(token)
+        _PURPOSE.reset(purpose_token)
+        _LEDGER.reset(ledger_token)
 
 
 def has_carried_values(values: tuple[Any, ...]) -> bool:
