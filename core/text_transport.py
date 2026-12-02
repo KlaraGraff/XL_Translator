@@ -434,7 +434,7 @@ def classify_http_error(exc: httpx.HTTPStatusError) -> tuple[str, str]:
     # Only known optional parameters are removable; input and JSON contracts aren't.
     if status in {400, 422} and any(s in body for s in ("unsupported", "unknown parameter", "unrecognized", "not supported")):
         param = str(error.get("param") or "")
-        if param in {"store", "stream", "response_format"}:
+        if param in {"store", "stream", "response_format", "temperature"}:
             return "parameter", param
         if param.startswith("text"):
             return "parameter", "text"
@@ -443,6 +443,9 @@ def classify_http_error(exc: httpx.HTTPStatusError) -> tuple[str, str]:
         return "parameter", "response_format"
     if status in {400, 422} and "text.format" in body:
         return "parameter", "text"
+    # 采样温度（细则 Q6）：只能思考的模型常只认默认值。
+    if status in {400, 422} and "temperature" in body:
+        return "parameter", "temperature"
     # 深度思考开关：只能思考的模型不接受关闭，个别开源模型开着思考不能非流式输出。
     # 这类模型去掉这一项按它自己的默认重发，不让整批翻译因为一个可选设置失败。
     if status in {400, 422} and "enable_thinking" in body:
@@ -467,11 +470,15 @@ _HEADERS_KEY = "_xlt_headers"
 # chat_extra 里的这个键表示「只返回 JSON」（工作包 2b，开关 json_output）：不原样发出去，
 # 按线路换成 chat 的 response_format 或 Responses 的 text.format。服务商不认就去掉重发并记住。
 JSON_OUTPUT_KEY = "_xlt_json_output"
+# 这个键是翻译请求的采样温度（细则 Q6，core.sampling）：chat 和 Responses 都写成 temperature。
+# 服务商不认就去掉重发并记住。
+TEMPERATURE_KEY = "_xlt_temperature"
 
 
 def _payload(route: Route, model: str, system: str, user: str, extra: dict | None = None) -> dict:
     extra = dict(extra or {})
     json_output = bool(extra.pop(JSON_OUTPUT_KEY, False))
+    temperature = extra.pop(TEMPERATURE_KEY, None)
     stable, volatile = split_system(system)
     text = "\n\n".join(part for part in (stable, volatile) if part)
     family = model_cache_family(model)
@@ -492,6 +499,8 @@ def _payload(route: Route, model: str, system: str, user: str, extra: dict | Non
         body = {"model": model, "instructions": text, "input": [{"role": "user", "content": [{"type": "input_text", "text": user}]}], "store": False, "stream": True}
         if json_output:
             body["text"] = {"format": {"type": "json_object"}}
+    if temperature is not None:
+        body["temperature"] = temperature
     if family == FAMILY_OPENAI:
         body["prompt_cache_key"] = prompt_cache_key(model, stable)
     elif family == FAMILY_GROK:
