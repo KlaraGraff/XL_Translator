@@ -3,6 +3,7 @@
     python -m tests.quality_bench build --out DIR          # write the sample files to look at
     python -m tests.quality_bench run --label NAME         # one pass through the app
     python -m tests.quality_bench e0 --label NAME          # three passes + fluctuation (E0)
+    python -m tests.quality_bench e0-judge --label NAME    # redo only the judging of a stored E0
     python -m tests.quality_bench compare OLD NEW          # item-by-item comparison + verdict
     python -m tests.quality_bench summary NAME             # the four numbers of one run
 
@@ -133,7 +134,8 @@ def _judgments(old: dict, new: dict, conn: dict, *, fake: bool) -> dict[str, dic
         pairs.append({**entry, "old": a, "new": b})
         meta[entry["key"]] = {"direction": entry["direction"], "half": entry["half"]}
     result = judge_pairs(pairs, _chat(conn), cache=cache,
-                         on_progress=lambda n, total: print(f"  judge {n}/{total}", flush=True))
+                         on_progress=lambda n, total: print(f"  judge {n}/{total}", flush=True),
+                         log=lambda line: print(line, file=sys.stderr, flush=True))
     for key, verdict in result.items():
         verdict.update(meta[key])
     errors = sum(1 for v in result.values() if v["winner"] == "error")
@@ -179,6 +181,27 @@ def _report(old: dict, new: dict, result: dict, ranges: dict | None, verdicts: d
     return "\n".join(lines) + "\n"
 
 
+def _fluctuation(label: str, runs: list[dict], conn: dict) -> int:
+    """Judge every pair of the three runs and store the fluctuation ranges (E0)."""
+    judged = {}
+    errors = 0
+    for i, j in ((0, 1), (0, 2), (1, 2)):
+        judged[(i, j)] = _judgments(runs[i], runs[j], conn, fake=conn["fake"])
+        errors = max(errors, sum(1 for v in judged[(i, j)].values() if v["winner"] == "error"))
+    out = {"label": label, "runs": [r["label"] for r in runs], "model": runs[0]["model"],
+           "commit": runs[0]["commit"], "judge_errors_max": errors}
+    for half in ("all", "dev", "holdout"):
+        out[half] = cmp.fluctuation(runs, judged, half=half)
+    folder = (SCRATCH if conn["fake"] else RESULTS) / "fluctuation"
+    folder.mkdir(parents=True, exist_ok=True)
+    (folder / f"{label}.json").write_text(json.dumps(out, ensure_ascii=False, indent=1), encoding="utf-8")
+    for run in runs:
+        _print_summary(run, "all")
+    print(json.dumps(out["all"], ensure_ascii=False, indent=1))
+    total = max((len(v) for v in judged.values()), default=0)
+    return 1 if total and errors > 0.1 * total else 0
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(prog="python -m tests.quality_bench", description=__doc__,
                                      formatter_class=argparse.RawDescriptionHelpFormatter)
@@ -192,6 +215,9 @@ def main(argv: list[str] | None = None) -> int:
         p.add_argument("--docs", nargs="*", help="only these sample ids or groups")
         p.add_argument("--workers", type=int, default=4, help="documents translated at once")
         p.add_argument("--concurrency", type=int, default=0, help="app requests at once per document (default: app)")
+    j = sub.add_parser("e0-judge", help="judge and measure the fluctuation of an e0 whose runs are stored")
+    j.add_argument("--label", required=True)
+    j.add_argument("--fake", action="store_true")
     c = sub.add_parser("compare")
     c.add_argument("old")
     c.add_argument("new")
@@ -220,20 +246,10 @@ def main(argv: list[str] | None = None) -> int:
         runs = [_one_run(args, f"{args.label}-{i}", conn) for i in (1, 2, 3)]
         if any(r["void"] for r in runs):
             return 1
-        judged = {}
-        for i, j in ((0, 1), (0, 2), (1, 2)):
-            judged[(i, j)] = _judgments(runs[i], runs[j], conn, fake=conn["fake"])
-        out = {"label": args.label, "runs": [r["label"] for r in runs], "model": runs[0]["model"],
-               "commit": runs[0]["commit"]}
-        for half in ("all", "dev", "holdout"):
-            out[half] = cmp.fluctuation(runs, judged, half=half)
-        folder = (SCRATCH if conn["fake"] else RESULTS) / "fluctuation"
-        folder.mkdir(parents=True, exist_ok=True)
-        (folder / f"{args.label}.json").write_text(json.dumps(out, ensure_ascii=False, indent=1), encoding="utf-8")
-        for run in runs:
-            _print_summary(run, "all")
-        print(json.dumps(out["all"], ensure_ascii=False, indent=1))
-        return 0
+        return _fluctuation(args.label, runs, conn)
+    if args.command == "e0-judge":
+        runs = [load_run(runs_dir(conn["fake"]) / f"{args.label}-{i}.json") for i in (1, 2, 3)]
+        return _fluctuation(args.label, runs, conn)
     if args.command == "compare":
         old = load_run(runs_dir(args.fake) / f"{args.old}.json")
         new = load_run(runs_dir(args.fake) / f"{args.new}.json")

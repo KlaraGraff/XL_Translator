@@ -4,15 +4,16 @@ name: Quality bench
 # 只手动触发：每次真翻 21 份样本文件、再让裁判模型盲评，要花几百次请求。
 # 用 maple 的中转站密钥（Actions secrets，maple 2026-12-02 存的）：
 #   RELAY_BASE_URL、RELAY_LUNA_API_KEY（翻译 gpt-6-luna）、RELAY_SOL_API_KEY（裁判 / 基础清洗 gpt-6.2-sol）。
-# 结果（tests/quality_bench/results/）作为 artifact 上传，由执行线程下载后提交进仓库。
+# 结果（tests/quality_bench/results/）推到分支 quality-bench-results/<run_id>（云端线程下载不了 artifact，
+# 只能拿分支），同时作为 artifact 上传；执行线程挑出要留的文件另开 PR 提交进 main。
 
 on:
   workflow_dispatch:
     inputs:
       command:
-        description: "run = 跑一遍；e0 = 同一版本连跑三遍并量波动；compare = 对比两次已提交的结果"
+        description: "run = 跑一遍；e0 = 同一版本连跑三遍并量波动；e0-judge = 只重做已提交 e0 的盲评；compare = 对比两次已提交的结果"
         type: choice
-        options: [run, e0, compare]
+        options: [run, e0, e0-judge, compare]
         default: run
       label:
         description: "run / e0：这次结果的名字（例如 v10.5.5、2b-numbered）"
@@ -36,7 +37,7 @@ on:
         default: "4"
 
 permissions:
-  contents: read
+  contents: write  # 只用来把结果推到 quality-bench-results/<run_id> 分支
 
 concurrency:
   group: quality-bench
@@ -77,9 +78,23 @@ jobs:
               args=(--label "$LABEL" --workers "$WORKERS")
               if [ -n "$DOCS" ]; then read -ra picked <<< "$DOCS"; args+=(--docs "${picked[@]}"); fi
               python -m tests.quality_bench "$COMMAND" "${args[@]}" ;;
+            e0-judge)
+              python -m tests.quality_bench e0-judge --label "$LABEL" ;;
             compare)
               python -m tests.quality_bench compare "$OLD" "$NEW" --half "$HALF" | tee -a "$GITHUB_STEP_SUMMARY" ;;
           esac
+      - name: Push results to a branch
+        if: always()
+        env:
+          BRANCH: quality-bench-results/${{ github.run_id }}
+        run: |
+          [ -d tests/quality_bench/results ] || exit 0
+          git config user.name "github-actions[bot]"
+          git config user.email "41898283+github-actions[bot]@users.noreply.github.com"
+          git checkout -b "$BRANCH"
+          git add -f tests/quality_bench/results
+          git commit -q -m "quality bench results, run ${{ github.run_id }}" || exit 0
+          git push -q origin "$BRANCH"
       - name: Upload results
         if: always()
         uses: actions/upload-artifact@v7.0.1

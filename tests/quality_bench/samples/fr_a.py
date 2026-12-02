@@ -66,8 +66,8 @@ def doc_a1() -> Doc:
             P("Les armatures seront de nuance B500B."),
             P(
                 "Elles seront stockées à l'abri, sur des cales en bois.",
-                ck("fr-a1-08", "A", "Elles 指钢筋；中文写「钢筋」或「它们」都对，但不能写成别的东西",
-                   zh=E(("钢筋", "它们", "其", "上述", "这些"), no=("混凝土", "模板"))),
+                ck("fr-a1-08", "A", "Elles 指钢筋；中文写「钢筋」「它们」或省略主语都对，但不能写成别的东西",
+                   zh=E(no=("混凝土", "模板"))),
             ),
             P(
                 "Les plans d'exécution seront soumis au visa du maître d'œuvre.",
@@ -135,8 +135,8 @@ def doc_a2() -> Doc:
             P("L'ordonnancement, le pilotage et la coordination (OPC) sont assurés par un prestataire distinct."),
             P(
                 "L'OPC établit le calendrier détaillé d'exécution.",
-                ck("fr-a2-03", "A", "OPC 前面定义过，是施工协调方",
-                   zh=E(("协调", "调度", "统筹"))),
+                ck("fr-a2-03", "A", "OPC 前面定义过，是施工协调方；照抄 OPC 也算对（前文已定义），不能译成别的单位",
+                   zh=E(("协调", "调度", "统筹", "OPC"), no=("监理", "业主", "设计"))),
             ),
             H(1, "Article 2 – Prix et règlement"),
             P(
@@ -148,13 +148,13 @@ def doc_a2() -> Doc:
             P(
                 "Elle est remboursée par précompte sur les acomptes.",
                 ck("fr-a2-05", "A", "Elle 指预付款；acomptes 是进度款",
-                   zh=E(("预付", "该款", "此款", "其"), ("进度款", "期中付款", "分期付款", "中期付款", "进度付款", "预付款中", "付款中"), no=("首付",))),
+                   zh=E(("进度款", "期中付款", "分期付款", "中期付款", "进度付款", "预付款中", "付款中"), no=("首付",))),
             ),
             P("Une retenue de garantie de 5 % est appliquée sur chaque acompte."),
             P(
                 "Elle peut être remplacée par une caution bancaire.",
-                ck("fr-a2-06", "A", "Elle 指保留金/质保金",
-                   zh=E(("保留金", "质保金", "保证金", "扣留", "该款", "其", "此项"), ("银行",))),
+                ck("fr-a2-06", "A", "Elle 指保留金/质保金；中文省略主语也对，不能写成预付款",
+                   zh=E(("银行",), no=("预付",))),
             ),
             T(
                 rows=(

@@ -16,7 +16,7 @@ import pytest
 
 from tests.quality_bench import compare as cmp
 from tests.quality_bench.extract import extract
-from tests.quality_bench.judge import judge_pairs
+from tests.quality_bench.judge import ATTEMPTS, judge_pairs
 from tests.quality_bench.render import render
 from tests.quality_bench.samples import all_docs
 from tests.quality_bench.score import _term_state, items, score_checks, summarize
@@ -286,7 +286,20 @@ def test_identical_translations_are_ties_without_a_call_and_failures_are_errors(
     result = judge_pairs([_pair("same", "x", " X "), _pair("diff", "a", "b")], broken)
     assert result["same"]["winner"] == "tie"
     assert result["diff"]["winner"] == "error"
-    assert len(calls) == 2  # only the differing pair, once per order
+    assert len(calls) == 2 * ATTEMPTS  # only the differing pair: each order retried, then given up
+
+
+def test_items_a_batch_answer_left_out_are_asked_one_by_one():
+    def lazy(system, user):
+        import re
+
+        ids = re.findall(r"【条目 (\d+)】", user)
+        if len(ids) > 1:  # answers only the first item of a batch
+            return json.dumps([{"id": ids[0], "better": "平", "reason": ""}])
+        return json.dumps([{"id": ids[0], "better": "平", "reason": ""}])
+
+    result = judge_pairs([_pair("k1", "a", "b"), _pair("k2", "c", "d")], lazy)
+    assert result["k2"]["winner"] == "tie"  # not "error"
 
 
 def test_judge_cache_skips_pairs_already_judged():
@@ -315,3 +328,26 @@ def test_bench_runs_through_the_app_and_reads_every_checked_unit(tmp_path):
     assert all(job["ok"] for job in run["jobs"].values()), run["jobs"]
     assert set(run["jobs"]) == {"zh-a1@en", "zh-a1@fr", "fr-d2@zh"}
     assert all(entry["pass"] is not None for entry in run["checks"].values())
+
+
+def test_judge_parse_accepts_labelled_ids():
+    """gpt-6.2-sol answered with "条目 1" instead of "1": that must still count."""
+    from tests.quality_bench.judge import _parse
+
+    raw = '[{"id":"条目 1","better":"1","reason":"a"},{"id":"2","better":"译文2","reason":"b"},{"id":"条目 3","better":"平","reason":"c"}]'
+    got = _parse(raw, ["1", "2", "3"])
+    assert {k: v[0] for k, v in got.items()} == {"1": "1", "2": "2", "3": "平"}
+
+
+def test_verdict_uses_minimum_range():
+    """A measured range of 0 must not turn one flipped item into a verdict."""
+    from tests.quality_bench.compare import METRICS, MIN_RANGE, verdict
+
+    def numbers(**net):
+        return {m: {"new": 0, "old": 0, "net": net.get(m, 0)} for m in METRICS}
+
+    zero = {"zh-en": {m: 0 for m in METRICS}}
+    assert verdict({"zh-en": numbers(checks=-1)}, zero)["zh-en"]["verdict"] == "unchanged"
+    assert verdict({"zh-en": numbers(checks=MIN_RANGE)}, zero)["zh-en"]["verdict"] == "unchanged"
+    assert verdict({"zh-en": numbers(checks=MIN_RANGE + 1)}, zero)["zh-en"]["verdict"] == "better"
+    assert verdict({"zh-en": numbers(terms=-(MIN_RANGE + 1))}, zero)["zh-en"]["verdict"] == "worse"

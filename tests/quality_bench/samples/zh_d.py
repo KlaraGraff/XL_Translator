@@ -85,7 +85,7 @@ def doc_d1() -> Doc:
                        en=E(("tightness", "leak*", "airtight*", "air-tight*", "seal*")),
                        fr=E(("etancheite",))),
             (3, 3): ck("zh-d1-12", "D", "「结论」列：不合格，需返修",
-                       en=E(("fail*", "non-conform*", "nonconform*", "unqualified", "not qualified", "not acceptable", "unacceptable", "not pass*"), ("repair*", "rework*", "rectif*", "remedia*")),
+                       en=E(("fail*", "non-conform*", "nonconform*", "unqualified", "not qualified", "not acceptable", "unacceptable", "not pass*", "non-complian*", "noncomplian*"), ("repair*", "rework*", "rectif*", "remedia*")),
                        fr=E(("non conforme", "non-conforme", "non satisfaisant", "refuse", "echec", "non accepte", "non admis"), ("repar*", "reprise", "reprendre", "retouch*", "corrig*", "rectif*"))),
         },
     )
@@ -126,7 +126,7 @@ def doc_d2() -> Doc:
         checks={
             (0, 2): ck("zh-d2-03", "D2", "右表「评定」列：优 = 优良/excellent",
                        en=E(("excellent", "good", "outstanding", "superior", "a")),
-                       fr=E(("excellent", "tres bien", "bon", "tres bon"))),
+                       fr=E(("excellent", "tres bien", "bon", "tres bon", "tres satisfaisant"))),
             (2, 2): ck("zh-d2-04", "D2", "右表「评定」列：中等 = 一般/average，不是「中间位置」",
                        en=E(("average", "fair", "medium", "moderate", "satisfactory", "acceptable"), no=("middle", "center", "centre")),
                        fr=E(("moyen*", "passable", "assez bien", "satisfaisant", "correct"), no=("milieu", "centre"))),
@@ -145,8 +145,8 @@ def doc_d2() -> Doc:
                        en=E(("pending", "await*", "to be inspected", "to be tested", "waiting", "not yet")),
                        fr=E(("attente", "a controler", "a inspecter", "a verifier", "a tester", "a reception*", "non controle*"))),
             (2, 1): ck("zh-d2-06", "D2", "右下表「进场状态」列：退场 = 退回/清出场",
-                       en=E(("return*", "reject*", "removed", "remove*", "withdraw*", "sent back", "off site", "off-site", "cleared")),
-                       fr=E(("retour*", "refus*", "evacue*", "renvoy*", "retire*", "rejete*", "sorti*"))),
+                       en=E(("return*", "reject*", "removed", "remove*", "withdraw*", "sent back", "off site", "off-site", "cleared", "leave site", "left site", "leaving site")),
+                       fr=E(("retour*", "refus*", "evacue*", "renvoy*", "retire*", "rejete*", "sorti*", "evacuation", "retrait"))),
         },
     )
     # Sheet 2: a list folded into two columns sharing one header, with a note below.

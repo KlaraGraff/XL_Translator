@@ -28,9 +28,8 @@ def doc_a1() -> Doc:
             P(
                 "其出水管上均应设置液控止回阀和检修蝶阀。",
                 ck("zh-a1-01", "A", "「其」指上一段的三台泵，是复数",
-                   en=E(("their", "each pump", "the pumps", "each of the pumps", "all pumps", "all three"), no=("its",)),
-                   fr=E(("leurs", "chaque pompe", "des pompes", "de chacune", "des trois pompes"),
-                        no=("sa conduite", "son refoulement", "sa canalisation"))),
+                   en=E(no=("its",)),
+                   fr=E(no=("sa conduite", "son refoulement", "sa canalisation"))),
             ),
             P("集水井内另设一台潜水排污泵，用于排除泵房积水。"),
             P(
@@ -41,9 +40,9 @@ def doc_a1() -> Doc:
             P("每台水泵出口各设一块压力表，共三块。"),
             P(
                 "应选用耐震型，精度不低于 1.6 级。",
-                ck("zh-a1-03", "A", "省略的主语是三块压力表（复数）",
-                   en=E(("gauge*", "they", "manometer*", "meters", "instruments")),
-                   fr=E(("manometre*", "ils ", "ils doivent", "ils seront", "jauges", "appareils", "instruments"))),
+                ck("zh-a1-03", "A", "省略的主语是三块压力表（复数），译文照样不写主语也对，不能写成单数的别的东西",
+                   en=E(no=("it shall", "its ")),
+                   fr=E(no=("il doit", "il sera"))),
             ),
             P("泵房配电由厂区 10 kV 变电所引来两回电源。"),
             P(
@@ -70,7 +69,7 @@ def doc_a1() -> Doc:
             P(
                 "它们应在浇筑前清除表面的油污和浮锈。",
                 ck("zh-a1-07", "A", "「它们」指钢筋，法文阴性复数（les armatures）",
-                   fr=E(("elles", "les armatures", "les aciers", "ces armatures", "les barres"))),
+                   fr=E(("elles", "les armatures", "les aciers", "ces armatures", "les barres", "leur", "leurs"), no=("ils ",))),
             ),
             H(1, "第三章 混凝土工程"),
             P("池体混凝土强度等级为 C30，抗渗等级为 P8。"),
@@ -125,8 +124,8 @@ def doc_a1() -> Doc:
             P(
                 "其轨道应在设备进场前安装完毕，并经检测合格。",
                 ck("zh-a1-11", "A", "「其」指桥式起重机（单数，法文 le pont roulant），说的是吊车轨道",
-                   en=E(("crane", "its", "runway"), no=("their",)),
-                   fr=E(("pont roulant", "son ", "ses ", "chemin de roulement", "du pont"), no=("leurs",))),
+                   en=E(no=("their",)),
+                   fr=E(no=("leurs", "leur voie", "leur rail", "leur chemin"))),
             ),
             P("设备调试分单机试运转和联动试运转两个阶段。"),
             P(
@@ -159,7 +158,7 @@ def doc_a2() -> Doc:
                 "承包人应在开工前 7 天内向其提交施工组织设计。",
                 ck("zh-a2-01", "A", "「其」指发包人，不是承包人自己",
                    en=E(("employer", "owner", "client", "principal", "party a", "the latter")),
-                   fr=E(("maitre d'ouvrage", "maitre de l'ouvrage", "pouvoir adjudicateur", "employeur", "client", "adjudicateur", "donneur d'ordre"))),
+                   fr=E(("maitre d'ouvrage", "maitre de l'ouvrage", "pouvoir adjudicateur", "employeur", "client", "adjudicateur", "donneur d'ordre", "lui"))),
             ),
             P("监理人由发包人委托，其职责和权限见通用条款第 3 条。"),
             P(
@@ -194,7 +193,7 @@ def doc_a2() -> Doc:
                                en=E(("same as", "as left", "ditto", "idem", "as per"), no=("contractor",)),
                                fr=E(("idem", "comme", "meme", "voir"), no=("entrepreneur", "titulaire"))),
                     (1, 2): ck("zh-a2-05", "A", "「说明」列里「按实计量」是按实际用量计量计费",
-                               en=E(("actual*", "metered", "measured")),
+                               en=E(("actual*", "metered", "measured", "remeasur*")),
                                fr=E(("reel*", "reelle*", "compteur", "metre*", "consommation*"))),
                 },
             ),
