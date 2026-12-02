@@ -131,6 +131,26 @@ Where new code goes (maple, 2026-10-31):
   The batch-translate function (`engines/base_engine.py` BatchTranslateMixin) and the concurrency-limit backoff
   (`core/api_scheduler.py` decide_concurrency_limit_hit) are already shared.
 
+Performance changes (maple, 2026-12-02):
+- A speed-up may be merged without a measured improvement when all four hold: there is a clear reason it is faster
+  (written in the PR: what work is skipped, what lookup or complexity changes), all tests pass, there is no confirmed
+  slowdown, and the code is not harder to maintain (extra cache invalidation points, branches and switches count as cost).
+- Translation quality is unchanged as the red line: a speed-up that does not touch translations proves it with
+  byte-identical output under the fake model; a change that may affect translations still needs the quality bench
+  (`tests/quality_bench`) to show it is not worse, otherwise it ships behind a switch that is off by default.
+- Measuring: run each scenario at least 5 times before and after (at least 3 when one run takes over a minute), on the same
+  machine, alternating; report the median, fastest and slowest, and the change in percent, not one absolute number.
+  When the data is too small to show a difference, scale the synthetic data up (10x, 100x) and check how time grows
+  when the data doubles.
+- A median slower than the slowest "before" run is only a suspected slowdown: measure another round; it is confirmed
+  only when both rounds are slower. A confirmed slowdown is not merged.
+- Be careful with large or risky changes (several modules, data or storage format, caches that need invalidation) whose
+  gain is only theoretical and does not show even on scaled-up data: do not merge, or merge behind a switch that is off
+  by default, and record the numbers.
+- The "stop after two attempts without a measured improvement" rule only decides whether to keep digging; finished changes
+  that meet the four conditions above are still merged.
+- Details in section 0.6 of `docs/TRANSLATION_UPGRADE_DESIGN_2026-12-02.md`.
+
 Silent excepts (maple, 2026-11-02):
 - A caught error must leave at least one log line (`logger.debug` is enough). `except …: pass` and `except …: continue`
   with nothing else are not allowed in new code. When ignoring is truly right, say why on that line: `# noqa: S110 <reason>`.
