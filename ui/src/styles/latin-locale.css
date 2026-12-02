@@ -1,0 +1,16 @@
+/* 英文、法文界面的排版（html lang 随界面语言设置）。
+ * 中文没有大小写，原来的「全大写 + 字距」只在英法文里起作用：读起来像在喊，还多占宽度。
+ * 这里一律改成正常大小写，中文界面看起来不变。 */
+.tbl th,
+.rp-sec,
+.lang-group,
+.cmdk .ck-grp { text-transform: none; letter-spacing: 0; }
+
+/* 任务页：英法文的筛选胶囊比中文长一倍，和搜索框挤一行会把最后一个挤到第二行单独一个。
+ * 胶囊收紧一点排成一行，搜索框自己占一行。 */
+:root[lang^="en"] .content.tasks .tk-filters,
+:root[lang^="fr"] .content.tasks .tk-filters { gap: 6px 4px; }
+:root[lang^="en"] .content.tasks .tk-filters .f,
+:root[lang^="fr"] .content.tasks .tk-filters .f { padding: 0 8px; }
+:root[lang^="en"] .content.tasks .tk-search,
+:root[lang^="fr"] .content.tasks .tk-search { flex-basis: 100%; }

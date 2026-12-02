@@ -13,6 +13,8 @@ import os
 
 # 并发回升（工作包 1.1）：maple 2026-12-02 定为默认开。
 CONCURRENCY_RECOVERY = "concurrency_recovery"
+# 常驻连接、线路记录用着就续期、首个请求不再独占线路（工作包 1.5，core.http_pool）。
+PERSISTENT_TRANSPORT = "persistent_transport"
 
 # 拉齐扩展格式（PPT、文本、字幕）、CAD、Excel 缺的质量工序（工作包 5.0 之后，maple 2026-12-02
 # 选「现在开拉齐工作包」）。编号对应 docs/UNIFIED_CORE_STEP_INVENTORY_2026-12-02.md。
@@ -34,6 +36,7 @@ ALIGN_POST_WRITE_CHECK = "align_post_write_check"
 
 _DEFAULTS: dict[str, bool] = {
     CONCURRENCY_RECOVERY: True,
+    PERSISTENT_TRANSPORT: True,
     ALIGN_STORE_SENTENCES: False,
     ALIGN_REVIEW_CONTEXT: False,
     ALIGN_CAD_KEY_INFO: False,

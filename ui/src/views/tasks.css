@@ -283,3 +283,18 @@
   from { opacity: 0; transform: translateY(6px); }
   to { opacity: 1; transform: none; }
 }
+
+/* 窄窗口（详情栏放不下一排数字）：数字排成每行 3 个，不再出现「上面 4–5 个、下面孤零零 1–2 个」。 */
+@media (max-width: 1279px) {
+  .content.tasks .kpis {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 10px 0;
+  }
+  .content.tasks .kpi {
+    white-space: normal;
+  }
+  .content.tasks .kpi:nth-child(3n + 1) {
+    border-left: 0;
+  }
+}

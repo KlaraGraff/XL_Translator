@@ -95,7 +95,7 @@ import {
 } from "./settings";
 import { version as PACKAGE_VERSION } from "../../package.json";
 import { ApiError } from "../api-client";
-import { localeTag, t, tx, localized } from "../i18n";
+import { isChineseLocale, localeTag, t, tx, localized } from "../i18n";
 import { FIT_CLIP } from "../text-fit";
 
 // ---------------------------------------------------------------------------
@@ -319,7 +319,10 @@ export function renderModelsPage(host: HTMLElement): void {
   // ---- 连接：列表在上，所选连接的表单紧接在同一节里 ----
   const connSec = sec({
     title: t("连接"),
-    desc: t("{0}当前使用的连接。", MODEL_ROLE_SHORT_LABELS[role] || role) + (MODEL_ROLE_PURPOSES[role] ?? ""),
+    // 两句拼在一起：英法文句号后要空一格，中文不空。
+    desc: [t("{0}当前使用的连接。", MODEL_ROLE_SHORT_LABELS[role] || role), MODEL_ROLE_PURPOSES[role] ?? ""]
+      .filter(Boolean)
+      .join(isChineseLocale() ? "" : " "),
     actions: [buildAddConnectionButton(role)],
   });
   let listCard = buildConnectionListCard(role);
