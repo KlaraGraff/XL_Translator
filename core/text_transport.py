@@ -7,8 +7,10 @@ One leader per identity negotiates; waiting workers remain cancellable.
 from __future__ import annotations
 
 import asyncio
+import concurrent.futures
 import hashlib
 import json
+import random
 import threading
 import time
 from contextlib import contextmanager
@@ -20,7 +22,10 @@ from urllib.parse import urlsplit, urlunsplit
 
 import httpx
 
-from core import system_proxy
+from loguru import logger
+
+from core import http_pool, system_proxy
+from core.internal_switches import PERSISTENT_TRANSPORT, is_enabled
 from core.prompt_cache import (
     FAMILY_CLAUDE,
     FAMILY_GROK,
@@ -44,6 +49,12 @@ FAILED_REQUEST_CACHE_SECONDS = 2.0
 # the route: a slow or cut-off answer to one batch says nothing about the
 # next batch.  Waiters do not inherit them; they elect a new leader instead.
 _OWN_REQUEST_FAILURES = frozenset({"read_timeout", "total_timeout", "incomplete", "truncated"})
+# 先发的那个碰上这些，换谁发都一样（密钥被拒、模型不认、线路和参数都协商完了还不行），
+# 在等的请求直接照收。其余的失败（限流、5xx、连不上、被它自己的任务停掉）在开关
+# persistent_transport 开着时不照收，各自错开 0 到 REPROBE_SPREAD_SECONDS 秒重新探路。
+_SHARED_FAILURES = frozenset({"credential", "model", "route", "parameter", "budget_exhausted"})
+REPROBE_SPREAD_SECONDS = 1.0  # 【初始值】
+ROUTE_TTL_SECONDS = 600.0
 # The model stopped because it hit its output-length limit.  Resending the same
 # batch gets the same cut-off answer (and the same bill); only a smaller batch
 # helps, so the dispatcher splits on this kind instead of resending.
@@ -456,50 +467,92 @@ def _sent_cache_hints(route: Route, payload: dict) -> frozenset[str]:
     return frozenset(sent - route.omitted)
 
 
-async def _send_async(route: Route, api_key: str, payload: dict, budget: RequestBudget) -> str:
+def _request_headers(payload: dict, api_key: str) -> tuple[dict, dict]:
     payload = dict(payload)
     headers = {"Content-Type": "application/json", **(payload.pop(_HEADERS_KEY, None) or {})}
     if api_key:
         headers["Authorization"] = f"Bearer {api_key}"
-    timeout = httpx.Timeout(connect=CONNECT_TIMEOUT, read=READ_TIMEOUT, write=30.0, pool=CONNECT_TIMEOUT)
+    return headers, payload
+
+
+def _timeout() -> httpx.Timeout:
+    return httpx.Timeout(connect=CONNECT_TIMEOUT, read=READ_TIMEOUT, write=30.0, pool=CONNECT_TIMEOUT)
+
+
+async def _exchange(client, route: Route, headers: dict, payload: dict, budget: RequestBudget,
+                    on_response: Callable[[], None] | None = None) -> str:
+    async with client.stream("POST", route.url, headers=headers, json=payload, timeout=_timeout()) as response:
+        if on_response is not None:
+            on_response()
+        if response.status_code >= 300:
+            try:
+                await response.aread()
+            except httpx.DecodingError:
+                # 错误正文解不开（反馈 #35：DeepSeek 拒绝密钥的 401 标着压缩、正文却没压缩），
+                # 正文只是补充说明，结论在状态码上：丢掉正文、保留状态码，不让一句
+                # 「Error -3 while decompressing data」盖掉「密钥被拒」。
+                response = httpx.Response(
+                    response.status_code,
+                    headers=_decoded_headers(response.headers),
+                    request=response.request,
+                )
+            response.raise_for_status()
+        if "text/event-stream" in response.headers.get("content-type", "").lower():
+            if route.mode != "responses":
+                raise TextTransportError("非流式 Chat 请求返回了未约定的事件流")
+            parser = ResponsesEvents()
+            async for line in response.aiter_lines():
+                budget.check()
+                parser.feed(line)
+                if parser.text is not None:
+                    break
+            text = parser.finish()
+            record_usage(parser.usage)
+            return text
+        await response.aread()
+        try:
+            payload = response.json()
+        except ValueError as exc:
+            raise TextTransportError("HTTP 200 正文不是有效 JSON 或 Responses 事件流") from exc
+        text = _response_text(payload) if route.mode == "responses" else extract_chat_text(payload)
+        if isinstance(payload, dict):
+            record_usage(payload.get("usage"))
+        return text
+
+
+async def _send_async(route: Route, api_key: str, payload: dict, budget: RequestBudget) -> str:
+    """老做法（内部开关 persistent_transport 关着时）：每个请求一个新客户端。"""
+    headers, payload = _request_headers(payload, api_key)
     # trust_env uses the same OS/environment proxy policy for tests and translation.
     # Never follow a redirect with credentials, including cross-origin redirects.
-    async with system_proxy.async_client(timeout=timeout, follow_redirects=False, trust_env=True) as client:
-        async with client.stream("POST", route.url, headers=headers, json=payload) as response:
-            if response.status_code >= 300:
-                try:
-                    await response.aread()
-                except httpx.DecodingError:
-                    # 错误正文解不开（反馈 #35：DeepSeek 拒绝密钥的 401 标着压缩、正文却没压缩），
-                    # 正文只是补充说明，结论在状态码上：丢掉正文、保留状态码，不让一句
-                    # 「Error -3 while decompressing data」盖掉「密钥被拒」。
-                    response = httpx.Response(
-                        response.status_code,
-                        headers=_decoded_headers(response.headers),
-                        request=response.request,
-                    )
-                response.raise_for_status()
-            if "text/event-stream" in response.headers.get("content-type", "").lower():
-                if route.mode != "responses":
-                    raise TextTransportError("非流式 Chat 请求返回了未约定的事件流")
-                parser = ResponsesEvents()
-                async for line in response.aiter_lines():
-                    budget.check()
-                    parser.feed(line)
-                    if parser.text is not None:
-                        break
-                text = parser.finish()
-                record_usage(parser.usage)
-                return text
-            await response.aread()
-            try:
-                payload = response.json()
-            except ValueError as exc:
-                raise TextTransportError("HTTP 200 正文不是有效 JSON 或 Responses 事件流") from exc
-            text = _response_text(payload) if route.mode == "responses" else extract_chat_text(payload)
-            if isinstance(payload, dict):
-                record_usage(payload.get("usage"))
-            return text
+    async with system_proxy.async_client(timeout=_timeout(), follow_redirects=False, trust_env=True) as client:
+        return await _exchange(client, route, headers, payload, budget)
+
+
+# 复用的连接被对面悄悄断了：请求刚发出去就断、一个字节的回复都没收到。这种在多少秒内
+# 出现才算「坏连接」、换新连接重发一次【初始值】。坏连接是一发出去就断（一个来回的时间），
+# 而真的处理了半天才断的不能重发（服务端可能已经算过、计过费），所以只认很快就断的。
+STALE_CONNECTION_SECONDS = 2.0
+_STALE_CONNECTION_ERRORS = (httpx.RemoteProtocolError, httpx.ReadError, httpx.WriteError)
+
+
+async def _send_pooled(client, route: Route, headers: dict, payload: dict, budget: RequestBudget) -> str:
+    for attempt in (1, 2):
+        answered = False
+
+        def mark() -> None:
+            nonlocal answered
+            answered = True
+
+        started = time.monotonic()
+        try:
+            return await _exchange(client, route, headers, payload, budget, on_response=mark)
+        except _STALE_CONNECTION_ERRORS as exc:
+            if answered or attempt > 1 or time.monotonic() - started > STALE_CONNECTION_SECONDS:
+                raise
+            # 不计入失败、不占重试次数（budget.take 只在 _send 开头调一次）。
+            logger.debug(f"[网络] 复用的连接已被对面断开（{type(exc).__name__}），换新连接重发一次")
+    raise AssertionError("unreachable")
 
 
 async def _send_cancellable(route, api_key, payload, budget):
@@ -517,12 +570,29 @@ async def _send_cancellable(route, api_key, payload, budget):
 def _send(route, api_key, payload, budget):
     budget.take()
     try:
+        if is_enabled(PERSISTENT_TRANSPORT):
+            headers, body = _request_headers(payload, api_key)
+            return http_pool.run(
+                route.url,
+                lambda client: _send_pooled(client, route, headers, body, budget),
+                check=budget.check,
+            )
         return asyncio.run(_send_cancellable(route, api_key, payload, budget))
     except httpx.TimeoutException as exc:
         kind = "connect_timeout" if isinstance(exc, httpx.ConnectTimeout) else "read_timeout"
         raise TextTransportError(f"{kind}：请求超时，未确定服务是否已执行；不自动切换协议。", kind=kind) from exc
     except (httpx.ReadError, httpx.RemoteProtocolError) as exc:
         raise TextTransportError("响应读取中断，未取得完整结果；不自动重发。", kind="incomplete") from exc
+    except concurrent.futures.CancelledError as exc:
+        # 常驻连接池被关掉（引擎退出）时在途的请求。
+        raise TextTransportError("请求已取消。", kind="cancelled") from exc
+
+
+def _sleep_within(budget: RequestBudget, seconds: float) -> None:
+    """睡 ``seconds`` 秒，期间照样响应停止和总时限。"""
+    end = time.monotonic() + seconds
+    while (left := end - time.monotonic()) > 0:
+        time.sleep(min(0.05, left, budget.check()))
 
 
 def request_text(*, base_url: str, api_key: str, model: str, system: str, user: str,
@@ -536,6 +606,8 @@ def request_text(*, base_url: str, api_key: str, model: str, system: str, user: 
     mode = normalize_api_mode(api_mode)
     routes = candidate_routes(base_url, mode)
     identity = hashlib.sha256(json.dumps([connection_id, base_url, model, mode, hashlib.sha256(api_key.encode()).hexdigest(), chat_extra or {}], ensure_ascii=False, sort_keys=True).encode()).hexdigest()
+    persistent = is_enabled(PERSISTENT_TRANSPORT)
+    tried_first_route = False
     with request_budget(seconds=total_seconds, should_stop=should_stop) as budget:
         while True:
             with _LOCK:
@@ -550,10 +622,24 @@ def request_text(*, base_url: str, api_key: str, model: str, system: str, user: 
                     _CACHE[identity] = entry
             if leader:
                 break
+            if persistent and not tried_first_route and not entry.event.is_set():
+                # 线路还没定（冷启动）：不干等先发的那个整批译完，自己先按第一条候选线路发。
+                # 绝大多数服务第一条就对，30 路同时开头不再变成「1 路 + 29 路」两轮。
+                # 只有碰上要协商的回复（线路不对、参数不认、模型不认）才回头等先发的结论。
+                tried_first_route = True
+                first = routes[0]
+                try:
+                    return _send(first, api_key, _payload(first, model, system, user, chat_extra), budget), first
+                except httpx.HTTPStatusError as exc:
+                    if classify_http_error(exc)[0] in {"credential", "transient"}:
+                        raise _sanitize_error(exc, api_key) from exc
+                except Exception as exc:
+                    raise _sanitize_error(exc, api_key) from exc
             # Time spent waiting for the leader's answer is not this request's
             # own: give it back, or a burst of parallel batches all start their
             # real send with whatever the leader's slow batch left them.
             wait_started = time.monotonic()
+            waited = not entry.event.is_set()
             while not entry.event.wait(min(0.05, budget.check())):
                 pass
             budget.deadline += time.monotonic() - wait_started
@@ -561,10 +647,23 @@ def request_text(*, base_url: str, api_key: str, model: str, system: str, user: 
                 # 先发的那个既没拿到结果也没留下错误（被中断了）：不是这一个请求的结论，重新选一个先发
                 # （以前接着用它的 route，报「'NoneType' object has no attribute 'mode'」，讲义 Mac 复查 2026-11-29）
                 continue
-            if not entry.error or _failure_kind(entry.error) not in _OWN_REQUEST_FAILURES:
+            if not entry.error:
                 break
-            # The leader's own batch was too slow or cut off; that is no reason
-            # to fail this one.  Elect again: the leader dropped its entry.
+            failure = _failure_kind(entry.error)
+            if failure in _OWN_REQUEST_FAILURES:
+                # The leader's own batch was too slow or cut off; that is no reason
+                # to fail this one.  Elect again: the leader dropped its entry.
+                continue
+            if not persistent or not waited or failure in _SHARED_FAILURES:
+                # 刚失败 2 秒内新来的请求照收这个失败，免得一窝蜂冲向刚出错的服务。
+                break
+            # 在等的时候先发的那个失败了，但这个失败不是每个请求都必然碰上的（限流、5xx、连不上、
+            # 被它自己的任务停掉……）：不原样照收，错开一点各自重新探路。
+            _sleep_within(budget, random.uniform(0.0, REPROBE_SPREAD_SECONDS))
+            with _LOCK:
+                if _CACHE.get(identity) is entry:
+                    del _CACHE[identity]
+            tried_first_route = False
         if not leader:
             if entry.error:
                 error_kind = (
@@ -594,7 +693,12 @@ def request_text(*, base_url: str, api_key: str, model: str, system: str, user: 
             if not leader:
                 route = routes[0]
                 try:
-                    return _send(route, api_key, _payload(route, model, system, user, chat_extra), budget), route
+                    text = _send(route, api_key, _payload(route, model, system, user, chat_extra), budget)
+                    if persistent:
+                        # 线路记录用着就续期：成功一次就把 10 分钟往后推，长任务不再每 10 分钟排一次队。
+                        with _LOCK:
+                            entry.expires = max(entry.expires, time.monotonic() + ROUTE_TTL_SECONDS)
+                    return text, route
                 except httpx.HTTPStatusError as exc:
                     if classify_http_error(exc)[0] in {"route", "parameter"}:
                         with _LOCK:
@@ -613,7 +717,7 @@ def request_text(*, base_url: str, api_key: str, model: str, system: str, user: 
                         send_attempts += 1
                         text = _send(route, api_key, _payload(route, model, system, user, chat_extra), budget)
                         entry.route = route
-                        entry.expires = time.monotonic() + 600
+                        entry.expires = time.monotonic() + ROUTE_TTL_SECONDS
                         return text, route
                     except httpx.HTTPStatusError as exc:
                         kind, param = classify_http_error(exc)
