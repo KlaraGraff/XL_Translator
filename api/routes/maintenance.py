@@ -8,7 +8,7 @@ from typing import Any, Literal
 from fastapi import FastAPI, HTTPException
 from fastapi.responses import JSONResponse, Response, StreamingResponse
 
-from core import diagnostics, maintenance
+from core import diagnostics, maintenance, startup_timing
 from settings import (
     AppSettings,
     load_settings,
@@ -29,6 +29,11 @@ from api.routes._shared import (
 
 def register(app: FastAPI) -> None:
     """Register the maintenance routes on ``app``."""
+
+    @app.post("/api/startup/first-screen")
+    def startup_first_screen() -> dict[str, Any]:
+        # 启动三个时间点之三：界面第一次画完时发一次，只写进 app.log。
+        return {"ok": True, **startup_timing.mark_first_screen()}
 
     @app.get("/api/updates/state")
     def update_state() -> dict[str, Any]:

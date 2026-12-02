@@ -1,0 +1,23 @@
+{
+  "模型调用": {"en": "Model calls", "fr": "Appels au modèle"},
+  "各阶段用时": {"en": "Time per stage", "fr": "Durée par étape"},
+  "共 {0} 次": {"en": "{0} in total", "fr": "{0} au total"},
+  "作废 {0} 次": {"en": "{0} discarded", "fr": "{0} {0|rejeté|rejetés}"},
+  "部分采用 {0} 次": {"en": "{0} partly used", "fr": "{0} {0|utilisé en partie|utilisés en partie}"},
+  "不到 1": {"en": "under 1", "fr": "moins de 1"},
+  "，其中{0}，作废部分约占 {1}%": {"en": ", of which {0}; discarded work is about {1}%", "fr": ", dont {0} ; la part rejetée représente environ {1} %"},
+  "超时": {"en": "timed out", "fr": "délai dépassé"},
+  "限流": {"en": "rate limited", "fr": "limite de débit"},
+  "格式不对": {"en": "wrong format", "fr": "format incorrect"},
+  "条数不对": {"en": "wrong item count", "fr": "nombre d'éléments incorrect"},
+  "被截断": {"en": "cut short", "fr": "tronqué"},
+  "规则不过": {"en": "failed checks", "fr": "contrôles non passés"},
+  "回答中断": {"en": "answer interrupted", "fr": "réponse interrompue"},
+  "停止时打断": {"en": "interrupted by stop", "fr": "interrompu à l'arrêt"},
+  "密钥被拒": {"en": "key rejected", "fr": "clé refusée"},
+  "服务端出错": {"en": "server error", "fr": "erreur du serveur"},
+  "其他错误": {"en": "other error", "fr": "autre erreur"},
+  "{0} {1} 秒": {"en": "{0} {1} s", "fr": "{0} {1} s"},
+  "；其中等模型 {0} 秒": {"en": "; of which {0} s waiting for the model", "fr": " ; dont {0} s d'attente du modèle"},
+  "准备": {"en": "Preparing", "fr": "Préparation"}
+}

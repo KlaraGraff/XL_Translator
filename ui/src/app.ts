@@ -206,6 +206,16 @@ function restoreScrollPositions(content: HTMLElement, positions: Map<string, num
   requestAnimationFrame(attempt);
 }
 
+async function reportFirstScreen(): Promise<void> {
+  try {
+    const client = new ApiClient();
+    await client.connect();
+    await client.request("/api/startup/first-screen", { method: "POST", body: JSON.stringify({}) });
+  } catch {
+    // 启动计时取不到就算了，不影响使用。
+  }
+}
+
 function main(): void {
   document.documentElement.lang = localeTag();
   initTheme();
@@ -245,6 +255,9 @@ function main(): void {
   registerViewAlias("mcp", "extensions", { tab: "agents" });
 
   navigate("home");
+  // 启动三个时间点之三（另两个在引擎里记，见 core/startup_timing.py）：首页画完后告诉引擎一声，
+  // 只写进 app.log，不显示。两帧之后才算真画到了屏幕上。
+  window.requestAnimationFrame(() => window.requestAnimationFrame(() => void reportFirstScreen()));
   void installFileDrop();
 
   void syncAppearanceFromBackend().catch(() => undefined);
