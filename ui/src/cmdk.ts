@@ -437,7 +437,7 @@ function pageItems(words: string[]): Item[] {
     page("feedback", t("反馈"), "message"),
   ];
   if (!words.length) return top.map((entry) => entry.item);
-  // 有查询时再加子页：扩展的三个页签、设置的五个子页（路由 id 跟 settings.ts 的 NAV_ITEMS）。
+  // 有查询时再加子页：扩展的三个页签、设置的六个子页（路由 id 跟 settings.ts 的 NAV_ITEMS）。
   // 「组件」「智能体接入」走旧 id：main 上是独立视图，合页之后是别名，两种都通。
   const sub = [
     page("extensions", t("扩展 · 文件类型"), "blocks", go("extensions", { tab: "types" })),
@@ -446,6 +446,7 @@ function pageItems(words: string[]): Item[] {
     ...([
       ["models", t("模型服务")],
       ["params", t("翻译参数")],
+      ["flow", t("翻译流程")],
       ["appearance", t("外观与语言")],
       ["data", t("数据与维护")],
       ["about", t("更新与关于")],

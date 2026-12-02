@@ -1,0 +1,210 @@
+{
+  "翻译流程": {
+    "en": "Translation process",
+    "fr": "Processus de traduction"
+  },
+  "PPT、文本、字幕": {
+    "en": "PPT, text, subtitles",
+    "fr": "PPT, texte, sous-titres"
+  },
+  "{0}. {1}": {
+    "en": "{0}. {1}",
+    "fr": "{0}. {1}"
+  },
+  "步骤": {
+    "en": "Step",
+    "fr": "Étape"
+  },
+  "有": {
+    "en": "Yes",
+    "fr": "Oui"
+  },
+  "没有": {
+    "en": "No",
+    "fr": "Non"
+  },
+  "读出要翻译的文字，先排除不需要翻译的内容。": {
+    "en": "Extracts the text to translate and first sets aside content that does not need translation.",
+    "fr": "Extrait le texte à traduire et écarte d'abord le contenu qui n'a pas besoin d'être traduit."
+  },
+  "旧格式（.xls、.doc、.ppt、DWG）先转换为新格式": {
+    "en": "Older formats (.xls, .doc, .ppt, DWG) are converted first",
+    "fr": "Les anciens formats (.xls, .doc, .ppt, DWG) sont d'abord convertis"
+  },
+  "自动识别原文语言": {
+    "en": "Detect the source language automatically",
+    "fr": "Détection automatique de la langue source"
+  },
+  "跳过数字、型号代码、标准号、网址等不需要翻译的内容": {
+    "en": "Skip numbers, model codes, standard numbers, URLs and other content that needs no translation",
+    "fr": "Ignorer les nombres, références, numéros de norme, URL et autres contenus à ne pas traduire"
+  },
+  "仅网址、邮箱、代码": {
+    "en": "URLs, emails and code only",
+    "fr": "URL, e-mails et code uniquement"
+  },
+  "跳过已经是目标语言的内容": {
+    "en": "Skip content already in the target language",
+    "fr": "Ignorer le contenu déjà dans la langue cible"
+  },
+  "相同的句子只翻译一次，各处译法相同": {
+    "en": "Identical sentences are translated once and read the same everywhere",
+    "fr": "Les phrases identiques sont traduites une seule fois, de façon identique partout"
+  },
+  "整批文件": {
+    "en": "Whole batch",
+    "fr": "Tout le lot"
+  },
+  "单个文件内": {
+    "en": "Within one file",
+    "fr": "Dans un même fichier"
+  },
+  "单张图纸内": {
+    "en": "Within one drawing",
+    "fr": "Dans un même plan"
+  },
+  "记忆库中已有的整句直接采用": {
+    "en": "Whole sentences already in the translation memory are reused",
+    "fr": "Les phrases déjà présentes dans la mémoire de traduction sont réutilisées"
+  },
+  "准备上下文": {
+    "en": "Prepare context",
+    "fr": "Préparation du contexte"
+  },
+  "把有助于译准的信息随每批内容一起发给模型。": {
+    "en": "Sends information that helps accuracy to the model together with each batch.",
+    "fr": "Envoie au modèle, avec chaque lot, les informations utiles à une traduction juste."
+  },
+  "开启「自动识别场景」时先通读全文，写一段文档说明": {
+    "en": "With “Auto-detect” on, the whole document is read first and summarized in a short description",
+    "fr": "Avec « Détection automatique » activée, le document est d'abord lu en entier et résumé en une courte description"
+  },
+  "反复出现的词先确定统一译法": {
+    "en": "Recurring terms get one agreed translation first",
+    "fr": "Les termes récurrents reçoivent d'abord une traduction unique"
+  },
+  "附上本批涉及的记忆库词条和您的补充要求": {
+    "en": "Relevant translation memory entries and your extra instructions are attached",
+    "fr": "Les entrées de mémoire concernées et vos consignes supplémentaires sont jointes"
+  },
+  "加粗、链接等段内格式随文字发出，译后放回原位": {
+    "en": "Inline formatting such as bold and links travels with the text and is put back after translation",
+    "fr": "La mise en forme interne (gras, liens…) accompagne le texte et est remise en place après traduction"
+  },
+  "分批发给模型翻译。": {
+    "en": "Sends the text to the model in batches.",
+    "fr": "Envoie le texte au modèle par lots."
+  },
+  "请求失败时自动重发，内容过长时拆小再试": {
+    "en": "Failed requests are retried automatically; oversized ones are split and retried",
+    "fr": "Les requêtes échouées sont relancées automatiquement ; celles trop longues sont découpées puis relancées"
+  },
+  "超长段落按句子切开分别翻译": {
+    "en": "Very long paragraphs are split into sentences and translated separately",
+    "fr": "Les paragraphes très longs sont découpés en phrases traduites séparément"
+  },
+  "逐条检查": {
+    "en": "Check each item",
+    "fr": "Vérification élément par élément"
+  },
+  "每条译文都先过规则检查，规则拿不准的交给模型复查。": {
+    "en": "Every translation goes through rule checks first; anything the rules cannot settle is reviewed by the model.",
+    "fr": "Chaque traduction passe d'abord des contrôles par règles ; ce que les règles ne peuvent trancher est revu par le modèle."
+  },
+  "规则检查：译文为空、与原文相同、数字对不上、出现乱码": {
+    "en": "Rule checks: empty translation, same as the source, mismatched numbers, garbled characters",
+    "fr": "Contrôles par règles : traduction vide, identique à la source, nombres discordants, caractères illisibles"
+  },
+  "规则未通过的交给模型复查，意思一致即采用": {
+    "en": "Items failing the rules are reviewed by the model and kept if the meaning matches",
+    "fr": "Les éléments refusés par les règles sont revus par le modèle et conservés si le sens concorde"
+  },
+  "复查时附上前后文": {
+    "en": "Surrounding text is included in the review",
+    "fr": "Le texte voisin est joint à la vérification"
+  },
+  "核对证件号、日期、人名等关键信息": {
+    "en": "Key details such as ID numbers, dates and names are cross-checked",
+    "fr": "Les informations clés (numéros d'identité, dates, noms) sont contrôlées"
+  },
+  "「始终采用」的词条未被采用时重新翻译": {
+    "en": "Retranslate when an “Always apply” entry was not used",
+    "fr": "Retraduire lorsqu'une entrée « Toujours appliquer » n'a pas été utilisée"
+  },
+  "修复": {
+    "en": "Fix",
+    "fr": "Correction"
+  },
+  "把检查出的问题改好；改不好的标为需复核。": {
+    "en": "Fixes the problems found; anything that cannot be fixed is marked Needs review.",
+    "fr": "Corrige les problèmes détectés ; ce qui ne peut être corrigé est marqué « À vérifier »."
+  },
+  "带着复查意见重新翻译；多轮仍未通过的保留最后一版并标为需复核": {
+    "en": "Retranslate with the review comments; if several rounds still fail, keep the last version and mark it Needs review",
+    "fr": "Retraduire avec les remarques de vérification ; après plusieurs échecs, garder la dernière version et la marquer « À vérifier »"
+  },
+  "译文中残留的原文自动补译": {
+    "en": "Source text left in a translation is translated automatically",
+    "fr": "Le texte source resté dans une traduction est traduit automatiquement"
+  },
+  "目标为繁体中文时，把简体字改为繁体": {
+    "en": "For Traditional Chinese targets, Simplified characters are converted to Traditional",
+    "fr": "Pour le chinois traditionnel, les caractères simplifiés sont convertis en traditionnels"
+  },
+  "全文统一": {
+    "en": "Make the whole document consistent",
+    "fr": "Harmonisation du document"
+  },
+  "整份文件译完后，再统一前后不一致的地方。": {
+    "en": "After the whole file is translated, inconsistencies are aligned.",
+    "fr": "Une fois le fichier traduit, les incohérences sont harmonisées."
+  },
+  "章节标题的写法全篇统一": {
+    "en": "Section headings follow one style throughout",
+    "fr": "Les titres de section suivent un même style"
+  },
+  "同一个标题、表头在各处的译法统一": {
+    "en": "The same heading or table header is translated the same everywhere",
+    "fr": "Un même titre ou en-tête de tableau est traduit de la même façon partout"
+  },
+  "写回与收尾": {
+    "en": "Write back and finish",
+    "fr": "Réécriture et finalisation"
+  },
+  "按原来的排版写回文件，并记下这次的结果。": {
+    "en": "Writes the file back in its original layout and records the result.",
+    "fr": "Réécrit le fichier selon sa mise en page d'origine et enregistre le résultat."
+  },
+  "按原排版写回，可选双语对照或仅译文": {
+    "en": "Written back in the original layout, as Bilingual or Translation only",
+    "fr": "Réécrit selon la mise en page d'origine, en Bilingue ou Traduction seule"
+  },
+  "需复核的位置在文件中标出底色": {
+    "en": "Places that need review are highlighted in the file",
+    "fr": "Les passages à vérifier sont surlignés dans le fichier"
+  },
+  "列出需复核的位置": {
+    "en": "Places that need review are listed",
+    "fr": "Les passages à vérifier sont listés"
+  },
+  "写完后检查成品中是否还有未翻译的原文": {
+    "en": "The finished file is checked for untranslated source text",
+    "fr": "Le fichier final est contrôlé pour repérer le texte source non traduit"
+  },
+  "整句译文存入记忆库，供以后复用": {
+    "en": "Whole-sentence translations are saved to the translation memory for reuse",
+    "fr": "Les phrases traduites sont enregistrées dans la mémoire de traduction pour être réutilisées"
+  },
+  "中途停止后可以继续，只翻译未完成的部分": {
+    "en": "A stopped task can be resumed, translating only what is unfinished",
+    "fr": "Une tâche arrêtée peut reprendre en ne traduisant que ce qui reste"
+  },
+  "每份文件翻译时依次经过下面七个阶段。各格式的处理大体相同，个别步骤只用于部分格式。": {
+    "en": "Each file goes through the seven stages below. Processing is largely the same for every format; a few steps apply only to some formats.",
+    "fr": "Chaque fichier passe par les sept étapes ci-dessous. Le traitement est en grande partie le même pour tous les formats ; quelques étapes ne concernent que certains formats."
+  },
+  "PDF 的文字页用 Word 或 LibreOffice 重新排版时，按 Word 的流程处理；其他页面的处理方式见 PDF 页「翻译方式」旁的图文说明。": {
+    "en": "When PDF text pages are re-laid out with Word or LibreOffice, they follow the Word process; for other pages, see the illustrated guide next to “Translation method” on the PDF page.",
+    "fr": "Lorsque les pages de texte d'un PDF sont remises en page avec Word ou LibreOffice, elles suivent le processus Word ; pour les autres pages, consultez le guide illustré à côté de « Méthode de traduction » sur la page PDF."
+  }
+}
