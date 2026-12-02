@@ -259,7 +259,7 @@ class ContextPack:
         self.level = context_level() if level is None else int(level)
         self.skeleton_first = skeleton_enabled() if skeleton_first is None else bool(skeleton_first)
         self._facts: dict[str, UnitFacts] = {}
-        self._order = None  # core.unit_order.UnitOrder
+        self._order: Any = None  # core.unit_order.UnitOrder
         self._sequence: dict[int, list[str]] = {}  # 文件 → 按先后排的文字
         self._position: dict[str, int] = {}
         self._known: dict[str, str] = {}
@@ -367,7 +367,7 @@ class ContextPack:
 
     # ---- 运行中 ----
 
-    def wrap(self, engine):
+    def wrap(self, engine: Any) -> Any:
         """包住引擎：每批请求带上本批的前后文。档位 0 时原样返回。"""
         if self.level <= LEVEL_NONE or isinstance(engine, ContextEngine):
             return engine
@@ -482,10 +482,10 @@ class ContextPack:
         headers = {item.header for _source, item in headed}
         if headed and len(headers) == 1:
             only = next(iter(headers))
-            lines.append(f"本批所在的列：{clip_head(only, 60)}{self._with_known(only)}")
+            lines.append(f"本批所在的列：{clip_head(only, 60)}{self._with_known(only or '')}")
         elif headed:
             entries = [
-                f"{_quote(source)} → {clip_head(item.header, 40)}{self._with_known(item.header)}"
+                f"{_quote(source)} → {clip_head(item.header, 40)}{self._with_known(item.header or '')}"
                 for source, item in headed
             ]
             lines.append("各条所在的列：" + "；".join(entries))
@@ -552,10 +552,14 @@ class ContextPack:
     def _walk(self, start: str, step: int, skip: set[str], limit_items: int, limit_chars: int) -> list[str]:
         """从 ``start`` 往前（-1）或往后（1）取同一个块里的邻居。前文返回从近到远。"""
         order = self._order
-        place = order.place(start) if order is not None else None
+        if order is None:
+            return []
+        place = order.place(start)
         position = self._position.get(start)
         if place is None or position is None:
             return []
+        start_facts = self._facts.get(start)
+        cross = start_facts is None or start_facts.cross_blocks
         sequence = self._sequence.get(place.file, [])
         out: list[str] = []
         used = 0
@@ -566,8 +570,6 @@ class ContextPack:
             if text in skip:
                 continue
             other = order.place(text)
-            start_facts = self._facts.get(start)
-            cross = start_facts is None or start_facts.cross_blocks
             if other is None or not _same_scope(place, other, cross=cross):
                 break
             facts = self._facts.get(text)
