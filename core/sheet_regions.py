@@ -31,6 +31,8 @@ from dataclasses import dataclass, field
 from datetime import date, datetime, time
 from pathlib import Path, PurePosixPath
 
+from lxml import etree  # pyright: ignore[reportAttributeAccessIssue]
+
 logger = logging.getLogger(__name__)
 
 HIGH = "high"
@@ -1419,8 +1421,6 @@ def _resolve_target(base: str, target: str) -> str:
 
 
 def _rels(archive: zipfile.ZipFile, part: str) -> dict[str, str]:
-    from lxml import etree
-
     p = PurePosixPath(part)
     rels_name = str(p.parent / "_rels" / (p.name + ".rels"))
     try:
@@ -1459,8 +1459,6 @@ def read_sheet_meta(path: str | Path) -> dict[str, SheetGrid]:
     """只读合并范围、冻结线、筛选范围、定义过的表格、打印标题行（只读方式读不到的那几项）。
 
     读不到（文件坏了一部分）就当没有，返回空的或部分结果，切表走推断。"""
-    from lxml import etree
-
     out: dict[str, SheetGrid] = {}
     parser = etree.XMLParser(resolve_entities=False, huge_tree=True)
     try:
@@ -1500,8 +1498,6 @@ def read_sheet_meta(path: str | Path) -> dict[str, SheetGrid]:
 
 
 def _read_one_sheet_meta(archive: zipfile.ZipFile, part: str, grid: SheetGrid, parser) -> None:
-    from lxml import etree
-
     rels = _rels(archive, part)
     table_ids: list[str] = []
     with archive.open(part) as stream:
