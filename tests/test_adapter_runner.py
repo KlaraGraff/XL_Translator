@@ -172,11 +172,16 @@ class AdapterRunnerTests(IsolatedAppDataTestCase):
 
         manifest = self.manifest.model_copy(update={"prompt": "逐行翻译回声文本。"})
         self.surface = AdapterSurface(manifest, InProcessAdapterHost(ECHO_DIR, manifest))
+        # 每一遍都要真的问模型：上一遍存进记忆库的整句先清掉（R9.1）。
+        tm_manager.discard_database()
+        tm_manager.init_db()
         engine = FakeEngine()
         self._run(engine, [path])
         assert engine.prompts[0].startswith("逐行翻译回声文本。")
         assert CORE_TRANSLATION_PROMPT not in engine.prompts[0]
 
+        tm_manager.discard_database()
+        tm_manager.init_db()
         engine = FakeEngine()
         self._run(engine, [path], settings=self._settings(prompt="只译英文行。"))
         assert engine.prompts[0].startswith("只译英文行。")
