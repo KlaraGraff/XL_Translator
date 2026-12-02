@@ -181,6 +181,9 @@ from core.word_inline_marks import (
 from core.word_layout_fixes import join_wrapped_line_breaks_in_file
 from core.word_revisions import RevisionWriteStats, normalize_revision_mode
 from core.nothing_translated import NothingTranslatedError, nothing_translated_message
+from core.unit_order import build_word_order as build_word_unit_order
+from core.unit_order import enabled as unit_order_enabled
+from core.unit_order import with_order_note
 from core.word_batching import (
     WordBatchRunStats,
     _join_translated_parts,
@@ -1101,7 +1104,24 @@ class WordTaskRunner(TextRunnerSharedMixin, BaseTaskRunner):
 
             self._queue.put(StatusMsg(phase_desc=f"状态：[阶段 2/{phase_total}] 正在查找记忆库中已有的译文…"))
             t_phase2 = datetime.now()
-            all_texts = list(global_unique_texts)
+            # 有序组批（工作包 2a，内部开关 ordered_batching）：待译段落按文档里的先后排，
+            # 分批不跨文件、尽量不跨章节和表格。关着时照旧。
+            unit_order = (
+                self._build_unit_order(
+                    process_paths=process_paths,
+                    file_texts=file_texts,
+                    segment_locations=segment_locations,
+                )
+                if unit_order_enabled()
+                else None
+            )
+            if unit_order is not None:
+                system_prompt = with_order_note(system_prompt)
+            all_texts = (
+                unit_order.sort(global_unique_texts)
+                if unit_order is not None
+                else list(global_unique_texts)
+            )
             normal_texts, mixed_texts = split_mixed_language_sources(
                 all_texts,
                 target_lang=target_lang,
@@ -1394,6 +1414,7 @@ class WordTaskRunner(TextRunnerSharedMixin, BaseTaskRunner):
                         source_result_callback=model_source_result_cb,
                         drained_callback=main_drain_gate.queue_drained,
                         request_callback=request_log.on_event,
+                        unit_order=unit_order,
                     )
 
                 def _run_mixed_main_translation() -> dict[str, MixedLanguageResult]:
@@ -2596,6 +2617,41 @@ class WordTaskRunner(TextRunnerSharedMixin, BaseTaskRunner):
         failed += [(source, marked) for source, (marked, _translation) in split_pending.items() if source not in known]
         if failed:
             _log_unplaced_marks(failed, {**mark_engine.outcomes, **split_origins}, reasons)
+
+    def _build_unit_order(
+        self,
+        *,
+        process_paths: list[Path],
+        file_texts: list,
+        segment_locations: dict[str, list[dict]],
+    ):
+        """有序组批（工作包 2a）：整个任务的先后表。读不出结构的文件按读出的先后，不影响翻译。"""
+        files = []
+        for index, file_item in enumerate(self._files):
+            texts = file_texts[index] if index < len(file_texts) else set()
+            path = process_paths[index] if index < len(process_paths) else None
+            if path is None or not texts:
+                files.append((file_item.path, (), {}))
+                continue
+            identity = _file_result_identity(file_item, self._source_root)
+            locations: dict[str, list[tuple[str, str]]] = {}
+            ordered: list[str] = []
+            # segment_locations 按读出的先后插入：同一文件里先读到的排前面。
+            for source, entries in segment_locations.items():
+                if source not in texts:
+                    continue
+                mine = [
+                    (str(entry.get("location") or ""), str(entry.get("kind") or ""))
+                    for entry in entries
+                    if entry.get("file") == identity
+                ]
+                if mine:
+                    locations[source] = mine
+                    ordered.append(source)
+            seen = set(ordered)
+            ordered.extend(sorted(text for text in texts if text not in seen))
+            files.append((path, ordered, locations))
+        return build_word_unit_order(files)
 
     def _collect_file_texts(
         self,

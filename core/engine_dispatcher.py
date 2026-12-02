@@ -56,6 +56,7 @@ from core.language_preflight import TranslationLanguageResult
 from core.local_endpoint import is_this_computer_url
 from core.call_ledger import REASON_RULE_FAILED, ledger_purpose, ledger_scope, note_plan, note_rejected
 from core.prompt_cache import carry_meter
+from core.unit_order import UnitOrder, plan_batches
 from core.surface_settings import is_extension_key, surface_setting
 from core.translation_protocol import should_apply_quality_filter
 from core.user_facing_errors import humanize_error
@@ -609,6 +610,7 @@ def translate_texts(
     extra_check: Callable[[str, str], str] | None = None,
     review: bool = True,
     reason_lang: str = "zh",
+    unit_order: UnitOrder | None = None,
 ) -> dict[str, str]:
     """
     将 texts 分批送入 engine，汇总返回 {原文: 译文}。
@@ -631,6 +633,8 @@ def translate_texts(
       progress_callback 通过 Lock 保证线程安全。
     - request_callback（可选）收到每一批的 BatchRequestEvent：开始前一次 plan，
       每批发出时 sent、返回时 done（在执行该批的线程里调用，需自行线程安全）。
+    - unit_order（可选，工作包 2a）：texts 已按原文先后排好，分批不跨文件、尽量不跨块
+      （core.unit_order.plan_batches）。不给时照旧按 texts 的先后切。
     """
     if not texts:
         return {}
@@ -646,7 +650,7 @@ def translate_texts(
         chunk = max(1, min(maximum, int(batch_size)))
 
     char_budget = _batch_char_budget(max_chars, is_local)
-    batches = _build_text_batches(texts, max_items=chunk, max_chars=char_budget)
+    batches = _build_text_batches(texts, max_items=chunk, max_chars=char_budget, unit_order=unit_order)
     total = len(texts)
     run_stats = stats or TranslationBatchRunStats()
     run_stats.original_count = total
@@ -863,6 +867,7 @@ def translate_texts_with_sources(
     max_chars: int | None = None,
     item_retries: int = 0,
     context_label: str = "Excel",
+    unit_order: UnitOrder | None = None,
 ) -> dict[str, TranslationLanguageResult]:
     """Translate bounded batches while retaining model-reported source codes.
 
@@ -880,7 +885,7 @@ def translate_texts_with_sources(
         else max(1, min(2**31 - 1 if throughput_unlocked else CHUNK_CLOUD_MAX, batch_size))
     )
     char_budget = _batch_char_budget(max_chars, is_local)
-    batches = _build_text_batches(texts, max_items=item_limit, max_chars=char_budget)
+    batches = _build_text_batches(texts, max_items=item_limit, max_chars=char_budget, unit_order=unit_order)
     run_stats = stats or TranslationBatchRunStats()
     run_stats.original_count = len(texts)
     run_stats.batch_count = len(batches)
@@ -1004,7 +1009,17 @@ def _build_text_batches(
     *,
     max_items: int,
     max_chars: int,
+    unit_order: UnitOrder | None = None,
 ) -> list[list[str]]:
+    if unit_order is not None:
+        return plan_batches(
+            texts,
+            place_of=unit_order.place,
+            size_of=lambda text: len(str(text or "")),
+            max_items=max_items,
+            max_chars=max_chars,
+            single_threshold=max(1, int(max_chars or 1)),
+        )
     batches: list[list[str]] = []
     current: list[str] = []
     current_chars = 0
@@ -1404,6 +1419,7 @@ def _translate_batch_with_sources_fallback(
     max_transient_retries: int = DEFAULT_TRANSIENT_RETRIES,
     item_retries: int = 0,
     context_label: str = "Excel",
+    unit_order: UnitOrder | None = None,
 ) -> dict[str, TranslationLanguageResult]:
     if not batch:
         return {}
