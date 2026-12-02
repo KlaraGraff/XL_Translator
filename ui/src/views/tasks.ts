@@ -412,8 +412,70 @@ function taskSnapshotRows(task: TaskStatus): Array<[string, string]> {
             .filter(Boolean)
             .join(" · "),
     ],
+    [t("模型调用"), ledgerUsageText(task)],
+    [t("各阶段用时"), ledgerTimingText(task)],
   ];
   return rows.filter(([, value]) => Boolean(value));
+}
+
+/** 账本作废原因（core/call_ledger.py 的 REASON_*）。 */
+const LEDGER_REASONS: Record<string, string> = localized(() => ({
+  timeout: t("超时"),
+  rate_limited: t("限流"),
+  bad_format: t("格式不对"),
+  count_mismatch: t("条数不对"),
+  truncated: t("被截断"),
+  rule_failed: t("规则不过"),
+  incomplete: t("回答中断"),
+  cancelled: t("停止时打断"),
+  rejected: t("密钥被拒"),
+  server_error: t("服务端出错"),
+  error: t("其他错误"),
+}));
+
+function ledgerSeconds(value: number): string {
+  return value >= 10 ? fmtNum(Math.round(value)) : value.toLocaleString(localeTag(), { maximumFractionDigits: 1 });
+}
+
+/** 这次任务调了几次模型、几次的结果没用上（细则 2.2）。只有次数和比例，不给金额。
+ *  老任务记录没有账本，整行不出现。 */
+function ledgerUsageText(task: TaskStatus): string {
+  const ledger = record(record(task.result).ledger);
+  const calls = num(ledger.calls);
+  if (calls <= 0) return "";
+  const discarded = num(ledger.discarded);
+  const partial = num(ledger.partial);
+  const parts = [
+    discarded ? t("作废 {0} 次", fmtNum(discarded)) : "",
+    partial ? t("部分采用 {0} 次", fmtNum(partial)) : "",
+  ].filter(Boolean);
+  let text = t("共 {0} 次", fmtNum(calls));
+  if (parts.length) {
+    const percent = num(ledger.discarded_share) * 100;
+    const percentText = percent > 0 && percent < 1 ? t("不到 1") : fmtNum(Math.round(percent));
+    text += t("，其中{0}，作废部分约占 {1}%", parts.join(t("、")), percentText);
+  }
+  const reasons = Object.entries(record(ledger.reasons))
+    .map(([key, count]) => [key, num(count)] as const)
+    .filter(([, count]) => count > 0)
+    .sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]));
+  if (reasons.length) {
+    text += t("（{0}）", reasons.map(([key, count]) => `${LEDGER_REASONS[key] ?? LEDGER_REASONS.error} ${fmtNum(count)}`).join(t("、")));
+  }
+  return text;
+}
+
+/** 各阶段用时：阶段名就是进度条上的那几个；后面跟一句其中有多少时间在等模型。 */
+function ledgerTimingText(task: TaskStatus): string {
+  const ledger = record(record(task.result).ledger);
+  const phases = Array.isArray(ledger.phases) ? ledger.phases : [];
+  const pieces = phases
+    .map((item) => (Array.isArray(item) ? item : []))
+    .filter((item) => typeof item[0] === "string" && num(item[1]) >= 0.05)
+    .map((item) => t("{0} {1} 秒", tx(String(item[0])), ledgerSeconds(num(item[1]))));
+  if (!pieces.length) return "";
+  const wait = num(record(ledger.model_wait).total);
+  return pieces.join(" · ") + (wait >= 0.05 ? t("；其中等模型 {0} 秒", ledgerSeconds(wait)) : "");
 }
 
 /** 上一条连接顶不住时任务会自动换到备用连接，之后的译文出自另一家服务商。

@@ -23,6 +23,7 @@ from api.task_manager import (
 from core import maintenance, startup_imports, tm_manager
 from core.task_history import TaskHistoryError
 from core.model_auto_upgrade import auto_upgrade_models_on_startup
+from core import startup_timing
 from settings import (
     SettingsSchemaError,
     recover_settings_file_if_needed,
@@ -164,6 +165,8 @@ def create_app(
             name="model-auto-upgrade",
             daemon=True,
         ).start()
+        # 启动三个时间点之二：引擎开始接请求（见 core.startup_timing）。
+        startup_timing.mark_engine_ready()
         yield
         upgrade_stop.set()
         # Closing the window used to kill running tasks outright, leaving the
