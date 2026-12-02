@@ -177,8 +177,8 @@ def reset() -> None:
 
     try:
         asyncio.run_coroutine_threadsafe(_call(retire_all), loop).result(CLOSE_WAIT_SECONDS)
-    except Exception:  # noqa: BLE001
-        pass
+    except Exception as exc:  # noqa: BLE001
+        logger.debug(f"[网络] 停用连接池出错：{type(exc).__name__}")
 
 
 async def _call(fn: Callable[[], Any]) -> Any:
@@ -206,8 +206,8 @@ def close_all(timeout: float = CLOSE_WAIT_SECONDS) -> None:
     deadline = time.monotonic() + timeout
     try:
         asyncio.run_coroutine_threadsafe(shutdown(), loop).result(timeout)
-    except Exception:  # noqa: BLE001 - 超时也照样停线程，不拖住退出
-        pass
+    except Exception as exc:  # noqa: BLE001 - 超时也照样停线程，不拖住退出
+        logger.debug(f"[网络] 关闭连接池没在 {timeout} 秒内做完：{type(exc).__name__}")
     loop.call_soon_threadsafe(loop.stop)
     if thread is not None:
         thread.join(max(0.0, deadline - time.monotonic()))
