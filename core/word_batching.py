@@ -45,6 +45,7 @@ from core.request_progress import (
 )
 from engines.base_engine import TranslationEngine
 from core.call_ledger import ledger_scope, note_plan
+from core.unit_order import UnitOrder, plan_batches
 from settings import WordBatchSettings
 
 _CJK_RE = re.compile(r"[\u4e00-\u9fff]")
@@ -146,6 +147,7 @@ def translate_word_texts(
     drained_callback: DrainedCallback | None = None,
     request_callback: Callable[[BatchRequestEvent], None] | None = None,
     transient_retries: int = 0,
+    unit_order: UnitOrder | None = None,
 ) -> dict[str, str]:
     """Translate Word paragraphs using character-budgeted batches with fallback retries.
 
@@ -155,6 +157,11 @@ def translate_word_texts(
     ``request_callback`` gets the same per-batch events as ``translate_texts``
     (plan / sent / done); entries are request units, so a long paragraph split
     into parts counts once per part.
+
+    ``unit_order`` (工作包 2a): ``texts`` are already in document order; batches
+    stay inside one file and, where they can, inside one chapter or table
+    (``core.unit_order.plan_batches``).  The parts of a long paragraph stay
+    next to each other.
     """
     if not texts:
         return {}
@@ -166,7 +173,7 @@ def translate_word_texts(
     run_stats.unit_count = len(units)
     run_stats.split_source_count = len({unit.source for unit in units if unit.is_split_part})
 
-    batches = _build_word_batches(units, batch_settings)
+    batches = _build_word_batches(units, batch_settings, unit_order=unit_order)
     run_stats.batch_count = len(batches)
     total_units = max(len(units), 1)
     done_units = 0
@@ -342,6 +349,8 @@ def _build_translation_units(
 def _build_word_batches(
     units: list[WordTranslationUnit],
     batch_settings: WordBatchSettings,
+    *,
+    unit_order: UnitOrder | None = None,
 ) -> list[list[WordTranslationUnit]]:
     batches: list[list[WordTranslationUnit]] = []
     current: list[WordTranslationUnit] = []
@@ -349,6 +358,15 @@ def _build_word_batches(
     max_items = max(1, min(8, batch_settings.max_paragraphs_per_batch))
     max_chars = max(1, batch_settings.max_chars_per_batch)
     single_threshold = max(max_chars // 2, min(max_chars, 1200))
+    if unit_order is not None:
+        return plan_batches(
+            units,
+            place_of=lambda unit: unit_order.place(unit.source),
+            size_of=lambda unit: len(unit.text),
+            max_items=max_items,
+            max_chars=max_chars,
+            single_threshold=single_threshold,
+        )
 
     def flush() -> None:
         nonlocal current, current_chars

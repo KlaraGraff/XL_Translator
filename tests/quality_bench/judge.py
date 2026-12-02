@@ -12,7 +12,9 @@ from __future__ import annotations
 
 import hashlib
 import json
+import re
 from collections.abc import Callable
+from concurrent.futures import ThreadPoolExecutor, as_completed
 
 from tests.quality_bench.spec import normalize
 
@@ -68,8 +70,14 @@ def _parse(raw: str, ids: list[str]) -> dict[str, tuple[str, str]]:
     for entry in payload if isinstance(payload, list) else []:
         if not isinstance(entry, dict):
             continue
-        key = str(entry.get("id") or "").strip()
+        # The judge sometimes echoes the label ("条目 1") or the side ("译文2"):
+        # keep only the number.
+        key = "".join(re.findall(r"\d+", str(entry.get("id") or "")))
         better = str(entry.get("better") or "").strip()
+        if "平" in better or better.lower() in ("tie", "same", "equal"):
+            better = "平"
+        else:
+            better = "".join(re.findall(r"[12]", better)) if len(re.findall(r"\d", better)) == 1 else better
         if key in ids and better in ("1", "2", "平"):
             out[key] = (better, str(entry.get("reason") or "").strip()[:200])
     return out
@@ -85,6 +93,59 @@ def _side(answer: str | None, flipped: bool) -> str | None:
     return ("new" if first_is_new else "old") if answer == "1" else ("old" if first_is_new else "new")
 
 
+#: Each call is tried this many times before its items are asked one by one.
+ATTEMPTS = 3
+
+
+def _ask(chat, numbered: list[dict], flipped: bool, log) -> dict[str, tuple[str, str]]:
+    """One order of one batch; retried until every item has an answer or attempts run out."""
+    ids = [x["id"] for x in numbered]
+    answers: dict[str, tuple[str, str]] = {}
+    for attempt in range(1, ATTEMPTS + 1):
+        try:
+            raw = chat(JUDGE_SYSTEM, _user_message(numbered, flipped))
+        except Exception as error:  # noqa: BLE001 - logged; the pair becomes an error if it never answers
+            if log:
+                log(f"  judge call failed (attempt {attempt}): {type(error).__name__}: {str(error)[:200]}")
+            continue
+        answers.update(_parse(raw, ids))
+        if all(i in answers for i in ids):
+            break
+        if log:
+            log(f"  judge answer incomplete (attempt {attempt}): {str(raw)[:200]!r}")
+    return answers
+
+
+def _judge_batch(batch: list[dict], chat, log) -> list[tuple[dict, dict]]:
+    """Both orders for a batch; items still unanswered are asked one at a time."""
+    numbered = [{**item, "id": str(i + 1)} for i, item in enumerate(batch)]
+    answers = {flipped: _ask(chat, numbered, flipped, log) for flipped in (False, True)}
+    out = []
+    for original, item in zip(batch, numbered, strict=True):
+        first = answers[False].get(item["id"])
+        second = answers[True].get(item["id"])
+        if (first is None or second is None) and len(batch) > 1:
+            single = {**item, "id": "1"}
+            if first is None:
+                first = _ask(chat, [single], False, log).get("1")
+            if second is None:
+                second = _ask(chat, [single], True, log).get("1")
+        a = _side(first[0] if first else None, False)
+        b = _side(second[0] if second else None, True)
+        if a is None or b is None:
+            winner = "error"
+        elif a == b:
+            winner = a
+        else:
+            winner = "tie"
+        out.append((original, {
+            "winner": winner,
+            "answers": [a, b],
+            "reasons": [first[1] if first else "", second[1] if second else ""],
+        }))
+    return out
+
+
 def pair_key(item: dict) -> str:
     digest = hashlib.sha256(f"{item['old']}\x00{item['new']}".encode()).hexdigest()[:16]
     return f"{item['key']}#{digest}"
@@ -97,6 +158,8 @@ def judge_pairs(
     batch_size: int = 5,
     cache: dict[str, dict] | None = None,
     on_progress: Callable[[int, int], None] | None = None,
+    log: Callable[[str], None] | None = None,
+    workers: int = 8,
 ) -> dict[str, dict]:
     """``pairs``: dicts with key, source, context, source_lang, target, old, new.
 
@@ -119,34 +182,14 @@ def judge_pairs(
             continue
         todo.append(item)
     batches = [todo[i : i + batch_size] for i in range(0, len(todo), batch_size)]
-    for n, batch in enumerate(batches, 1):
-        numbered = [{**item, "id": str(i + 1)} for i, item in enumerate(batch)]
-        ids = [x["id"] for x in numbered]
-        answers: dict[bool, dict[str, tuple[str, str]]] = {}
-        for flipped in (False, True):
-            try:
-                raw = chat(JUDGE_SYSTEM, _user_message(numbered, flipped))
-            except Exception:  # noqa: BLE001 - a failed call is an error pair, not a crash
-                raw = ""
-            answers[flipped] = _parse(raw, ids)
-        for item in numbered:
-            first = answers[False].get(item["id"])
-            second = answers[True].get(item["id"])
-            a = _side(first[0] if first else None, False)
-            b = _side(second[0] if second else None, True)
-            if a is None or b is None:
-                winner = "error"
-            elif a == b:
-                winner = a
-            else:
-                winner = "tie"
-            entry = {
-                "winner": winner,
-                "answers": [a, b],
-                "reasons": [first[1] if first else "", second[1] if second else ""],
-            }
-            result[item["key"]] = entry
-            cache[pair_key(item)] = entry
-        if on_progress:
-            on_progress(n, len(batches))
+    # Batches are independent: ask several at once (the judge model is slow), and
+    # collect the answers here in the calling thread so result/cache stay simple.
+    with ThreadPoolExecutor(max_workers=max(1, workers)) as pool:
+        futures = [pool.submit(_judge_batch, batch, chat, log) for batch in batches]
+        for n, future in enumerate(as_completed(futures), 1):
+            for item, entry in future.result():
+                result[item["key"]] = entry
+                cache[pair_key(item)] = entry
+            if on_progress:
+                on_progress(n, len(batches))
     return result

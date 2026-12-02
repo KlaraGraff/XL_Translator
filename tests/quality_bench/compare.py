@@ -15,6 +15,11 @@ from itertools import combinations
 METRICS = ("checks", "terms", "blind", "needs_review")
 # Metrics that can show an improvement (design 1.3: 检查点、术语一致率、盲评).
 GAIN_METRICS = ("checks", "terms", "blind")
+# Three runs underestimate the noise: a measured range of 0 or 1 would make a
+# single item flipping count as better/worse.  E0 on 10.5.5 (2026-12-02) gave
+# ranges of 0–3 for checkpoints, terms and needs-review, so every range is
+# taken as at least this much.
+MIN_RANGE = 2
 
 
 def _blank() -> dict[str, dict]:
@@ -82,13 +87,15 @@ def verdict(cmp: dict[str, dict], ranges: dict[str, dict[str, int]]) -> dict[str
 
     - worse: some metric is lower than the baseline by more than its range;
     - better: checkpoints, terms or blind higher by more than its range, nothing worse;
+    - every range is at least ``MIN_RANGE``;
     - marginal: better, but the best gain is under twice its range (the case
       design 1.3 says to bring back to maple with numbers when the cost is large).
     Directions are judged separately (1.4: 「三个语言方向分开报数」).
     """
     out: dict[str, dict] = {}
     for d, numbers in cmp.items():
-        r = ranges.get(d) or ranges.get("all") or {m: 0 for m in METRICS}
+        measured = ranges.get(d) or ranges.get("all") or {m: 0 for m in METRICS}
+        r = {m: max(int(measured.get(m, 0)), MIN_RANGE) for m in METRICS}
         worse = [m for m in METRICS if numbers[m]["net"] < -r[m]]
         gains = [m for m in GAIN_METRICS if numbers[m]["net"] > r[m]]
         if worse:
@@ -97,6 +104,6 @@ def verdict(cmp: dict[str, dict], ranges: dict[str, dict[str, int]]) -> dict[str
             label = "better"
         else:
             label = "unchanged"
-        marginal = label == "better" and all(numbers[m]["net"] < 2 * max(r[m], 1) for m in gains)
+        marginal = label == "better" and all(numbers[m]["net"] < 2 * r[m] for m in gains)
         out[d] = {"verdict": label, "worse": worse, "gains": gains, "marginal": marginal}
     return out
