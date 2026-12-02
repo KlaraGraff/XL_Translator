@@ -72,17 +72,18 @@ def test_steps_up_by_a_quarter_and_at_least_one_never_above_the_setting() -> Non
 # -- the policy on its own -----------------------------------------------------
 
 
-def test_climbs_only_after_thirty_quiet_seconds_and_enough_finished_requests(clock: FakeClock) -> None:
+def test_climbs_only_after_a_quiet_stretch_and_enough_finished_requests(clock: FakeClock) -> None:
+    assert ac.RECOVERY_QUIET_SECONDS == 15
     policy = AdaptiveConcurrency(30)
     policy.note_limit_signal()
     assert policy.reduce(30) == 21
 
-    clock.advance(29)
+    clock.advance(14)
     for _ in range(60):
         assert policy.record_success(1, 21) is None  # quiet long enough? not yet
 
     clock.advance(2)
-    assert policy.record_success(1, 21) == 26  # 61 ≥ 2 × 21 finished, 31 s quiet
+    assert policy.record_success(1, 21) == 26  # 61 ≥ 2 × 21 finished, 16 s quiet
 
 
 def test_not_enough_finished_requests_means_no_climb(clock: FakeClock) -> None:
@@ -97,28 +98,34 @@ def test_not_enough_finished_requests_means_no_climb(clock: FakeClock) -> None:
 def test_any_limit_signal_restarts_the_quiet_clock(clock: FakeClock) -> None:
     policy = AdaptiveConcurrency(30)
     policy.reduce(30)
-    clock.advance(25)
+    clock.advance(12)
     policy.note_limit_signal()  # e.g. a stale request from before the step down
-    clock.advance(25)
+    clock.advance(12)
     for _ in range(100):
         assert policy.record_success(1, 21) is None
-    clock.advance(6)
+    clock.advance(4)
     assert policy.record_success(1, 21) == 26
+
+
+def _climb(policy: AdaptiveConcurrency, clock: FakeClock, capacity: int) -> int:
+    clock.advance(policy.recovery_wait + 1)
+    raised = None
+    for _ in range(2 * capacity):
+        raised = policy.record_success(1, capacity) or raised
+    assert raised is not None
+    return raised
 
 
 def test_a_limit_soon_after_a_climb_goes_back_and_doubles_the_wait(clock: FakeClock) -> None:
     policy = AdaptiveConcurrency(30)
     policy.reduce(30)  # 21
-    clock.advance(31)
-    for _ in range(42):
-        raised = policy.record_success(1, 21)
-    assert raised == 26
+    assert _climb(policy, clock, 21) == 26
 
     clock.advance(10)  # still on probation
     assert policy.reduce(26) == 21  # back to the level that held, not 26 × 0.7
-    assert policy.recovery_wait == 60
+    assert policy.recovery_wait == 30
 
-    clock.advance(59)
+    clock.advance(29)
     for _ in range(100):
         assert policy.record_success(1, 21) is None
     clock.advance(2)
@@ -126,18 +133,24 @@ def test_a_limit_soon_after_a_climb_goes_back_and_doubles_the_wait(clock: FakeCl
 
     clock.advance(5)
     assert policy.reduce(26) == 21
-    assert policy.recovery_wait == 120
+    assert policy.recovery_wait == 60
+
+
+def test_steps_climbed_while_on_probation_all_fall_back_to_the_proven_level(clock: FakeClock) -> None:
+    policy = AdaptiveConcurrency(30)
+    policy.reduce(30)  # 21
+    assert _climb(policy, clock, 21) == 26  # +16 s, on probation
+    assert _climb(policy, clock, 26) == 30  # +16 s, still on probation of the climb
+    assert policy.stable_level == 21
+    clock.advance(5)
+    assert policy.reduce(30) == 21
 
 
 def test_the_wait_never_grows_past_ten_minutes(clock: FakeClock) -> None:
     policy = AdaptiveConcurrency(30)
     policy.reduce(30)
     for _ in range(10):
-        clock.advance(policy.recovery_wait + 1)
-        raised = None
-        for _ in range(100):
-            raised = policy.record_success(1, 21) or raised
-        assert raised == 26
+        assert _climb(policy, clock, 21) == 26
         clock.advance(1)
         assert policy.reduce(26) == 21
     assert policy.recovery_wait == 600
@@ -146,14 +159,12 @@ def test_the_wait_never_grows_past_ten_minutes(clock: FakeClock) -> None:
 def test_a_limit_after_probation_is_an_ordinary_step_down(clock: FakeClock) -> None:
     policy = AdaptiveConcurrency(30)
     policy.reduce(30)  # 21
-    clock.advance(31)
-    for _ in range(42):
-        policy.record_success(1, 21)
+    assert _climb(policy, clock, 21) == 26
     clock.advance(31)
     policy.record_success(1, 26)  # probation passed: 26 is the stable level
     assert policy.stable_level == 26
     assert policy.reduce(26) == 18
-    assert policy.recovery_wait == 30
+    assert policy.recovery_wait == 15
 
 
 # -- WeightedApiScheduler -------------------------------------------------------
@@ -359,7 +370,7 @@ def test_a_recalled_level_on_probation_is_not_remembered_as_stable(clock: FakeCl
     registry = TaskResourceRegistry()
     lease, scheduler = _reserve(registry, "excel-1", "excel", 30)
     scheduler.register_concurrency_limit_hit(None)  # 21
-    clock.advance(31)
+    clock.advance(16)
     _succeed(scheduler, 42)  # 26, on probation
     lease.release()
     lease, scheduler = _reserve(registry, "word-1", "word", 30)

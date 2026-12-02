@@ -12,8 +12,9 @@ The rules (docs/TRANSLATION_UPGRADE_DESIGN_2026-12-02.md §3.1):
   at least ``current × 2`` worth of requests completed in that stretch, go up
   one step (``× 1.25``, at least +1), never above the configured value.
 - Damping: a limit within :data:`PROBATION_SECONDS` of a raise goes straight
-  back to the level held before the raise, and the next raise waits twice as
-  long (30, 60, 120 … at most :data:`RECOVERY_MAX_WAIT_SECONDS`).
+  back to the last level that held (did not see a limit for that long after
+  it was reached), and the next raise waits twice as long (15, 30, 60 … at
+  most :data:`RECOVERY_MAX_WAIT_SECONDS`).
 - Memory: when a connection's tasks all finish below the configured value, the
   level is kept for :data:`STABLE_LEVEL_MEMORY_SECONDS` and the next task on
   the same connection starts from it instead of hitting the limit again.
@@ -39,7 +40,9 @@ from core.internal_switches import CONCURRENCY_RECOVERY, is_enabled
 # 【初始值】，见细则 3.1；校准后写回细则。
 REDUCE_FACTOR = 0.7
 RAISE_FACTOR = 1.25
-RECOVERY_QUIET_SECONDS = 30.0
+# 细则写的初始值是 30 秒；评审的限流脚本上 30 秒一档要 180 秒才回到设置值
+# （292 秒，没到 260 秒的目标），校准成 15 秒。防抖窗口仍是 30 秒，见下。
+RECOVERY_QUIET_SECONDS = 15.0
 RECOVERY_MAX_WAIT_SECONDS = 600.0
 PROBATION_SECONDS = 30.0
 SUCCESS_WEIGHT_FACTOR = 2
@@ -149,7 +152,11 @@ class AdaptiveConcurrency:
         if self._completed_weight < SUCCESS_WEIGHT_FACTOR * capacity:
             return None
         target = raised_capacity(capacity, self.ceiling)
-        self._level_before_raise = capacity
+        if self._raised_at is None:
+            # Climbing on from a level that has held: that level is what a
+            # limit during probation falls back to.  While still on probation
+            # from an earlier step, keep the older, proven level instead.
+            self._level_before_raise = capacity
         self._raised_at = now
         self._quiet_since = now
         self._completed_weight = 0
