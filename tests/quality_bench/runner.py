@@ -171,4 +171,20 @@ def load_run(path: Path) -> dict:
     run = json.loads(Path(path).read_text(encoding="utf-8"))
     if run.get("schema") != SCHEMA:
         raise ValueError(f"{path}: schema {run.get('schema')} (this code reads {SCHEMA})")
-    return run
+    return rescore(run)
+
+
+def rescore(run: dict) -> dict:
+    """Score the stored translations again with the checks as they are now.
+
+    Checkpoints and term variant lists get widened after calibration (a faithful
+    rendering we had not listed).  Scoring every stored run with the current
+    lists keeps old and new runs comparable; the translations themselves are
+    never changed.
+    """
+    from tests.quality_bench.samples import all_docs
+
+    ids = {job.split("@")[0] for job in run.get("jobs", {})}
+    docs = [doc for doc in all_docs() if doc.id in ids]
+    translations = {key: job.get("units") or {} for key, job in run.get("jobs", {}).items() if job.get("ok")}
+    return {**run, "checks": score_checks(docs, translations), "terms": score_terms(docs, translations)}
