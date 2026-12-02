@@ -11,9 +11,9 @@ on:
   workflow_dispatch:
     inputs:
       command:
-        description: "run = 跑一遍；e0 = 同一版本连跑三遍并量波动；e0-judge = 只重做已提交 e0 的盲评；compare = 对比两次已提交的结果；stress = 批大小压力测试（E1）"
+        description: "run = 跑一遍；e0 = 同一版本连跑三遍并量波动；e0-judge = 只重做已提交 e0 的盲评；compare = 对比两次已提交的结果；stress = 批大小压力测试（E1）；e1 = 批大小的质量对比（E1）"
         type: choice
-        options: [run, e0, e0-judge, compare, stress]
+        options: [run, e0, e0-judge, compare, stress, e1]
         default: run
       label:
         description: "run / e0：这次结果的名字（例如 v10.5.5、2b-numbered）"
@@ -38,8 +38,8 @@ on:
       switches:
         description: "run / e0 / stress：打开或关掉内部开关（core/internal_switches.py），空格分开，例如 ordered_batching=1；batch_tier=3 把批钉在第 3 档（E1）；temperature=0.2 指定采样温度（E5）"
         required: false
-      stress_args:
-        description: "stress：其余参数，例如 --tiers 1 3 5 --batches 40 --legacy"
+      extra_args:
+        description: "stress / e1 / compare：其余参数，例如 --tiers 1 3 5 --batches 40；compare 可填 --ranges 波动名"
         required: false
 
 permissions:
@@ -78,7 +78,7 @@ jobs:
           HALF: ${{ inputs.half }}
           WORKERS: ${{ inputs.workers }}
           SWITCHES: ${{ inputs.switches }}
-          STRESS_ARGS: ${{ inputs.stress_args }}
+          EXTRA_ARGS: ${{ inputs.extra_args }}
         run: |
           set -euo pipefail
           # 内部开关：name=1 → TRANSLATOR_SWITCH_NAME=1，翻译子进程继承。
@@ -96,6 +96,8 @@ jobs:
             export "TRANSLATOR_SWITCH_${name^^}=$value"
             echo "内部开关 TRANSLATOR_SWITCH_${name^^}=$value"
           done
+          if ! [[ "$EXTRA_ARGS" =~ ^[-a-zA-Z0-9.\ ]*$ ]]; then echo "extra_args 写法不对" >&2; exit 2; fi
+          read -ra extra <<< "$EXTRA_ARGS"
           case "$COMMAND" in
             run|e0)
               args=(--label "$LABEL" --workers "$WORKERS")
@@ -103,12 +105,10 @@ jobs:
               python -m tests.quality_bench "$COMMAND" "${args[@]}" ;;
             e0-judge)
               python -m tests.quality_bench e0-judge --label "$LABEL" ;;
-            stress)
-              if ! [[ "$STRESS_ARGS" =~ ^[-a-z0-9\ ]*$ ]]; then echo "stress_args 写法不对" >&2; exit 2; fi
-              read -ra extra <<< "$STRESS_ARGS"
-              python -m tests.quality_bench stress --label "$LABEL" "${extra[@]}" | tee -a "$GITHUB_STEP_SUMMARY" ;;
+            stress|e1)
+              python -m tests.quality_bench "$COMMAND" --label "$LABEL" "${extra[@]}" | tee -a "$GITHUB_STEP_SUMMARY" ;;
             compare)
-              python -m tests.quality_bench compare "$OLD" "$NEW" --half "$HALF" | tee -a "$GITHUB_STEP_SUMMARY" ;;
+              python -m tests.quality_bench compare "$OLD" "$NEW" --half "$HALF" "${extra[@]}" | tee -a "$GITHUB_STEP_SUMMARY" ;;
           esac
       - name: Push results to a branch
         if: always()

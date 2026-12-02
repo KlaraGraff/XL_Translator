@@ -235,3 +235,101 @@ def main(argv: list[str] | None = None) -> int:
 
 if __name__ == "__main__":
     raise SystemExit(main())
+
+
+# ---------------------------------------------------------------------------
+# 质量那一半：只换批的大小，译文过尺子（实验 E1，命令 e1）
+# ---------------------------------------------------------------------------
+#
+# 尺子样本走应用的整套流程时，批是按章节、表格区切的，样本的章节和表格都比第 1 档还小，
+# 换档切出来的批完全一样（2026-12-02 用假模型核过：第 1 档和第 3 档请求数都是 116），量不出差别。
+# 所以这里绕过整套流程，只留「按档位切批、带编号翻、缺的补问」这一段：每份样本按原文先后、
+# 不分章节地按某一档切批，直接交给翻译引擎（应用里同样的提示词加有序组批的说明），译文按
+# 样本的单元编号存成尺子的结果文件，检查点、术语、盲评都照尺子的办法算。
+
+
+def _translate_job(engine, doc, target: str, tier: int) -> dict:
+    from core.batch_tiers import FixedSizer, text_feed, watching_batch
+    from core.call_ledger import task_ledger
+    from core.engine_dispatcher import get_system_prompt
+    from core.numbered_batch import PartialBatchError
+    from core.unit_order import with_order_note
+    from settings import AppSettings
+    from tests.quality_bench.score import direction
+
+    started = time.monotonic()
+    surface, items, chars = KINDS["para" if doc.base_kind == "docx" else "cell"]
+    units = doc.units()
+    texts = list(dict.fromkeys(unit.text for unit in units if unit.text.strip()))
+    prompt = with_order_note(
+        get_system_prompt(AppSettings(), target_lang=target, source_lang=doc.source, page_key=surface)
+    )
+    job = {"doc": doc.id, "target": target, "direction": direction(doc.source, target), "ok": False}
+
+    def single(text: str) -> str | None:
+        try:
+            return engine.translate_batch([text], target, prompt, source_lang=doc.source).get(text)
+        except Exception:  # noqa: BLE001 - counted as missing
+            return None
+
+    def one_batch(batch: list[str]) -> tuple[dict[str, str | None], bool | None]:
+        with watching_batch() as probe:
+            try:
+                got: dict[str, str | None] = dict(engine.translate_batch(batch, target, prompt, source_lang=doc.source))
+            except PartialBatchError as exc:
+                got = {text: str(value) for text, value in exc.partial.items()}
+            except Exception:  # noqa: BLE001 - fall back to one at a time, as the app does
+                got = {}
+        for text in batch:
+            if not got.get(text):
+                got[text] = single(text)
+        return got, probe.failed
+
+    try:
+        with task_ledger() as ledger:
+            batches = [batch for _index, batch, _tier in text_feed(texts, sizer=FixedSizer(items, chars, tier))]
+            context = contextvars.copy_context()
+            with ThreadPoolExecutor(max_workers=8) as pool:
+                answers = list(pool.map(lambda b: context.copy().run(one_batch, b), batches))
+            usage = ledger.summary()
+        found: dict[str, str | None] = {}
+        for got, _failed in answers:
+            found.update(got)
+        job["units"] = {unit.id: found.get(unit.text) for unit in units if unit.text.strip()}
+        job["needs_review"] = 0
+        job["review_items"] = []
+        job["api_call_count"] = usage.get("calls")
+        job["ledger"] = {key: usage.get(key) for key in ("calls", "input_tokens", "output_tokens", "gaps")}
+        job["batches"] = len(batches)
+        job["format_failures"] = sum(1 for _got, failed in answers if failed)
+        job["ok"] = True
+    except Exception as error:  # noqa: BLE001 - one broken job must not sink the run
+        job["error"] = f"{type(error).__name__}: {error}"[-600:]
+    job["elapsed_sec"] = round(time.monotonic() - started, 1)
+    return job
+
+
+def raw_run(docs, *, label: str, tier: int, conn: dict, base_url: str, workers: int = 4, log=print) -> dict:
+    """尺子样本只换批的大小翻一遍，存成尺子的结果格式。"""
+    from engines.openai_engine import OpenAIEngine
+    from tests.quality_bench.runner import assemble_run
+
+    engine = OpenAIEngine(api_key=conn.get("api_key") or "sk-fake", model=conn.get("model") or "fake-model",
+                          base_url=base_url)
+    todo = [(doc, target) for doc in docs if not doc.fmt for target in doc.targets]
+    jobs: dict[str, dict] = {}
+
+    def one(pair):
+        doc, target = pair
+        job = _translate_job(engine, doc, target, tier)
+        log(f"  {doc.id}@{target}: {'ok' if job['ok'] else job.get('error', '')[:200]}"
+            f" ({job.get('batches', 0)} 批，格式失败 {job.get('format_failures', 0)}，{job['elapsed_sec']} s)")
+        return f"{doc.id}@{target}", job
+
+    with ThreadPoolExecutor(max_workers=max(1, workers)) as pool:
+        for key, job in pool.map(one, todo):
+            jobs[key] = job
+    run = assemble_run([doc for doc in docs if not doc.fmt], jobs, label=label, model=engine._model, cleaner="",
+                       concurrency=8, fake=bool(conn.get("fake")))
+    run["raw_tier"] = tier
+    return run

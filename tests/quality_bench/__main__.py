@@ -8,6 +8,7 @@
     python -m tests.quality_bench summary NAME             # the four numbers of one run
     python -m tests.quality_bench rescore NAME…            # score stored translations again (scoring code changed)
     python -m tests.quality_bench stress --label NAME --tiers 1 3 5   # batch-size stress (E1, batch_stress.py)
+    python -m tests.quality_bench e1 --label NAME --tiers 2 3 4 5     # batch-size quality (E1, batch_stress.py)
 
 The model connection comes from the environment (never from the repo), the
 names of maple's GitHub Actions secrets: ``RELAY_BASE_URL`` (OpenAI-compatible
@@ -268,6 +269,12 @@ def main(argv: list[str] | None = None) -> int:
     r.add_argument("labels", nargs="+")
     r.add_argument("--e0", help="also recompute this e0 label's fluctuation from its runs and stored judgments")
     r.add_argument("--fake", action="store_true")
+    e1 = sub.add_parser("e1", help="batch-size quality (E1): tier 1 three times, then each tier once, compared")
+    e1.add_argument("--label", required=True)
+    e1.add_argument("--tiers", nargs="+", type=int, default=[2, 3, 4, 5])
+    e1.add_argument("--docs", nargs="*")
+    e1.add_argument("--workers", type=int, default=4)
+    e1.add_argument("--fake", action="store_true")
     st = sub.add_parser("stress", help="format failures per batch-size tier (E1, tests/quality_bench/batch_stress.py)")
     st.add_argument("--label", required=True)
     st.add_argument("--tiers", nargs="+", type=int, default=[1, 2, 3, 4, 5])
@@ -315,22 +322,56 @@ def main(argv: list[str] | None = None) -> int:
     if args.command == "compare":
         old = load_run(runs_dir(args.fake) / f"{args.old}.json")
         new = load_run(runs_dir(args.fake) / f"{args.new}.json")
-        judged = _judgments(old, new, conn, fake=conn["fake"])
-        result = cmp.compare(old, new, judged, half=args.half)
-        folder = (SCRATCH if conn["fake"] else RESULTS) / "fluctuation"
-        files = sorted(folder.glob("*.json"), key=lambda p: p.stat().st_mtime) if folder.exists() else []
-        chosen = (folder / f"{args.ranges}.json") if args.ranges else (files[-1] if files else None)
-        ranges = json.loads(chosen.read_text(encoding="utf-8"))[args.half] if chosen and chosen.exists() else None
-        verdicts = cmp.verdict(result, ranges) if ranges else None
-        text = _report(old, new, result, ranges, verdicts, args.half)
-        print(text)
-        if not ranges:
-            print("（还没有波动范围：先跑 e0。没有它不下结论。）")
-        reports = (SCRATCH if conn["fake"] else RESULTS) / "reports"
-        reports.mkdir(parents=True, exist_ok=True)
-        (reports / f"{old['label']}__{new['label']}__{args.half}.md").write_text(text, encoding="utf-8")
+        _compare(old, new, conn, args.half, args.ranges)
         return 0
+    if args.command == "e1":
+        return _e1(args, conn)
     return 2
+
+
+def _compare(old: dict, new: dict, conn: dict, half: str, ranges_name: str | None) -> None:
+    judged = _judgments(old, new, conn, fake=conn["fake"])
+    result = cmp.compare(old, new, judged, half=half)
+    folder = (SCRATCH if conn["fake"] else RESULTS) / "fluctuation"
+    files = sorted(folder.glob("*.json"), key=lambda p: p.stat().st_mtime) if folder.exists() else []
+    chosen = (folder / f"{ranges_name}.json") if ranges_name else (files[-1] if files else None)
+    ranges = json.loads(chosen.read_text(encoding="utf-8"))[half] if chosen and chosen.exists() else None
+    verdicts = cmp.verdict(result, ranges) if ranges else None
+    text = _report(old, new, result, ranges, verdicts, half)
+    print(text)
+    if not ranges:
+        print("（还没有波动范围：先跑 e0。没有它不下结论。）")
+    reports = (SCRATCH if conn["fake"] else RESULTS) / "reports"
+    reports.mkdir(parents=True, exist_ok=True)
+    (reports / f"{old['label']}__{new['label']}__{half}.md").write_text(text, encoding="utf-8")
+
+
+def _e1(args, conn: dict) -> int:
+    """批大小的质量那一半（工作包 3b，tests/quality_bench/batch_stress.py 的 raw_run）：
+    第 1 档翻三遍量波动，再每一档翻一遍，和第 1 档第一遍比。"""
+    from tests.quality_bench.batch_stress import raw_run
+    from tests.quality_bench.fake_model import FakeModelServer
+
+    os.environ.setdefault("TRANSLATOR_APP_DATA_DIR", tempfile.mkdtemp(prefix="qb-e1-"))
+    docs = [doc for doc in _select(args.docs) if not doc.fmt]
+    folder = runs_dir(conn["fake"])
+    with FakeModelServer() as server:
+        base_url = server.base_url if conn["fake"] else conn["base_url"]
+
+        def one(tier: int, name: str) -> dict:
+            print(f"== {name}（第 {tier} 档）", flush=True)
+            run = raw_run(docs, label=name, tier=tier, conn=conn, base_url=base_url, workers=args.workers)
+            print(f"saved {save_run(run, folder)}")
+            _print_summary(run, "all")
+            return run
+
+        base = [one(1, f"{args.label}-t1-{i}") for i in (1, 2, 3)]
+        _fluctuation(f"{args.label}-t1", base, conn)
+        for tier in args.tiers:
+            run = one(tier, f"{args.label}-t{tier}")
+            for half in ("all", "holdout"):
+                _compare(base[0], run, conn, half, f"{args.label}-t1")
+    return 0
 
 
 if __name__ == "__main__":
