@@ -68,7 +68,18 @@ from core.cad_writeback import (
     TABLE_CELL_CODES,
     shx_safe,
 )
+from core.aligned_quality_steps import residual_reason
 from core.document_profile import is_context_sensitive
+from core.internal_switches import (
+    ALIGN_CAD_KEY_INFO,
+    ALIGN_RESIDUAL_REPAIR,
+    ALIGN_REVIEW_CONTEXT,
+    ALIGN_STORE_SENTENCES,
+    is_enabled,
+)
+from core.key_info_check import REVIEW_PROBLEM as KEY_INFO_PROBLEM
+from core.key_info_check import check_key_info, review_detail
+from core.review_context import neighbour_contexts
 from core.cad_language import (
     NON_LATIN_SCRIPT_RE as _NON_LATIN_SCRIPT_RE,
     TARGET as _LANG_TARGET,
@@ -85,6 +96,13 @@ from core.translation_review import number_problem
 
 # 摘要表格给人看；manifest / report 里仍存内部状态码。
 _UNIT_STATUS_LABELS = {"translated": "已翻译", "unresolved": "未译出", "kept": "已是目标语言", "review": "需复核"}
+_RESIDUAL_PROBLEM = "译文中仍有原文"
+#: 补齐的质量工序标需复核时，报告「问题」一栏写什么。
+_QUALITY_PROBLEMS = {"residual": _RESIDUAL_PROBLEM, "key_info": KEY_INFO_PROBLEM}
+
+
+def _count_kind(found: Mapping[str, tuple[str, str]], kind: str) -> int:
+    return sum(1 for item_kind, _detail in found.values() if item_kind == kind)
 
 CAD_SUPPORTED_EXTENSIONS = frozenset({".dwg", ".dxf"})
 # Stage weights are part of the UI contract and sum to 100.
@@ -684,6 +702,9 @@ class CadTranslationResult:
     review_accepted: list[dict[str, str]] = field(default_factory=list)
     # 复查几轮仍没通过、写入最后一版译文的文字：{source, translation, reason}（reason 是复查意见），需复核。
     review_drafts: list[dict[str, str]] = field(default_factory=list)
+    # 译文已写入、但关键信息对不上或补译后仍夹着原文的文字：{source, translation, kind, problem, reason}，需复核。
+    # kind 是 key_info（R5.12）或 residual（R6.2）。
+    quality_review: list[dict[str, str]] = field(default_factory=list)
 
 
 @dataclass(frozen=True)
@@ -1766,8 +1787,14 @@ class CadTranslationPipeline:
         profile_requester: Callable[..., str] | None = None,
         term_memory: Any = None,
         trust_translations: bool = False,
+        quality_steps: Any = None,
     ) -> None:
         self.converter = converter
+        # 补齐的质量工序（core.aligned_quality_steps.ServiceQualitySteps）：残留补译、整句存记忆库。
+        # 不传时这两道不做（老调用方、测试替身）。
+        self.quality_steps = quality_steps
+        # 复查时给模型看的前后文（R3.2），每张图纸算一次。
+        self._review_contexts: dict[str, str] = {}
         # 译文对照表重新写回时为 True：译文是用户亲手改的（或第一次已核对过的），
         # 照写，不再按「数字和原文一致」检查，否则「两根立柱 → 2 posts」会被丢掉。
         self.trust_translations = trust_translations
@@ -1946,6 +1973,9 @@ class CadTranslationPipeline:
         # 记忆库词条随批附上、翻完核对：翻译器用会话把引擎包一层（TaskTermSession.wrap）。
         if "term_session" in parameters and self._term_session is not None:
             kwargs["term_session"] = self._term_session
+        # 规则没过、交给模型复查时随条目附上前后几条文字（R3.2）。
+        if "review_contexts" in parameters and self._review_contexts:
+            kwargs["review_contexts"] = self._review_contexts
         # 逐批日志（分几批、每批返回几条和用时、久等提示）由 core.request_log 统一写，
         # Excel 和 Word 用的是同一套。日志行随进度一起发出，进度仍按真实返回计。
         request_log: BatchRequestLog | None = None
@@ -2168,6 +2198,8 @@ class CadTranslationPipeline:
             self._emit("match", len(memory_hits) + len(glossary_hits), max(1, len(texts)), f"{len(glossary_hits)} 条文字匹配到术语表")
             remaining = [text for text in remaining if text not in translations]
             self._check_stop()
+            # 复查时带前后各 3 条文字（R3.2）：按图纸里文字实体的先后取，与 Word 同一个取法。
+            self._review_contexts = neighbour_contexts(texts) if is_enabled(ALIGN_REVIEW_CONTEXT) else {}
             checked = [text for text in remaining if text in uncertain_texts] if self.language_translator else []
             checked_set = set(checked)
             plain = [text for text in remaining if text not in checked_set]
@@ -2262,6 +2294,14 @@ class CadTranslationPipeline:
             else:
                 self._emit("translate", len(translations), max(1, len(texts)), "无需调用模型，翻译完成", fraction=1.0)
             stats.untranslated = sum(1 for text in texts if text not in translations and text not in kept_texts)
+            # 补齐的质量工序（R6.2 残留补译、R5.12 关键信息核对）：只标需复核，不丢译文。
+            quality_review = self._quality_checks(
+                source,
+                translations,
+                model_texts=[text for text in remaining if text in translations and text not in review_drafts],
+                checked_texts=[text for text in texts if text in translations and text not in glossary_hits],
+                options=options,
+            )
             # 记忆库：未采用「始终采用」词条设定译法的（已重译仍不符），译文照常写进图纸，
             # 在译文对照表里标记需复核；模型新译的短词在「自动识别场景」下自动保存。
             term_review: dict[str, str] = {}
@@ -2283,6 +2323,20 @@ class CadTranslationPipeline:
                         if text in translations and text not in review_accepted and text not in review_drafts
                     },
                     counts=occurrences,
+                )
+                # 整句最终译文存进记忆库（R9.1、R9.2），下次翻同一张图直接复用。
+                self._store_sentences(
+                    {
+                        text: translations[text]
+                        for text in remaining
+                        if text in translations
+                        and text not in review_accepted
+                        and text not in review_drafts
+                        and text not in term_review
+                        and text not in quality_review
+                        and text not in kept_texts
+                    },
+                    options=options,
                 )
             timings["translate"] = round(time.perf_counter() - started_at - timings["scan"] - timings["match"], 4)
             self._check_stop()
@@ -2538,9 +2592,16 @@ class CadTranslationPipeline:
                 )
             # 双语图纸本来就留着原文，残留原文扫描对它没有意义。
             if options.scan_residual and not bilingual:
+                # 补译后仍夹着原文、已逐条列进需复核的，不再另算一遍（同一处报两次，用户会当成两处问题）。
+                flagged = {
+                    str(written.get(text, translations.get(text, ""))).strip()
+                    for text, (kind, _detail) in quality_review.items()
+                    if kind == "residual"
+                }
                 stats.residual_foreign_text_count = sum(
                     1 for unit in output_units
                     if _is_residual_foreign_text(unit.plain_text, options.target_lang)
+                    and unit.plain_text.strip() not in flagged
                 )
             translated_targets = {str(value).strip() for value in written.values() if value}
             replacements = [
@@ -2576,6 +2637,8 @@ class CadTranslationPipeline:
                         unit_reports.append({"unit_id": unit.unit_id, "source": source_text, "translation": target_text, "status": "review", "reason": f"复查未通过，已写入最后一版译文：{review_drafts[source_text]}"})
                     elif target_text and source_text in term_review:
                         unit_reports.append({"unit_id": unit.unit_id, "source": source_text, "translation": target_text, "status": "review", "reason": term_review[source_text]})
+                    elif target_text and source_text in quality_review:
+                        unit_reports.append({"unit_id": unit.unit_id, "source": source_text, "translation": target_text, "status": "review", "reason": quality_review[source_text][1]})
                     elif target_text:
                         why = f"未通过自动检查，经复查意思一致：{review_accepted[source_text]}" if source_text in review_accepted else ""
                         unit_reports.append({"unit_id": unit.unit_id, "source": source_text, "translation": target_text, "status": "translated", "reason": why})
@@ -2611,7 +2674,12 @@ class CadTranslationPipeline:
                 f"- 保留原文（已是目标语言或译文与原文相同）：{stats.kept_units} 处",
                 f"- 未译出：{len(unresolved)} 处", f"- 未采用记忆库设定译法：{len(term_review)} 处",
                 f"- 复查未通过、已写入最后一版译文：{sum(1 for text in review_drafts if text in translations)} 处",
-                f"- 译文中仍有原文：{stats.residual_foreign_text_count} 处",
+                f"- 译文中仍有原文：{stats.residual_foreign_text_count + _count_kind(quality_review, 'residual')} 处",
+                *(
+                    [f"- 证件号、日期、人名与原文对不上：{_count_kind(quality_review, 'key_info')} 处"]
+                    if _count_kind(quality_review, "key_info")
+                    else []
+                ),
                 f"- 缩到最小字号比例仍与相邻文字重叠或超出图框：{stats.layout_unresolved} 处", "",
                 "| 编号 | 原文 | 译文 | 状态 | 原因 |", "|---|---|---|---|---|",
             ]
@@ -2641,6 +2709,105 @@ class CadTranslationPipeline:
                     for text, why in review_drafts.items()
                     if text in translations
                 ],
+                quality_review=[
+                    {
+                        "source": text,
+                        "translation": translations.get(text, ""),
+                        "kind": kind,
+                        "problem": _QUALITY_PROBLEMS[kind],
+                        "reason": detail,
+                    }
+                    for text, (kind, detail) in quality_review.items()
+                    if text in translations
+                ],
+            )
+
+    # ── 补齐的质量工序（docs/UNIFIED_CORE_STEP_INVENTORY_2026-12-02.md） ──────────
+
+    def _quality_checks(
+        self,
+        source: Path,
+        translations: dict[str, str],
+        *,
+        model_texts: list[str],
+        checked_texts: list[str],
+        options: CadPipelineOptions,
+    ) -> dict[str, tuple[str, str]]:
+        """残留补译（R6.2）和关键信息核对（R5.12），返回要标需复核的 ``{原文: (kind, 原因)}``。
+
+        补译改好的直接更新 ``translations``（只收这张图纸自己的数字规则也过得了的）。
+        """
+        found: dict[str, tuple[str, str]] = {}
+        if self.quality_steps is not None and model_texts and is_enabled(ALIGN_RESIDUAL_REPAIR):
+            self._check_stop()
+            repaired = self.quality_steps.repair_residuals(
+                [(text, translations[text]) for text in model_texts],
+                target_lang=options.target_lang,
+                document_note=self.document_profile,
+                should_stop=self.stop_requested,
+                log=lambda level, message: self._emit("translate", 1, 1, message, fraction=1.0, level=level),
+                label=source.name,
+            )
+            for text, value in repaired.fixes.items():
+                valid, _reason = self._check_translation(text, value)
+                if valid:
+                    translations[text] = value
+                elif text not in repaired.remaining:
+                    found[text] = ("residual", f"{_RESIDUAL_PROBLEM}：补译后的译文没有通过图纸的数字检查")
+            for text, spans in repaired.remaining.items():
+                found[text] = ("residual", residual_reason(spans, _RESIDUAL_PROBLEM))
+            for item in repaired.released:
+                found.setdefault(item.source_text, ("residual", _RESIDUAL_PROBLEM))
+        if is_enabled(ALIGN_CAD_KEY_INFO) and not self.trust_translations:
+            final = {text: translations[text] for text in checked_texts if text in translations and text not in found}
+            if self._term_session is not None:
+                # 记忆库里设定过译法的人名以用户的写法为准（与 Excel、Word 相同）。
+                issues = self._term_session.check_key_info(final, source_lang=options.source_lang)
+                details = {text: self._term_session.key_info_detail(text) for text in issues}
+            else:
+                details = {}
+                for text, value in final.items():
+                    try:
+                        items = check_key_info(
+                            text, value, source_lang=options.source_lang, target_lang=options.target_lang
+                        )
+                    except Exception as exc:  # noqa: BLE001 - a check never fails a drawing
+                        logger.warning(f"关键信息核对出错，跳过这一条：{exc!r}")
+                        continue
+                    if items:
+                        details[text] = review_detail(items)
+                if details:
+                    self._emit(
+                        "translate", 1, 1,
+                        f"有 {len(details)} 处译文中的证件号、日期或人名与原文对不上，已在译文对照表中标记需复核",
+                        fraction=1.0, level="WARN",
+                    )
+            for text, detail in details.items():
+                found[text] = ("key_info", f"{KEY_INFO_PROBLEM}：{detail}")
+        return found
+
+    def _store_sentences(self, pairs: Mapping[str, str], *, options: CadPipelineOptions) -> None:
+        """整句最终译文存进记忆库（R9.1、R9.2）。调用方已排除需复核、复查后才采用的。"""
+        if (
+            self.quality_steps is None
+            or self.term_memory is None
+            or self._term_session is None
+            or not is_enabled(ALIGN_STORE_SENTENCES)
+        ):
+            return
+        smart = bool(getattr(self.term_memory, "smart_mode", False))
+        # 「自动识别场景」下离开上下文会译错的短词另存成带备注的词条，这里不存。
+        kept = {
+            text: value
+            for text, value in pairs.items()
+            if value and value.strip() != text.strip() and not (smart and is_context_sensitive(text))
+        }
+        if kept:
+            self.quality_steps.store_sentences(
+                kept,
+                pair_for_text=self.term_memory.pair_for(self._term_session),
+                target_lang=options.target_lang,
+                log=self._term_log,
             )
 
 

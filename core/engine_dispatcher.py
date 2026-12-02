@@ -8,7 +8,7 @@ import random
 import re
 import threading
 import time
-from collections.abc import Callable, Sequence
+from collections.abc import Callable, Mapping, Sequence
 from concurrent.futures import FIRST_COMPLETED, ThreadPoolExecutor, wait
 from dataclasses import dataclass, field
 
@@ -609,9 +609,13 @@ def translate_texts(
     extra_check: Callable[[str, str], str] | None = None,
     review: bool = True,
     reason_lang: str = "zh",
+    review_contexts: Mapping[str, str] | None = None,
 ) -> dict[str, str]:
     """
     将 texts 分批送入 engine，汇总返回 {原文: 译文}。
+
+    - review_contexts：``{原文: 前后文}``（core/review_context），复查时随条目给模型看，
+      只用来看清这一条是什么，不复查、不翻译它。
 
     - 规则检查（``is_translation_redundant`` 的那一套，再加上 ``extra_check(原文, 译文)``
       返回的这一模式自己的问题）只负责放行；没通过的在全部批次回来后统一交给模型复查
@@ -701,6 +705,7 @@ def translate_texts(
                 should_stop=should_stop, error_callback=error_callback,
                 rounds=item_retries, concurrency=1, extra_check=extra_check,
                 reason_lang=reason_lang, context_label=context_label,
+                contexts=review_contexts or {},
             ) if review else None,
             extra_check=extra_check,
         )
@@ -803,6 +808,7 @@ def translate_texts(
                 should_stop=should_stop, error_callback=error_callback,
                 rounds=item_retries, concurrency=max_workers, extra_check=extra_check,
                 reason_lang=reason_lang, context_label=context_label,
+                contexts=review_contexts or {},
             ) if review and fatal is None else None,
             extra_check=extra_check,
         )
@@ -1814,6 +1820,8 @@ class _ReviewContext:
     extra_check: Callable[[str, str], str] | None
     reason_lang: str
     context_label: str
+    #: {原文: 前后文}：复查时随条目给模型看（core/review_context）；没有的条目不带。
+    contexts: Mapping[str, str] = field(default_factory=dict)
 
 
 def _harmless_echo(source: str, result, source_lang: str, target_lang: str) -> bool:
@@ -1961,6 +1969,7 @@ def _apply_quality_filter(
                 context_label=f"{review.context_label} 复查",
                 reason_lang=review.reason_lang,
                 concurrency=review.concurrency,
+                contexts=review.contexts,
             )
         except ApiKeyTemporarilyUnavailableError as exc:
             fatal = exc

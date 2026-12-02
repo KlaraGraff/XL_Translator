@@ -603,8 +603,11 @@ def review_and_repair(
     context_label: str = "复查",
     reason_lang: str = "zh",
     concurrency: int = 1,
+    contexts: Mapping[str, str] | None = None,
 ) -> dict[str, RepairOutcome]:
     """规则没过的条目：复查 → 采用 / 带着问题重译 / 按老办法。返回 ``{原文: RepairOutcome}``。
+
+    ``contexts`` 是 ``{原文: 前后文}``（core/review_context），复查时随条目给模型看。
 
     ``rule_problem(原文, 译文)`` 是这一处用的规则（空串 = 通过）；``retranslate(原文,
     上一稿, 历轮意见)`` 返回新译文，失败时为 ``None``。历轮意见按先后排，最后一条是这一轮的
@@ -627,7 +630,14 @@ def review_and_repair(
         ids = {source: str(index + 1) for index, source in enumerate(sources)}
         verdicts = review_translations(
             engine,
-            [ReviewItem(ids[s], s, pending[s][0], pending[s][1], history=tuple(history.get(s, ()))) for s in sources],
+            [
+                ReviewItem(
+                    ids[s], s, pending[s][0], pending[s][1],
+                    history=tuple(history.get(s, ())),
+                    context=str((contexts or {}).get(s, "") or ""),
+                )
+                for s in sources
+            ],
             source_lang=source_lang,
             target_lang=target_lang,
             api_scheduler=api_scheduler,

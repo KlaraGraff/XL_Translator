@@ -20,7 +20,7 @@ CAD 的 ``build_runner`` 和 PDF「原位替换」的 ``_inplace_hooks`` 以前�
 from __future__ import annotations
 
 import threading
-from collections.abc import Callable, Iterable
+from collections.abc import Callable, Iterable, Mapping
 from typing import Any
 
 from core import engine_dispatcher, tm_manager
@@ -164,6 +164,7 @@ class TextTranslationService:
         source_lang: str | None = None,
         extra_check: Callable[[str, str], str] | None = None,
         fail_if_nothing_translated: bool = False,
+        review_contexts: Mapping[str, str] | None = None,
     ) -> TranslationResults:
         """分批翻译，返回 ``{原文: 译文}``。
 
@@ -180,6 +181,9 @@ class TextTranslationService:
         ``fail_if_nothing_translated``：每一条都因为请求失败没拿到译文时抛
         ``NothingTranslatedError``（``core.nothing_translated``），不交回一份全是原文的结果。
         只给这一轮就是整份文件翻译请求的调用方（每张 CAD 图纸、扩展格式的每个文件）用。
+
+        ``review_contexts`` 是 ``{原文: 前后文}``（``core.review_context``）：规则没过、交给模型
+        复查时随条目附上，复查员看得清单独一格「pi」是变量还是要翻的词（R3.2）。
         """
         # ``stats`` 给了就记在调用方的那份里（PDF 任务据此统计批次重试和降速次数）。
         stats = stats if stats is not None else engine_dispatcher.TranslationBatchRunStats()
@@ -214,6 +218,7 @@ class TextTranslationService:
             extra_check=extra_check,
             # 复查理由用界面语言写（报告里给用户看）。
             reason_lang=str(getattr(self.settings, "ui_language", "zh") or "zh"),
+            review_contexts=review_contexts,
         )
         if fail_if_nothing_translated:
             raise_if_nothing_translated(texts, stats, should_stop=should_stop)
