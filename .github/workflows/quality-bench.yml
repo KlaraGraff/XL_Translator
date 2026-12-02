@@ -18,7 +18,7 @@ on:
         description: "run / e0：这次结果的名字（例如 v10.5.5、2b-numbered）"
         required: false
       docs:
-        description: "run / e0：只跑这些样本或题组（空格分开，空 = 全部）"
+        description: "run / e0：只跑这些样本或题组（空格分开，空 = 全部 Word/Excel 样本；formats = PPT、文本、CAD 图纸样本）"
         required: false
       old:
         description: "compare：旧结果名"
@@ -34,6 +34,9 @@ on:
       workers:
         description: "同时翻几份文件"
         default: "4"
+      switches:
+        description: "run / e0：这次打开（名字=1）或关掉（名字=0）的内部开关，空格分开，例如 align_review_context=1（core/internal_switches.py）"
+        required: false
 
 permissions:
   contents: read
@@ -70,8 +73,17 @@ jobs:
           NEW: ${{ inputs.new }}
           HALF: ${{ inputs.half }}
           WORKERS: ${{ inputs.workers }}
+          SWITCHES: ${{ inputs.switches }}
         run: |
           set -euo pipefail
+          if [ -n "$SWITCHES" ]; then
+            read -ra pairs <<< "$SWITCHES"
+            for pair in "${pairs[@]}"; do
+              name="${pair%%=*}"; value="${pair#*=}"
+              if ! [[ "$name" =~ ^[a-z0-9_]+$ && "$value" =~ ^[01]$ ]]; then echo "bad switch: $pair" >&2; exit 2; fi
+              export "TRANSLATOR_SWITCH_${name^^}=$value"
+            done
+          fi
           case "$COMMAND" in
             run|e0)
               args=(--label "$LABEL" --workers "$WORKERS")

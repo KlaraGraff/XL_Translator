@@ -36,7 +36,7 @@ from tests.quality_bench.runner import (
     run_bench,
     save_run,
 )
-from tests.quality_bench.samples import all_docs
+from tests.quality_bench.samples import all_docs, format_docs
 from tests.quality_bench.score import items, summarize
 
 HERE = Path(__file__).resolve().parent
@@ -71,9 +71,12 @@ def _connection(args) -> dict:
 
 
 def _select(names: list[str] | None):
+    """Sample ids or groups; ``formats`` / ``pptx`` / ``txt`` / ``dxf`` pick the other file types."""
     docs = all_docs()
     if names:
-        docs = [d for d in docs if d.id in names or d.group in names]
+        docs = [d for d in docs if d.id in names or d.group in names] + [
+            d for d in format_docs() if d.id in names or d.fmt in names or "formats" in names
+        ]
         if not docs:
             raise SystemExit(f"no sample matches {names}")
     return docs
@@ -123,7 +126,7 @@ def _judgments(old: dict, new: dict, conn: dict, *, fake: bool) -> dict[str, dic
     cache: dict[str, dict] = {}
     if path.exists():
         cache = json.loads(path.read_text(encoding="utf-8")).get("cache", {})
-    blind = items(all_docs())["blind"]
+    blind = items(all_docs() + format_docs())["blind"]
     pairs = []
     meta = {}
     for entry in blind:
@@ -189,7 +192,8 @@ def main(argv: list[str] | None = None) -> int:
         p = sub.add_parser(name)
         p.add_argument("--label", required=True)
         p.add_argument("--fake", action="store_true")
-        p.add_argument("--docs", nargs="*", help="only these sample ids or groups")
+        p.add_argument("--docs", nargs="*",
+                       help="only these sample ids or groups; formats / pptx / txt / dxf = the other file types")
         p.add_argument("--workers", type=int, default=4, help="documents translated at once")
         p.add_argument("--concurrency", type=int, default=0, help="app requests at once per document (default: app)")
     c = sub.add_parser("compare")
@@ -205,7 +209,7 @@ def main(argv: list[str] | None = None) -> int:
     args = parser.parse_args(argv)
 
     if args.command == "build":
-        for doc in all_docs():
+        for doc in all_docs() + format_docs():
             print(render(doc, args.out))
         return 0
     if args.command == "summary":
