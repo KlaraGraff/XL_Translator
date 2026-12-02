@@ -35,6 +35,9 @@ on:
       workers:
         description: "同时翻几份文件"
         default: "4"
+      switches:
+        description: "run / e0：打开或关掉内部开关（core/internal_switches.py），空格分开，例如 ordered_batching=1"
+        required: false
 
 permissions:
   contents: write  # 只用来把结果推到 quality-bench-results/<run_id> 分支
@@ -71,8 +74,18 @@ jobs:
           NEW: ${{ inputs.new }}
           HALF: ${{ inputs.half }}
           WORKERS: ${{ inputs.workers }}
+          SWITCHES: ${{ inputs.switches }}
         run: |
           set -euo pipefail
+          # 内部开关：name=1 → TRANSLATOR_SWITCH_NAME=1，翻译子进程继承。
+          for pair in $SWITCHES; do
+            name="${pair%%=*}"; value="${pair#*=}"
+            if ! [[ "$name" =~ ^[a-z_]+$ && "$value" =~ ^(0|1|on|off|true|false)$ ]]; then
+              echo "开关写法不对：$pair" >&2; exit 2
+            fi
+            export "TRANSLATOR_SWITCH_${name^^}=$value"
+            echo "内部开关 TRANSLATOR_SWITCH_${name^^}=$value"
+          done
           case "$COMMAND" in
             run|e0)
               args=(--label "$LABEL" --workers "$WORKERS")

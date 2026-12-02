@@ -85,6 +85,8 @@ from core.translation_filter import (
     is_same_han_spelling_in_chinese,
     should_translate,
 )
+from core.unit_order import build_excel_order as build_excel_unit_order
+from core.unit_order import enabled as unit_order_enabled
 from core.engine_dispatcher import (
     TranslationBatchRunStats,
     build_engine,
@@ -950,8 +952,24 @@ class TaskRunner(TextRunnerSharedMixin, BaseTaskRunner):
 
             t_phase2 = datetime.now()
 
+            # 有序组批（工作包 2a，内部开关 ordered_batching）：待译文字按原文先后排，
+            # 分批不跨文件、尽量不跨表格区。关着时照旧。
+            unit_order = (
+                self._build_unit_order(
+                    process_paths=process_paths,
+                    file_texts=file_texts,
+                    coverage_plans=coverage_plans,
+                    batch_items=batch_size,
+                )
+                if unit_order_enabled()
+                else None
+            )
             # 混合语言先分流，避免旧 TM 命中污染已双语/夹杂外文内容。
-            all_texts_list = list(global_unique_texts)
+            all_texts_list = (
+                unit_order.sort(global_unique_texts)
+                if unit_order is not None
+                else list(global_unique_texts)
+            )
             normal_texts, mixed_texts = split_mixed_language_sources(
                 all_texts_list,
                 target_lang=target_lang,
@@ -1063,6 +1081,7 @@ class TaskRunner(TextRunnerSharedMixin, BaseTaskRunner):
                 target_lang=target_lang,
                 text_source_scopes=text_source_scopes,
                 normal_api_translations=normal_api_translations,
+                unit_order=unit_order,
             )
                 # TM 写入挪到了残留修复阶梯之后：这里写会把「修复前」的
                 # 带残留译文存进库，下个文档 TM 命中直接短路，残留就固化了。
@@ -1737,6 +1756,7 @@ class TaskRunner(TextRunnerSharedMixin, BaseTaskRunner):
         target_lang,
         text_source_scopes,
         normal_api_translations,
+        unit_order=None,
     ) -> dict[str, str]:
         """阶段 2：把 TM 未命中的词条（含混合语言词条）送模型翻译，结果写进 api_translations；返回普通词条的译文表。"""
         if (misses or mixed_texts) and not self._stop_event.is_set():
@@ -1875,6 +1895,7 @@ class TaskRunner(TextRunnerSharedMixin, BaseTaskRunner):
                         max_chars=self._rate.batch_chars,
                         item_retries=self._rate.item_retry,
                         request_callback=request_log.on_event,
+                        unit_order=unit_order,
                     )
                     normal_api_language_results.update(language_results)
                     return {
@@ -1899,6 +1920,7 @@ class TaskRunner(TextRunnerSharedMixin, BaseTaskRunner):
                     max_chars=self._rate.batch_chars,
                     item_retries=self._rate.item_retry,
                     request_callback=request_log.on_event,
+                    unit_order=unit_order,
                 )
 
             def run_mixed_api_translation():
@@ -4245,6 +4267,27 @@ class TaskRunner(TextRunnerSharedMixin, BaseTaskRunner):
         except Exception as e:
             logger.debug(f"续译底稿探活失败原始错误 {path}：{e!r}")
             return False
+
+    def _build_unit_order(
+        self,
+        *,
+        process_paths: list[Path],
+        file_texts: list,
+        coverage_plans: list,
+        batch_items: int,
+    ):
+        """有序组批（工作包 2a）：整个任务的先后表。读不出结构的文件按文字排，不影响翻译。"""
+        files = []
+        for index, texts in enumerate(file_texts):
+            path = process_paths[index] if index < len(process_paths) else None
+            plan = coverage_plans[index] if index < len(coverage_plans) else None
+            sheet_names = tuple(getattr(plan, "sheet_names", ()) or ()) if plan is not None else ()
+            files.append((path, texts if path is not None else (), sheet_names))
+        return build_excel_unit_order(
+            files,
+            batch_items=batch_items,
+            batch_chars=self._rate.batch_chars,
+        )
 
     def _collect_embedded_texts(
         self,

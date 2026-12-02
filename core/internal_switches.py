@@ -15,10 +15,13 @@ import os
 CONCURRENCY_RECOVERY = "concurrency_recovery"
 # 常驻连接、线路记录用着就续期、首个请求不再独占线路（工作包 1.5，core.http_pool）。
 PERSISTENT_TRANSPORT = "persistent_transport"
+# 有序组批：待译文字按原文先后、按章节 / 表格区分批（工作包 2a，core.unit_order）。
+ORDERED_BATCHING = "ordered_batching"
 
 _DEFAULTS: dict[str, bool] = {
     CONCURRENCY_RECOVERY: True,
     PERSISTENT_TRANSPORT: True,
+    ORDERED_BATCHING: False,
 }
 
 _TRUE = {"1", "true", "on", "yes"}
