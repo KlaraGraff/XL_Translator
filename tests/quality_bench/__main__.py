@@ -273,6 +273,7 @@ def main(argv: list[str] | None = None) -> int:
     e1.add_argument("--label", required=True)
     e1.add_argument("--tiers", nargs="+", type=int, default=[2, 3, 4, 5])
     e1.add_argument("--docs", nargs="*")
+    e1.add_argument("--baseline", help="reuse the stored tier-1 runs and fluctuation of this earlier e1 label")
     e1.add_argument("--workers", type=int, default=4)
     e1.add_argument("--fake", action="store_true")
     st = sub.add_parser("stress", help="format failures per batch-size tier (E1, tests/quality_bench/batch_stress.py)")
@@ -365,12 +366,18 @@ def _e1(args, conn: dict) -> int:
             _print_summary(run, "all")
             return run
 
-        base = [one(1, f"{args.label}-t1-{i}") for i in (1, 2, 3)]
-        _fluctuation(f"{args.label}-t1", base, conn)
+        if args.baseline:
+            # 补一轮：第 1 档用已存的三遍和波动范围，只翻要补的档。
+            base = [load_run(folder / f"{args.baseline}-t1-{i}.json") for i in (1, 2, 3)]
+            ranges = f"{args.baseline}-t1"
+        else:
+            base = [one(1, f"{args.label}-t1-{i}") for i in (1, 2, 3)]
+            _fluctuation(f"{args.label}-t1", base, conn)
+            ranges = f"{args.label}-t1"
         for tier in args.tiers:
             run = one(tier, f"{args.label}-t{tier}")
             for half in ("all", "holdout"):
-                _compare(base[0], run, conn, half, f"{args.label}-t1")
+                _compare(base[0], run, conn, half, ranges)
     return 0
 
 
