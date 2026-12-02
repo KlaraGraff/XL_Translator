@@ -46,6 +46,7 @@ from core.request_progress import (
 from engines.base_engine import TranslationEngine
 from core.call_ledger import ledger_scope, note_plan
 from core.numbered_batch import PartialBatchError
+from core.batch_tiers import BatchFeed, FixedSizer, report_error, report_ok
 from core.unit_order import UnitOrder, plan_batches
 from settings import WordBatchSettings
 
@@ -149,6 +150,7 @@ def translate_word_texts(
     request_callback: Callable[[BatchRequestEvent], None] | None = None,
     transient_retries: int = 0,
     unit_order: UnitOrder | None = None,
+    sizer: FixedSizer | None = None,
 ) -> dict[str, str]:
     """Translate Word paragraphs using character-budgeted batches with fallback retries.
 
@@ -163,6 +165,10 @@ def translate_word_texts(
     stay inside one file and, where they can, inside one chapter or table
     (``core.unit_order.plan_batches``).  The parts of a long paragraph stay
     next to each other.
+
+    ``sizer`` (工作包 3b): paragraphs and characters per batch follow its tier
+    (core.batch_tiers); long paragraphs are still split by ``batch_settings``,
+    so only the grouping changes.  Without it the batches are exactly as before.
     """
     if not texts:
         return {}
@@ -174,8 +180,8 @@ def translate_word_texts(
     run_stats.unit_count = len(units)
     run_stats.split_source_count = len({unit.source for unit in units if unit.is_split_part})
 
-    batches = _build_word_batches(units, batch_settings, unit_order=unit_order)
-    run_stats.batch_count = len(batches)
+    feed = _word_feed(units, batch_settings, unit_order=unit_order, sizer=sizer)
+    run_stats.batch_count = feed.total
     total_units = max(len(units), 1)
     done_units = 0
     done_lock = threading.Lock()
@@ -197,13 +203,13 @@ def translate_word_texts(
         if drained_callback:
             drained_callback()
 
-    def _translate_one_batch(index: int, batch: list[WordTranslationUnit]) -> dict[tuple[str, int], str]:
+    def _translate_one_batch(index: int, batch: list[WordTranslationUnit], tier: int) -> dict[tuple[str, int], str]:
         notify_batch_event(
             request_callback,
-            BatchRequestEvent(BATCH_EVENT_SENT, index=index, batch_total=len(batches), items=len(batch)),
+            BatchRequestEvent(BATCH_EVENT_SENT, index=index, batch_total=feed.total, items=len(batch)),
         )
         started = time.monotonic()
-        partial = _translate_units_with_fallback(
+        partial = feed.run(tier, lambda: _translate_units_with_fallback(
             batch,
             engine=engine,
             target_lang=target_lang,
@@ -218,7 +224,7 @@ def translate_word_texts(
             error_callback=error_callback,
             stats=run_stats,
             transient_retries=transient_retries,
-        )
+        ))
         if request_callback is not None:
             keys = [(unit.source, unit.part_index) for unit in batch]
             notify_batch_event(
@@ -226,7 +232,7 @@ def translate_word_texts(
                 BatchRequestEvent(
                     BATCH_EVENT_DONE,
                     index=index,
-                    batch_total=len(batches),
+                    batch_total=feed.total,
                     items=len(batch),
                     elapsed=time.monotonic() - started,
                     failed=sum(1 for key in keys if key in run_stats.failed_unit_keys),
@@ -238,22 +244,22 @@ def translate_word_texts(
         return partial
 
     max_workers = 1 if is_local_engine_name(engine.engine_name) else max(1, int(concurrency))
-    max_workers = min(max_workers, len(batches))
+    max_workers = min(max_workers, feed.total)
     notify_batch_event(
         request_callback,
-        BatchRequestEvent(BATCH_EVENT_PLAN, batch_total=len(batches), items=len(units), concurrency=max_workers),
+        BatchRequestEvent(BATCH_EVENT_PLAN, batch_total=feed.total, items=len(units), concurrency=max_workers),
     )
     note_plan(
         items=len(units),
-        batches=len(batches),
-        batch_items=batch_settings.max_paragraphs_per_batch,
-        batch_chars=batch_settings.max_chars_per_batch,
+        batches=feed.total,
+        batch_items=feed.start_items,
+        batch_chars=feed.start_chars,
         concurrency=max_workers,
     )
 
     try:
         _run_batches(
-            batches,
+            feed,
             max_workers=max_workers,
             translate_one_batch=_translate_one_batch,
             notify_drained=_notify_drained,
@@ -271,40 +277,41 @@ def translate_word_texts(
             source: merged[source] for source in texts if source not in missing_sources
         }
         raise
+    finally:
+        run_stats.batch_count = feed.total
 
     return _merge_unit_results(texts, units, unit_results, target_lang=target_lang)
 
 
 def _run_batches(
-    batches: list[list[WordTranslationUnit]],
+    feed: BatchFeed[WordTranslationUnit],
     *,
     max_workers: int,
-    translate_one_batch: Callable[[int, list[WordTranslationUnit]], dict[tuple[str, int], str]],
+    translate_one_batch: Callable[[int, list[WordTranslationUnit], int], dict[tuple[str, int], str]],
     notify_drained: Callable[[], None],
     unit_results: dict[tuple[str, int], str],
     should_stop,
 ) -> None:
     if max_workers <= 1:
-        for index, batch in enumerate(batches, start=1):
+        for index, batch, tier in feed:
             if should_stop and should_stop():
                 logger.info("Word 翻译任务收到停止信号，停止提交后续批次。")
                 break
-            unit_results.update(translate_one_batch(index, batch))
+            unit_results.update(translate_one_batch(index, batch, tier))
         notify_drained()
     else:
         with ThreadPoolExecutor(max_workers=max_workers) as executor:
             future_map: dict = {}
-            batch_iter = iter(enumerate(batches, start=1))
 
             def _submit_next() -> bool:
                 if should_stop and should_stop():
                     return False
-                try:
-                    index, batch = next(batch_iter)
-                except StopIteration:
+                entry = feed.next()
+                if entry is None:
                     notify_drained()
                     return False
-                future = executor.submit(carry_meter(translate_one_batch), index, batch)
+                index, batch, tier = entry
+                future = executor.submit(carry_meter(translate_one_batch), index, batch, tier)
                 future_map[future] = batch
                 return True
 
@@ -347,52 +354,45 @@ def _build_translation_units(
     return units
 
 
+def _word_single_threshold(max_chars: int) -> int:
+    """一段够这么长就自己一批。"""
+    return max(max_chars // 2, min(max_chars, 1200))
+
+
+def _word_feed(
+    units: list[WordTranslationUnit],
+    batch_settings: WordBatchSettings,
+    *,
+    unit_order: UnitOrder | None = None,
+    sizer: FixedSizer | None = None,
+) -> BatchFeed[WordTranslationUnit]:
+    if sizer is None:
+        sizer = FixedSizer(min(8, batch_settings.max_paragraphs_per_batch), batch_settings.max_chars_per_batch)
+    return BatchFeed(
+        units,
+        sizer=sizer,
+        size_of=lambda unit: len(unit.text),
+        place_of=(lambda unit: unit_order.place(unit.source)) if unit_order is not None else None,
+        single_for=_word_single_threshold,
+    )
+
+
 def _build_word_batches(
     units: list[WordTranslationUnit],
     batch_settings: WordBatchSettings,
     *,
     unit_order: UnitOrder | None = None,
 ) -> list[list[WordTranslationUnit]]:
-    batches: list[list[WordTranslationUnit]] = []
-    current: list[WordTranslationUnit] = []
-    current_chars = 0
-    max_items = max(1, min(8, batch_settings.max_paragraphs_per_batch))
+    """一次切完（测试和核对用；翻译时走 ``_word_feed``，切法相同）。"""
     max_chars = max(1, batch_settings.max_chars_per_batch)
-    single_threshold = max(max_chars // 2, min(max_chars, 1200))
-    if unit_order is not None:
-        return plan_batches(
-            units,
-            place_of=lambda unit: unit_order.place(unit.source),
-            size_of=lambda unit: len(unit.text),
-            max_items=max_items,
-            max_chars=max_chars,
-            single_threshold=single_threshold,
-        )
-
-    def flush() -> None:
-        nonlocal current, current_chars
-        if current:
-            batches.append(current)
-        current = []
-        current_chars = 0
-
-    for unit in units:
-        unit_chars = len(unit.text)
-        if unit_chars >= single_threshold:
-            flush()
-            batches.append([unit])
-            continue
-
-        would_exceed_items = len(current) >= max_items
-        would_exceed_chars = current and (current_chars + unit_chars > max_chars)
-        if would_exceed_items or would_exceed_chars:
-            flush()
-
-        current.append(unit)
-        current_chars += unit_chars
-
-    flush()
-    return batches
+    return plan_batches(
+        units,
+        place_of=(lambda unit: unit_order.place(unit.source)) if unit_order is not None else (lambda _unit: None),
+        size_of=lambda unit: len(unit.text),
+        max_items=max(1, min(8, batch_settings.max_paragraphs_per_batch)),
+        max_chars=max_chars,
+        single_threshold=_word_single_threshold(max_chars),
+    )
 
 
 def _translate_units_with_fallback(
@@ -462,6 +462,7 @@ def _translate_units_with_fallback(
                         return {}
                     raw_results = _request_translation()
             _validate_batch_integrity(payloads, raw_results)
+        report_ok()
         if source_result_callback:
             for unit in units:
                 result = reported_results.get(unit.text)
@@ -473,6 +474,7 @@ def _translate_units_with_fallback(
             for unit in units
         }
     except Exception as exc:  # noqa: BLE001 - fallback decides how to recover the batch
+        report_error(exc)
         if isinstance(exc, ApiSchedulerAcquireCancelled):
             return {}
         if isinstance(exc, ApiKeyTemporarilyUnavailableError):

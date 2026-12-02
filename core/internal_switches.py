@@ -25,6 +25,8 @@ ORDERED_COLUMNS = "ordered_columns"
 NUMBERED_RETURN = "numbered_return"
 # 带编号返回时，兼容 OpenAI 的接口加「只返回 JSON」参数（细则 5.4）。E1 量过没有帮助，保持关。
 JSON_OUTPUT = "json_output"
+# 批的大小按模型自适应（工作包 3b，core.batch_tiers）。尺子量过之前默认关。
+ADAPTIVE_BATCH = "adaptive_batch"
 
 # 拉齐扩展格式（PPT、文本、字幕）、CAD、Excel 缺的质量工序（工作包 5.0 之后，maple 2026-12-02
 # 选「现在开拉齐工作包」）。编号对应 docs/UNIFIED_CORE_STEP_INVENTORY_2026-12-02.md。
@@ -59,6 +61,7 @@ _DEFAULTS: dict[str, bool] = {
     ALIGN_POST_WRITE_CHECK: True,
     NUMBERED_RETURN: True,
     JSON_OUTPUT: False,
+    ADAPTIVE_BATCH: False,
 }
 
 _TRUE = {"1", "true", "on", "yes"}

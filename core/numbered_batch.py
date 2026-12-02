@@ -28,6 +28,7 @@ from contextlib import contextmanager
 from contextvars import ContextVar
 from typing import Any
 
+from core.batch_tiers import report_answer, report_error
 from core.call_ledger import REASON_BAD_FORMAT, REASON_COUNT_MISMATCH, ledger_purpose, note_gap
 from core.internal_switches import JSON_OUTPUT, NUMBERED_RETURN, is_enabled
 
@@ -321,8 +322,14 @@ def translate_numbered(
         return {int(key) - 1: value for key, value in got.items()}, False
 
     every = list(range(len(texts)))
-    found, truncated = request(every)
+    try:
+        found, truncated = request(every)
+    except Exception as exc:
+        report_error(exc)
+        raise
     missing = [i for i in every if i not in found]
+    # 批大小自适应（工作包 3b）看的是第一次回答：截断、缺一半以上算格式失败。
+    report_answer(len(missing), len(texts), truncated=truncated)
     if not missing:
         return found
     if not found:

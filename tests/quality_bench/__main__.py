@@ -7,6 +7,7 @@
     python -m tests.quality_bench compare OLD NEW          # item-by-item comparison + verdict
     python -m tests.quality_bench summary NAME             # the four numbers of one run
     python -m tests.quality_bench rescore NAME…            # score stored translations again (scoring code changed)
+    python -m tests.quality_bench stress --label NAME --tiers 1 3 5   # batch-size stress (E1, batch_stress.py)
 
 The model connection comes from the environment (never from the repo), the
 names of maple's GitHub Actions secrets: ``RELAY_BASE_URL`` (OpenAI-compatible
@@ -267,6 +268,15 @@ def main(argv: list[str] | None = None) -> int:
     r.add_argument("labels", nargs="+")
     r.add_argument("--e0", help="also recompute this e0 label's fluctuation from its runs and stored judgments")
     r.add_argument("--fake", action="store_true")
+    st = sub.add_parser("stress", help="format failures per batch-size tier (E1, tests/quality_bench/batch_stress.py)")
+    st.add_argument("--label", required=True)
+    st.add_argument("--tiers", nargs="+", type=int, default=[1, 2, 3, 4, 5])
+    st.add_argument("--kinds", nargs="+", default=["para", "cell"], choices=["para", "cell"])
+    st.add_argument("--batches", type=int, default=40, help="batches per tier, kind and direction")
+    st.add_argument("--seed", type=int, default=1)
+    st.add_argument("--legacy", action="store_true", help="old string-array answers (numbered_return off)")
+    st.add_argument("--concurrency", type=int, default=16, help="batches in flight at once")
+    st.add_argument("--fake", action="store_true")
     s = sub.add_parser("summary")
     s.add_argument("label")
     s.add_argument("--half", choices=("all", "dev", "holdout"), default="all")
@@ -284,6 +294,12 @@ def main(argv: list[str] | None = None) -> int:
         _print_summary(load_run(runs_dir(args.fake) / f"{args.label}.json"), args.half)
         return 0
     conn = _connection(args)
+    if args.command == "stress":
+        from tests.quality_bench.batch_stress import run_stress, table
+
+        result = run_stress(args, conn, (SCRATCH if conn["fake"] else RESULTS) / "stress")
+        print(table(result))
+        return 0
     if args.command == "run":
         run = _one_run(args, args.label, conn)
         _print_summary(run, "all")

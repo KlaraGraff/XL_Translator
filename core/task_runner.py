@@ -98,6 +98,7 @@ from core.engine_dispatcher import (
     translate_texts_with_sources,
 )
 from core.model_roles import ROLE_TRANSLATION, resolve_effective_model_config
+from core.batch_tiers import remember as remember_batch_tier, task_sizer
 from core.surface_rate import engine_settings_for_rate, resolve_surface_rate
 from core.residual_classifier import (
     check_heading_consistency,
@@ -358,6 +359,8 @@ class TaskRunner(TextRunnerSharedMixin, BaseTaskRunner):
         self._connection_chain = tuple(connection_chain or ())
         # 本次任务的速率与重试；_run 里按任务实际用的连接重新取一次。
         self._rate = resolve_surface_rate(settings, "excel")
+        self._batch_sizer = None  # 批大小档位（工作包 3b），任务开始时按模型定
+        self._batch_model = None
         self._queue: queue.Queue = queue.Queue()
         self._file_progress = FileProgressReporter(
             self._queue, self._files, self._source_root
@@ -458,6 +461,9 @@ class TaskRunner(TextRunnerSharedMixin, BaseTaskRunner):
             self._rate = resolve_surface_rate(
                 settings, "excel", mode=runtime_mode(model_config)
             )
+            # 批大小按模型自适应（工作包 3b）：只管主翻译那一步，补译、复查照旧第 1 档。
+            self._batch_model = model_config
+            self._batch_sizer = task_sizer(settings, "excel", self._rate, model_config)
             engine_settings = engine_settings_for_rate(settings, self._rate)
             # Only take the failover path when there is somewhere to fail over
             # to; a single-connection setup keeps exactly its previous engine.
@@ -1890,7 +1896,10 @@ class TaskRunner(TextRunnerSharedMixin, BaseTaskRunner):
             def _run_normal_api_translation() -> dict[str, str]:
                 if not misses:
                     return {}
-                results = _send_normal_api_translation()
+                try:
+                    results = _send_normal_api_translation()
+                finally:
+                    remember_batch_tier(self._batch_sizer, self._batch_model)
                 # 记忆库没命中、没有夹杂多种语言的内容、也不是补译（补译还会按位置另写），
                 # 这一轮就是整个任务唯一的翻译请求。每条都因为请求失败没拿到译文时整个
                 # 任务失败，不写出一份全是原文的表（core/nothing_translated）。
@@ -1918,6 +1927,7 @@ class TaskRunner(TextRunnerSharedMixin, BaseTaskRunner):
                         item_retries=self._rate.item_retry,
                         request_callback=request_log.on_event,
                         unit_order=unit_order,
+                        sizer=self._batch_sizer,
                     )
                     normal_api_language_results.update(language_results)
                     return {
@@ -1943,6 +1953,7 @@ class TaskRunner(TextRunnerSharedMixin, BaseTaskRunner):
                     item_retries=self._rate.item_retry,
                     request_callback=request_log.on_event,
                     unit_order=unit_order,
+                    sizer=self._batch_sizer,
                 )
 
             def run_mixed_api_translation():
