@@ -87,6 +87,7 @@ from core.translation_filter import (
 )
 from core.unit_order import build_excel_order as build_excel_unit_order
 from core.unit_order import enabled as unit_order_enabled
+from core.unit_order import with_order_note
 from core.engine_dispatcher import (
     TranslationBatchRunStats,
     build_engine,
@@ -964,6 +965,8 @@ class TaskRunner(TextRunnerSharedMixin, BaseTaskRunner):
                 if unit_order_enabled()
                 else None
             )
+            if unit_order is not None:
+                system_prompt = with_order_note(system_prompt)
             # 混合语言先分流，避免旧 TM 命中污染已双语/夹杂外文内容。
             all_texts_list = (
                 unit_order.sort(global_unique_texts)

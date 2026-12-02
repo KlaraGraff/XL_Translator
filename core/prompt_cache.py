@@ -57,6 +57,18 @@ def _append(prompt: str, mark: str, block: str) -> str:
     return f"{str(prompt or '').rstrip()}{mark}{block}"
 
 
+def append_head_block(prompt: str, block: str) -> str:
+    """把一段固定不变的规则接在开头那段（内置规则、补充要求）的末尾，文档说明和本批内容之前。"""
+    block = str(block or "").strip()
+    if not block:
+        return prompt
+    text = str(prompt or "")
+    match = _MARK_RE.search(text)
+    head, rest = (text[: match.start()], text[match.start():]) if match else (text, "")
+    head = head.rstrip()
+    return f"{head}\n\n{block}{rest}" if head else f"{block}{rest}"
+
+
 def append_context_block(prompt: str, block: str) -> str:
     """接上整份文档共用、但不同文档不同的一段（如「自动识别场景」的文档说明）。"""
     return _append(prompt, _CONTEXT_MARK, block)

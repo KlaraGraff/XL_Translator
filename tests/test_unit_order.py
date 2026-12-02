@@ -28,11 +28,13 @@ from core.unit_order import (
     KIND_LIST_ITEM,
     KIND_PARAGRAPH,
     KIND_TABLE_CELL,
+    ORDER_NOTE,
     PLAIN_BLOCK_PARAGRAPHS,
     UnitOrder,
     build_excel_order,
     build_word_order,
     plan_batches,
+    with_order_note,
 )
 from core.word_batching import WordTranslationUnit, _build_translation_units, _build_word_batches
 from core.word_document import extract_word_segments
@@ -115,6 +117,17 @@ class UnitOrderTests(unittest.TestCase):
         self.assertEqual(order.place("乙").file, 0)
         self.assertEqual(order.sort({"z", "甲", "y", "乙"}), ["乙", "甲", "y", "z"])
         self.assertEqual(order.summary()["units"], 2)
+
+
+class OrderNoteTests(unittest.TestCase):
+    def test_note_goes_into_the_fixed_head_before_the_document_profile(self) -> None:
+        from core.prompt_cache import append_context_block, split_system
+
+        prompt = append_context_block("内置规则", "文档说明")
+        fixed, _batch = split_system(with_order_note(prompt))
+        self.assertLess(fixed.index("内置规则"), fixed.index(ORDER_NOTE))
+        self.assertLess(fixed.index(ORDER_NOTE), fixed.index("文档说明"))
+        self.assertEqual(split_system(with_order_note("内置规则"))[0], f"内置规则\n\n{ORDER_NOTE}")
 
 
 class PlanBatchesTests(unittest.TestCase):
@@ -334,7 +347,7 @@ class RunnerWiringTests(unittest.TestCase):
         calls: list[tuple[list[str], object]] = []
 
         def translate(texts, *args, **kwargs):
-            calls.append((list(texts), kwargs.get("unit_order")))
+            calls.append((list(texts), kwargs.get("unit_order"), str(args[2])))
             return {text: f"EN {text}" for text in texts}
 
         with tempfile.TemporaryDirectory() as tmp, patch.dict(os.environ, env):
@@ -348,14 +361,16 @@ class RunnerWiringTests(unittest.TestCase):
 
     def test_excel_runner_passes_ordered_texts_and_the_order(self) -> None:
         calls = self._excel_run(SWITCH_ON)
-        texts, unit_order = calls[0]
+        texts, unit_order, prompt = calls[0]
         self.assertIsNotNone(unit_order)
+        self.assertIn(ORDER_NOTE, prompt)
         self.assertEqual(texts[:3], ["名称", "规格", "数量"])
         self.assertEqual(texts[-1], "第二个工作表的说明")
 
     def test_excel_runner_without_the_switch_is_unchanged(self) -> None:
         calls = self._excel_run({env_name(ORDERED_BATCHING): "0"})
         self.assertIsNone(calls[0][1])
+        self.assertNotIn(ORDER_NOTE, calls[0][2])
 
     def _word_run(self, env: dict[str, str]) -> list[tuple[list[str], object]]:
         from core.word_document import WordFileItem
@@ -366,7 +381,7 @@ class RunnerWiringTests(unittest.TestCase):
         calls: list[tuple[list[str], object]] = []
 
         def translate_word(texts, *args, **kwargs):
-            calls.append((list(texts), kwargs.get("unit_order")))
+            calls.append((list(texts), kwargs.get("unit_order"), str(args[2])))
             return {text: f"EN {text}" for text in texts}
 
         with tempfile.TemporaryDirectory() as tmp, patch.dict(os.environ, env):
@@ -383,8 +398,9 @@ class RunnerWiringTests(unittest.TestCase):
 
     def test_word_runner_passes_document_order(self) -> None:
         calls = self._word_run(SWITCH_ON)
-        texts, unit_order = calls[0]
+        texts, unit_order, prompt = calls[0]
         self.assertIsNotNone(unit_order)
+        self.assertIn(ORDER_NOTE, prompt)
         self.assertEqual(
             texts[texts.index("下表列出主要设备。"):texts.index("下表列出主要设备。") + 3],
             ["下表列出主要设备。", "设备名称", "状态"],
@@ -393,6 +409,7 @@ class RunnerWiringTests(unittest.TestCase):
     def test_word_runner_without_the_switch_is_unchanged(self) -> None:
         calls = self._word_run({env_name(ORDERED_BATCHING): "0"})
         self.assertIsNone(calls[0][1])
+        self.assertNotIn(ORDER_NOTE, calls[0][2])
 
 
 if __name__ == "__main__":

@@ -183,6 +183,7 @@ from core.word_revisions import RevisionWriteStats, normalize_revision_mode
 from core.nothing_translated import NothingTranslatedError, nothing_translated_message
 from core.unit_order import build_word_order as build_word_unit_order
 from core.unit_order import enabled as unit_order_enabled
+from core.unit_order import with_order_note
 from core.word_batching import (
     WordBatchRunStats,
     _join_translated_parts,
@@ -1114,6 +1115,8 @@ class WordTaskRunner(TextRunnerSharedMixin, BaseTaskRunner):
                 if unit_order_enabled()
                 else None
             )
+            if unit_order is not None:
+                system_prompt = with_order_note(system_prompt)
             all_texts = (
                 unit_order.sort(global_unique_texts)
                 if unit_order is not None

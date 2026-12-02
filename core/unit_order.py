@@ -53,6 +53,24 @@ def enabled() -> bool:
     return is_enabled(ORDERED_BATCHING)
 
 
+# 有序组批时随提示词附上的说明。尺子第一遍（2026-12-02）：法译中里「以下简称 MOA」和用到
+# MOA 的句子进了同一批，模型就照抄 MOA、PV、OS，不再译出意思；两遍都一样。这一段把
+# 「前面定义过的简称要译出意思」说清楚，并提醒相邻词条各自独立翻译（细则 4.4 的新风险）。
+ORDER_NOTE = (
+    "本批词条按原文的先后排列，相邻的词条在原文里也挨在一起，可以借前后词条理解意思，"
+    "但每个词条仍然只译它自己的内容，不要把相邻词条的内容并进来。"
+    "原文前面定义过的简称或字母缩写（如「以下简称 MOA」），在后面的词条里要译成它所指的"
+    "目标语言说法，不要只照抄字母缩写；型号、单位、标准号这类代号照旧原样保留。"
+)
+
+
+def with_order_note(prompt: str) -> str:
+    """有序组批时把上面那段说明接进提示词的固定段。"""
+    from core.prompt_cache import append_head_block
+
+    return append_head_block(prompt, ORDER_NOTE)
+
+
 @dataclass(frozen=True)
 class UnitPlace:
     """一条文字的「家」：它第一次出现的位置。"""
