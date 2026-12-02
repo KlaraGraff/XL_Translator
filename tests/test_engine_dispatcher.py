@@ -253,7 +253,8 @@ class EngineDispatcherTests(unittest.TestCase):
         self.assertEqual(engine.calls, [["alpha", "beta"], ["alpha", "beta"]])
         self.assertEqual(stats.retry_count, 0)
         self.assertEqual(stats.adaptive_concurrency_reductions, 1)
-        self.assertEqual(stats.adaptive_lowest_concurrency, 4)
+        # 5 × 0.7 → 3 (concurrency recovery steps down by ×0.7).
+        self.assertEqual(stats.adaptive_lowest_concurrency, 3)
         # The user is told we slowed down; the internal capacity numbers stay
         # in the debug log, because they are group-level and match nothing the
         # user configured.

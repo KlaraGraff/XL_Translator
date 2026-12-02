@@ -163,6 +163,10 @@ class PdfImageGenerationMixin:
                 continue
             finally:
                 scheduler.release(lease)
+            # 这一页的请求顺利回来了：让限流后降下去的并发有机会升回来。
+            record_success = getattr(scheduler, "record_success", None)
+            if record_success is not None:
+                record_success(lease)
 
             quality = _pit.check_page_quality(
                 image_bytes,
