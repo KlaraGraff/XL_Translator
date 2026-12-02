@@ -454,6 +454,23 @@ def _wait_out_minimum_capacity_limit(
     return replace(decision, action=API_CONCURRENCY_ACTION_RETRY_CURRENT)
 
 
+def wait_for_upstream_retry_after(
+    exc: BaseException,
+    should_stop: Callable[[], bool] | None = None,
+) -> float:
+    """Sleep for the Retry-After upstream sent with ``exc``, if any.
+
+    For retry paths that otherwise resend right after a step down (Word):
+    resending before the server's own wait only refreshes its limit window.
+    Returns the seconds waited (0 when there was no header).
+    """
+    delay = extract_retry_after(exc)
+    if not delay:
+        return 0.0
+    _interruptible_sleep(delay, should_stop)
+    return delay
+
+
 def _has_concurrency_pattern(text: str) -> bool:
     return any(pattern.search(text) for pattern in _CONCURRENCY_LIMIT_PATTERNS)
 

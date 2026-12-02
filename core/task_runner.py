@@ -136,7 +136,7 @@ from core.excel_automation import (
 from core.task_logger import TaskLogger
 from core.process_artifacts import ProcessArtifacts
 from core.prompt_cache import carry_meter
-from core.user_facing_errors import humanize_error
+from core.user_facing_errors import humanize_error, user_facing_reason  # noqa: F401 - re-exported
 from core.runner_base import BaseTaskRunner
 # core/text_runner_shared.py 里的共用步骤按 `本模块.名字` 取辅助函数（测试 patch 才生效），
 # 本文件里只为它留着的导入标了 noqa: F401，不要当没用的删掉。
@@ -155,15 +155,6 @@ from core.task_runner_messages import (  # noqa: F401 - re-exported, imported fr
     TaskStopped,
 )
 from settings import AppSettings
-
-# 「给用户看的一句话」的判定标准，写在这里是因为三个 runner 都要用同一条标准。
-# humanize_error 认识的原因会被换成中文；它认不出的照原样返回——那是库该有的
-# 默认，却正是我们不能端到界面上的东西。所以这里再加一道闸：句子里必须有中文，
-# 且不能带请求地址或 JSON 错误体，否则就用调用点给的兜底句，原文只留给 debug 日志。
-_USER_REASON_CJK_RE = re.compile(r"[\u3400-\u4dbf\u4e00-\u9fff]")
-_USER_REASON_URL_RE = re.compile(r"\b(?:https?|wss?)://", re.IGNORECASE)
-_USER_REASON_JSON_RE = re.compile(r"\{\s*[\"']")
-
 
 @with_purpose("language")
 def _detect_post_failure_source_language(
@@ -233,16 +224,6 @@ def _language_mismatch_message(
         f"语言方向可能有误：检测到源文本更接近{detected_name}，"
         f"当前选择为“{requested_name} → {target_name}”。{suggestion}"
     )
-
-
-def user_facing_reason(value: object, *, fallback: str) -> str:
-    """Return one plain-Chinese sentence describing ``value`` to a user."""
-    sentence = humanize_error(value)
-    if not _USER_REASON_CJK_RE.search(sentence):
-        return fallback
-    if _USER_REASON_URL_RE.search(sentence) or _USER_REASON_JSON_RE.search(sentence):
-        return fallback
-    return sentence
 
 
 # 写入器（bilingual_writer、xlsx_patcher、excel_coverage、word_document……）用

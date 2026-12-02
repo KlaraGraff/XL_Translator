@@ -13,15 +13,15 @@ from core.engine_dispatcher import build_engine
 from core.model_roles import ROLE_CLEANER, resolve_effective_model_config, settings_for_text_role
 from core.model_throughput import get_model_throughput
 from core.runner_base import BaseTaskRunner
-from core.task_runner import (
+from core.task_runner_messages import (
     DoneMsg,
     ErrorMsg,
     LogMsg,
     ProgressMsg,
     StatusMsg,
     StoppedMsg,
-    user_facing_reason,
 )
+from core.user_facing_errors import user_facing_reason
 from core.tm_cleaner import TmCleaningBatchError, run_cleaning
 from settings import AppSettings
 

@@ -1,0 +1,27 @@
+/* 设置 · 翻译流程：每个阶段一张小表，四列格式。 */
+.flow-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 12.5px;
+  margin-top: 4px;
+}
+.flow-table th {
+  font-weight: var(--fw-600);
+  color: var(--ink-2);
+  text-align: center;
+  padding: 6px 8px;
+  border-bottom: 1px solid var(--line-2);
+  width: 15%;
+}
+.flow-table th:first-child { text-align: left; width: auto; }
+.flow-table td {
+  padding: 7px 8px;
+  border-bottom: 1px solid var(--line);
+  vertical-align: middle;
+}
+.flow-table tr:last-child td { border-bottom: 0; }
+.flow-table .flow-name { color: var(--ink); line-height: 1.5; }
+.flow-table .flow-cell { text-align: center; }
+.flow-table .flow-cell.yes { color: var(--ok); font-weight: var(--fw-650); font-size: 14px; }
+.flow-table .flow-cell.no { color: var(--ink-3); }
+.flow-table .flow-cell.part { color: var(--ink-2); font-size: 11.5px; line-height: 1.4; }

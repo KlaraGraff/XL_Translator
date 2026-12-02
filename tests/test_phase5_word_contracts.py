@@ -258,6 +258,10 @@ class WordSettingsAndTaskSnapshotContractTests(IsolatedAppDataTestCase):
 
             self.assertEqual(response.status_code, 202, response.text)
             self.assertTrue(captured["options"].allow_doc_fallback)
+            # The fake runner keeps going on the pump thread after the request
+            # returns; let it finish before the app-data directory is removed,
+            # or its final history write races the cleanup.
+            manager.shutdown(timeout=5)
 
 
 class WordScanAndEventContractTests(IsolatedAppDataTestCase):

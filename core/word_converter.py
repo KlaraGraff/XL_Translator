@@ -12,10 +12,11 @@ import uuid
 from dataclasses import dataclass, field
 from pathlib import Path
 
-from docx import Document
 from loguru import logger
 
 from core.user_facing_errors import humanize_error
+
+SUPPORTED_WORD_SUFFIXES = {".docx", ".doc"}
 
 
 DOCX_FILE_FORMAT = 16
@@ -840,6 +841,8 @@ def _run_command(command: list[str], *, timeout: int) -> None:
 def _validate_docx(path: Path) -> None:
     if not path.exists() or path.stat().st_size <= 0:
         raise WordConversionError("转换结果为空。")
+    from docx import Document  # 用到时再加载（工作包 1.9）
+
     try:
         Document(str(path))
     except Exception as exc:

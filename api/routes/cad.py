@@ -30,7 +30,7 @@ from core.cad_translation import (
     parse_lock_patterns,
     scan_cad_paths,
 )
-from core.task_runner import user_facing_reason
+from core.user_facing_errors import user_facing_reason
 from api.cad_review_service import CadReviewService
 from api.schemas import (
     CadInspectRequest,

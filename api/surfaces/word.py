@@ -17,9 +17,7 @@ from api.surfaces.base import (
     suffixes,
 )
 from api.task_contracts import REASON_NEEDS_CONFIRMATION, Runner, TaskInputError, TaskOptions
-from core.word_converter import get_local_word_automation_availability
-from core.word_document import SUPPORTED_WORD_SUFFIXES, scan_word_path, scan_word_sources
-from core.word_task_runner import WordTaskRunner
+from core.word_converter import SUPPORTED_WORD_SUFFIXES, get_local_word_automation_availability
 from settings import AppSettings
 
 
@@ -51,9 +49,13 @@ class WordSurface(Surface):
     phase_names = (PHASE_READ, PHASE_TRANSLATE, PHASE_WRITE)
 
     def scan(self, root: Path, options: TaskOptions, *, selected_paths=None) -> list[Any]:
+        from core.word_document import scan_word_path  # 用到时再加载（工作包 1.9）
+
         return scan_word_path(root)
 
     def scan_sources(self, root: Path, request: Any) -> Any:
+        from core.word_document import scan_word_sources  # 用到时再加载（工作包 1.9）
+
         return scan_word_sources(root)
 
     def validate_preflight(
@@ -101,6 +103,8 @@ class WordSurface(Surface):
         return {"protect_front_matter": True}
 
     def build_runner(self, request: RunnerRequest) -> Runner:
+        from core.word_task_runner import WordTaskRunner  # 用到时再加载（工作包 1.9）
+
         options = request.options
         return WordTaskRunner(
             request.files,

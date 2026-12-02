@@ -228,3 +228,22 @@ def humanize_error(value: object, fallback: str = "") -> str:
         if pattern.search(message):
             return sentence
     return fallback or message
+
+
+# 「给用户看的一句话」的判定标准，写在这里是因为几个 runner 都要用同一条标准；放在这里而不是 core.task_runner，是为了不用它的地方不必在启动时加载表格库（工作包 1.9）。
+# humanize_error 认识的原因会被换成中文；它认不出的照原样返回——那是库该有的
+# 默认，却正是我们不能端到界面上的东西。所以这里再加一道闸：句子里必须有中文，
+# 且不能带请求地址或 JSON 错误体，否则就用调用点给的兜底句，原文只留给 debug 日志。
+_USER_REASON_CJK_RE = re.compile(r"[\u3400-\u4dbf\u4e00-\u9fff]")
+_USER_REASON_URL_RE = re.compile(r"\b(?:https?|wss?)://", re.IGNORECASE)
+_USER_REASON_JSON_RE = re.compile(r"\{\s*[\"']")
+
+
+def user_facing_reason(value: object, *, fallback: str) -> str:
+    """Return one plain-Chinese sentence describing ``value`` to a user."""
+    sentence = humanize_error(value)
+    if not _USER_REASON_CJK_RE.search(sentence):
+        return fallback
+    if _USER_REASON_URL_RE.search(sentence) or _USER_REASON_JSON_RE.search(sentence):
+        return fallback
+    return sentence

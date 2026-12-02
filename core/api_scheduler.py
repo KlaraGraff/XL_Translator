@@ -10,6 +10,7 @@ from dataclasses import dataclass
 from typing import Callable, Iterator
 
 from core import call_ledger
+from core.adaptive_concurrency import AdaptiveConcurrency, recovery_enabled
 
 
 API_REQUEST_CATEGORY_NORMAL = "normal"
@@ -76,7 +77,9 @@ class WeightedApiScheduler:
         self.capacity = max(1, int(capacity or 1))
         self.initial_capacity = self.capacity
         self._adaptive_capacity_levels = build_adaptive_capacity_levels(self.initial_capacity)
-        self.minimum_capacity = self._adaptive_capacity_levels[-1]
+        # 并发回升开着时：降档按 0.7 倍、最低到 1，一段时间没被限流再升回去。
+        self._recovery = AdaptiveConcurrency(self.capacity) if recovery_enabled() else None
+        self.minimum_capacity = 1 if self._recovery else self._adaptive_capacity_levels[-1]
         ratio = min(max(float(normal_soft_ratio or 0.8), 0.1), 1.0)
         self._normal_soft_ratio = ratio
         self.normal_soft_limit = max(1, int(math.floor(self.capacity * ratio)))
@@ -114,6 +117,8 @@ class WeightedApiScheduler:
             yield lease
         finally:
             self.release(lease, category=category)
+        # Only reached when the request inside the slot did not raise.
+        self.record_success(lease)
 
     def acquire(
         self,
@@ -198,10 +203,39 @@ class WeightedApiScheduler:
                 waiting_recovery_count=self._waiting_recovery_count,
             )
 
+    def record_success(self, lease: ApiSchedulerLease | int | None = 1) -> None:
+        """A request finished without error: may let concurrency climb back."""
+        if self._recovery is None:
+            return
+        weight = lease.weight if isinstance(lease, ApiSchedulerLease) else _normalize_release_weight(lease)
+        with self._condition:
+            raised = self._recovery.record_success(weight, self.capacity)
+            if raised is not None and raised > self.capacity:
+                self.capacity = raised
+                self.normal_soft_limit = max(
+                    1,
+                    int(math.floor(self.capacity * self._normal_soft_ratio)),
+                )
+                self._condition.notify_all()
+
     def set_capacity(self, capacity: int) -> None:
         """Update the group-level capacity while preserving active leases."""
         with self._condition:
             normalized = max(1, int(capacity or 1))
+            if self._recovery is not None:
+                # The configured value is the ceiling; a lower value applies
+                # at once, a higher one is climbed to like any recovery.
+                was_reduced = self.capacity < self._recovery.ceiling
+                self._recovery.set_ceiling(normalized)
+                self.initial_capacity = normalized
+                target = min(self.capacity, normalized) if was_reduced else normalized
+                self.capacity = max(target, 1)
+                self.normal_soft_limit = max(
+                    1,
+                    int(math.floor(self.capacity * self._normal_soft_ratio)),
+                )
+                self._condition.notify_all()
+                return
             self.capacity = max(normalized, self._active_total_weight)
             self.initial_capacity = max(self.initial_capacity, self.capacity)
             self._adaptive_capacity_levels = build_adaptive_capacity_levels(
@@ -227,12 +261,15 @@ class WeightedApiScheduler:
         the per-connection group scheduler in :mod:`core.task_resources`.
         """
         with self._condition:
+            if self._recovery is not None:
+                self._recovery.note_limit_signal()
             decision = decide_concurrency_limit_hit(
                 capacity=self.capacity,
                 minimum_capacity=self.minimum_capacity,
                 levels=self._adaptive_capacity_levels,
                 generation=self._generation,
                 request_generation=request_generation,
+                reduce=self._recovery.reduce if self._recovery is not None else None,
             )
             if decision.action == API_CONCURRENCY_ACTION_REDUCED:
                 self.capacity = decision.current_capacity
@@ -295,6 +332,7 @@ def decide_concurrency_limit_hit(
     levels: tuple[int, ...],
     generation: int,
     request_generation: int | None,
+    reduce: Callable[[int], int] | None = None,
 ) -> ApiConcurrencyLimitDecision:
     """What to do when upstream says "too many concurrent requests".
 
@@ -306,6 +344,8 @@ def decide_concurrency_limit_hit(
     - Already at the minimum: the connection is unavailable for now.
     - Otherwise: step down one adaptive level and start a new generation.
       The caller applies ``current_capacity`` / ``generation`` and wakes waiters.
+      ``reduce`` (concurrency recovery on) picks the lower level instead of
+      the fixed 80/60/40/20 % steps.
     """
     if request_generation is not None and request_generation != generation:
         action = API_CONCURRENCY_ACTION_RETRY_CURRENT
@@ -315,7 +355,11 @@ def decide_concurrency_limit_hit(
         return ApiConcurrencyLimitDecision(
             action=API_CONCURRENCY_ACTION_REDUCED,
             previous_capacity=capacity,
-            current_capacity=next_reduced_capacity(capacity, minimum_capacity, levels),
+            current_capacity=(
+                max(minimum_capacity, reduce(capacity))
+                if reduce is not None
+                else next_reduced_capacity(capacity, minimum_capacity, levels)
+            ),
             minimum_capacity=minimum_capacity,
             generation=generation + 1,
             request_generation=request_generation,

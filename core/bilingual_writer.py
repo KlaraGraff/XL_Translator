@@ -26,7 +26,6 @@ from config import EXCEL_REVIEW_EXISTING_FILL_POLICY_DEFAULT
 from core.safe_filename import clean_filename_fragment
 from core.language_registry import get_target_lang_display
 from core.user_facing_errors import humanize_error
-from core.xlsx_patcher import merged_rows_by_sheet, write_bilingual_workbook
 
 
 OUTPUT_MODE_TASK_FOLDER = "task_folder"
@@ -324,6 +323,8 @@ def write_bilingual_file(
 
     output_dir.mkdir(parents=True, exist_ok=True)
 
+    from core.xlsx_patcher import write_bilingual_workbook  # 用到时再加载（工作包 1.9）
+
     patch_into_output(
         source_path,
         out_path,
@@ -392,6 +393,8 @@ def bilingual_output_name(
 
 
 def _merged_rows_or_empty(path: Path) -> dict[str, set[int]]:
+    from core.xlsx_patcher import merged_rows_by_sheet  # 用到时再加载（工作包 1.9）
+
     try:
         return merged_rows_by_sheet(path)
     except Exception as exc:  # noqa: BLE001 - 读不出合并区域就照旧整表调整

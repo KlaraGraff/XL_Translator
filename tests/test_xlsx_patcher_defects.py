@@ -17,7 +17,7 @@ from lxml import etree
 from openpyxl import Workbook, load_workbook
 from openpyxl.styles import Alignment, Font
 
-from core import bilingual_writer
+from core import bilingual_writer, xlsx_patcher
 from core.bilingual_writer import write_bilingual_file
 from core.xlsx_patcher import (
     BASE_FONT_SIZE_PT,
@@ -188,8 +188,9 @@ class CellTextGuardTests(_PatcherDefectCase):
         source = self._single_cell_workbook("施工内容")
         self.out_dir.mkdir(parents=True, exist_ok=True)
 
+        # bilingual_writer 用到时才从 xlsx_patcher 取（工作包 1.9），所以在那边替换。
         with mock.patch.object(
-            bilingual_writer,
+            xlsx_patcher,
             "write_bilingual_workbook",
             side_effect=ValueError("boom"),
         ):

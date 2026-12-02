@@ -150,6 +150,7 @@ from core.pdf_routes import (
     page_route,
 )
 from core.pdf_models import (  # noqa: F401
+    PdfPageActionError,
     SOURCE_TYPE_PDF,
     SOURCE_TYPE_IMAGE,
     SUPPORTED_PDF_SUFFIXES,
@@ -319,10 +320,6 @@ def _save_role_availability(settings: AppSettings, role: str, **verdict: Any) ->
         record_model_role_availability(settings, role, **verdict)
         return
     save_model_role_availability(settings, role, **verdict)
-
-
-class PdfPageActionError(ValueError):
-    """Raised when a single-page review action cannot be accepted."""
 
 
 class _CompressedRebuildFailed(RuntimeError):

@@ -1196,7 +1196,7 @@ class RevisionModeApiTests(IsolatedAppDataTestCase):
             def __init__(self, *args, **kwargs):  # noqa: ARG002 - 只记 keyword
                 captured.update(kwargs)
 
-        with patch("api.surfaces.word.WordTaskRunner", _Recorder):
+        with patch("core.word_task_runner.WordTaskRunner", _Recorder):
             surface = WordSurface()
             surface.build_runner(
                 RunnerRequest(

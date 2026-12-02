@@ -18,7 +18,9 @@ from core.api_concurrency_control import (
     credential_rejection,
     handle_api_concurrency_limit,
     is_local_descriptor_limit_error,
+    wait_for_upstream_retry_after,
 )
+from core.adaptive_concurrency import recovery_enabled
 from core.api_scheduler import (
     API_CONCURRENCY_ACTION_REDUCED,
     API_REQUEST_CATEGORY_NORMAL,
@@ -502,6 +504,9 @@ def _translate_units_with_fallback(
             )
             if decision is not None:
                 stats.record_adaptive_concurrency_decision(decision)
+                if decision.action == API_CONCURRENCY_ACTION_REDUCED and recovery_enabled():
+                    # 服务商说了多久后再试就按它说的等，不然立刻重发只会刷新限流窗口。
+                    wait_for_upstream_retry_after(exc, should_stop)
                 if should_stop and should_stop():
                     return {}
                 return _translate_units_with_fallback(

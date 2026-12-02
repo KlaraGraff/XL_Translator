@@ -20,9 +20,10 @@ from api.task_manager import (
     TaskNotFoundError,
     TranslationTaskManager,
 )
-from core import maintenance, tm_manager
+from core import maintenance, startup_imports, tm_manager
 from core.task_history import TaskHistoryError
 from core.model_auto_upgrade import auto_upgrade_models_on_startup
+from core import startup_timing
 from settings import (
     SettingsSchemaError,
     recover_settings_file_if_needed,
@@ -142,6 +143,8 @@ def create_app(
     auth_token: str = "",
 ) -> FastAPI:
     """Create a local API app; an empty token keeps in-process tests simple."""
+    # 开关关着（TRANSLATOR_STARTUP_LAZY_IMPORTS=0）时照旧在启动时全部加载。
+    startup_imports.load_eagerly_if_switched_off()
 
     @asynccontextmanager
     async def lifespan(instance: FastAPI):
@@ -152,6 +155,9 @@ def create_app(
             await run_in_threadpool(recover_settings_file_if_needed)
         except Exception as exc:  # noqa: BLE001 - never block startup on this
             logger.warning(f"启动时的设置文件自检失败：{exc}")
+        # 表格库、文档库、图像库和各类翻译流程没在启动时加载（窗口要等引擎就绪才出现），
+        # 这里等首屏的几个请求过去后在后台加载，第一个任务不用再等（工作包 1.9）。
+        startup_imports.start_background_warm_up()
         upgrade_stop = threading.Event()
         threading.Thread(
             target=auto_upgrade_models_on_startup,
@@ -159,6 +165,8 @@ def create_app(
             name="model-auto-upgrade",
             daemon=True,
         ).start()
+        # 启动三个时间点之二：引擎开始接请求（见 core.startup_timing）。
+        startup_timing.mark_engine_ready()
         yield
         upgrade_stop.set()
         # Closing the window used to kill running tasks outright, leaving the

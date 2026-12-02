@@ -13,7 +13,7 @@ import uvicorn
 from loguru import logger
 
 from api.app import create_app
-from core import engine_file, text_transport
+from core import engine_file, http_pool, text_transport
 
 # How long uvicorn waits for open connections (mainly SSE streams) before it
 # closes them itself and runs the app's shutdown hook.
@@ -284,6 +284,8 @@ def main() -> None:
             server.run(sockets=[sock])
         finally:
             engine_file.remove_engine_file()
+            # 常驻连接池（工作包 1.5）：关掉，最多等 2 秒。
+            http_pool.close_all()
             # Anything a runner started while it was unwinding.
             end_child_processes(timeout=1.0)
             # Only now may the watchdog leave: it would ``os._exit`` past the

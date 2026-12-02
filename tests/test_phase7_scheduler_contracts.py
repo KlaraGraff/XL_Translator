@@ -307,7 +307,8 @@ class Phase7ResourceBudgetContracts(unittest.TestCase):
         """A big group must reach its floor in a handful of reductions.
 
         Stepping down by one meant a 40-slot group needed 32 reductions, and
-        every one of them wrote its own run-log line.
+        every one of them wrote its own run-log line.  With concurrency
+        recovery each step is ×0.7 down to 1 (40→28→19→13→9→6→4→2→1).
         """
         registry = TaskResourceRegistry()
         reservation = registry.reserve_task(
@@ -327,9 +328,9 @@ class Phase7ResourceBudgetContracts(unittest.TestCase):
             if decision.action != API_CONCURRENCY_ACTION_REDUCED:
                 break
             steps += 1
-            self.assertLessEqual(steps, 6)
+            self.assertLessEqual(steps, 8)
 
-        self.assertLessEqual(steps, 4)
+        self.assertLessEqual(steps, 8)
         self.assertEqual(scheduler.snapshot().capacity, scheduler.snapshot().minimum_capacity)
 
     def test_429_reduces_only_the_live_shared_group_and_never_persists_after_release(self) -> None:

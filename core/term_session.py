@@ -49,6 +49,7 @@ from core.tm_terms import (
     TermIndex,
     WholeSegmentResolution,
     chosen_candidate,
+    on_demand_enabled,
     term_applied,
     whole_key,
 )
@@ -131,6 +132,7 @@ class TaskTermSession:
                 file_paths=self._file_paths,
                 apply_in_sentences=bool(getattr(self._tm, "apply_in_sentences", True)),
                 profile=self.profile,
+                on_demand=on_demand_enabled(),
             )
         except sqlite3.Error as exc:
             logger.warning(f"记忆库词条表读取失败，本次只整段复用：{exc!r}")
@@ -342,7 +344,7 @@ class TaskTermSession:
     def wrap(self, engine: TranslationEngine) -> TranslationEngine:
         # 译成中文时即使记忆库里没有词条也包一层：原文里有拼音人名时随批提醒原样保留。
         name_hints = str(self.target_lang or "").lower().startswith("zh")
-        has_entries = self.index is not None and bool(self.index.entries)
+        has_entries = self.index is not None and self.index.has_entries
         if not has_entries and not name_hints:
             return engine
         from core.engine_dispatcher import is_local_engine_name

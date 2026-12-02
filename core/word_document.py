@@ -40,7 +40,7 @@ from core.translation_filter import should_translate
 from core.tm_terms import is_cjk_target
 from core.word_code import code_only_texts
 from core.translation_protocol import extract_replace_translation, is_replace_translation
-from core.word_converter import is_legacy_word_doc
+from core.word_converter import SUPPORTED_WORD_SUFFIXES, is_legacy_word_doc  # noqa: F401  调用方仍从这里取
 from core.word_style_cache import install_word_style_cache
 from core.word_inline_marks import (
     MATH_TAGS,
@@ -64,7 +64,6 @@ from core.word_revisions import (
 
 install_word_style_cache()  # 样式查询记下来重复用（细则 3.2）；内部开关见 core/word_style_cache.py
 
-SUPPORTED_WORD_SUFFIXES = {".docx", ".doc"}
 GENERATED_OUTPUT_DIR_MARKER = "_翻译输出_"
 EXISTING_HIGHLIGHT_POLICY_SKIP = "skip"
 EXISTING_HIGHLIGHT_POLICY_OVERWRITE = "overwrite"

@@ -49,17 +49,18 @@ def test_both_schedulers_apply_the_shared_decision() -> None:
     weighted = WeightedApiScheduler(10)
     weighted_decision = weighted.register_concurrency_limit_hit(None)
     assert weighted_decision.action == API_CONCURRENCY_ACTION_REDUCED
-    assert weighted.capacity == weighted_decision.current_capacity == 8
+    # 并发回升开着（默认）：每次降到 0.7 倍。
+    assert weighted.capacity == weighted_decision.current_capacity == 7
 
     group = FairApiGroupScheduler()
     group.add_task("task-a", 10)
     group_decision = group.register_concurrency_limit_hit(None)
     assert group_decision.action == API_CONCURRENCY_ACTION_REDUCED
-    assert group.capacity == group_decision.current_capacity == 8
+    assert group.capacity == group_decision.current_capacity == 7
 
     # 降速之前发出的请求再报一次「太多」：两边都只重试，不再降。
     stale_weighted = weighted_decision.generation - 1
     stale_group = group_decision.generation - 1
     assert weighted.register_concurrency_limit_hit(stale_weighted).action == API_CONCURRENCY_ACTION_RETRY_CURRENT
     assert group.register_concurrency_limit_hit(stale_group).action == API_CONCURRENCY_ACTION_RETRY_CURRENT
-    assert (weighted.capacity, group.capacity) == (8, 8)
+    assert (weighted.capacity, group.capacity) == (7, 7)

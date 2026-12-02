@@ -335,7 +335,9 @@ class TextTransportTests(unittest.TestCase):
         self.assertEqual(caught.exception.kind, "incomplete")
 
 
+    @patch.dict(os.environ, {"TRANSLATOR_SWITCH_PERSISTENT_TRANSPORT": "0"})
     def test_concurrent_probe_is_single_flight_and_failure_is_shared(self) -> None:
+        # 老做法（常驻连接开关关着）：冷启动只有一个先发，失败原样发给在等的。开关开着的行为见 test_http_pool。
         started = threading.Event()
         release = threading.Event()
         calls = 0
@@ -378,7 +380,9 @@ class TextTransportTests(unittest.TestCase):
         self.assertEqual(len(errors), 2)
         self.assertTrue(all(getattr(error, "kind", "") == "probe_failed" for error in errors))
 
+    @patch.dict(os.environ, {"TRANSLATOR_SWITCH_PERSISTENT_TRANSPORT": "0"})
     def test_waiter_can_cancel_without_deadlocking_leader(self) -> None:
+        # 老做法（常驻连接开关关着）：冷启动只有一个先发，失败原样发给在等的。开关开着的行为见 test_http_pool。
         started = threading.Event()
         release = threading.Event()
 

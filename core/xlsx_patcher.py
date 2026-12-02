@@ -30,6 +30,7 @@ import re
 import unicodedata
 from dataclasses import dataclass, field
 from pathlib import Path
+from typing import Any
 
 from lxml import etree
 from loguru import logger
@@ -57,24 +58,24 @@ from core.translation_protocol import extract_replace_translation, is_replace_tr
 from core.xlsx_rich_text import plan_rich_runs, restyle_runs, rich_cell, string_item_runs, write_rich_inline
 
 # ── 命名空间 ──────────────────────────────────────────────────────────────────
-NS_MAIN = "http://schemas.openxmlformats.org/spreadsheetml/2006/main"
-NS_REL = "http://schemas.openxmlformats.org/officeDocument/2006/relationships"
-NS_PKG_REL = "http://schemas.openxmlformats.org/package/2006/relationships"
-NS_CONTENT_TYPES = "http://schemas.openxmlformats.org/package/2006/content-types"
-NS_XDR = "http://schemas.openxmlformats.org/drawingml/2006/spreadsheetDrawing"
-NS_A = "http://schemas.openxmlformats.org/drawingml/2006/main"
-XML_SPACE = "{http://www.w3.org/XML/1998/namespace}space"
-
-REL_TYPE_OFFICE_DOCUMENT = f"{NS_REL}/officeDocument"
-REL_TYPE_WORKSHEET = f"{NS_REL}/worksheet"
-REL_TYPE_DRAWING = f"{NS_REL}/drawing"
-REL_TYPE_VML_DRAWING = f"{NS_REL}/vmlDrawing"
-REL_TYPE_COMMENTS = f"{NS_REL}/comments"
-REL_TYPE_TABLE = f"{NS_REL}/table"
-REL_TYPE_CALC_CHAIN = f"{NS_REL}/calcChain"
-REL_TYPE_THREADED_COMMENT = (
-    "http://schemas.microsoft.com/office/2017/10/relationships/threadedComment"
+from core.xlsx_names import (  # noqa: F401  调用方和测试仍从这里取
+    NS_MAIN,
+    NS_REL,
+    NS_PKG_REL,
+    NS_CONTENT_TYPES,
+    NS_XDR,
+    NS_A,
+    XML_SPACE,
+    REL_TYPE_OFFICE_DOCUMENT,
+    REL_TYPE_WORKSHEET,
+    REL_TYPE_DRAWING,
+    REL_TYPE_VML_DRAWING,
+    REL_TYPE_COMMENTS,
+    REL_TYPE_TABLE,
+    REL_TYPE_CALC_CHAIN,
+    REL_TYPE_THREADED_COMMENT,
 )
+
 # 与分表一一对应、不能被两个分表共享的内部部件，克隆分表时必须一并复制。
 REL_TYPES_SHEET_OWNED = (REL_TYPE_DRAWING, REL_TYPE_VML_DRAWING, REL_TYPE_COMMENTS)
 
@@ -981,6 +982,139 @@ def _set_cell_inline_text(cell, text: str) -> bool:
     return removed_formula
 
 
+_SHARED_FORMULA_ENV = "TRANSLATOR_XLSX_SHARED_FORMULA_FAST"
+SHARED_FORMULA_FAST_DEFAULT = True
+"""细则 3.3（工作包 1.3）的内部开关，用户看不到。默认值的依据见细则 3.3 的执行记录；
+环境变量 ``TRANSLATOR_XLSX_SHARED_FORMULA_FAST=0/1`` 可以临时关掉或打开，出问题时用来回退。"""
+
+
+def _shared_formula_fast_enabled() -> bool:
+    raw = os.environ.get(_SHARED_FORMULA_ENV, "").strip().lower()
+    if raw in {"0", "false", "no", "off"}:
+        return False
+    if raw in {"1", "true", "yes", "on"}:
+        return True
+    return SHARED_FORMULA_FAST_DEFAULT
+
+
+_FORMULA_TAG = f"{{{NS_MAIN}}}f"
+
+
+def _shared_member_alive(cell, share_id: str) -> bool:
+    formula_el = cell.find(_FORMULA_TAG)
+    return formula_el is not None and formula_el.get("si") == share_id
+
+
+class _SharedGroup:
+    """一个共享公式组里「还没处理完」的格子，供让渡时 O(1) 取下一个主控格。
+
+    整列拖出来的公式是一个组，主控格在最上面。表是按文档顺序（先行后列）逐格处理的，
+    主控格翻完让给下一格，下一格翻完再让给下下格……旧写法每让一次都把整组从头数一遍
+    （求「剩下谁」「最小最大行列」），一列 4,000 格就是 4,000 × 4,000。
+
+    这里按文档顺序存一条队列，另按列各存一条队列。格子是不是还在组里，永远当场看
+    XML（``<f>`` 还在、``si`` 还是这一组），从不靠记账推断；已经出组的格子只会从
+    队头、队尾摘掉，每个格子一辈子最多被摘一次，所以总花费和格子数成正比。
+    """
+
+    __slots__ = (
+        "share_id",
+        "entries",
+        "head",
+        "tail",
+        "columns",
+        "column_heads",
+        "translator",
+        "handed_to",
+    )
+
+    def __init__(self, share_id: str) -> None:
+        self.share_id = share_id
+        self.entries: list[tuple[int, int, object]] = []
+        self.head = 0
+        self.tail = 0  # 开区间，_finalize 之后等于 len(entries)
+        self.columns: dict[int, list[tuple[int, int, object]]] = {}
+        self.column_heads: dict[int, int] = {}
+        # 让渡时平移公式要先把公式拆成记号，一列让 4,000 次就拆 4,000 次。这里记住最初
+        # 那一份拆好的公式（Translator）和最近一次交出去的 (格子, 公式文本)：下一次让渡的
+        # 主控格正是它、公式文本也没被别人动过，就直接从最初那份平移到目标格。相对引用的
+        # 平移是可加的（A2→A3→A4 与 A2→A4 一样），逐字节相同由测试保证。
+        self.translator: Any = None
+        self.handed_to: tuple[object, str | None] | None = None
+
+    def add(self, row_num: int, col_index: int, cell) -> None:
+        item = (row_num, col_index, cell)
+        self.entries.append(item)
+        self.columns.setdefault(col_index, []).append(item)
+
+    def finalize(self) -> None:
+        self.tail = len(self.entries)
+        self.column_heads = {col: 0 for col in self.columns}
+
+    def _alive(self, item) -> bool:
+        return _shared_member_alive(item[2], self.share_id)
+
+    def _trim(self) -> None:
+        while self.head < self.tail and not self._alive(self.entries[self.head]):
+            self.head += 1
+        while self.tail > self.head and not self._alive(self.entries[self.tail - 1]):
+            self.tail -= 1
+
+    def _column_alive(self, col: int, skip) -> bool:
+        """这一列除 ``skip`` 之外还有没有仍在组里的格子；顺手摘掉列头已出组的格子。"""
+        items = self.columns[col]
+        index = self.column_heads[col]
+        while index < len(items) and not self._alive(items[index]):
+            index += 1
+        self.column_heads[col] = index
+        if index < len(items) and items[index][2] is not skip:
+            return True  # 列头就是活着的别的格子
+        for position in range(index, len(items)):
+            item = items[position]
+            if item[2] is skip:
+                continue
+            if self._alive(item):
+                return True
+        return False
+
+    def plan(self, master_cell):
+        """主控格 ``master_cell`` 让渡时要的全部信息。
+
+        返回 ``None``：组里只剩主控格自己（不用让）。
+        返回 ``(新主控格, 最小行, 最大行, 最小列, 最大列)``：剩下的格子在这个矩形里。
+        返回 ``False``：快路径给不出和整组重数完全相同的答案（主控格不在队头，说明文件
+        里组的范围和实际格子对不上），调用方改走原来的整组重数。
+        """
+        self._trim()
+        if self.head >= self.tail:
+            return None
+        if self.entries[self.head][2] is not master_cell:
+            return False
+        new_master = None
+        for position in range(self.head + 1, self.tail):
+            item = self.entries[position]
+            if self._alive(item):
+                new_master = item
+                break
+        if new_master is None:
+            return None
+        last = self.entries[self.tail - 1]
+        if last[2] is master_cell:  # 只可能在 new_master 之前，已被上面排除
+            return False
+        live_columns = sorted(
+            col for col in self.columns if self._column_alive(col, master_cell)
+        )
+        if not live_columns:
+            return False
+        return (
+            new_master,
+            new_master[0],
+            last[0],
+            live_columns[0],
+            live_columns[-1],
+        )
+
+
 class _SharedFormulaIndex:
     """一张分表里所有带 ``si`` 的公式单元格，按共享组分好、整表只扫一遍。
 
@@ -992,11 +1126,16 @@ class _SharedFormulaIndex:
     索引建好之后单元格还会继续被改写（``_set_cell_inline_text`` 会把 ``<f>``
     删掉，让渡也会摘掉 ``si``），所以取用时逐条复核「``<f>`` 还在、``si`` 还是
     这一组」，过期条目当场从组里剔除，不让它们在后续让渡里被当成候选。
+
+    同一个组（整列拖出来的公式）里主控格一格接一格往下让时，原来每让一次还要把整组
+    从头数一遍，仍是组大小的平方。:meth:`plan` 用 :class:`_SharedGroup` 的有序队列
+    把这一步降到均摊 O(1)（细则 3.3）。
     """
 
     def __init__(self, root) -> None:
         self._root = root
         self._groups: dict[str, list[tuple[int, int, object]]] | None = None
+        self._ordered: dict[str, _SharedGroup] | None = None
 
     def _build(self) -> dict[str, list[tuple[int, int, object]]]:
         groups: dict[str, list[tuple[int, int, object]]] = {}
@@ -1010,6 +1149,29 @@ class _SharedFormulaIndex:
                     continue
                 groups.setdefault(share_id, []).append((row_num, col_index, cell))
         return groups
+
+    def _build_ordered(self) -> dict[str, _SharedGroup]:
+        ordered: dict[str, _SharedGroup] = {}
+        for share_id, entries in self._build().items():
+            group = _SharedGroup(share_id)
+            for row_num, col_index, cell in entries:
+                group.add(row_num, col_index, cell)
+            group.finalize()
+            ordered[share_id] = group
+        return ordered
+
+    def group(self, share_id: str) -> _SharedGroup:
+        assert self._ordered is not None
+        return self._ordered[share_id]
+
+    def plan(self, share_id: str, master_cell):
+        """快路径，含义见 :meth:`_SharedGroup.plan`；组不存在时返回 ``None``。"""
+        if self._ordered is None:
+            self._ordered = self._build_ordered()
+        group = self._ordered.get(share_id)
+        if group is None:
+            return None
+        return group.plan(master_cell)
 
     def dependents(self, share_id: str, master_cell) -> list[tuple[int, int, object]]:
         """同组里除 ``master_cell`` 之外仍然有效的单元格（文档顺序）。
@@ -1049,6 +1211,56 @@ def _promote_shared_formula(index: _SharedFormulaIndex, formula_el) -> bool:
 
     master_cell = formula_el.getparent()
     master_coord = master_cell.get("r")
+
+    # 快路径：组里剩下的格子仍能排成「新主控格在左上角」的矩形时，只改新主控格这一格，
+    # 不必把整组数一遍。别的情况（二维块要整组拆开、文件里组和范围对不上）都交给下面
+    # 原来的写法，结果和原来逐字节一致。
+    if _shared_formula_fast_enabled():
+        plan = index.plan(share_id, master_cell)
+        if plan is None:
+            return True
+        if plan is not False:
+            new_master, min_row, max_row, min_col, max_col = plan
+            new_master_row, new_master_col, new_master_cell = new_master
+            if min_col == new_master_col:
+                if not master_coord or not (formula_el.text or "").strip():
+                    return False
+                try:
+                    from openpyxl.formula.translate import Translator
+                except ImportError:  # pragma: no cover - openpyxl 是硬依赖
+                    return False
+                group = index.group(share_id)
+                try:
+                    handed = group.handed_to
+                    translator = group.translator
+                    if (
+                        translator is None
+                        or handed is None
+                        or handed[0] is not master_cell
+                        or handed[1] != formula_el.text
+                    ):
+                        translator = Translator(f"={formula_el.text}", origin=master_coord)
+                        group.translator = translator
+                    text = translator.translate_formula(
+                        f"{_column_letter(new_master_col)}{new_master_row}"
+                    ).lstrip("=")
+                except Exception as error:  # noqa: BLE001 - 公式无法平移时放弃改写更安全
+                    group.translator = None
+                    group.handed_to = None
+                    logger.warning(f"共享公式主控权让渡失败（{master_coord}）：{error}")
+                    return False
+                master_holder: Any = new_master_cell
+                new_master_f = master_holder.find(_m("f"))
+                new_master_f.text = text
+                new_master_f.set("t", "shared")
+                new_master_f.set("si", share_id)
+                new_master_f.set(
+                    "ref",
+                    f"{_column_letter(min_col)}{min_row}:{_column_letter(max_col)}{max_row}",
+                )
+                group.handed_to = (new_master_cell, text)
+                return True
+
     dependents = index.dependents(share_id, master_cell)
     if not dependents:
         return True
@@ -1061,7 +1273,11 @@ def _promote_shared_formula(index: _SharedFormulaIndex, formula_el) -> bool:
     except ImportError:  # pragma: no cover - openpyxl 是硬依赖
         return False
 
-    translator = Translator(f"={formula_el.text}", origin=master_coord)
+    try:
+        translator = Translator(f"={formula_el.text}", origin=master_coord)
+    except Exception as error:  # noqa: BLE001 - 公式拆不开（openpyxl 不认）时放弃改写，别让整份文件写失败
+        logger.warning(f"共享公式主控权让渡失败（{master_coord}）：{error}")
+        return False
 
     def _translate(row_num: int, col_index: int) -> str:
         return translator.translate_formula(
