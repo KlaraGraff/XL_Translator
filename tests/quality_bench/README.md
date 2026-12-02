@@ -43,7 +43,9 @@
 - `run`：跑一遍，存 `results/runs/<label>.json`
 - `compare`：比两次已提交的结果，出报告
 
-跑完下载 artifact，把 `results/` 里的新文件提交进仓库。每个合并进 main 的版本只评一次（设计 1.3 第 4 条）。
+- `e0-judge`：只重做已提交的 E0 的盲评和波动（不重新翻译）
+
+结果推到分支 `quality-bench-results/<run_id>`（也上传 artifact）。把要留的文件挑出来另开 PR 提交进 main。每个合并进 main 的版本只评一次（设计 1.3 第 4 条）。
 
 本机只用假模型检查流程能不能跑通（数字没有意义，不会存进 `results/`）：
 

@@ -85,6 +85,59 @@ def _side(answer: str | None, flipped: bool) -> str | None:
     return ("new" if first_is_new else "old") if answer == "1" else ("old" if first_is_new else "new")
 
 
+#: Each call is tried this many times before its items are asked one by one.
+ATTEMPTS = 3
+
+
+def _ask(chat, numbered: list[dict], flipped: bool, log) -> dict[str, tuple[str, str]]:
+    """One order of one batch; retried until every item has an answer or attempts run out."""
+    ids = [x["id"] for x in numbered]
+    answers: dict[str, tuple[str, str]] = {}
+    for attempt in range(1, ATTEMPTS + 1):
+        try:
+            raw = chat(JUDGE_SYSTEM, _user_message(numbered, flipped))
+        except Exception as error:  # noqa: BLE001 - logged; the pair becomes an error if it never answers
+            if log:
+                log(f"  judge call failed (attempt {attempt}): {type(error).__name__}: {str(error)[:200]}")
+            continue
+        answers.update(_parse(raw, ids))
+        if all(i in answers for i in ids):
+            break
+        if log:
+            log(f"  judge answer incomplete (attempt {attempt}): {str(raw)[:200]!r}")
+    return answers
+
+
+def _judge_batch(batch: list[dict], chat, log) -> list[tuple[dict, dict]]:
+    """Both orders for a batch; items still unanswered are asked one at a time."""
+    numbered = [{**item, "id": str(i + 1)} for i, item in enumerate(batch)]
+    answers = {flipped: _ask(chat, numbered, flipped, log) for flipped in (False, True)}
+    out = []
+    for original, item in zip(batch, numbered, strict=True):
+        first = answers[False].get(item["id"])
+        second = answers[True].get(item["id"])
+        if (first is None or second is None) and len(batch) > 1:
+            single = {**item, "id": "1"}
+            if first is None:
+                first = _ask(chat, [single], False, log).get("1")
+            if second is None:
+                second = _ask(chat, [single], True, log).get("1")
+        a = _side(first[0] if first else None, False)
+        b = _side(second[0] if second else None, True)
+        if a is None or b is None:
+            winner = "error"
+        elif a == b:
+            winner = a
+        else:
+            winner = "tie"
+        out.append((original, {
+            "winner": winner,
+            "answers": [a, b],
+            "reasons": [first[1] if first else "", second[1] if second else ""],
+        }))
+    return out
+
+
 def pair_key(item: dict) -> str:
     digest = hashlib.sha256(f"{item['old']}\x00{item['new']}".encode()).hexdigest()[:16]
     return f"{item['key']}#{digest}"
@@ -97,6 +150,7 @@ def judge_pairs(
     batch_size: int = 5,
     cache: dict[str, dict] | None = None,
     on_progress: Callable[[int, int], None] | None = None,
+    log: Callable[[str], None] | None = None,
 ) -> dict[str, dict]:
     """``pairs``: dicts with key, source, context, source_lang, target, old, new.
 
@@ -120,31 +174,7 @@ def judge_pairs(
         todo.append(item)
     batches = [todo[i : i + batch_size] for i in range(0, len(todo), batch_size)]
     for n, batch in enumerate(batches, 1):
-        numbered = [{**item, "id": str(i + 1)} for i, item in enumerate(batch)]
-        ids = [x["id"] for x in numbered]
-        answers: dict[bool, dict[str, tuple[str, str]]] = {}
-        for flipped in (False, True):
-            try:
-                raw = chat(JUDGE_SYSTEM, _user_message(numbered, flipped))
-            except Exception:  # noqa: BLE001 - a failed call is an error pair, not a crash
-                raw = ""
-            answers[flipped] = _parse(raw, ids)
-        for item in numbered:
-            first = answers[False].get(item["id"])
-            second = answers[True].get(item["id"])
-            a = _side(first[0] if first else None, False)
-            b = _side(second[0] if second else None, True)
-            if a is None or b is None:
-                winner = "error"
-            elif a == b:
-                winner = a
-            else:
-                winner = "tie"
-            entry = {
-                "winner": winner,
-                "answers": [a, b],
-                "reasons": [first[1] if first else "", second[1] if second else ""],
-            }
+        for item, entry in _judge_batch(batch, chat, log):
             result[item["key"]] = entry
             cache[pair_key(item)] = entry
         if on_progress:

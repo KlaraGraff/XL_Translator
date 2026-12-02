@@ -16,7 +16,7 @@ import pytest
 
 from tests.quality_bench import compare as cmp
 from tests.quality_bench.extract import extract
-from tests.quality_bench.judge import judge_pairs
+from tests.quality_bench.judge import ATTEMPTS, judge_pairs
 from tests.quality_bench.render import render
 from tests.quality_bench.samples import all_docs
 from tests.quality_bench.score import _term_state, items, score_checks, summarize
@@ -286,7 +286,20 @@ def test_identical_translations_are_ties_without_a_call_and_failures_are_errors(
     result = judge_pairs([_pair("same", "x", " X "), _pair("diff", "a", "b")], broken)
     assert result["same"]["winner"] == "tie"
     assert result["diff"]["winner"] == "error"
-    assert len(calls) == 2  # only the differing pair, once per order
+    assert len(calls) == 2 * ATTEMPTS  # only the differing pair: each order retried, then given up
+
+
+def test_items_a_batch_answer_left_out_are_asked_one_by_one():
+    def lazy(system, user):
+        import re
+
+        ids = re.findall(r"【条目 (\d+)】", user)
+        if len(ids) > 1:  # answers only the first item of a batch
+            return json.dumps([{"id": ids[0], "better": "平", "reason": ""}])
+        return json.dumps([{"id": ids[0], "better": "平", "reason": ""}])
+
+    result = judge_pairs([_pair("k1", "a", "b"), _pair("k2", "c", "d")], lazy)
+    assert result["k2"]["winner"] == "tie"  # not "error"
 
 
 def test_judge_cache_skips_pairs_already_judged():
