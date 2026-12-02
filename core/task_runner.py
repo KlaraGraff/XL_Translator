@@ -993,13 +993,17 @@ class TaskRunner(TextRunnerSharedMixin, BaseTaskRunner):
             # 将全局词池交叉查到每一个语言对，否则 zh 文件会误命中 en-*。
             text_tm_pairs: dict[str, set[str]] = {}
             if auto_source_lang:
+                # 集合查找：逐条在列表里找，文字一多就是平方级（细则 3.9，工作包 1.6）。
+                normal_text_set = set(normal_texts)
                 for file_item, text_set in zip(self._files, file_texts):
                     result = file_language_preflights.get(str(file_item.path))
                     allowed_pairs = (
                         set(result.tm_lang_pairs(target_lang)) if result is not None else set()
                     )
+                    if not allowed_pairs:
+                        continue
                     for text in text_set:
-                        if text in normal_texts and allowed_pairs:
+                        if text in normal_text_set:
                             text_tm_pairs.setdefault(text, set()).update(allowed_pairs)
             elif lang_pair:
                 text_tm_pairs = {text: {lang_pair} for text in normal_texts}
