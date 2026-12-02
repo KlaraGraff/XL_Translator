@@ -1,0 +1,174 @@
+"""One bench run: every sample through the shipped app, translations read back.
+
+Each (document, target) job gets its own throwaway app-data directory, so
+nothing one job saves to the translation memory leaks into another job or
+into a later run (a second run reading the first run's memory would show no
+fluctuation at all).  The app is driven through its own command line
+(``python -m cli translate``) exactly like ``scripts/live_model_smoke.py``.
+"""
+
+from __future__ import annotations
+
+import json
+import os
+import subprocess
+import sys
+import tempfile
+import time
+from concurrent.futures import ThreadPoolExecutor
+from pathlib import Path
+
+from tests.quality_bench.extract import extract
+from tests.quality_bench.render import render
+from tests.quality_bench.score import direction, score_checks, score_terms
+
+ROOT = Path(__file__).resolve().parents[2]
+SCHEMA = 1
+#: maple's relay keys (GitHub Actions secrets, maple 12-02): one per model group.
+KEY_ENV = "RELAY_LUNA_API_KEY"
+JUDGE_KEY_ENV = "RELAY_SOL_API_KEY"
+BASE_URL_ENV = "RELAY_BASE_URL"
+#: Design 1.4: a run where more than a tenth of the jobs or scored units did
+#: not come back is void and must be rerun.
+MAX_MISSING_SHARE = 0.10
+
+
+def _git_commit() -> str:
+    try:
+        return subprocess.run(
+            ["git", "rev-parse", "HEAD"], cwd=ROOT, capture_output=True, text=True, timeout=10, check=False
+        ).stdout.strip()
+    except (OSError, subprocess.SubprocessError):
+        return ""
+
+
+def _seed(app_data: Path, env: dict[str, str], *, model: str, cleaner: str, base_url: str, concurrency: int) -> None:
+    """Translation model on the luna key; 「基础清洗」 on the sol key (as in maple's app)."""
+    args = [
+        sys.executable, "agent/testing/seed_test_model.py",
+        "--target", str(app_data), "--provider", "custom_openai",
+        "--model", model, "--base-url", base_url, "--key-env", KEY_ENV,
+    ]
+    if cleaner:
+        args += ["--cleaner-model", cleaner]
+        if env.get(JUDGE_KEY_ENV):
+            args += ["--cleaner-key-env", JUDGE_KEY_ENV]
+    if concurrency:
+        args += ["--concurrency", str(concurrency)]
+    done = subprocess.run(args, cwd=ROOT, env=env, capture_output=True, text=True, timeout=120, check=False)
+    if done.returncode != 0:
+        raise RuntimeError(f"seeding failed: {done.stderr[-800:]}")
+
+
+def _task_record(app_data: Path) -> dict:
+    try:
+        history = json.loads((app_data / "task_history.json").read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return {}
+    return history[0] if isinstance(history, list) and history else {}
+
+
+def run_job(doc, target: str, *, model: str, cleaner: str, base_url: str, api_key: str,
+            judge_key: str = "", concurrency: int = 0, timeout: int = 3600) -> dict:
+    started = time.monotonic()
+    job = {"doc": doc.id, "target": target, "direction": direction(doc.source, target), "ok": False}
+    with tempfile.TemporaryDirectory(prefix=f"qb-{doc.id}-{target}-") as tmp:
+        tmp_path = Path(tmp)
+        app_data = tmp_path / "app-data"
+        env = {**os.environ, "TRANSLATOR_APP_DATA_DIR": str(app_data), KEY_ENV: api_key, JUDGE_KEY_ENV: judge_key}
+        env.pop("TRANSLATOR_SIDECAR_PARENT_PID", None)
+        try:
+            _seed(app_data, env, model=model, cleaner=cleaner, base_url=base_url, concurrency=concurrency)
+            source = render(doc, tmp_path / "in")
+            done = subprocess.run(
+                [sys.executable, "-m", "cli", "translate", str(source), "--from", doc.source, "--to", target,
+                 "--wait", "--yes", "--json"],
+                cwd=ROOT, env=env, capture_output=True, text=True, timeout=timeout, check=False,
+            )
+            if done.returncode != 0:
+                job["error"] = f"CLI exited {done.returncode}: {(done.stdout + done.stderr)[-600:]}"
+                return job
+            body = json.loads(done.stdout)
+            files = (body.get("result") or {}).get("files") or []
+            if not files or not files[0].get("output"):
+                job["error"] = "no output file"
+                return job
+            record = _task_record(app_data)
+            result = record.get("result") or {}
+            sheet_names: dict[str, str] = {}
+            for f in result.get("file_results") or []:
+                sheet_names.update(f.get("sheet_name_changes") or {})
+            review = result.get("review") or {}
+            job["needs_review"] = int(review.get("total_count") or 0) or sum(
+                int(f.get("review_count") or 0) for f in result.get("file_results") or []
+            )
+            job["review_items"] = [
+                {k: item.get(k) for k in ("location", "snippet", "problem")} for item in review.get("items") or []
+            ][:50]
+            job["api_call_count"] = result.get("api_call_count")
+            job["units"] = extract(doc, Path(files[0]["output"]), sheet_names)
+            job["ok"] = True
+        except Exception as error:  # noqa: BLE001 - one broken job must not sink the run
+            job["error"] = f"{type(error).__name__}: {error}"[-600:]
+        finally:
+            job["elapsed_sec"] = round(time.monotonic() - started, 1)
+    return job
+
+
+def run_bench(docs, *, label: str, model: str, cleaner: str, base_url: str, api_key: str,
+              judge_key: str = "", workers: int = 4, concurrency: int = 0, fake: bool = False, log=print) -> dict:
+    jobs_todo = [(doc, target) for doc in docs for target in doc.targets]
+    log(f"{len(jobs_todo)} jobs, {workers} at a time …")
+    jobs: dict[str, dict] = {}
+
+    def one(pair):
+        doc, target = pair
+        job = run_job(doc, target, model=model, cleaner=cleaner, base_url=base_url, api_key=api_key,
+                      judge_key=judge_key, concurrency=concurrency)
+        state = "ok" if job["ok"] else f"FAILED {job.get('error', '')[:200]}"
+        log(f"  {doc.id}@{target}: {state} ({job['elapsed_sec']} s)")
+        return f"{doc.id}@{target}", job
+
+    with ThreadPoolExecutor(max_workers=max(1, workers)) as pool:
+        for key, job in pool.map(one, jobs_todo):
+            jobs[key] = job
+    translations = {key: job.get("units") or {} for key, job in jobs.items() if job["ok"]}
+    checks = score_checks(docs, translations)
+    terms = score_terms(docs, translations)
+    failed_jobs = sum(1 for job in jobs.values() if not job["ok"])
+    missing = sum(1 for c in checks.values() if c["pass"] is None)
+    void_reasons = []
+    if failed_jobs > MAX_MISSING_SHARE * len(jobs):
+        void_reasons.append(f"{failed_jobs}/{len(jobs)} jobs failed")
+    if checks and missing > MAX_MISSING_SHARE * len(checks):
+        void_reasons.append(f"{missing}/{len(checks)} checked units missing")
+    return {
+        "schema": SCHEMA,
+        "label": label,
+        "commit": _git_commit(),
+        "created_at": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()),
+        "fake": fake,
+        "model": model,
+        "cleaner_model": cleaner,
+        "concurrency": concurrency or "app default",
+        "void": void_reasons,
+        "jobs": jobs,
+        "checks": checks,
+        "terms": terms,
+    }
+
+
+def save_run(run: dict, folder: Path) -> Path:
+    folder.mkdir(parents=True, exist_ok=True)
+    path = folder / f"{run['label']}.json"
+    if path.exists():
+        raise FileExistsError(f"{path} exists; pick another --label")
+    path.write_text(json.dumps(run, ensure_ascii=False, indent=1, sort_keys=True), encoding="utf-8")
+    return path
+
+
+def load_run(path: Path) -> dict:
+    run = json.loads(Path(path).read_text(encoding="utf-8"))
+    if run.get("schema") != SCHEMA:
+        raise ValueError(f"{path}: schema {run.get('schema')} (this code reads {SCHEMA})")
+    return run

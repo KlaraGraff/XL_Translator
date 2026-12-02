@@ -1,0 +1,317 @@
+"""The translation quality bench (tests/quality_bench, design doc section 1).
+
+The bench's numbers are only worth anything if the scoring is right, so the
+rules are pinned here: how a checkpoint matches, when a term counts as
+consistent, how a blind verdict survives the order swap, what counts as
+better / worse against the fluctuation range, and that translations are read
+back from the app's real bilingual output.  The last test drives the shipped
+app end to end against the stand-in model.
+"""
+
+from __future__ import annotations
+
+import json
+
+import pytest
+
+from tests.quality_bench import compare as cmp
+from tests.quality_bench.extract import extract
+from tests.quality_bench.judge import judge_pairs
+from tests.quality_bench.render import render
+from tests.quality_bench.samples import all_docs
+from tests.quality_bench.score import _term_state, items, score_checks, summarize
+from tests.quality_bench.spec import (
+    Doc,
+    E,
+    H,
+    P,
+    Sheet,
+    T,
+    check_passes,
+    ck,
+    contains,
+    term,
+)
+
+# ── matching ─────────────────────────────────────────────────────────────
+
+
+@pytest.mark.parametrize(
+    ("text", "alt", "expected"),
+    [
+        ("Their discharge pipes", "their", True),
+        ("theirs", "their", False),  # whole word unless the alternative ends with *
+        ("The curing period", "cur*", True),
+        ("Obscure", "cur*", False),  # must start at a word start
+        ("Il est MONTÉ à l’intérieur", "monte a l'interieur", True),  # case, accents, apostrophes
+        ("La condition est on", "on", True),
+        ("La condition", "on", False),
+        ("混凝土 保护层厚度", "保护层", True),  # CJK: plain substring, spaces ignored
+        ("joint de  dilatation", "joint* de dilatation", True),
+    ],
+)
+def test_contains(text, alt, expected):
+    assert contains(text, alt) is expected
+
+
+def test_check_needs_every_group_and_no_forbidden_word():
+    expect = E(("their", "each"), ("valve*",), no=("its",))
+    assert check_passes(expect, "Check valves on their outlets")
+    assert not check_passes(expect, "Check valves on its outlet and their pipes")  # forbidden word
+    assert not check_passes(expect, "On their outlets")  # second group missing
+    assert not check_passes(expect, "")  # an empty translation never passes
+
+
+@pytest.mark.parametrize(
+    ("sets", "state"),
+    [
+        ([{"a"}, {"a"}, {"a", "b"}], "consistent"),
+        ([{"a"}, {"b"}], "inconsistent"),
+        ([{"a"}, set(), {"b"}], "inconsistent"),  # two known renderings disagree: unknown does not rescue it
+        ([{"a"}, set()], "unclear"),  # widen the variant list, do not guess
+        ([{"a"}], None),  # one occurrence says nothing about consistency
+    ],
+)
+def test_term_state(sets, state):
+    assert _term_state(sets) == state
+
+
+# ── samples ──────────────────────────────────────────────────────────────
+
+
+def test_samples_are_valid_and_split_into_even_halves():
+    docs = all_docs()
+    everything = items(docs)
+    for kind in ("checks", "terms", "blind"):
+        halves = [e["half"] for e in everything[kind]]
+        assert abs(halves.count("dev") - halves.count("holdout")) <= len({(e["doc"], e["target"]) for e in everything[kind]})
+    directions = {e["direction"] for e in everything["checks"]}
+    assert directions == {"zh-en", "zh-fr", "fr-zh"}  # design 1.1: three directions
+    groups = {e["group"] for e in everything["checks"]}
+    assert groups == {"A", "B", "D", "D2"}
+
+
+def test_two_checks_on_identical_source_text_are_refused():
+    # The app translates identical text once (maple 12-02 #5), so such a pair
+    # would be judged on one translation.
+    doc = Doc(id="x", group="A", source="zh", targets=("en",), title="x", body=[
+        P("正常", ck("x1", "A", "", en=E("normal"))),
+        P("正常", ck("x2", "A", "", en=E("ok"))),
+    ])
+    with pytest.raises(ValueError, match="same source text"):
+        doc.validate()
+
+
+def test_a_check_may_ask_only_some_targets():
+    doc = Doc(id="x", group="A", source="zh", targets=("en", "fr"), title="x", body=[
+        P("它应安装在室内。", ck("x1", "A", "法文阴性", fr=E("elle"))),
+    ])
+    doc.validate()
+    assert [e["target"] for e in items([doc])["checks"]] == ["fr"]
+
+
+# ── reading the app's output back ────────────────────────────────────────
+
+
+def _bilingual_docx(doc: Doc, path, translate):
+    from docx import Document
+
+    document = Document()
+    for block in doc.body:
+        if isinstance(block, (H, P)):
+            document.add_paragraph(block.text)
+            document.add_paragraph(translate(block.text))
+        else:
+            table = document.add_table(rows=len(block.rows), cols=len(block.rows[0]))
+            for r, row in enumerate(block.rows):
+                for c, text in enumerate(row):
+                    cell = table.cell(r, c)
+                    cell.text = text
+                    cell.add_paragraph(translate(text))
+    document.save(path)
+
+
+def test_extract_reads_word_paragraphs_and_table_cells(tmp_path):
+    doc = Doc(id="w", group="A", source="zh", targets=("en",), title="w", body=[
+        H(1, "第一章"),
+        P("本工程设置三台泵。"),
+        T(rows=(("部位", "等级"), ("池壁", "同上"))),
+        P("见上表。"),
+    ])
+    out = tmp_path / "out.docx"
+    _bilingual_docx(doc, out, lambda s: f"EN<{s}>")
+    found = extract(doc, out)
+    assert found["p0"] == "EN<第一章>"
+    assert found["p1"] == "EN<本工程设置三台泵。>"
+    assert found["p2"] == "EN<见上表。>"
+    assert found["t0r1c1"] == "EN<同上>"
+
+
+def test_extract_reads_the_translated_sheet_by_its_new_name(tmp_path):
+    from openpyxl import Workbook
+
+    sheet = Sheet("清单")
+    sheet.block("A1", ["名称", "状态"], [["水泵", "常开"]])
+    doc = Doc(id="x", group="D", source="zh", targets=("en",), title="x", sheets=[sheet])
+    workbook = Workbook()
+    translated = workbook.active
+    translated.title = "List"
+    original = workbook.create_sheet("清单_原文")
+    for ref, value in sheet.cells.items():
+        translated[ref] = f"{value}\nEN {value}"
+        original[ref] = value
+    out = tmp_path / "out.xlsx"
+    workbook.save(out)
+    found = extract(doc, out, {"清单": "List"})
+    assert found["s0!B2"] == "EN 常开"
+    assert found["s0!A1"] == "EN 名称"
+
+
+def test_render_writes_styles_the_table_logic_reads(tmp_path):
+    from openpyxl import load_workbook
+
+    docs = {d.id: d for d in all_docs()}
+    path = render(docs["zh-d2"], tmp_path)
+    ws = load_workbook(path)["配电与进度"]
+    assert ws["A2"].font.bold and ws["A2"].fill.fgColor.rgb.endswith("D9E1F2")
+    assert "A1:C1" in {str(r) for r in ws.merged_cells.ranges}  # the left table's title
+
+
+# ── one run's numbers ────────────────────────────────────────────────────
+
+
+def _two_check_doc():
+    return Doc(id="d", group="A", source="zh", targets=("en",), title="d", body=[
+        P("其出水管上均设止回阀。", ck("c1", "A", "", en=E("their", no=("its",)))),
+        P("养护时间不少于 14 天。", ck("c2", "A", "", en=E("cur*"))),
+    ], terms=[term("t1", "养护", en={"curing": ["cur*"], "maintenance": ["maintenance"]})])
+
+
+def _run(units: dict, needs_review: int = 0) -> dict:
+    doc = _two_check_doc()
+    translations = {"d@en": units}
+    from tests.quality_bench.score import score_terms
+
+    return {
+        "jobs": {"d@en": {"doc": "d", "direction": "zh-en", "ok": True, "needs_review": needs_review, "units": units}},
+        "checks": score_checks([doc], translations),
+        "terms": score_terms([doc], translations),
+    }
+
+
+def test_missing_unit_is_missing_not_wrong():
+    run = _run({"p0": "Check valves on their outlets."})
+    assert run["checks"]["c2@en"]["pass"] is None
+    numbers = summarize(run)["zh-en"]
+    assert (numbers["checks_passed"], numbers["checks_total"], numbers["missing"]) == (1, 1, 1)
+
+
+# ── comparing runs ───────────────────────────────────────────────────────
+
+
+def test_compare_counts_only_items_that_changed():
+    old = _run({"p0": "on its outlet", "p1": "Curing: 14 days"}, needs_review=3)
+    new = _run({"p0": "on their outlets", "p1": "Curing: 14 days"}, needs_review=1)
+    result = cmp.compare(old, new)["zh-en"]
+    assert result["checks"] == {"new": 1, "old": 0, "net": 1}
+    assert result["needs_review"]["net"] == 2  # two fewer is better
+
+
+def test_verdict_against_the_fluctuation_range():
+    numbers = {m: {"new": 0, "old": 0, "net": 0} for m in cmp.METRICS}
+    better = {**numbers, "checks": {"new": 5, "old": 1, "net": 4}}
+    worse = {**numbers, "blind": {"new": 1, "old": 6, "net": -5}}
+    inside = {**numbers, "checks": {"new": 3, "old": 1, "net": 2}}
+    ranges = {"zh-en": {"checks": 2, "terms": 1, "blind": 3, "needs_review": 2}}
+    assert cmp.verdict({"zh-en": better}, ranges)["zh-en"]["verdict"] == "better"
+    assert cmp.verdict({"zh-en": better}, ranges)["zh-en"]["marginal"] is False  # 4 is twice the range
+    assert cmp.verdict({"zh-en": {**numbers, "checks": {"new": 4, "old": 1, "net": 3}}}, ranges)["zh-en"]["marginal"]
+    assert cmp.verdict({"zh-en": worse}, ranges)["zh-en"]["verdict"] == "worse"
+    assert cmp.verdict({"zh-en": inside}, ranges)["zh-en"]["verdict"] == "unchanged"  # within the noise
+
+
+def test_fluctuation_is_the_largest_disagreement_between_runs_of_one_version():
+    a = _run({"p0": "their", "p1": "curing"})
+    b = _run({"p0": "its", "p1": "curing"})
+    c = _run({"p0": "its", "p1": "maintenance"})
+    ranges = cmp.fluctuation([a, b, c])
+    assert ranges["zh-en"]["checks"] == 2  # a vs c disagree on both checkpoints
+
+
+# ── the blind judge ──────────────────────────────────────────────────────
+
+
+def _pair(key, old, new):
+    return {"key": key, "source": "原文", "context": "", "source_lang": "zh", "target": "en", "old": old, "new": new}
+
+
+def _judge_always(position: str):
+    def chat(system, user):
+        import re
+
+        ids = re.findall(r"【条目 (\d+)】", user)
+        return json.dumps([{"id": i, "better": position, "reason": "r"} for i in ids])
+    return chat
+
+
+def test_a_judge_that_always_picks_one_position_gives_only_ties():
+    result = judge_pairs([_pair("k1", "A", "B"), _pair("k2", "C", "D")], _judge_always("1"))
+    assert {v["winner"] for v in result.values()} == {"tie"}
+
+
+def test_a_judge_that_prefers_the_same_text_in_both_orders_gives_a_win():
+    def chat(system, user):
+        # prefers whichever position holds "NEW"
+        import re
+
+        blocks = re.split(r"【条目 ", user)[1:]
+        out = []
+        for block in blocks:
+            i = block.split("】", 1)[0]
+            first = block.split("译文1：", 1)[1].split("\n", 1)[0]
+            out.append({"id": i, "better": "1" if first == "NEW" else "2", "reason": ""})
+        return json.dumps(out)
+
+    result = judge_pairs([_pair("k", "OLD", "NEW")], chat)
+    assert result["k"]["winner"] == "new"
+
+
+def test_identical_translations_are_ties_without_a_call_and_failures_are_errors():
+    calls = []
+
+    def broken(system, user):
+        calls.append(user)
+        raise RuntimeError("relay down")
+
+    result = judge_pairs([_pair("same", "x", " X "), _pair("diff", "a", "b")], broken)
+    assert result["same"]["winner"] == "tie"
+    assert result["diff"]["winner"] == "error"
+    assert len(calls) == 2  # only the differing pair, once per order
+
+
+def test_judge_cache_skips_pairs_already_judged():
+    cache: dict = {}
+    judge_pairs([_pair("k", "A", "B")], _judge_always("平"), cache=cache)
+
+    def must_not_call(system, user):
+        raise AssertionError("asked again")
+
+    assert judge_pairs([_pair("k", "A", "B")], must_not_call, cache=cache)["k"]["winner"] == "tie"
+
+
+# ── end to end through the shipped app (stand-in model) ──────────────────
+
+
+def test_bench_runs_through_the_app_and_reads_every_checked_unit(tmp_path):
+    from tests.quality_bench.fake_model import FakeModelServer
+    from tests.quality_bench.runner import run_bench
+
+    docs = [d for d in all_docs() if d.id in ("zh-a1", "fr-d2")]
+    with FakeModelServer() as server:
+        run = run_bench(docs, label="t", model="fake-model", cleaner="", base_url=server.base_url,
+                        api_key="sk-fake", workers=3, fake=True, log=lambda *_: None)
+        assert server.calls > 0
+    assert not run["void"]
+    assert all(job["ok"] for job in run["jobs"].values()), run["jobs"]
+    assert set(run["jobs"]) == {"zh-a1@en", "zh-a1@fr", "fr-d2@zh"}
+    assert all(entry["pass"] is not None for entry in run["checks"].values())

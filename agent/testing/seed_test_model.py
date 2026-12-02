@@ -50,6 +50,12 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--key-env", default="TRANSLATOR_TEST_API_KEY", help="environment variable holding the key")
     parser.add_argument("--image-model", default="", help="PDF whole-page image model on the same connection")
     parser.add_argument("--concurrency", type=int, help="requests at once for every file type")
+    parser.add_argument(
+        "--cleaner-model", default="", help="「基础清洗」model on the same Base URL (default: follow translation)"
+    )
+    parser.add_argument(
+        "--cleaner-key-env", default="", help="environment variable with the 「基础清洗」 key (default: same key)"
+    )
     args = parser.parse_args(argv)
 
     target = args.target.expanduser().resolve()
@@ -62,7 +68,13 @@ def main(argv: list[str] | None = None) -> int:
     target.mkdir(parents=True, exist_ok=True, mode=0o700)
     os.environ["TRANSLATOR_APP_DATA_DIR"] = str(target)
     # settings resolves APP_DATA_DIR on import, so only now.
-    from settings import AppSettings, load_settings, save_key, save_settings
+    from settings import (
+        AppSettings,
+        load_settings,
+        save_connection_key,
+        save_key,
+        save_settings,
+    )
 
     settings = load_settings()
     settings.engine.mode = "cloud"
@@ -74,6 +86,14 @@ def main(argv: list[str] | None = None) -> int:
     if args.image_model:
         settings.image_model_role.cloud_model = args.image_model
         settings.image_model_role.connections = []
+    if args.cleaner_model:
+        role = settings.cleaner_model_role
+        role.source_role = "independent"
+        role.mode = "cloud"
+        role.cloud_provider = args.provider
+        role.cloud_base_url = args.base_url
+        role.cloud_model = args.cleaner_model
+        role.connections = []
     if args.concurrency:
         for name in RATE_SURFACES:
             getattr(settings.rate, name).concurrency = args.concurrency
@@ -82,6 +102,14 @@ def main(argv: list[str] | None = None) -> int:
     save_key(args.provider, api_key, args.base_url)
 
     saved = load_settings()
+    if args.cleaner_model and args.cleaner_key_env:
+        # A relay often hands out one key per model group; the cleaner then needs
+        # its own key, stored on its own connection like the app does.
+        cleaner_key = os.environ.get(args.cleaner_key_env, "").strip()
+        if not cleaner_key:
+            parser.error(f"{args.cleaner_key_env} is empty")
+        for connection in saved.cleaner_model_role.connections:
+            save_connection_key(connection.id, cleaner_key)
     print(
         json.dumps(
             {
@@ -90,6 +118,9 @@ def main(argv: list[str] | None = None) -> int:
                 "model": saved.engine.cloud_model,
                 "base_url": saved.engine.cloud_base_url,
                 "image_model": saved.image_model_role.cloud_model,
+                "cleaner_model": saved.cleaner_model_role.cloud_model
+                if saved.cleaner_model_role.source_role == "independent"
+                else "",
                 "concurrency": {name: getattr(saved.rate, name).concurrency for name in RATE_SURFACES},
             },
             ensure_ascii=False,
