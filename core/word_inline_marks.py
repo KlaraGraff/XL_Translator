@@ -35,6 +35,7 @@ from docx.oxml.ns import qn
 from loguru import logger
 
 from core.call_ledger import with_purpose
+from core.numbered_batch import PartialBatchError
 from core.prompt_cache import append_batch_block, carry_meter
 
 # 一段里最多加几对标记；再多说明格式很碎，模型放错的概率也高，按整段写法处理
@@ -1070,7 +1071,18 @@ class InlineMarkEngine:
         sent, prompt = self._outgoing(list(texts), system_prompt)
         if prompt is system_prompt:
             return self.inner.translate_batch(texts, target_lang, system_prompt, source_lang=source_lang)
-        raw = dict(self.inner.translate_batch(sent, target_lang, prompt, source_lang=source_lang))
+        try:
+            raw = dict(self.inner.translate_batch(sent, target_lang, prompt, source_lang=source_lang))
+        except PartialBatchError as exc:
+            # 带编号返回（工作包 2b）：拿到的那几条照常收回标记，换回不带标记的原文再往上交。
+            got = {
+                plain: self._receive(plain, outgoing, exc.partial[outgoing], target_lang)
+                for plain, outgoing in zip(texts, sent)
+                if outgoing in exc.partial
+            }
+            exc.partial = got
+            exc.missing = [plain for plain in dict.fromkeys(texts) if plain not in got]
+            raise
         result: dict[str, str] = {}
         for plain, outgoing in zip(texts, sent):
             if outgoing in raw:
@@ -1081,8 +1093,18 @@ class InlineMarkEngine:
         sent, prompt = self._outgoing(list(texts), system_prompt)
         if prompt is system_prompt:
             return self.inner.translate_batch_with_sources(texts, target_lang, system_prompt, source_lang=source_lang)
-        reported = self.inner.translate_batch_with_sources(sent, target_lang, prompt, source_lang=source_lang)
         plain_by_sent = dict(zip(sent, texts))
+        try:
+            reported = self.inner.translate_batch_with_sources(sent, target_lang, prompt, source_lang=source_lang)
+        except PartialBatchError as exc:
+            got = {}
+            for outgoing, item in exc.partial.items():
+                plain = plain_by_sent.get(outgoing, outgoing)
+                got[plain] = replace(item, source_text=plain,
+                                     translation=self._receive(plain, outgoing, item.translation, target_lang))
+            exc.partial = got
+            exc.missing = [plain for plain in dict.fromkeys(texts) if plain not in got]
+            raise
         out = []
         for item in reported:
             plain = plain_by_sent.get(item.source_text, item.source_text)

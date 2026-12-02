@@ -21,6 +21,7 @@ os.environ.setdefault("TRANSLATOR_APP_DATA_DIR", tempfile.mkdtemp(prefix="xl-tra
 from core import engine_dispatcher as dispatcher  # noqa: E402
 from core import text_transport as transport  # noqa: E402
 from engines.openai_engine import OpenAIEngine  # noqa: E402
+from tests.fixtures.model_answers import reply, texts_of
 
 
 class _FakeModel:
@@ -39,14 +40,15 @@ class _FakeModel:
 
             def do_POST(self) -> None:  # noqa: N802 - http.server API
                 body = json.loads(self.rfile.read(int(self.headers["Content-Length"])))
-                items = json.loads(body["messages"][-1]["content"])
+                payload_items = json.loads(body["messages"][-1]["content"])
+                items = texts_of(payload_items)
                 with model._lock:
                     key = tuple(items)
                     seen = key in model._seen
                     model._seen.add(key)
                     model.requests.append(items)
                 time.sleep(model.delay(items, seen))
-                answer = json.dumps([f"FR:{text}" for text in items], ensure_ascii=False)
+                answer = reply(payload_items, [f"FR:{text}" for text in items])
                 payload = json.dumps({"choices": [{
                     "finish_reason": "stop",
                     "message": {"role": "assistant", "content": answer},

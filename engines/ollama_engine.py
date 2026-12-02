@@ -24,6 +24,9 @@ from engines.base_engine import (
 
 class OllamaEngine(TranslationEngine):
 
+    # 带编号返回（工作包 2b）先不给本地模型用：本地小模型没法在评测里量，保持旧的数组格式。
+    _numbered_return = False
+
     def __init__(
         self,
         model: str = "qwen2.5:14b",

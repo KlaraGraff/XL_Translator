@@ -30,6 +30,7 @@ from loguru import logger
 
 from core.key_info_check import name_hint_block, pinyin_names
 from core.language_preflight import TranslationLanguageResult
+from core.numbered_batch import PartialBatchError
 from core.prompt_cache import append_batch_block
 from core.tm_terms import (
     DEFAULT_BATCH_BUDGET,
@@ -277,17 +278,25 @@ class TermAwareEngine(TranslationEngine):
         merged: dict[str, str] = {}
 
         def request(batch: list[str], prompt: str) -> list[str | None]:
-            result = self.inner.translate_batch(batch, target_lang, prompt, source_lang=source_lang)
+            try:
+                result = self.inner.translate_batch(batch, target_lang, prompt, source_lang=source_lang)
+            except PartialBatchError as exc:
+                # 带编号返回（工作包 2b）：重译时缺的几条按「没重译成」处理，保留首次译文。
+                result = exc.partial
             return [result.get(text) for text in batch]
 
         for group in split_by_budget(texts, hits, self._batch_budget):
             batch = [texts[i] for i in group]
-            first = self.inner.translate_batch(
-                batch,
-                target_lang,
-                _append_block(system_prompt, self._block([hits[i] for i in group])),
-                source_lang=source_lang,
-            )
+            try:
+                first = self.inner.translate_batch(
+                    batch,
+                    target_lang,
+                    _append_block(system_prompt, self._block([hits[i] for i in group])),
+                    source_lang=source_lang,
+                )
+            except PartialBatchError as exc:
+                # 拿到的照常核对词条；缺的最后一起交回分批层去补。
+                first = {text: value for text, value in exc.partial.items() if text in batch}
             merged.update(first)
             final = self._verify_and_retry(
                 batch,
@@ -299,6 +308,13 @@ class TermAwareEngine(TranslationEngine):
             for text, value in zip(batch, final):
                 if value is not None:
                     merged[text] = value
+        missing = [text for text in dict.fromkeys(texts) if text not in merged]
+        if missing:
+            raise PartialBatchError(
+                f"有 {len(missing)} 条没有返回译文（共 {len(texts)} 条），其余已收下",
+                partial=merged,
+                missing=missing,
+            )
         return merged
 
     def translate_batch_with_sources(
@@ -316,8 +332,12 @@ class TermAwareEngine(TranslationEngine):
             )
         items: list[TranslationLanguageResult | None] = [None] * len(texts)
 
-        def request(batch: list[str], prompt: str) -> list[TranslationLanguageResult]:
-            result = self.inner.translate_batch_with_sources(batch, target_lang, prompt, source_lang=source_lang)
+        def request(batch: list[str], prompt: str) -> list[TranslationLanguageResult | None]:
+            try:
+                result = self.inner.translate_batch_with_sources(batch, target_lang, prompt, source_lang=source_lang)
+            except PartialBatchError as exc:
+                # 带编号返回（工作包 2b）：缺的那几条留空，最后一起交回分批层去补。
+                return [exc.partial.get(text) for text in batch]
             if len(result) != len(batch):
                 raise ValueError(f"返回条数不足：输入 {len(batch)}，返回 {len(result)}")
             return list(result)
@@ -332,13 +352,14 @@ class TermAwareEngine(TranslationEngine):
             def retry_request(retry_batch: list[str], prompt: str) -> list[str | None]:
                 result = request(retry_batch, prompt)
                 for item in result:
-                    retried[item.source_text] = item
-                return [item.translation for item in result]
+                    if item is not None:
+                        retried[item.source_text] = item
+                return [item.translation if item is not None else None for item in result]
 
             final = self._verify_and_retry(
                 batch,
                 [hits[i] for i in group],
-                [item.translation for item in first],
+                [item.translation if item is not None else None for item in first],
                 retry_request,
                 system_prompt,
             )
@@ -349,6 +370,14 @@ class TermAwareEngine(TranslationEngine):
                 replacement = retried.get(batch[local])
                 if replacement is not None and replacement.translation == final[local]:
                     items[index] = replacement
+        missing = [text for text, item in zip(texts, items) if item is None]
+        if missing:
+            got = {item.source_text: item for item in items if item is not None}
+            raise PartialBatchError(
+                f"有 {len(missing)} 条没有返回译文（共 {len(texts)} 条），其余已收下",
+                partial=got,
+                missing=list(dict.fromkeys(missing)),
+            )
         return [item for item in items if item is not None]
 
     # ── 内部 ──────────────────────────────────────────────────────────────

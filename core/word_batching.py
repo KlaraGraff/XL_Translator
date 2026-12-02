@@ -45,6 +45,7 @@ from core.request_progress import (
 )
 from engines.base_engine import TranslationEngine
 from core.call_ledger import ledger_scope, note_plan
+from core.numbered_batch import PartialBatchError
 from core.unit_order import UnitOrder, plan_batches
 from settings import WordBatchSettings
 
@@ -480,6 +481,44 @@ def _translate_units_with_fallback(
         if rejected is not None:
             # Key 被拒时拆小批次重试只会把同一个 401 再收十几遍。
             raise rejected from exc
+        if isinstance(exc, PartialBatchError) and not (should_stop and should_stop()):
+            done_units = [unit for unit in units if unit.text in exc.partial]
+            rest_units = [unit for unit in units if unit.text not in exc.partial]
+            if done_units and rest_units:
+                # 带编号返回（工作包 2b）：拿到的先收下，只把缺的几条交给下面原来的拆批重试。
+                logger.debug(f"Word 一批 {len(units)} 段里有 {len(rest_units)} 段没返回译文，只补这几段")
+                got: dict[str, str] = {}
+                for text, value in exc.partial.items():
+                    if isinstance(value, TranslationLanguageResult):
+                        got[text] = value.translation
+                        if source_result_callback:
+                            for unit in done_units:
+                                if unit.text == text:
+                                    source_result_callback(unit.source, value)
+                    else:
+                        got[text] = str(value)
+                _notify_whole_paragraph_candidates(done_units, got, candidate_callback)
+                more = _translate_units_with_fallback(
+                    rest_units,
+                    engine=engine,
+                    target_lang=target_lang,
+                    system_prompt=system_prompt,
+                    source_lang=source_lang,
+                    api_scheduler=api_scheduler,
+                    request_category=request_category,
+                    candidate_callback=candidate_callback,
+                    report_source_languages=report_source_languages,
+                    source_result_callback=source_result_callback,
+                    should_stop=should_stop,
+                    error_callback=error_callback,
+                    stats=stats,
+                    local_resource_retry_round=local_resource_retry_round,
+                    transient_retries=transient_retries,
+                )
+                return {
+                    **{(unit.source, unit.part_index): got[unit.text] for unit in done_units},
+                    **more,
+                }
         # Local descriptor exhaustion can include HTTP sockets and other open
         # resources. Splitting the text would start even more requests.
         if (

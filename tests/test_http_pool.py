@@ -117,11 +117,12 @@ class _StaleServer:
                     time.sleep(self.late)
                     return  # 一个字节都不回就断
                 data = _chat_body()
+                # 先记数再回：回完再记的话，客户端可能已经拿到回答、测试读计数时还没加上。
+                self.answered += 1
                 conn.sendall(
                     b"HTTP/1.1 200 OK\r\ncontent-type: application/json\r\n"
                     + f"content-length: {len(data)}\r\n\r\n".encode() + data
                 )
-                self.answered += 1
 
     def close(self):
         self.sock.close()

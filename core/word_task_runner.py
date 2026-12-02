@@ -184,6 +184,7 @@ from core.nothing_translated import NothingTranslatedError, nothing_translated_m
 from core.unit_order import build_word_order as build_word_unit_order
 from core.unit_order import enabled as unit_order_enabled
 from core.unit_order import with_order_note
+from core.numbered_batch import numbered_enabled
 from core.word_batching import (
     WordBatchRunStats,
     _join_translated_parts,
@@ -4731,13 +4732,23 @@ def _build_cell_lines_retry_prompt(retry_prompt: str, line_count: int) -> str:
 
 
 def _build_word_batch_prompt(system_prompt: str) -> str:
+    if numbered_enabled():
+        # 带编号返回（工作包 2b）：返回的是编号对照，不再说「数组长度」。
+        items = (
+            "2. 必须完整翻译每个词条，不能跳过、合并、摘要或只翻译前半段。\n"
+            "3. 每个编号都要返回它自己那一条的完整译文，一条对一条。\n"
+        )
+    else:
+        items = (
+            "2. 必须完整翻译每个数组项，不能跳过、合并、摘要或只翻译前半段。\n"
+            "3. 输出数组长度必须与输入完全一致，并按原顺序一一对应。\n"
+        )
     return (
         f"{system_prompt}\n\n"
         "Word 文档段落翻译规则：\n"
         "1. 当前输入来自 Word 正文段落或表格单元格，通常比 Excel 单元格更长。\n"
-        "2. 必须完整翻译每个数组项，不能跳过、合并、摘要或只翻译前半段。\n"
-        "3. 输出数组长度必须与输入完全一致，并按原顺序一一对应。\n"
-        "4. 必须完整保留原文中的数字、负号、小数、单位、钢筋规格、强度等级和轴线编号。"
+        + items
+        + "4. 必须完整保留原文中的数字、负号、小数、单位、钢筋规格、强度等级和轴线编号。"
     ).strip()
 
 

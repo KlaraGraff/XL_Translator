@@ -221,5 +221,6 @@ def _extract_claude_text(payload: object) -> str:
         # 原样重发还会被同样的上限截断；交给调度层按「截断」拆小批次重发。
         from core.text_transport import TRUNCATED_ANSWER, TRUNCATED_MESSAGE, TextTransportError
 
-        raise TextTransportError(TRUNCATED_MESSAGE, kind=TRUNCATED_ANSWER)
+        # 已经写出来的部分交给带编号返回（工作包 2b）捞完整的几条；不进报错文字。
+        raise TextTransportError(TRUNCATED_MESSAGE, kind=TRUNCATED_ANSWER, partial_text=text)
     return text
