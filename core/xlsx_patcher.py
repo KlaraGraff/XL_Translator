@@ -30,6 +30,7 @@ import re
 import unicodedata
 from dataclasses import dataclass, field
 from pathlib import Path
+from typing import Any
 
 from lxml import etree
 from loguru import logger
@@ -1038,8 +1039,8 @@ class _SharedGroup:
         # 那一份拆好的公式（Translator）和最近一次交出去的 (格子, 公式文本)：下一次让渡的
         # 主控格正是它、公式文本也没被别人动过，就直接从最初那份平移到目标格。相对引用的
         # 平移是可加的（A2→A3→A4 与 A2→A4 一样），逐字节相同由测试保证。
-        self.translator = None
-        self.handed_to: tuple[object, str] | None = None
+        self.translator: Any = None
+        self.handed_to: tuple[object, str | None] | None = None
 
     def add(self, row_num: int, col_index: int, cell) -> None:
         item = (row_num, col_index, cell)
@@ -1231,16 +1232,16 @@ def _promote_shared_formula(index: _SharedFormulaIndex, formula_el) -> bool:
                 group = index.group(share_id)
                 try:
                     handed = group.handed_to
+                    translator = group.translator
                     if (
-                        group.translator is None
+                        translator is None
                         or handed is None
                         or handed[0] is not master_cell
                         or handed[1] != formula_el.text
                     ):
-                        group.translator = Translator(
-                            f"={formula_el.text}", origin=master_coord
-                        )
-                    text = group.translator.translate_formula(
+                        translator = Translator(f"={formula_el.text}", origin=master_coord)
+                        group.translator = translator
+                    text = translator.translate_formula(
                         f"{_column_letter(new_master_col)}{new_master_row}"
                     ).lstrip("=")
                 except Exception as error:  # noqa: BLE001 - 公式无法平移时放弃改写更安全
@@ -1248,7 +1249,8 @@ def _promote_shared_formula(index: _SharedFormulaIndex, formula_el) -> bool:
                     group.handed_to = None
                     logger.warning(f"共享公式主控权让渡失败（{master_coord}）：{error}")
                     return False
-                new_master_f = new_master_cell.find(_m("f"))
+                master_holder: Any = new_master_cell
+                new_master_f = master_holder.find(_m("f"))
                 new_master_f.text = text
                 new_master_f.set("t", "shared")
                 new_master_f.set("si", share_id)
