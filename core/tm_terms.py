@@ -22,13 +22,29 @@
 from __future__ import annotations
 
 import re
+import threading
 import unicodedata
 from collections import defaultdict
-from collections.abc import Iterable, Mapping, Sequence
+from collections.abc import Callable, Iterable, Mapping, Sequence
 from dataclasses import dataclass, field
 from pathlib import Path
+from typing import Protocol
 
 from core.tm_text import normalize_tm_text_for_compare
+
+# 细则 3.7（工作包 1.8）：任务开头只读需要整表的词条，只按整段用的普通自动词条按需查库。
+# ``TRANSLATOR_TM_ON_DEMAND=0`` 临时改回整表读入，出问题时用来回退。
+_ON_DEMAND_ENV = "TRANSLATOR_TM_ON_DEMAND"
+
+
+def on_demand_enabled() -> bool:
+    import os
+
+    value = os.environ.get(_ON_DEMAND_ENV, "").strip().lower()
+    if value in {"0", "false", "off", "no"}:
+        return False
+    return True
+
 
 USAGE_ALWAYS = "always"
 USAGE_SCENE = "scene"
@@ -204,6 +220,20 @@ def _path_parts(paths: Iterable[object]) -> list[str]:
     return parts
 
 
+class PlainSource(Protocol):
+    """按需取「只按整段用的普通自动词条」的来源（:class:`core.tm_manager.PlainWholeSource`）。"""
+
+    def fetch(self, sources: Iterable[str]) -> list[dict[str, object]]: ...
+
+    def any_row(self, accept: Callable[[Mapping[str, object]], bool]) -> bool: ...
+
+
+def _log_warning(message: str) -> None:
+    from loguru import logger
+
+    logger.warning(message)
+
+
 class TermIndex:
     """一次任务用的词条表：整段查找 + 句中扫描。"""
 
@@ -214,22 +244,17 @@ class TermIndex:
         lang_pairs: Iterable[str] | None = None,
         file_paths: Iterable[object] = (),
         apply_in_sentences: bool = True,
+        plain_source: PlainSource | None = None,
+        row_filter: Callable[[Mapping[str, object]], bool] | None = None,
     ) -> None:
-        allowed_pairs = {str(pair) for pair in lang_pairs} if lang_pairs is not None else None
-        path_parts = _path_parts(file_paths)
+        self._allowed_pairs = {str(pair) for pair in lang_pairs} if lang_pairs is not None else None
+        self._path_parts = _path_parts(file_paths)
         self.out_of_scope_keys: set[str] = set()
         entries: list[TermEntry] = []
         for row in rows:
-            entry = row if isinstance(row, TermEntry) else TermEntry.from_row(row)
-            if not entry.source.strip() or not entry.target.strip():
-                continue
-            if allowed_pairs is not None and entry.lang_pair not in allowed_pairs:
-                continue
-            if entry.scope and not any(entry.scope.lower() in part for part in path_parts):
-                # 生效范围不含本次文件：整段也不能再从别处查回来（见 TaskTermSession）。
-                self.out_of_scope_keys.add(whole_key(entry.source))
-                continue
-            entries.append(entry)
+            entry = self._accept(row)
+            if entry is not None:
+                entries.append(entry)
         self.entries = entries
         self.apply_in_sentences = apply_in_sentences
         # 整段旧译文已判定过期的文字（见 TaskTermSession）：送模型时不再把旧整句当候选，
@@ -245,6 +270,78 @@ class TermIndex:
         self._document_keys: set[str] = set()
         self._by_first: dict[str, list[str]] = defaultdict(list)
         self._index_first_chars()
+        # 按需读取（细则 3.7）：只按整段用的普通自动词条不在这里，查到哪段原文再去库里取。
+        self._plain_source = plain_source
+        self._row_filter = row_filter
+        self._plain_loaded: set[str] = set()
+        self._plain_lock = threading.Lock()
+        self._plain_exists: bool | None = None
+
+    def _accept(self, row: Mapping[str, object] | TermEntry) -> TermEntry | None:
+        """一条词条能不能进本次的表；生效范围不含本次文件的记进 out_of_scope_keys。"""
+        entry = row if isinstance(row, TermEntry) else TermEntry.from_row(row)
+        if not entry.source.strip() or not entry.target.strip():
+            return None
+        if self._allowed_pairs is not None and entry.lang_pair not in self._allowed_pairs:
+            return None
+        if entry.scope and not any(entry.scope.lower() in part for part in self._path_parts):
+            # 生效范围不含本次文件：整段也不能再从别处查回来（见 TaskTermSession）。
+            self.out_of_scope_keys.add(whole_key(entry.source))
+            return None
+        return entry
+
+    # ── 按需读取 ──────────────────────────────────────────────────────────
+
+    def prefetch(self, texts: Iterable[object]) -> None:
+        """把这些文字整段对应的普通自动词条取进来（一次查库）；没有按需来源时什么都不做。"""
+        if self._plain_source is None:
+            return
+        keys = {whole_key(text) for text in texts}
+        with self._plain_lock:
+            missing = [key for key in keys if key and key not in self._plain_loaded]
+            if not missing:
+                return
+            try:
+                rows = self._plain_source.fetch(missing)
+            except Exception as exc:  # noqa: BLE001 - a lookup failure only loses whole-segment reuse
+                _log_warning(f"记忆库按需读取失败，这几段不整段复用：{exc!r}")
+                rows = []
+            self._plain_loaded.update(missing)
+            added: dict[str, list[TermEntry]] = defaultdict(list)
+            for row in rows:
+                if self._row_filter is not None and not self._row_filter(row):
+                    continue
+                entry = self._accept(row)
+                if entry is not None:
+                    added[whole_key(entry.source)].append(entry)
+            for key, new_rows in added.items():
+                merged = sorted([*self._by_whole.get(key, ()), *new_rows], key=lambda item: item.id)
+                self._by_whole[key] = merged
+
+    @property
+    def has_entries(self) -> bool:
+        """本次有没有可用的词条（含还留在库里、按需读取的普通自动词条）。"""
+        if self.entries:
+            return True
+        if self._plain_source is None:
+            return False
+        if self._plain_exists is None:
+            def accept(row: Mapping[str, object]) -> bool:
+                if self._row_filter is not None and not self._row_filter(row):
+                    return False
+                entry = TermEntry.from_row(row)
+                if not entry.source.strip() or not entry.target.strip():
+                    return False
+                if self._allowed_pairs is not None and entry.lang_pair not in self._allowed_pairs:
+                    return False
+                return not entry.scope or any(entry.scope.lower() in part for part in self._path_parts)
+
+            try:
+                self._plain_exists = bool(self._plain_source.any_row(accept))
+            except Exception as exc:  # noqa: BLE001
+                _log_warning(f"记忆库按需读取失败：{exc!r}")
+                self._plain_exists = False
+        return self._plain_exists
 
     def _index_first_chars(self) -> None:
         self._by_first = defaultdict(list)
@@ -262,24 +359,39 @@ class TermIndex:
         file_paths: Iterable[object] = (),
         apply_in_sentences: bool = True,
         profile: str = "",
+        on_demand: bool = False,
     ) -> TermIndex:
+        """读出本次用的词条。
+
+        ``on_demand``（细则 3.7）：只按整段用的普通自动词条留在库里，整段查到哪段原文再取
+        （:meth:`prefetch`、:meth:`whole_rows`）。整段、句中的判断结果与全部读入相同。
+        只在给了 ``lang_pairs`` 时生效。
+        """
         from core import tm_manager
 
-        rows = tm_manager.list_entries_for_target(target_lang, lang_pairs)
-        if profile:
+        def fits_profile(row: Mapping[str, object]) -> bool:
             # 自动保存的场景词条只是参考：备注说的场景和这份文档的说明对不上，就不拿给
             # 模型当候选（候选摆在眼前，模型很容易照抄，哪怕场景不符）。手动维护的不受影响。
-            rows = [
-                row
-                for row in rows
-                if str(row.get("origin") or "") == ORIGIN_MANUAL
-                or note_fits_profile(str(row.get("note") or ""), profile, str(row.get("source_text") or ""))
-            ]
+            return str(row.get("origin") or "") == ORIGIN_MANUAL or note_fits_profile(
+                str(row.get("note") or ""), profile, str(row.get("source_text") or "")
+            )
+
+        row_filter: Callable[[Mapping[str, object]], bool] | None = fits_profile if profile else None
+
+        plain_source = None
+        if on_demand and lang_pairs is not None:
+            rows, plain_source = tm_manager.list_entries_for_target_split(target_lang, lang_pairs)
+        else:
+            rows = tm_manager.list_entries_for_target(target_lang, lang_pairs)
+        if row_filter is not None:
+            rows = [row for row in rows if row_filter(row)]
         return cls(
             rows,
             lang_pairs=lang_pairs,
             file_paths=file_paths,
             apply_in_sentences=apply_in_sentences,
+            plain_source=plain_source,
+            row_filter=row_filter,
         )
 
     @staticmethod
@@ -344,7 +456,10 @@ class TermIndex:
         return sum(1 for entry in self.entries if entry.origin == ORIGIN_MANUAL)
 
     def whole_rows(self, text: str, pairs: Iterable[str] | None = None) -> list[TermEntry]:
-        rows = self._by_whole.get(whole_key(text), [])
+        key = whole_key(text)
+        if self._plain_source is not None and key not in self._plain_loaded:
+            self.prefetch([key])
+        rows = self._by_whole.get(key, [])
         if pairs is None:
             return list(rows)
         allowed = set(pairs)
@@ -365,6 +480,7 @@ class TermIndex:
         没有备注的场景词条也交给模型判断，而不是照旧直接贴回。
         """
         result = WholeSegmentResolution()
+        self.prefetch(text_pairs)
         for text, pairs in text_pairs.items():
             rows = self.whole_rows(text, pairs)
             if not rows:

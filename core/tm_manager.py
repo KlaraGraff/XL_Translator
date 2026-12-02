@@ -9,6 +9,7 @@
 固定规则：
   pinned=1 的词条不参与深度清洗，保护手动校对结果。
 """
+import functools
 import hashlib
 import re
 import shutil
@@ -2662,20 +2663,54 @@ def search_entries(
 
 
 def get_filter_counts(lang_pair: str, keyword: str = "") -> dict[str, int]:
-    """每个筛选项的条数（记忆库页筛选按钮上的数字）。"""
+    """每个筛选项的条数（记忆库页筛选按钮上的数字）。
+
+    细则 3.7：能在数据库里直接判断的行（绝大多数）分组计数，判断不了的少数行
+    （按默认采用方式、可能是「甲」「FM」这种短词的；时间写法不规整的）照旧逐条判断。
+    ``TRANSLATOR_TM_ON_DEMAND=0`` 时整表逐条判断（旧做法）。
+    """
     base_where = "WHERE lang_pair = ?"
     params: list = [lang_pair]
     if keyword.strip():
         base_where += f" AND (source_text {_LIKE} OR target_text {_LIKE} OR note {_LIKE})"
         kw = _like_contains(keyword)
         params.extend([kw, kw, kw])
-    with _get_conn() as conn:
-        rows = conn.execute(
-            f"SELECT {_ENTRY_COLUMNS} FROM tm_entries {base_where}", params
-        ).fetchall()
     now = _utc_now()
     counts = {name: 0 for name in ENTRY_FILTERS}
-    counts["all"] = len(rows)
+    from core.tm_terms import on_demand_enabled
+
+    with _get_conn() as conn:
+        if on_demand_enabled():
+            decided, rest_ids = _filter_count_sql(conn, base_where, params, now)
+            rows = []
+            for start in range(0, len(rest_ids), 500):
+                chunk = rest_ids[start: start + 500]
+                rows.extend(
+                    conn.execute(
+                        f"SELECT {_ENTRY_COLUMNS} FROM tm_entries WHERE id IN ({','.join('?' * len(chunk))})",
+                        chunk,
+                    ).fetchall()
+                )
+        else:
+            decided = []
+            rows = conn.execute(f"SELECT {_ENTRY_COLUMNS} FROM tm_entries {base_where}", params).fetchall()
+        for word_type, pinned, usage, has_note, recent, unused, count in decided:
+            origin = ORIGIN_MANUAL if pinned or _normalize_word_type(word_type) != AUTO_WORD_TYPE else ORIGIN_AUTO
+            chosen = normalize_entry_usage(usage)
+            if not chosen:
+                # 自动保存、没有备注、不可能是短词的行已在 SQL 里判定（_filter_count_sql）。
+                if origin == ORIGIN_MANUAL:
+                    chosen = USAGE_SCENE if has_note else USAGE_ALWAYS
+                else:
+                    chosen = USAGE_SCENE if has_note else USAGE_SEGMENT
+            counts["all"] += count
+            counts[origin] += count
+            counts[chosen] += count
+            if recent and origin == ORIGIN_AUTO:
+                counts["recent_auto"] += count
+            if unused:
+                counts["unused"] += count
+    counts["all"] += len(rows)
     for row in rows:
         counts[entry_origin(row)] += 1
         counts[effective_usage(row)] += 1
@@ -2684,6 +2719,125 @@ def get_filter_counts(lang_pair: str, keyword: str = "") -> dict[str, int]:
         if _entry_matches_filter(row, "unused", now):
             counts["unused"] += 1
     return counts
+
+
+_STRICT_TIME_GLOB = "[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9] [0-9][0-9]:[0-9][0-9]:[0-9][0-9]"
+# 有三个以上这些汉字的原文不可能是「两个字以内」的短词（这一段全是已分配的汉字，都算文字）。
+_THREE_HAN_GLOB = "*[\u4e00-\u9fa5]*[\u4e00-\u9fa5]*[\u4e00-\u9fa5]*"
+_ANY_CJK_GLOB = "*[\u3400-\u9fff\uf900-\ufaff]*"
+
+
+def _strict_time_sql(column: str) -> str:
+    """这一列前 19 个字是 Python 一定能按「年-月-日 时:分:秒」读出的同一个时间。"""
+    head = f"substr({column}, 1, 19)"
+    day = f"substr({column}, 9, 2)"
+    # 月、日、时、分、秒先按范围看；只有 29 到 31 日要用 strftime 往返一次确认这个月有这一天
+    # （strftime 慢，绝大多数行不用走到它）。
+    return (
+        f"({head} GLOB '{_STRICT_TIME_GLOB}' AND substr({column}, 1, 4) != '0000' "
+        f"AND substr({column}, 6, 2) BETWEEN '01' AND '12' AND {day} BETWEEN '01' AND '31' "
+        f"AND substr({column}, 12, 2) <= '23' AND substr({column}, 15, 2) <= '59' "
+        f"AND substr({column}, 18, 2) <= '59' "
+        f"AND ({day} <= '28' OR strftime('%Y-%m-%d %H:%M:%S', {head}) = {head}))"
+    )
+
+
+def _all(*conditions: str) -> str:
+    """SQL 的「全都成立」，只出 0 或 1。用 CASE 写：前面不成立就不再算后面（AND 在 SELECT 里不会跳过）。"""
+    expression = "1"
+    for condition in reversed(conditions):
+        expression = f"CASE WHEN {condition} THEN {expression} ELSE 0 END"
+    return f"({expression})"
+
+
+def _any(*conditions: str) -> str:
+    """SQL 的「有一个成立」，只出 0 或 1，前面成立就不再算后面。"""
+    return "(CASE " + " ".join(f"WHEN {condition} THEN 1" for condition in conditions) + " ELSE 0 END)"
+
+
+def _filter_count_sql(
+    conn: sqlite3.Connection, base_where: str, params: list, now: datetime
+) -> tuple[list[tuple], list[int]]:
+    """(SQL 里能判定的行的分组计数, 其余行的 id)。两部分不重叠、合起来是全部行。
+
+    每个条件都对着 Python 的判断写（entry_origin / effective_usage / _entry_matches_filter）：
+    拿不准的一律归到「其余行」，由 Python 逐条判断，所以只会慢一点，不会数错。
+    """
+    from datetime import timedelta
+
+    ws = "".join(chr(code) for code in range(0x3001) if chr(code).isspace())
+    auto_word_types = _plain_word_types(conn)
+    plain_usages = [
+        row[0] for row in conn.execute("SELECT DISTINCT usage FROM tm_entries").fetchall()
+        if row[0] is not None and not normalize_entry_usage(row[0])
+    ]
+
+    def quoted(values: Iterable[object]) -> str:
+        return ",".join("'" + str(value).replace("'", "''") + "'" for value in values)
+
+    has_note = f"note GLOB '*[^{ws}]*'"
+    is_manual = _any("pinned != 0", f"word_type NOT IN ({quoted(auto_word_types)})" if auto_word_types else "1")
+    no_chosen = f"usage IN ({quoted(plain_usages)})" if plain_usages else "0"
+    # 自动保存、没选采用方式、没有备注时，默认采用方式要看原文是不是「甲」「FM」这种短词
+    # （document_profile.is_context_sensitive）。下面这些行一定不是：含阿拉伯数字的；
+    # 有三个以上汉字的；不含中日韩文字、首尾没有空白、又超过 5 个字的（缩写最多 4 个字母加一个点）。
+    # 首尾只看两个字（GLOB '*[…]' 要把整串扫一遍，慢）；空串的 instr 为 1，归到逐条判断。
+    maybe_short = _all(
+        "NOT source_text GLOB '*[0-9]*'",
+        f"NOT source_text GLOB '{_THREE_HAN_GLOB}'",
+        _any(
+            "length(source_text) <= 5",
+            f"instr('{ws}', substr(source_text, 1, 1)) > 0",
+            f"instr('{ws}', substr(source_text, -1, 1)) > 0",
+            f"source_text GLOB '{_ANY_CJK_GLOB}'",
+        ),
+    )
+    # 时间：Python 按「年-月-日 时:分:秒」读前 19 个字，读不出就当没有。写法规整
+    # （_STRICT_TIME_GLOB）的，字符串先后就是时间先后，可以直接和界线比；写法不规整的
+    # 归到逐条判断。日期是否真实存在（2 月 30 日）只在字符串比较已经满足时才查，省时间。
+
+    def shaped(column: str) -> str:
+        return f"substr({column}, 1, 19) GLOB '{_STRICT_TIME_GLOB}'"
+
+    def empty(column: str) -> str:
+        return _any(f"{column} IS NULL", f"{column} = ''")
+
+    last_valid = _all(shaped("last_used_at"), _strict_time_sql("last_used_at"))
+    time_ok = _all(
+        _any(empty("created_at"), shaped("created_at")),
+        _any(last_valid, _all(empty("last_used_at"), _any(empty("updated_at"), shaped("updated_at")))),
+    )
+    # 下面这些 CASE 都只出 0 或 1：条件里碰到 NULL 按「不成立」，整行归到逐条判断，不会两边都漏。
+    decided = _all(
+        "typeof(pinned) = 'integer'",
+        time_ok,
+        f"NOT {_all(f'NOT {is_manual}', no_chosen, f'NOT {has_note}', maybe_short)}",
+    )
+    recent_at = (now - timedelta(days=7)).strftime("%Y-%m-%d %H:%M:%S")
+    unused_at = (now - timedelta(days=365)).strftime("%Y-%m-%d %H:%M:%S")
+    # (now - t).days < 7 ⇔ t > now - 7 天；t 是整秒，所以和截到整秒的界线比较结果相同。
+    recent = _all(f"substr(created_at, 1, 19) > '{recent_at}'", _strict_time_sql("created_at"))
+    # (now - t).days >= 365 ⇔ t <= now - 365 天。最近使用时间有效就看它，否则（空的）看更新时间。
+    unused = (
+        f"CASE WHEN {last_valid} THEN {_all(f'substr(last_used_at, 1, 19) <= {unused_at!r}')} "
+        f"ELSE {_all(f'substr(updated_at, 1, 19) <= {unused_at!r}', _strict_time_sql('updated_at'))} END"
+    )
+    has_note = _all(has_note)
+    # 一趟扫完：判定得了的行按分组计数；判定不了的行记下 id，之后按 id 取回逐条判断。
+    grouped = conn.execute(
+        f"SELECT {decided}, word_type, pinned != 0, usage, {has_note}, {recent}, {unused}, COUNT(*), "
+        "group_concat(id) "
+        f"FROM tm_entries {base_where} GROUP BY 1, 2, 3, 4, 5, 6, 7",
+        params,
+    ).fetchall()
+    decided_groups: list[tuple] = []
+    rest_ids: list[int] = []
+    for row in grouped:
+        if row[0]:
+            decided_groups.append(tuple(row[1:8]))
+        else:
+            rest_ids.extend(int(part) for part in str(row[8]).split(","))
+    return decided_groups, rest_ids
 
 
 # ── 翻译时用的整表读取、按场景自动保存、使用次数 ────────────────────────────────
@@ -2720,6 +2874,149 @@ def list_entries_for_target(
             continue
         result.append(entry_public_dict(row))
     return result
+
+
+# ── 任务开头按需读取（细则 3.7，工作包 1.8） ─────────────────────────────────
+#
+# 记忆库里绝大多数是自动保存的整句：没有备注、没选过采用方式、不是手动维护的。
+# 它们只在「整段文字和原文相同」时才用得上，句中扫描、人名写法、手动词条统计都
+# 不看它们。这类词条里，原文已经是比较形态的（没有换行、制表符、连续空格、首尾
+# 空格、不可见字符），「比较形态相同」就等于「原文逐字相同」，可以按原文走现有
+# 的 (source_text, lang_pair) 索引直接查，不用整表读进内存。
+#
+# 其余词条（手动维护、带备注、选过采用方式、原文不是比较形态的）照旧在任务开头
+# 全部读入，判断规则一条不改。两部分互不重叠、合起来正好是原来那张表。
+
+_PLAIN_USAGES = ("", "segment")
+_INVISIBLE_SOURCE_CHARS = "\u200b\u200c\u200d\u2060\ufeff\u00ad\u180e"
+
+
+@functools.lru_cache(maxsize=1)
+def _irregular_source_glob() -> str:
+    """原文里只要有这些字符，比较形态就和原文不同：空格以外的空白、不可见字符。"""
+    # Python 认作空白的字符都不超过 U+3000（表意文字空格），测试里对全部码位核对过。
+    chars = [chr(code) for code in range(0x3001) if chr(code).isspace() and code != 0x20]
+    chars.extend(ch for ch in _INVISIBLE_SOURCE_CHARS if ch not in chars)
+    # GLOB 的字符组里 ] ^ - 有特殊含义；上面这些字符都不是。
+    return "*[" + "".join(chars) + "]*"
+
+
+def _plain_word_types(conn: sqlite3.Connection) -> list[str]:
+    """库里出现过的、归为「自动保存」的 word_type 原值（按 _normalize_word_type 判断）。"""
+    rows = conn.execute("SELECT DISTINCT word_type FROM tm_entries").fetchall()
+    return [str(row[0]) for row in rows if row[0] is not None and _normalize_word_type(row[0]) == AUTO_WORD_TYPE]
+
+
+def _plain_whole_sql(word_types: list[str]) -> tuple[str, list[object]]:
+    """「只按整段、原文已是比较形态的普通自动词条」的 SQL 条件和参数。
+
+    这里只能收窄、不能放宽：被误归到另一边的词条走的是原来的整表读入，结果不变；
+    反过来漏进这一边、却不满足条件的才会出错，所以每个条件都按 Python 里的判断写死。
+    """
+    if not word_types:
+        return "0", []
+    sql = (
+        "(pinned = 0 AND note = '' AND usage IN (?, ?) "
+        f"AND word_type IN ({','.join('?' * len(word_types))}) "
+        "AND source_text != '' "
+        "AND NOT (source_text GLOB ? OR source_text GLOB ' *' OR source_text GLOB '* ' "
+        "OR source_text GLOB '*  *'))"
+    )
+    return sql, [*_PLAIN_USAGES, *word_types, _irregular_source_glob()]
+
+
+def _keep_for_target(row: sqlite3.Row, target: str) -> bool:
+    split_pair = _split_lang_pair(str(row["lang_pair"] or ""))
+    return split_pair is not None and split_pair[1] == target
+
+
+class PlainWholeSource:
+    """按需查「只按整段的普通自动词条」：任务开头建好，之后按原文逐批查。
+
+    查到的行和 :func:`list_entries_for_target` 返回的格式相同。
+    """
+
+    _CHUNK = 400
+
+    def __init__(self, target_lang: str, lang_pairs: Iterable[str]) -> None:
+        self.target = str(target_lang or "").strip()
+        self.pairs = sorted({str(pair) for pair in lang_pairs if str(pair).strip()})
+        self._word_types: list[str] | None = None
+
+    def _condition(self, conn: sqlite3.Connection) -> tuple[str, list[object]]:
+        if self._word_types is None:
+            self._word_types = _plain_word_types(conn)
+        return _plain_whole_sql(self._word_types)
+
+    def fetch(self, sources: Iterable[str]) -> list[dict[str, object]]:
+        """原文逐字等于 ``sources`` 之一的普通自动词条，按 id 排序。"""
+        keys = sorted({str(source) for source in sources if source})
+        if not keys or not self.target or not self.pairs:
+            return []
+        found: list[sqlite3.Row] = []
+        with _get_conn() as conn:
+            condition, params = self._condition(conn)
+            pair_marks = ",".join("?" * len(self.pairs))
+            for start in range(0, len(keys), self._CHUNK):
+                chunk = keys[start: start + self._CHUNK]
+                found.extend(
+                    conn.execute(
+                        f"SELECT {_ENTRY_COLUMNS} FROM tm_entries "
+                        f"WHERE source_text IN ({','.join('?' * len(chunk))}) "
+                        f"AND lang_pair IN ({pair_marks}) AND {condition}",
+                        [*chunk, *self.pairs, *params],
+                    ).fetchall()
+                )
+        found.sort(key=lambda row: int(row["id"]))
+        return [entry_public_dict(row) for row in found if _keep_for_target(row, self.target)]
+
+    def any_row(self, accept) -> bool:
+        """有没有一条普通自动词条通过 ``accept``（逐行看，第一条通过就停）。"""
+        if not self.target or not self.pairs:
+            return False
+        with _get_conn() as conn:
+            condition, params = self._condition(conn)
+            cursor = conn.execute(
+                f"SELECT {_ENTRY_COLUMNS} FROM tm_entries "
+                f"WHERE lang_pair IN ({','.join('?' * len(self.pairs))}) AND {condition}",
+                [*self.pairs, *params],
+            )
+            for row in cursor:
+                if _keep_for_target(row, self.target) and accept(entry_public_dict(row)):
+                    return True
+        return False
+
+
+# 库不大时整表读入本来就快（2,000 条约 0.03 秒），按需查反而多几次查询：照旧整表读。
+ON_DEMAND_MIN_ROWS = 2000
+
+
+def list_entries_for_target_split(
+    target_lang: str, lang_pairs: Iterable[str]
+) -> tuple[list[dict[str, object]], PlainWholeSource | None]:
+    """同 :func:`list_entries_for_target`，但把「只按整段的普通自动词条」留在库里按需查。
+
+    返回 (其余词条，按 id 排序；按需查普通词条的来源)。两部分合起来就是原来的结果。
+    库里不到 :data:`ON_DEMAND_MIN_ROWS` 条时返回整表结果和 None（不按需查）。
+    """
+    target = str(target_lang or "").strip()
+    pairs = list(lang_pairs)
+    with _get_conn() as conn:
+        total = int(conn.execute("SELECT COUNT(*) FROM tm_entries").fetchone()[0])
+    if total < ON_DEMAND_MIN_ROWS:
+        return list_entries_for_target(target, pairs), None
+    source = PlainWholeSource(target, pairs)
+    if not target or not source.pairs:
+        return [], source
+    with _get_conn() as conn:
+        condition, params = source._condition(conn)
+        rows = conn.execute(
+            f"SELECT {_ENTRY_COLUMNS} FROM tm_entries "
+            f"WHERE lang_pair IN ({','.join('?' * len(source.pairs))}) AND NOT {condition} "
+            "ORDER BY id",
+            [*source.pairs, *params],
+        ).fetchall()
+    return [entry_public_dict(row) for row in rows if _keep_for_target(row, target)], source
 
 
 def insert_scene_entry(
