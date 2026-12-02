@@ -16,6 +16,7 @@ from engines.base_engine import (
     TASK_INSTRUCTION_WITH_SOURCE,
     TranslationEngine,
 )
+from tests.fixtures.model_answers import reply, texts_of
 
 
 class _RecordingEngine(TranslationEngine):
@@ -27,11 +28,7 @@ class _RecordingEngine(TranslationEngine):
 
     def chat(self, system: str, user: str) -> str:
         self.system = system
-        items = json.loads(user)
-        return json.dumps(
-            [{"translation": f"T:{item}", "source_lang": "en"} for item in items],
-            ensure_ascii=False,
-        )
+        return reply(user, [{"translation": f"T:{item}", "source_lang": "en"} for item in texts_of(user)])
 
 
 class TaskInstructionTemplateTests(unittest.TestCase):

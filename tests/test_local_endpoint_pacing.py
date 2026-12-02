@@ -25,6 +25,7 @@ from core.model_throughput import get_model_throughput
 from core.surface_rate import resolve_surface_rate, role_mode, task_role_rate
 from core.word_batching import WordBatchRunStats, translate_word_texts
 from settings import AppSettings, WordBatchSettings, set_cloud_provider_config
+from tests.fixtures.model_answers import reply, texts_of
 
 OLLAMA_V1 = "http://127.0.0.1:11434/v1"
 
@@ -119,8 +120,8 @@ class _SlowSingleWorkerModel:
             self.peak = max(self.peak, self.active)
         try:
             time.sleep(0.05)
-            texts = json.loads(body["messages"][-1]["content"])
-            content = json.dumps([f"译:{text}" for text in texts], ensure_ascii=False)
+            payload_items = json.loads(body["messages"][-1]["content"])
+            content = reply(payload_items, [f"译:{text}" for text in texts_of(payload_items)])
             return {
                 "id": "x",
                 "object": "chat.completion",

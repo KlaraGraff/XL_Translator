@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import os
 import threading
 from types import SimpleNamespace
 from unittest.mock import patch
@@ -28,9 +29,10 @@ from core.prompt_cache import (
 from core.request_log import BatchRequestLog
 from core.term_engine import TermAwareEngine
 from core.tm_terms import TermIndex
-from engines.base_engine import TASK_INSTRUCTION
+from engines.base_engine import TASK_INSTRUCTION, TASK_INSTRUCTION_NUMBERED
 from engines.claude_engine import ClaudeEngine
 from engines.openai_engine import OpenAIEngine
+from tests.fixtures.model_answers import reply, texts_of
 
 MARKS = ("", "")
 
@@ -225,8 +227,8 @@ def test_openai_engine_with_terms_sends_fixed_prefix_then_batch_terms() -> None:
 
     def send(route, api_key, payload, budget):
         seen.append(payload)
-        texts = json.loads(payload["messages"][1]["content"])
-        return json.dumps([f"T{index}" for index, _ in enumerate(texts)])
+        texts = texts_of(payload["messages"][1]["content"])
+        return reply(payload["messages"][1]["content"], [f"T{index}" for index, _ in enumerate(texts)])
 
     engine = OpenAIEngine(api_key="k", model="deepseek-chat", base_url="https://api.deepseek.com/v1")
     prompt = append_profile("内置规则", "这是一份消防图纸。")
@@ -239,7 +241,8 @@ def test_openai_engine_with_terms_sends_fixed_prefix_then_batch_terms() -> None:
         engine.translate_batch(["乙级防火门"], "fr", append_batch_block(prompt, "本批文字中出现的记忆库词条：Y"))
     first, second = (payload["messages"][0]["content"] for payload in seen)
     assert _no_marks(first) and _no_marks(second)
-    instruction_head = TASK_INSTRUCTION.split("{", 1)[0]
+    # 旧格式和带编号返回（工作包 2b）的任务指令开头相同。
+    instruction_head = os.path.commonprefix([TASK_INSTRUCTION, TASK_INSTRUCTION_NUMBERED]).split("{", 1)[0]
     assert first.index("内置规则") < first.index(instruction_head) < first.index("本文档说明") < first.index("记忆库词条：X")
     shared = first[: first.index("本批文字中出现")]
     assert second.startswith(shared)
