@@ -21,8 +21,9 @@ ORDERED_BATCHING = "ordered_batching"
 # 有序组批里，放不进一批的把握「高」的表按列排（关掉就一律按行；实验 E3 定）。
 ORDERED_COLUMNS = "ordered_columns"
 # 带编号返回：请求每条带编号、返回编号到译文的对照，缺哪条只补哪条（工作包 2b，core.numbered_batch）。
+# 尺子留出的一半判定不变差后默认开（2026-12-02，细则 5.5 后的执行记录）。
 NUMBERED_RETURN = "numbered_return"
-# 带编号返回时，兼容 OpenAI 的接口加「只返回 JSON」参数（细则 5.4；实验 E1 定要不要）。
+# 带编号返回时，兼容 OpenAI 的接口加「只返回 JSON」参数（细则 5.4）。E1 量过没有帮助，保持关。
 JSON_OUTPUT = "json_output"
 
 # 拉齐扩展格式（PPT、文本、字幕）、CAD、Excel 缺的质量工序（工作包 5.0 之后，maple 2026-12-02
@@ -56,7 +57,7 @@ _DEFAULTS: dict[str, bool] = {
     ALIGN_RESIDUAL_REPAIR: True,
     ALIGN_SKIP_LITERALS: True,
     ALIGN_POST_WRITE_CHECK: True,
-    NUMBERED_RETURN: False,
+    NUMBERED_RETURN: True,
     JSON_OUTPUT: False,
 }
 
