@@ -12,9 +12,8 @@ The rules (docs/TRANSLATION_UPGRADE_DESIGN_2026-12-02.md §3.1):
   at least ``current × 2`` worth of requests completed in that stretch, go up
   one step (``× 1.25``, at least +1), never above the configured value.
 - Damping: a limit within :data:`PROBATION_SECONDS` of a raise goes straight
-  back to the last level that held (did not see a limit for that long after
-  it was reached), and the next raise waits twice as long (15, 30, 60 … at
-  most :data:`RECOVERY_MAX_WAIT_SECONDS`).
+  back to the level held before that raise, and the next raise waits twice
+  as long (15, 30, 60 … at most :data:`RECOVERY_MAX_WAIT_SECONDS`).
 - Memory: when a connection's tasks all finish below the configured value, the
   level is kept for :data:`STABLE_LEVEL_MEMORY_SECONDS` and the next task on
   the same connection starts from it instead of hitting the limit again.
@@ -152,11 +151,11 @@ class AdaptiveConcurrency:
         if self._completed_weight < SUCCESS_WEIGHT_FACTOR * capacity:
             return None
         target = raised_capacity(capacity, self.ceiling)
-        if self._raised_at is None:
-            # Climbing on from a level that has held: that level is what a
-            # limit during probation falls back to.  While still on probation
-            # from an earlier step, keep the older, proven level instead.
-            self._level_before_raise = capacity
+        # A limit during probation falls back one step, to this level.  (Falling
+        # back to the last level that had fully held was tried: climbing every
+        # 15 s keeps restarting probation, so one hit at 25 dropped straight
+        # back to 11 in the periodic-limit run.)
+        self._level_before_raise = capacity
         self._raised_at = now
         self._quiet_since = now
         self._completed_weight = 0

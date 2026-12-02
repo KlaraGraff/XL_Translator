@@ -136,14 +136,15 @@ def test_a_limit_soon_after_a_climb_goes_back_and_doubles_the_wait(clock: FakeCl
     assert policy.recovery_wait == 60
 
 
-def test_steps_climbed_while_on_probation_all_fall_back_to_the_proven_level(clock: FakeClock) -> None:
+def test_a_limit_during_probation_falls_back_one_step_only(clock: FakeClock) -> None:
     policy = AdaptiveConcurrency(30)
     policy.reduce(30)  # 21
     assert _climb(policy, clock, 21) == 26  # +16 s, on probation
-    assert _climb(policy, clock, 26) == 30  # +16 s, still on probation of the climb
-    assert policy.stable_level == 21
+    assert _climb(policy, clock, 26) == 30  # +16 s, probation restarts
+    assert policy.stable_level == 26
     clock.advance(5)
-    assert policy.reduce(30) == 21
+    assert policy.reduce(30) == 26
+    assert policy.recovery_wait == 30
 
 
 def test_the_wait_never_grows_past_ten_minutes(clock: FakeClock) -> None:
