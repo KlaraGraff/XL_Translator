@@ -408,3 +408,7 @@ class _PreparedPdfFile:
     # 后缀，所以这里留空、由第一次落盘时解析并缓存——之后每一轮重生成都原子覆盖
     # 同一个文件名，不再重复触发 ``resolve_translated_image_path`` 的改名副作用。
     translated_image_path: Path | None = None
+
+
+class PdfPageActionError(ValueError):
+    """Raised when a single-page review action cannot be accepted."""

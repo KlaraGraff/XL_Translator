@@ -34,7 +34,6 @@ from api.surfaces.base import (
 )
 from api.task_contracts import Runner, TaskInputError, TaskOptions
 from core import bilingual_writer
-from core.adapter_runner import AdapterTaskRunner
 from core.format_adapter import (
     BILINGUAL_OPTION_KEY,
     BUNDLED_ADAPTERS_DIR,
@@ -48,7 +47,7 @@ from core.format_adapter import (
 from core.language_registry import get_target_lang_display
 from core.output_metadata import is_translation_output
 from core.surface_settings import EXTENSION_PAGE_KEY, extension_settings
-from core.task_runner import user_facing_reason
+from core.user_facing_errors import user_facing_reason
 from core.text_translation_service import TextTranslationService
 from settings import AppSettings, load_settings
 
@@ -359,6 +358,8 @@ class AdapterSurface(Surface):
             output_mode=saved.output_mode,
             batch_output_dir=request.options.batch_output_dir,
         )
+        from core.adapter_runner import AdapterTaskRunner  # 用到时再加载（工作包 1.9）
+
         return AdapterTaskRunner(
             request.files,
             host=self.host,

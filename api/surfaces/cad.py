@@ -21,7 +21,6 @@ from api.surfaces.base import (
 )
 from api.task_contracts import Runner, TaskInputError, TaskOptions
 from core import bilingual_writer
-from core.cad_task_runner import CadTaskRunner
 from core.cad_translation import (
     CAD_OUTPUT_VERSIONS,
     CAD_SUPPORTED_EXTENSIONS,
@@ -36,8 +35,8 @@ from core.cad_translation import (
 from core.cad_cache import default_cad_cache
 from core.document_terms import make_term_picker
 from core.output_metadata import is_translation_output
-from core.task_runner import user_facing_reason
 from core.text_translation_service import TextTranslationService
+from core.user_facing_errors import user_facing_reason
 from core.file_progress import file_progress_id
 from core.language_registry import get_target_lang_display
 from settings import AppSettings
@@ -485,6 +484,8 @@ class CadSurface(Surface):
             if options.cad_use_memory
             else None
         )
+
+        from core.cad_task_runner import CadTaskRunner  # 用到时再加载（工作包 1.9）
 
         return CadTaskRunner(
             files,

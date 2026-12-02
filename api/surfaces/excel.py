@@ -18,7 +18,6 @@ from api.surfaces.base import (
 )
 from api.task_contracts import REASON_NEEDS_CONFIRMATION, Runner, TaskInputError, TaskOptions
 from core.file_scanner import SUPPORTED_EXCEL_SUFFIXES, scan_excel_sources, scan_path
-from core.task_runner import TaskRunner
 from core.xls_converter import (
     describe_xls_compatibility_consequence,
     get_local_excel_availability,
@@ -93,6 +92,8 @@ class ExcelSurface(Surface):
         }
 
     def build_runner(self, request: RunnerRequest) -> Runner:
+        from core.task_runner import TaskRunner  # 用到时再加载（工作包 1.9）
+
         return TaskRunner(
             request.files,
             request.settings,

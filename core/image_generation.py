@@ -15,7 +15,6 @@ from typing import Any, Protocol
 
 import httpx
 from loguru import logger
-from PIL import Image
 
 from config import (
     PDF_ASPECT_RATIO_TOLERANCE,
@@ -447,6 +446,8 @@ def _actual_vs_requested_size_log(requested_size: str, image_bytes: bytes) -> st
     1055x1491。解码失败（理论上不该发生，走到这里说明上面已经拿到图片字节）
     时不影响主流程，只是这行日志退化成「返回：无法解析」。
     """
+    from PIL import Image  # 用到时再加载（工作包 1.9）
+
     try:
         with Image.open(BytesIO(image_bytes)) as image:
             actual_width, actual_height = image.size
@@ -541,6 +542,8 @@ def check_image_generation_connectivity(
     client = client or OpenAICompatibleImageGenerationClient(
         timeout_seconds=IMAGE_TEST_TIMEOUT_SECONDS
     )
+    from PIL import Image  # 用到时再加载（工作包 1.9）
+
     with tempfile.TemporaryDirectory() as tmp:
         test_image = Path(tmp) / "image_connectivity_test.png"
         Image.new("RGB", (64, 64), "white").save(test_image, format="PNG")
@@ -703,6 +706,8 @@ def _is_gpt_image_model(model: str) -> bool:
 
 
 def _pdf_page_image_size_for_model(source_image_path: Path, model: str) -> str:
+    from PIL import Image  # 用到时再加载（工作包 1.9）
+
     with Image.open(source_image_path) as image:
         width, height = image.size
     target_width, target_height = _pdf_page_size_for_model(width, height, model)

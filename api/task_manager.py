@@ -22,10 +22,7 @@ from core.file_progress import FileProgressMsg, file_progress_entry, file_progre
 from core.model_api_identity import task_api_context_for_page
 from core.engine_dispatcher import activate_translation_surface, core_prompt_for
 from core.language_registry import normalize_source_selection
-from core.pdf_image_translation import (
-    PdfPageActionError,
-)
-from core.pdf_page_snapshot import restored_page_image_path, restored_pdf_page_review
+from core.pdf_models import PdfPageActionError
 from core.task_logger import redact_absolute_paths, sanitize_task_log_message
 from core.path_utils import normalize_user_path
 from core.surface_settings import surface_setting
@@ -33,8 +30,8 @@ from core.task_resources import ScheduledTaskLease, TaskResourceRegistry
 from core.task_history import MAX_TASK_LOG_LINES, TaskHistoryError, TaskHistoryStore
 from loguru import logger
 from core.tm_cleaning_task_runner import TmCleaningTaskRunner
-from core.cad_task_runner import CAD_PAUSED_STATUS_PREFIX
-from core.task_runner import (
+from core.user_facing_errors import user_facing_reason
+from core.task_runner_messages import (
     DoneMsg,
     ErrorMsg,
     LogMsg,
@@ -44,7 +41,6 @@ from core.task_runner import (
     StatusMsg,
     StoppedMsg,
     WordRecoveryStatusMsg,
-    user_facing_reason,
 )
 from core.task_runner_messages import ConnectionSwitchMsg
 from api.surfaces import RunnerRequest, get_surface
@@ -1318,6 +1314,8 @@ class TranslationTaskManager:
         except TaskNotFoundError:
             # 重启后历史任务没有 runner，逐页记录只剩运行结束时那份清单：把它读回来，
             # 而不是让界面只能写「此历史任务的逐页记录已不可用」。
+            from core.pdf_page_snapshot import restored_pdf_page_review  # 用到时再加载（工作包 1.9）
+
             restored = restored_pdf_page_review(self._history_record(task_id))
             if restored is None:
                 raise
@@ -1364,6 +1362,8 @@ class TranslationTaskManager:
             # 同上：重启后的历史任务只能从清单和页图存档里找这一页，没有任何操作入口
             # （快照里 actionable / rerun_actionable 都是假），只回答「当时长什么样」。
             try:
+                from core.pdf_page_snapshot import restored_page_image_path  # 用到时再加载（工作包 1.9）
+
                 return restored_page_image_path(
                     self._history_record(task_id),
                     relative_path=relative_path,
@@ -1958,6 +1958,8 @@ class TranslationTaskManager:
                 with task.condition:
                     task.task_snapshot.update(task.progress)
         if isinstance(message, StatusMsg) and get_surface(task.surface).pause_mode == "file_boundary":
+            from core.cad_task_runner import CAD_PAUSED_STATUS_PREFIX  # 用到时再加载（工作包 1.9）
+
             if str(message.phase_desc).startswith(CAD_PAUSED_STATUS_PREFIX):
                 with task.condition:
                     if not task.terminal and task.state == "pausing":
