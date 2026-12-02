@@ -118,7 +118,9 @@ jobs:
           [ -d tests/quality_bench/results ] || exit 0
           git config user.name "github-actions[bot]"
           git config user.email "41898283+github-actions[bot]@users.noreply.github.com"
-          git checkout -b "$BRANCH"
+          # 分支只放结果，从 main 起：开发分支改了工作流文件时，Actions 的令牌推不上带工作流改动的提交。
+          git fetch -q --depth=1 origin main
+          git checkout -q -b "$BRANCH" FETCH_HEAD
           git add -f tests/quality_bench/results
           git commit -q -m "quality bench results, run ${{ github.run_id }}" || exit 0
           git push -q origin "$BRANCH"
