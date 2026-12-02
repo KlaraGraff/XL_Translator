@@ -51,7 +51,19 @@ from loguru import logger
 from core.source_layout import SourceLayout
 from core.bilingual_writer import bilingual_output_name
 from core.output_metadata import build_translation_metadata, write_translation_metadata
-from core.document_profile import append_profile
+from core.post_write_check import PROBLEM_UNIT, STATUS_TEXT, missing_translations
+from core.aligned_quality_steps import ServiceQualitySteps, residual_reason
+from core.document_profile import append_profile, is_context_sensitive
+from core.document_terms import make_term_picker
+from core.internal_switches import (
+    ALIGN_DOCUMENT_TERMS,
+    ALIGN_POST_WRITE_CHECK,
+    ALIGN_RESIDUAL_REPAIR,
+    ALIGN_REVIEW_CONTEXT,
+    ALIGN_SKIP_LITERALS,
+    ALIGN_STORE_SENTENCES,
+    is_enabled,
+)
 from core.file_progress import FileProgressReporter, file_progress_id
 from core.format_adapter import TARGET_LANG_OPTION_KEY, AdapterError, AdapterHost
 from core.key_info_check import REVIEW_PROBLEM as KEY_INFO_PROBLEM
@@ -73,10 +85,12 @@ from core.nothing_translated import NothingTranslatedError
 from core.request_log import BatchRequestLog
 from core.request_progress import BATCH_EVENT_DONE
 from core.residual_pipeline import run_residual_pass
+from core.review_context import neighbour_contexts
 from core.runner_base import BaseTaskRunner
 from core.user_facing_errors import user_facing_reason
 from core.task_runner_messages import DoneMsg, ErrorMsg, LogMsg, ProgressMsg, StoppedMsg
 from core.translation_coverage import looks_like_source_text
+from core.translation_filter import is_standalone_literal
 from core.unit_ledger import (
     STATE_CLEAN,
     STATE_NEEDS_REVIEW,
@@ -183,6 +197,8 @@ class _Plan:
     marked: dict[str, str] = field(default_factory=dict)
     #: 送去翻译的纯文本 → 带标记的版本（``InlineMarkEngine`` 按它换）；同一句话格式不同时取第一个。
     mark_sources: dict[str, str] = field(default_factory=dict)
+    #: 整段只是型号代码、标准号、网址路径的单元 id：原样写回，不送翻译（R1.1）。
+    literals: set[str] = field(default_factory=set)
 
 
 @dataclass
@@ -203,6 +219,8 @@ class _Translated:
     review_drafts: dict[str, str] = field(default_factory=dict)
     #: 包了段内格式标记的引擎（这个文件有带标记的单元时）；``marked_translations`` 是模型带回的标记。
     mark_engine: InlineMarkEngine | None = None
+    #: 残留体检投出的序号写法（存记忆库时按它统一，与 Excel、Word 相同）。
+    convention: str = ""
 
 
 @dataclass
@@ -327,6 +345,17 @@ class AdapterTaskRunner(BaseTaskRunner):
             )
         )
 
+    def _term_picker_option(self) -> dict[str, Any]:
+        """「自动识别场景」：每个文件里反复出现的词先定统一译法，随批附上（R7.1，与 Excel、Word、CAD 相同）。"""
+        service = self._service
+        settings = getattr(service, "settings", None)
+        if not is_enabled(ALIGN_DOCUMENT_TERMS) or not getattr(service, "smart_mode", False) or settings is None:
+            return {}
+        engine = service.engine()
+        if not engine_supports_chat(engine):
+            return {}
+        return {"term_picker": make_term_picker(settings, engine, target_lang=self._target_lang, log=self._log)}
+
     def _count_requests(self, event: Any) -> None:
         if getattr(event, "kind", "") == BATCH_EVENT_DONE:
             with self._api_calls_lock:
@@ -340,7 +369,7 @@ class AdapterTaskRunner(BaseTaskRunner):
         try:
             self._output_dir.mkdir(parents=True, exist_ok=True)
             self._file_progress.emit_many("waiting", "extract")
-            self._term_memory = self._service.term_memory(log=self._log)
+            self._term_memory = self._service.term_memory(log=self._log, **self._term_picker_option())
             for index, item in enumerate(self._files):
                 self._wait_if_paused()
                 if self._stop_event.is_set():
@@ -445,6 +474,8 @@ class AdapterTaskRunner(BaseTaskRunner):
             return self._failed(item, exc, fallback="无法读取此文件。")
         plan = self._plan(units)
         self._log("INFO", f"{name}：共 {len(units)} 段，需要翻译 {len(plan.sent)} 段")
+        if plan.literals:
+            self._log("INFO", f"{name}：{len(plan.literals)} 段只是型号代码、标准号或网址路径，原样保留")
         self._progress(index, _EXTRACT_SHARE, _STAGE_READ, "读取完成")
 
         try:
@@ -465,7 +496,8 @@ class AdapterTaskRunner(BaseTaskRunner):
             ledger.register(unit.id, source_text=unit.text, source_anchor=unit.context or unit.id)
             sent = plan.sent.get(unit.id)
             if sent is None:
-                ledger.set_state(unit.id, STATE_SKIPPED, skip_reason="locked" if unit.locked else "no_text")
+                skip_reason = "locked" if unit.locked else "literal" if unit.id in plan.literals else "no_text"
+                ledger.set_state(unit.id, STATE_SKIPPED, skip_reason=skip_reason)
                 written.append(TranslatedUnit(unit.id, unit.text, unit.text, STATUS_LOCKED))
                 continue
             value = translations.get(sent)
@@ -538,6 +570,8 @@ class AdapterTaskRunner(BaseTaskRunner):
             self._forget_review(path)
             return self._failed(item, exc, fallback="无法写出此文件。")
         review_count += self._adapter_review(path, units, output)
+        if is_enabled(ALIGN_POST_WRITE_CHECK):
+            review_count += self._post_write_check(path, units, written, output)
         unfinished_count = sum(1 for record in ledger.records() if record.skip_reason == "stopped")
         result = self._file_result(
             item,
@@ -580,6 +614,45 @@ class AdapterTaskRunner(BaseTaskRunner):
                 )
             )
         return max(0, int(output.review_count), len(output.review_items))
+
+    def _post_write_check(
+        self, path: Path, units: list[TextUnit], written: list[TranslatedUnit], output: OutputFile
+    ) -> int:
+        """成品体检（R5.15）：重新取出写好的文件里的文字，拿到了译文却在文件里找不到的，计入需复核。
+
+        需复核的、保留原文的已经在清单里，不再重复报。读不了成品只记一行日志，不影响交付。
+        """
+        candidates = [
+            (unit.id, unit.translation)
+            for unit in written
+            if unit.status in (STATUS_TRANSLATED, STATUS_MEMORY) and not _same_text(unit.translation, unit.text)
+        ]
+        if not candidates:
+            return 0
+        try:
+            output_units = self._host.extract(Path(output.path), self._options)
+        except (AdapterError, OSError) as exc:
+            logger.warning(f"[{self._label or '扩展'}] 成品体检读不了 {Path(output.path).name}：{exc!r}")
+            self._log("WARN", f"{path.name}：未能重新读取写好的文件做体检，请打开文件核对译文是否完整")
+            return 0
+        missing = set(missing_translations((unit.text for unit in output_units), candidates))
+        if not missing:
+            return 0
+        by_id = {unit.id: unit for unit in units}
+        for unit in written:
+            if unit.id in missing:
+                source = by_id[unit.id]
+                self._review.append(
+                    _ReviewEntry(
+                        str(self._relative(path)),
+                        self._unit_label(source),
+                        source.text,
+                        f"{PROBLEM_UNIT}：{STATUS_TEXT}",
+                        kept_source=True,
+                    )
+                )
+        self._log("WARN", f"{path.name}：写出后的文件里有 {len(missing)} 段找不到译文，已列入需复核清单")
+        return len(missing)
 
     def _forget_review(self, path: Path) -> None:
         relative = str(self._relative(path))
@@ -649,8 +722,13 @@ class AdapterTaskRunner(BaseTaskRunner):
 
     def _plan(self, units: list[TextUnit]) -> _Plan:
         plan = _Plan(units=units)
+        skip_literals = is_enabled(ALIGN_SKIP_LITERALS)
         for unit in units:
             if unit.locked or not _has_text(unit.text):
+                continue
+            if skip_literals and is_standalone_literal(unit.text, self._target_lang, self._source_lang):
+                # 与 Word、Excel 同一个判据（should_translate）再收紧一档，见 is_standalone_literal。
+                plan.literals.add(unit.id)
                 continue
             masked, found = mask_protected(unit.text, unit.protected)
             plan.sent[unit.id] = masked
@@ -766,6 +844,9 @@ class AdapterTaskRunner(BaseTaskRunner):
             request_log.on_event(event)
             self._count_requests(event)
 
+        # 复查时带前后各 3 条原文（R3.2，与 Word 同一个取法）：按文件里的先后取。
+        review_contexts = neighbour_contexts(texts) if is_enabled(ALIGN_REVIEW_CONTEXT) else None
+
         def model_translate(batch: list[str], offset: int, *, fail_if_nothing_translated: bool = False) -> dict[str, str]:
             return service.translate(
                 batch,
@@ -778,6 +859,7 @@ class AdapterTaskRunner(BaseTaskRunner):
                 request_callback=on_request,
                 engine=result.mark_engine,
                 fail_if_nothing_translated=fail_if_nothing_translated,
+                review_contexts=review_contexts,
             )
 
         with request_log:
@@ -831,6 +913,11 @@ class AdapterTaskRunner(BaseTaskRunner):
         )
         result.unfinished = unfinished
 
+        # 残留修复阶梯（R6.2）打开时先修，关键信息核对和存记忆库看的是修完的最终译文（与 Excel 相同）。
+        repair_first = is_enabled(ALIGN_RESIDUAL_REPAIR)
+        if repair_first:
+            self._repair_residuals(path, texts, result, profile=profile)
+
         # 记忆库：未采用「始终采用」词条设定译法的（已重译仍不符）保留译文、计入需复核；
         # 「自动识别场景」下模型新译的短词自动保存。夹杂多种语言的不存。
         if session is not None:
@@ -856,19 +943,82 @@ class AdapterTaskRunner(BaseTaskRunner):
                 counts=Counter(text for text in plan.sent.values() if text not in mixed_set),
             )
 
-        # 残留体检：序号前缀之类能确定修好的直接改，改不了的保留译文、计入需复核。
-        # 只留了「万」「亿」的（12万 m²）Excel、Word 记一条提示放行；这里没有那份报告，
-        # 一并计入需复核，免得译文里的中文无人知道。
-        residual = run_residual_pass(
-            [(text, translations[text]) for text in texts if text in translations],
-            target_lang=self._target_lang,
-        )
-        translations.update(residual.fixes)
-        for report_item in (*residual.needs_review, *residual.released_notes):
-            reasons.setdefault(report_item.source_text, REASON_RESIDUAL)
-        if residual.auto_fixed:
-            self._log("INFO", f"{path.name}：残留序号已自动修复 {len(residual.auto_fixed)} 段")
+        if not repair_first:
+            # 残留体检：序号前缀之类能确定修好的直接改，改不了的保留译文、计入需复核。
+            # 只留了「万」「亿」的（12万 m²）Excel、Word 记一条提示放行；这里没有那份报告，
+            # 一并计入需复核，免得译文里的中文无人知道。
+            residual = run_residual_pass(
+                [(text, translations[text]) for text in texts if text in translations],
+                target_lang=self._target_lang,
+            )
+            translations.update(residual.fixes)
+            for report_item in (*residual.needs_review, *residual.released_notes):
+                reasons.setdefault(report_item.source_text, REASON_RESIDUAL)
+            if residual.auto_fixed:
+                self._log("INFO", f"{path.name}：残留序号已自动修复 {len(residual.auto_fixed)} 段")
+
+        if session is not None and is_enabled(ALIGN_STORE_SENTENCES):
+            self._store_sentences(path, remaining, result, session)
         return result
+
+    def _repair_residuals(self, path: Path, texts: list[str], result: _Translated, *, profile: str) -> None:
+        """残留体检 + 修复阶梯（R6.2，与 Excel、Word 同一套）：修好的直接改，修不好的保留译文、计入需复核。
+
+        只留了「万」「亿」的（12万 m²）Excel、Word 记一条提示放行；这里没有那份报告，一并计入需复核。
+        """
+        translations, reasons = result.translations, result.reasons
+        repaired = ServiceQualitySteps(self._service).repair_residuals(
+            # 复查几轮仍没通过的最后一版已经标了需复核，不再补译。
+            [
+                (text, translations[text])
+                for text in texts
+                if text in translations and text not in result.review_drafts
+            ],
+            target_lang=self._target_lang,
+            document_note=profile,
+            should_stop=self._stop_event.is_set,
+            log=self._log,
+            label=path.name,
+        )
+        if repaired.requests:
+            with self._api_calls_lock:
+                self._api_calls += repaired.requests
+        translations.update(repaired.fixes)
+        result.convention = repaired.convention
+        for source, spans in repaired.remaining.items():
+            reasons.setdefault(source, residual_reason(spans, REASON_RESIDUAL))
+        for report_item in repaired.released:
+            reasons.setdefault(report_item.source_text, REASON_RESIDUAL)
+
+    def _store_sentences(self, path: Path, remaining: list[str], result: _Translated, session: Any) -> None:
+        """整句最终译文存进记忆库（R9.1、R9.2，与 Excel、Word 相同），下次翻同一句直接复用。
+
+        不存：需复核的（含未采用设定译法、关键信息对不上、仍有残留）、复查后才采用的、写最后一版的、
+        夹杂多种语言的（不在 ``remaining`` 里）、带受保护片段标记的、「自动识别场景」下离开上下文会
+        译错的短词（它们另存成带备注的词条）。
+        """
+        translations = result.translations
+        smart = bool(getattr(self._service, "smart_mode", False))
+        pairs = {
+            text: translations[text]
+            for text in remaining
+            if text in translations
+            and result.origins.get(text) == "model"
+            and text not in result.reasons
+            and text not in result.review_accepted
+            and text not in result.review_drafts
+            and "⟦" not in text
+            and not (smart and is_context_sensitive(text))
+        }
+        if not pairs:
+            return
+        ServiceQualitySteps(self._service).store_sentences(
+            pairs,
+            pair_for_text=self._term_memory.pair_for(session),
+            target_lang=self._target_lang,
+            convention=result.convention,
+            log=lambda level, message: self._log(level, f"{path.name}：{message}"),
+        )
 
     # ── 仅译文：夹杂多种语言的内容 ─────────────────────────────────────────
 

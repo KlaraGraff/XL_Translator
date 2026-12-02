@@ -231,10 +231,18 @@ class Doc:
     sheets: list[Sheet] = field(default_factory=list)  # xlsx
     terms: list[Term] = field(default_factory=list)
     blind_all: bool = False  # every unit goes to the blind comparison (group E)
+    #: Written out as another file type (``tests/quality_bench/formats.py``):
+    #: "pptx" / "txt" (from a Word sample) or "dxf" (from an Excel sample).  The
+    #: units, their ids, checks and terms stay those of the Word / Excel sample.
+    fmt: str = ""
+
+    @property
+    def base_kind(self) -> str:
+        return "xlsx" if self.sheets else "docx"
 
     @property
     def kind(self) -> str:
-        return "xlsx" if self.sheets else "docx"
+        return self.fmt or self.base_kind
 
     @property
     def filename(self) -> str:
@@ -243,7 +251,7 @@ class Doc:
     # Units in writing order: (unit id, source text, check or None, context for the judge)
     def units(self) -> list[Unit]:
         out: list[Unit] = []
-        if self.kind == "docx":
+        if self.base_kind == "docx":
             p = 0
             heading = ""
             recent: list[str] = []

@@ -39,10 +39,6 @@
     "en": "Skip numbers, model codes, standard numbers, URLs and other content that needs no translation",
     "fr": "Ignorer les nombres, références, numéros de norme, URL et autres contenus à ne pas traduire"
   },
-  "仅网址、邮箱、代码": {
-    "en": "URLs, emails and code only",
-    "fr": "URL, e-mails et code uniquement"
-  },
   "跳过已经是目标语言的内容": {
     "en": "Skip content already in the target language",
     "fr": "Ignorer le contenu déjà dans la langue cible"

@@ -56,6 +56,27 @@
 ./.venv/bin/python3 -m tests.quality_bench build --out .runtime/quality-bench/samples   # 看样本文件
 ```
 
+## PPT、文本、CAD 图纸
+
+扩展格式（PPT、文本、字幕）和 CAD 走自己的流程，Word、Excel 样本量不到。`samples/__init__.py`
+的 `format_docs()` 把几份样本另存成别的文件类型（`formats.py`）：Word 样本存成 PPT（标题一页一张，
+表格是真 PPT 表格）和 .txt（一段一个单元），Excel 样本存成 DXF 图纸（每格一个 TEXT，按格子位置摆）。
+单元编号、检查点、术语都沿用原样本，所以照样计分；`fr-c-pptx` 把两份法文术语样本连成一份，
+够 3000 字，应用才会先定反复出现的术语。
+
+这些样本要求只出译文（`--option bilingual=false`、`cad_display_mode=translation`），按位置读回
+（第几张幻灯片哪个框第几段 / 表格格子；第几段；图元句柄）。默认的一遍不含它们：
+`--docs formats`（或 `pptx`、`txt`、`dxf`、样本编号）才跑。
+
+改了计分（比如校准了题目、修了编号冲突）后，不用重翻：`python -m tests.quality_bench rescore 结果名… [--e0 波动名]`
+用已存的译文重新计分，波动范围用已存的盲评重算。
+
+## 内部开关
+
+`core/internal_switches.py` 里的开关从环境变量读（`TRANSLATOR_SWITCH_<名字>=1/0`）。工作流的
+`switches` 输入填 `align_review_context=1 align_skip_literals=1` 这样的写法，同一份代码就能量开、关两种；
+结果文件的 `switches` 记着这一遍开了哪些。
+
 ## 加题的规矩
 
 - 题目全部自己写，不用 maple 和客户的文件。

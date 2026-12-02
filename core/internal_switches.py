@@ -21,11 +21,37 @@ ORDERED_BATCHING = "ordered_batching"
 # 有序组批里，放不进一批的把握「高」的表按列排（关掉就一律按行；实验 E3 定）。
 ORDERED_COLUMNS = "ordered_columns"
 
+# 拉齐扩展格式（PPT、文本、字幕）、CAD、Excel 缺的质量工序（工作包 5.0 之后，maple 2026-12-02
+# 选「现在开拉齐工作包」）。编号对应 docs/UNIFIED_CORE_STEP_INVENTORY_2026-12-02.md。
+# 每项先关着做，尺子量过不变差再改成默认开：2026-12-02 量过（tests/quality_bench/results，align-off / align-on），
+# 全部默认开。
+#: R9.1 / R9.2：扩展格式、CAD 把整句最终译文存进记忆库（入库口同样拦带残留的）。
+ALIGN_STORE_SENTENCES = "align_store_sentences"
+#: R3.2：扩展格式、CAD 复查时带前后各 3 条原文。
+ALIGN_REVIEW_CONTEXT = "align_review_context"
+#: R5.12：CAD 核对证件号、日期、人名，对不上的标需复核。
+ALIGN_CAD_KEY_INFO = "align_cad_key_info"
+#: R7.1：扩展格式「自动识别场景」时先为反复出现的词定统一译法。
+ALIGN_DOCUMENT_TERMS = "align_document_terms"
+#: R6.2：扩展格式、CAD 译文里残留原文时带着残留片段请模型补译（修复阶梯）。
+ALIGN_RESIDUAL_REPAIR = "align_residual_repair"
+#: R1.1：扩展格式不送单独成段的型号代码、标准号、网址路径。
+ALIGN_SKIP_LITERALS = "align_skip_literals"
+#: R5.15：Excel、扩展格式写完后读一遍成品，查还有没有未译原文、译文有没有写丢。
+ALIGN_POST_WRITE_CHECK = "align_post_write_check"
+
 _DEFAULTS: dict[str, bool] = {
     CONCURRENCY_RECOVERY: True,
     PERSISTENT_TRANSPORT: True,
     ORDERED_BATCHING: True,
     ORDERED_COLUMNS: True,
+    ALIGN_STORE_SENTENCES: True,
+    ALIGN_REVIEW_CONTEXT: True,
+    ALIGN_CAD_KEY_INFO: True,
+    ALIGN_DOCUMENT_TERMS: True,
+    ALIGN_RESIDUAL_REPAIR: True,
+    ALIGN_SKIP_LITERALS: True,
+    ALIGN_POST_WRITE_CHECK: True,
 }
 
 _TRUE = {"1", "true", "on", "yes"}

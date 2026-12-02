@@ -18,22 +18,22 @@
 
 ![图 1](images/unified-core-step-inventory-2026-12-02/fig1_not_aligned.png)
 
-图里只画「至少两种格式都有、但四种没有接齐」的 37 道。只有一种格式才有的（Word 的页码统一、CAD 的缩字）和四种各写各的（取文字、写回）按设计就是专有，不画。
+图里只画「至少两种格式都有、但四种没有接齐」的 33 道（2026-12-02 拉齐七道后重画，原来 37 道）。只有一种格式才有的（Word 的页码统一、CAD 的缩字）和四种各写各的（取文字、写回）按设计就是专有，不画。
 
 ## 三、搬家前要知道的差异
 
 这些是现状，不是结论。哪条要拉齐、哪条写明「只给某格式」，在 5.2 到 5.5 搬对应格式时逐条定；涉及译文质量的，按细则总则先用尺子量。
 
 1. **相同内容只翻一次，范围不一样（S4）。** Word、Excel 是整个任务去重（跨文件），PPT 和扩展格式只在一个文件里去重，CAD 只在一张图纸里去重。统一核心的「翻译单元」要选一个范围。
-2. **整句译文存不存记忆库（R9.1）。** 只有 Word、Excel 把整句最终译文存进记忆库。PPT、扩展格式、CAD 只自动存短词和统一用词，整句不存，下次翻同一份文件还要再花一次调用。
+2. **整句译文存不存记忆库（R9.1）。** 只有 Word、Excel 把整句最终译文存进记忆库。PPT、扩展格式、CAD 只自动存短词和统一用词，整句不存，下次翻同一份文件还要再花一次调用。（**已拉齐** 2026-12-02，PR #423：扩展格式、CAD 都补上了，尺子量过不变差，默认开。）
 3. **分批和失败处理是两套（S9、S10、R5.1）。** Word 走 `word_batching`，其余三种走 `engine_dispatcher`。拆半、重发、截断、超时的规则大体相同，但写了两遍。2b「带编号返回」要改的正是这一层，两套都得改。
 4. **规则没过的交给模型复查，Word 另有一套（R5.2 到 R5.4、R5.14）。** Excel、扩展格式、CAD 用 `translation_review.review_and_repair`；Word 用恢复池（`word_recovery_pool`）里的语义仲裁，规则检查也用宽一档的口径。
-5. **复查时带前后文只有 Word（R3.2）。** 反馈 #28 加的「前后各 3 条原文」只接在 Word 恢复池上，Excel、扩展格式、CAD 的复查看不到前后文。3a 上下文包会补上。
-6. **翻不翻的判断有三套（R1.1、R1.2）。** Word、Excel 用 `should_translate`；CAD 自己写了一套；PPT 和扩展格式只看「有没有字母」，单独一段的型号代码、标准号照样送去翻（网址、邮箱、行内代码会先遮住，不会被改坏）。
-7. **关键信息核对（证件号、日期、人名）CAD 没有（R5.12）。**
-8. **反复出现的词先定统一译法，扩展格式没接（R7.1）。** Word、Excel、CAD 都有。
-9. **残留修复阶梯只有 Word、Excel（R6.2）；** 扩展格式只做确定性修复，CAD 只在写完后数一下。
-10. **写完后体检成品只有 Word、CAD（R5.15）。** Excel、扩展格式不查输出文件里还有没有原文。
+5. **复查时带前后文只有 Word（R3.2）。** 反馈 #28 加的「前后各 3 条原文」只接在 Word 恢复池上，Excel、扩展格式、CAD 的复查看不到前后文。3a 上下文包会补上。（**扩展格式、CAD 已拉齐** 2026-12-02，PR #423；Excel 留给 3a。）
+6. **翻不翻的判断有三套（R1.1、R1.2）。** Word、Excel 用 `should_translate`；CAD 自己写了一套；PPT 和扩展格式只看「有没有字母」，单独一段的型号代码、标准号照样送去翻（网址、邮箱、行内代码会先遮住，不会被改坏）。（**扩展格式已拉齐** 2026-12-02，PR #423：单独一段的型号代码、标准号不再送翻；CAD 仍是自己那一套。）
+7. **关键信息核对（证件号、日期、人名）CAD 没有（R5.12）。**（**已拉齐** 2026-12-02，PR #423。）
+8. **反复出现的词先定统一译法，扩展格式没接（R7.1）。** Word、Excel、CAD 都有。（**已拉齐** 2026-12-02，PR #423。）
+9. **残留修复阶梯只有 Word、Excel（R6.2）；** 扩展格式只做确定性修复，CAD 只在写完后数一下。（**已拉齐** 2026-12-02，PR #423。）
+10. **写完后体检成品只有 Word、CAD（R5.15）。** Excel、扩展格式不查输出文件里还有没有原文。（**已拉齐** 2026-12-02，PR #423：查拿到了译文的原文在成品里还在不在。）
 11. **继续上次翻译 PPT 和扩展格式没有（S16）；** Word、Excel、CAD 三套做法各不相同。
 12. **超长段落按句子切块只有 Word（R2.6）。** 其余格式一格太长时靠「回答截断就拆批」兜着。
 13. **只有 Word 有的全文级工序（R7.2 到 R7.4、R6.8）：** 短句用词统一、标题和页眉页脚用词复查、页码统一、表格一格行数对齐。细则 10.1 说统一核心后通用的要给所有格式，这几道搬家时逐条看哪些能通用。
@@ -86,7 +86,7 @@
 
 | 编号 | 工序 | Word | Excel | PPT·扩展 | CAD | 代码在哪 | 覆盖它的测试 | 来历 |
 |---|---|:-:|:-:|:-:|:-:|---|---|---|
-| R1.1 | 空、纯数字符号、型号代码、标准号、网址邮箱路径、没有实词的公式变量不翻 | ● | ● | ◐ | ◐ | translation_filter.should_translate；CAD 另写 _select_candidates / _has_translatable_content | `test_word_document`、`test_word_revisions` 等 83 个 | 扩展格式各适配器只判「有没有字母」，单独的型号、标准号照样送去翻；反馈 #28（公式变量）、FB-20261013-UVW95F（丢了空格的英文）、标准号整列标黄；首次 2026-05-04 |
+| R1.1 | 空、纯数字符号、型号代码、标准号、网址邮箱路径、没有实词的公式变量不翻 | ● | ● | ● | ◐ | translation_filter.should_translate；CAD 另写 _select_candidates / _has_translatable_content | `test_word_document`、`test_word_revisions` 等 83 个 | 扩展格式各适配器原来只判「有没有字母」，单独的型号、标准号照样送去翻；反馈 #28（公式变量）、FB-20261013-UVW95F（丢了空格的英文）、标准号整列标黄；已拉齐 2026-12-02（PR #423，内部开关 align_skip_literals）；首次 2026-05-04 |
 | R1.2 | 已是目标语言的不翻 | ● | ● | — | ◐ | should_translate + drop_file_texts_ruled_out_after_preflight；CAD classify_text_language | `test_auto_source_unknown`、`test_word_already_target_language` 等 9 个 | #283；首次 2026-11-01 #284 |
 | R1.3 | 目标繁体、原文没有简体字的不送 | ● | ● | — | — | translation_filter.should_translate | `test_zh_hant` | 首次 2026-10-31 #264 |
 | R1.4 | 夹杂多种语言的内容分出来单独翻、不用记忆库 | ● | ● | ● | — | core/mixed_language.py split_mixed_language_sources | `test_excel_resume`、`test_pptx_legacy` 等 46 个 | 扩展格式只在「仅译文」时分流；首次 2026-05-31 |
@@ -119,7 +119,7 @@
 | 编号 | 工序 | Word | Excel | PPT·扩展 | CAD | 代码在哪 | 覆盖它的测试 | 来历 |
 |---|---|:-:|:-:|:-:|:-:|---|---|---|
 | R3.1 | 文档说明随批附带 | ● | ● | ● | ● | document_profile.append_profile | `test_adapter_runner`、`test_pptx_legacy` 等 25 个 | 首次 2026-10-12 |
-| R3.2 | 复查时带前后各 3 条原文 | ◐ | — | — | — | core/review_context.py contexts_by_file（只接在 Word 恢复池） | `test_audit_word_stop_write`、`test_word_cell_line_realign` 等 20 个 | 反馈 #28（单独一格「pi」说不准）；首次 2026-11-27 #338 |
+| R3.2 | 复查时带前后各 3 条原文 | ◐ | — | ● | ● | core/review_context.py contexts_by_file（Word 恢复池）；neighbour_contexts（扩展格式、CAD 复查） | `test_audit_word_stop_write`、`test_word_cell_line_realign` 等 20 个 | 反馈 #28（单独一格「pi」说不准）；已拉齐 2026-12-02（PR #423，内部开关 align_review_context）；首次 2026-11-27 #338 |
 | R3.3 | 通读时带相邻短文字（同一行的标签） | — | — | — | ◐ | cad_task_runner 通读 neighbor_rows / short_text_rows | `test_document_profile`、`test_concurrent_model_calls` 等 3 个 | 首次 2026-10-12 |
 | R3.4 | 位置说明（章节路径、单元格、第几行）只进报告，不给模型 | ◐ | ◐ | ◐ | ◐ | segment_locations / unit.context | `test_phase5_word_contracts`、`test_audit_word_stop_write` 等 23 个 | 现在翻译时模型看不到位置；3a 要用；首次 2026-05-13 |
 
@@ -151,10 +151,10 @@
 | R5.9 | 数字要对上（2.5 与 2,5 算同一个数）、不能有乱码 | ● | ● | ● | ● | translation_review.number_problem；CAD 额外 cad_rule_problem + _valid_translation | `test_cad_translation`、`test_cad_frame_fit` 等 18 个 | 反馈 #23；首次 2026-10-31 #258 |
 | R5.10 | 受保护片段没原样回来：保留原文、需复核 | — | — | ◐ | — | adapter_runner._process_file REASON_PROTECTED | `test_adapter_runner` | 首次 2026-10-14 #115 |
 | R5.11 | 「始终采用」的词条没采用：重译 2 次，仍不采用标需复核 | ● | ● | ● | ● | term_engine / term_session.not_applied_texts；Word _mark_terms_not_applied | `term_session` 自身有测；Word 落账这段 **本次补** `test_step_inventory_gaps` | 首次 2026-10-13 #67 |
-| R5.12 | 关键信息核对（证件号、日期、人名）：对不上只标需复核 | ● | ● | ● | — | core/key_info_check.py check_key_info | `test_adapter_runner`、`test_pptx_legacy` 等 44 个 | CAD 没有；首次 2026-10-18 #172 |
+| R5.12 | 关键信息核对（证件号、日期、人名）：对不上只标需复核 | ● | ● | ● | ● | core/key_info_check.py check_key_info | `test_adapter_runner`、`test_pptx_legacy` 等 44 个 | CAD 原来没有；已拉齐 2026-12-02（PR #423，内部开关 align_cad_key_info）；首次 2026-10-18 #172 |
 | R5.13 | 残留原文体检（分级） | ● | ● | ● | ◐ | residual_pipeline.run_residual_pass；CAD 写完后另扫一遍 scan_residual（只计数） | `test_excel_resume`、`test_adapter_runner` 等 53 个 | 首次 2026-08-14 |
 | R5.14 | 没过关的单条再单独重发（Word 恢复池严格重试 N 轮；其余逐条重发） | ◐ | ● | ● | ● | word_recovery_pool._WordRecoveryPool；Excel 用 item_retries 逐条重发 | `test_pdf_inplace`、`test_adapter_runner` 等 12 个 | 首次 2026-05-15 |
-| R5.15 | 写完后体检成品：还有没有未译原文 | ◐ | — | — | ◐ | word_quality_report._append_post_write_coverage_issues；CAD verify_roundtrip / 实体数 / 乱码字符 | `test_word_document`、`test_word_already_target_language` 等 4 个 | Excel 和扩展格式没有；首次 2026-06-25 |
+| R5.15 | 写完后体检成品：还有没有未译原文 | ◐ | ● | ● | ◐ | word_quality_report._append_post_write_coverage_issues；Excel、扩展格式 core/post_write_check.py；CAD verify_roundtrip / 实体数 / 乱码字符 | `test_word_document`、`test_word_already_target_language` 等 4 个 | Excel 和扩展格式原来没有；已拉齐 2026-12-02（PR #423，内部开关 align_post_write_check）；首次 2026-06-25 |
 | R5.16 | 适配器自己报的需复核（写回时放不下等） | — | — | ◐ | — | adapter_runner._adapter_review（OutputFile.review_items） | `test_adapter_runner`、`test_pptx_legacy` 等 9 个 | 首次 2026-10-18 #158 |
 
 ### ⑥ 修复
@@ -162,7 +162,7 @@
 | 编号 | 工序 | Word | Excel | PPT·扩展 | CAD | 代码在哪 | 覆盖它的测试 | 来历 |
 |---|---|:-:|:-:|:-:|:-:|---|---|---|
 | R6.1 | 残留的序号前缀确定性改好（不调模型） | ● | ● | ● | — | residual_pipeline.run_residual_pass fixes | `test_excel_resume`、`test_adapter_runner` 等 53 个 | 首次 2026-08-14 |
-| R6.2 | 残留修复阶梯：带着残留片段再请模型补译 | ● | ● | — | — | core/residual_repair.py repair_unit（_repair_residuals） | `test_residual_repair`、`test_repair_ladder_guardrails` 等 6 个 | 首次 2026-08-14 |
+| R6.2 | 残留修复阶梯：带着残留片段再请模型补译 | ● | ● | ● | ● | core/residual_repair.py repair_unit（_repair_residuals）；扩展格式、CAD 经 core/aligned_quality_steps.py repair_residuals | `test_residual_repair`、`test_repair_ladder_guardrails` 等 6 个 | 已拉齐 2026-12-02（PR #423，内部开关 align_residual_repair）；首次 2026-08-14 |
 | R6.3 | 带着复查意见改稿（不是重抽一次） | ● | ● | ● | ● | translation_review.retranslation_hint | `test_word_echo_review`、`test_word_review_revision` 等 5 个 | 复查意见带进改稿 12-01（#393 #395 #402）；首次 2026-10-31 #258 |
 | R6.4 | 改稿几轮仍没过：写入最后一版、标需复核、意见进报告 | ● | ● | ● | ● | review_drafts / draft_translations | `test_translation_review`、`test_excel_rule_review` 等 3 个 | maple 2026-12-01：往往只差一个词；首次 2026-12-01 #395 |
 | R6.5 | 目标繁体：模型返回里的简体字改成繁体 | ● | ● | ● | ● | engines/base_engine._wrap_traditional_fix | `test_zh_hant`；带语言回报的那条 **本次补** `test_step_inventory_gaps` | 首次 2026-10-31 #264 |
@@ -174,7 +174,7 @@
 
 | 编号 | 工序 | Word | Excel | PPT·扩展 | CAD | 代码在哪 | 覆盖它的测试 | 来历 |
 |---|---|:-:|:-:|:-:|:-:|---|---|---|
-| R7.1 | 反复出现的词先定统一译法 | ● | ● | — | ● | document_terms（add_document_terms / make_term_picker） | `test_excel_resume`、`test_audit_word_stop_write` 等 27 个 | 扩展格式没接；首次 2026-10-14 #103 |
+| R7.1 | 反复出现的词先定统一译法 | ● | ● | ● | ● | document_terms（add_document_terms / make_term_picker） | `test_excel_resume`、`test_audit_word_stop_write` 等 27 个 | 扩展格式原来没接；已拉齐 2026-12-02（PR #423，内部开关 align_document_terms）；首次 2026-10-14 #103 |
 | R7.2 | 同一句短文字（标题、表头）在不同段落译法不一：统一后重译 | ◐ | — | — | — | word_task_runner._unify_short_text_terms | `test_word_resume`、`test_phase5_word_contracts` 等 23 个 | 首次 2026-10-27 #237 |
 | R7.3 | 标题、页眉页脚里含同一个词的几句：请模型复查译法是否一致 | ◐ | — | — | — | word_task_runner._review_title_terms（改动把关 _title_review_change_ok） | `test_word_title_terms`、`test_phase5_word_contracts` 等 22 个 | 首次 2026-10-28 #240 |
 | R7.4 | 页眉页脚里只差页码的几行：按第一页写法统一 | ◐ | — | — | — | word_task_runner._numbered_header_footer_fills | `test_word_resume`、`test_word_numbered_footers` 等 22 个 | 首次 2026-10-27 #238 |
@@ -201,8 +201,8 @@
 
 | 编号 | 工序 | Word | Excel | PPT·扩展 | CAD | 代码在哪 | 覆盖它的测试 | 来历 |
 |---|---|:-:|:-:|:-:|:-:|---|---|---|
-| R9.1 | 整句译文写进记忆库（在所有改写之后存最终译文） | ● | ● | — | — | _store_final_translations_in_tm | `test_task_runner_tm_write` 等；Word 自动识别语言那条路 **本次补** `test_step_inventory_gaps` | PPT/扩展格式和 CAD 不存整句译文，只自动存短词和统一用词；首次 2026-10-11 |
-| R9.2 | 还带残留的配对在入库口拦下 | ● | ● | — | — | core/tm_hygiene.py sanitize_tm_pairs | `test_excel_resume`、`test_audit_word_stop_write` 等 37 个 | 首次 2026-08-14 |
+| R9.1 | 整句译文写进记忆库（在所有改写之后存最终译文） | ● | ● | ● | ● | _store_final_translations_in_tm；扩展格式、CAD 经 core/aligned_quality_steps.py store_final_sentences | `test_task_runner_tm_write` 等；Word 自动识别语言那条路 **本次补** `test_step_inventory_gaps` | PPT/扩展格式和 CAD 原来不存整句译文，只自动存短词和统一用词；已拉齐 2026-12-02（PR #423，内部开关 align_store_sentences）；首次 2026-10-11 |
+| R9.2 | 还带残留的配对在入库口拦下 | ● | ● | ● | ● | core/tm_hygiene.py sanitize_tm_pairs | `test_excel_resume`、`test_audit_word_stop_write` 等 37 个 | 已拉齐 2026-12-02（PR #423，内部开关 align_store_sentences）；首次 2026-08-14 |
 | R9.3 | 复查后采用、写最后一版、关键信息对不上、未采用词条的：不存 | ● | ● | ● | ● | no_tm_sources / review_accepted / review_drafts | `test_excel_rule_review`、`test_word_review_revision`、`test_adapter_runner` | 首次 2026-10-13 #67 |
 | R9.4 | 夹杂多种语言的不存 | ● | ● | ● | — | mixed_texts 不进写库 | Word **本次补** `test_step_inventory_gaps`；Excel、扩展格式只间接走到 | 首次 2026-05-31 |
 | R9.5 | 「自动识别场景」下短词的本次译法存成带备注的新词条 | ● | ● | ● | ● | term_session.auto_save_short_words | `test_phase4_excel_contracts`、`test_phase5_word_contracts` 等 42 个 | 首次 2026-10-13 #67 |

@@ -15,6 +15,10 @@ from tests.quality_bench.spec import H, P, T, normalize
 
 
 def extract(doc, output: Path, sheet_names: dict[str, str] | None = None) -> dict[str, str | None]:
+    if doc.fmt:  # PowerPoint / text / CAD: translation-only output, read by position
+        from tests.quality_bench.formats import extract_format
+
+        return extract_format(doc, output)
     if doc.kind == "docx":
         return _extract_docx(doc, output)
     return _extract_xlsx(doc, output, sheet_names or {})
