@@ -1,0 +1,152 @@
+"""Blind comparison (design 1.2 item 4): a judge model picks the better of two
+translations of the same unit without knowing which run is which.
+
+Every pair is asked twice, in both orders.  Only an answer that survives the
+swap counts as a win; anything else is a tie, which cancels the judge's
+habit of preferring one position.  Identical translations are ties without a
+call.  A pair whose two calls did not both come back is ``error`` and is left
+out of the score (design 1.4: failed requests do not count as quality).
+"""
+
+from __future__ import annotations
+
+import hashlib
+import json
+from collections.abc import Callable
+
+from tests.quality_bench.spec import normalize
+
+JUDGE_SYSTEM = (
+    "你是资深的专业译审，负责在两个译文中选出更好的一个。评判标准按先后：\n"
+    "1. 忠实准确第一：意思、数字、单位、否定、指代对象、术语是否和原文及上下文一致。"
+    "漏译、错译、加进原文没有的内容（包括把上下文里的内容写进译文）都是严重错误。\n"
+    "2. 其次是符合该领域的习惯说法、通顺自然。\n"
+    "不要因为译文更长、更华丽或解释更多而加分。上下文只帮助理解原文，不是要翻译的内容。"
+    "两个译文质量相当、或各有轻重相当的问题时，判「平」。\n"
+    "严格只输出 JSON 数组，每条一个对象："
+    '{"id": "条目编号", "better": "1" 或 "2" 或 "平", "reason": "不超过 30 字的理由"}。'
+    "数组长度和条目数一致，不要输出别的内容。"
+)
+
+_LANG = {"zh": "中文", "en": "英文", "fr": "法文"}
+
+
+def _user_message(batch: list[dict], flipped: bool) -> str:
+    parts = []
+    for item in batch:
+        first, second = (item["new"], item["old"]) if flipped else (item["old"], item["new"])
+        parts.append(
+            "\n".join(
+                [
+                    (
+                        f"【条目 {item['id']}】{_LANG.get(item['source_lang'], item['source_lang'])}译"
+                        f"{_LANG.get(item['target'], item['target'])}"
+                    ),
+                    f"上下文（只供理解，不需翻译）：\n{item['context'] or '（无）'}",
+                    f"原文：{item['source']}",
+                    f"译文1：{first}",
+                    f"译文2：{second}",
+                ]
+            )
+        )
+    return "\n\n".join(parts)
+
+
+def _parse(raw: str, ids: list[str]) -> dict[str, tuple[str, str]]:
+    text = str(raw or "").strip()
+    if text.startswith("```"):
+        text = text.strip("`")
+        text = text[text.find("[") :] if "[" in text else text
+    start, end = text.find("["), text.rfind("]")
+    if start < 0 or end < start:
+        return {}
+    try:
+        payload = json.loads(text[start : end + 1])
+    except ValueError:
+        return {}
+    out: dict[str, tuple[str, str]] = {}
+    for entry in payload if isinstance(payload, list) else []:
+        if not isinstance(entry, dict):
+            continue
+        key = str(entry.get("id") or "").strip()
+        better = str(entry.get("better") or "").strip()
+        if key in ids and better in ("1", "2", "平"):
+            out[key] = (better, str(entry.get("reason") or "").strip()[:200])
+    return out
+
+
+def _side(answer: str | None, flipped: bool) -> str | None:
+    """Map '1'/'2'/'平' back to old/new/tie."""
+    if answer is None:
+        return None
+    if answer == "平":
+        return "tie"
+    first_is_new = flipped
+    return ("new" if first_is_new else "old") if answer == "1" else ("old" if first_is_new else "new")
+
+
+def pair_key(item: dict) -> str:
+    digest = hashlib.sha256(f"{item['old']}\x00{item['new']}".encode()).hexdigest()[:16]
+    return f"{item['key']}#{digest}"
+
+
+def judge_pairs(
+    pairs: list[dict],
+    chat: Callable[[str, str], str],
+    *,
+    batch_size: int = 5,
+    cache: dict[str, dict] | None = None,
+    on_progress: Callable[[int, int], None] | None = None,
+) -> dict[str, dict]:
+    """``pairs``: dicts with key, source, context, source_lang, target, old, new.
+
+    Returns ``{key: {"winner": "new"|"old"|"tie"|"error", "answers": [...]}}``.
+    ``cache`` (keyed by ``pair_key``) is read and filled so a rerun only asks
+    about pairs whose translations changed.
+    """
+    cache = cache if cache is not None else {}
+    result: dict[str, dict] = {}
+    todo: list[dict] = []
+    for item in pairs:
+        if item["old"] is None or item["new"] is None:
+            continue
+        if normalize(item["old"]) == normalize(item["new"]):
+            result[item["key"]] = {"winner": "tie", "answers": ["same"]}
+            continue
+        cached = cache.get(pair_key(item))
+        if cached and cached.get("winner") != "error":
+            result[item["key"]] = cached
+            continue
+        todo.append(item)
+    batches = [todo[i : i + batch_size] for i in range(0, len(todo), batch_size)]
+    for n, batch in enumerate(batches, 1):
+        numbered = [{**item, "id": str(i + 1)} for i, item in enumerate(batch)]
+        ids = [x["id"] for x in numbered]
+        answers: dict[bool, dict[str, tuple[str, str]]] = {}
+        for flipped in (False, True):
+            try:
+                raw = chat(JUDGE_SYSTEM, _user_message(numbered, flipped))
+            except Exception:  # noqa: BLE001 - a failed call is an error pair, not a crash
+                raw = ""
+            answers[flipped] = _parse(raw, ids)
+        for item in numbered:
+            first = answers[False].get(item["id"])
+            second = answers[True].get(item["id"])
+            a = _side(first[0] if first else None, False)
+            b = _side(second[0] if second else None, True)
+            if a is None or b is None:
+                winner = "error"
+            elif a == b:
+                winner = a
+            else:
+                winner = "tie"
+            entry = {
+                "winner": winner,
+                "answers": [a, b],
+                "reasons": [first[1] if first else "", second[1] if second else ""],
+            }
+            result[item["key"]] = entry
+            cache[pair_key(item)] = entry
+        if on_progress:
+            on_progress(n, len(batches))
+    return result

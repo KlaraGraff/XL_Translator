@@ -1,0 +1,259 @@
+"""Translation quality bench (design doc section 1, work package 0a).
+
+    python -m tests.quality_bench build --out DIR          # write the sample files to look at
+    python -m tests.quality_bench run --label NAME         # one pass through the app
+    python -m tests.quality_bench e0 --label NAME          # three passes + fluctuation (E0)
+    python -m tests.quality_bench compare OLD NEW          # item-by-item comparison + verdict
+    python -m tests.quality_bench summary NAME             # the four numbers of one run
+
+The model connection comes from the environment (never from the repo), the
+names of maple's GitHub Actions secrets: ``RELAY_BASE_URL`` (OpenAI-compatible
+relay), ``RELAY_LUNA_API_KEY`` (translation), ``RELAY_SOL_API_KEY`` (judge, and
+the app's 「基础清洗」 model as in maple's app).  ``QUALITY_BENCH_MODEL``
+(default gpt-6-luna) and ``QUALITY_BENCH_JUDGE_MODEL`` (default gpt-6.2-sol)
+pick the models.
+``--fake`` uses a local stand-in model instead: it proves the bench runs,
+and its numbers mean nothing, so fake runs are never stored under results/.
+"""
+
+from __future__ import annotations
+
+import argparse
+import json
+import os
+import sys
+import tempfile
+from pathlib import Path
+
+from tests.quality_bench import compare as cmp
+from tests.quality_bench.judge import judge_pairs
+from tests.quality_bench.render import render
+from tests.quality_bench.runner import (
+    BASE_URL_ENV,
+    JUDGE_KEY_ENV,
+    KEY_ENV,
+    load_run,
+    run_bench,
+    save_run,
+)
+from tests.quality_bench.samples import all_docs
+from tests.quality_bench.score import items, summarize
+
+HERE = Path(__file__).resolve().parent
+RESULTS = HERE / "results"
+SCRATCH = HERE.parents[1] / ".runtime" / "quality-bench"
+DEFAULT_MODEL = "gpt-6-luna"
+DEFAULT_JUDGE = "gpt-6.2-sol"
+DIRECTION_NAMES = {"zh-en": "中译英", "zh-fr": "中译法", "fr-zh": "法译中", "all": "合计"}
+METRIC_NAMES = {"checks": "检查点", "terms": "术语一致", "blind": "盲评", "needs_review": "需复核"}
+
+
+def runs_dir(fake: bool) -> Path:
+    return (SCRATCH if fake else RESULTS) / "runs"
+
+
+def _connection(args) -> dict:
+    if args.fake:
+        return {"fake": True}
+    key = os.environ.get(KEY_ENV, "").strip()
+    judge_key = os.environ.get(JUDGE_KEY_ENV, "").strip()
+    base = os.environ.get(BASE_URL_ENV, "").strip()
+    if not key or not judge_key or not base:
+        raise SystemExit(f"{KEY_ENV}, {JUDGE_KEY_ENV} and {BASE_URL_ENV} must be set (or use --fake)")
+    return {
+        "fake": False,
+        "api_key": key,
+        "judge_key": judge_key,
+        "base_url": base,
+        "model": os.environ.get("QUALITY_BENCH_MODEL", "").strip() or DEFAULT_MODEL,
+        "judge": os.environ.get("QUALITY_BENCH_JUDGE_MODEL", "").strip() or DEFAULT_JUDGE,
+    }
+
+
+def _select(names: list[str] | None):
+    docs = all_docs()
+    if names:
+        docs = [d for d in docs if d.id in names or d.group in names]
+        if not docs:
+            raise SystemExit(f"no sample matches {names}")
+    return docs
+
+
+def _one_run(args, label: str, conn: dict) -> dict:
+    docs = _select(args.docs)
+    if conn["fake"]:
+        from tests.quality_bench.fake_model import FakeModelServer
+
+        with FakeModelServer() as server:
+            run = run_bench(docs, label=label, model="fake-model", cleaner="", base_url=server.base_url,
+                            api_key="sk-fake", workers=args.workers, fake=True)
+    else:
+        run = run_bench(docs, label=label, model=conn["model"], cleaner=conn["judge"], base_url=conn["base_url"],
+                        api_key=conn["api_key"], judge_key=conn["judge_key"], workers=args.workers, concurrency=args.concurrency)
+    if args.docs:
+        run["partial"] = sorted(args.docs)
+    folder = (SCRATCH / "runs") if conn["fake"] else (RESULTS / "runs")
+    path = save_run(run, folder)
+    print(f"saved {path}")
+    if run["void"]:
+        print(f"RUN IS VOID: {'; '.join(run['void'])}", file=sys.stderr)
+    return run
+
+
+def _chat(conn: dict):
+    if conn["fake"]:
+        def chat(system: str, user: str) -> str:  # every pair a tie: the fake has no opinion
+            import re
+            ids = re.findall(r"【条目 (\d+)】", user)
+            return json.dumps([{"id": i, "better": "平", "reason": "fake"} for i in ids], ensure_ascii=False)
+        return chat
+    os.environ.setdefault("TRANSLATOR_APP_DATA_DIR", tempfile.mkdtemp(prefix="qb-judge-"))
+    sys.path.insert(0, str(HERE.parents[1]))
+    from engines.openai_engine import OpenAIEngine
+
+    engine = OpenAIEngine(api_key=conn["judge_key"], model=conn["judge"], base_url=conn["base_url"],
+                          model_role="cleaner")
+    return engine.chat
+
+
+def _judgments(old: dict, new: dict, conn: dict, *, fake: bool) -> dict[str, dict]:
+    folder = (SCRATCH if fake else RESULTS) / "judgments"
+    folder.mkdir(parents=True, exist_ok=True)
+    path = folder / f"{old['label']}__{new['label']}.json"
+    cache: dict[str, dict] = {}
+    if path.exists():
+        cache = json.loads(path.read_text(encoding="utf-8")).get("cache", {})
+    blind = items(all_docs())["blind"]
+    pairs = []
+    meta = {}
+    for entry in blind:
+        job = f"{entry['doc']}@{entry['target']}"
+        a = ((old["jobs"].get(job) or {}).get("units") or {}).get(entry["unit"])
+        b = ((new["jobs"].get(job) or {}).get("units") or {}).get(entry["unit"])
+        pairs.append({**entry, "old": a, "new": b})
+        meta[entry["key"]] = {"direction": entry["direction"], "half": entry["half"]}
+    result = judge_pairs(pairs, _chat(conn), cache=cache,
+                         on_progress=lambda n, total: print(f"  judge {n}/{total}", flush=True))
+    for key, verdict in result.items():
+        verdict.update(meta[key])
+    errors = sum(1 for v in result.values() if v["winner"] == "error")
+    path.write_text(json.dumps({"old": old["label"], "new": new["label"], "judge": conn.get("judge", "fake"),
+                                "errors": errors, "verdicts": result, "cache": cache},
+                               ensure_ascii=False, indent=1, sort_keys=True), encoding="utf-8")
+    if result and errors > 0.1 * len(result):
+        print(f"JUDGING IS VOID: {errors}/{len(result)} pairs did not come back", file=sys.stderr)
+    return result
+
+
+def _print_summary(run: dict, half: str) -> None:
+    numbers = summarize(run, half=half)
+    print(f"# {run['label']}  ({run['model']}, commit {run['commit'][:7]}, half={half})")
+    for d in sorted(numbers, key=lambda x: (x == "all", x)):
+        n = numbers[d]
+        print(
+            f"  {DIRECTION_NAMES.get(d, d)}: 检查点 {n['checks_passed']}/{n['checks_total']} = {n['check_rate']}"
+            f"（缺 {n['missing']}）  术语一致 {n['terms_consistent']}/{n['terms_total']} = {n['term_rate']}"
+            f"（判不了 {n['terms_unclear']}）  需复核 {n['needs_review']}"
+        )
+
+
+def _report(old: dict, new: dict, result: dict, ranges: dict | None, verdicts: dict | None, half: str) -> str:
+    lines = [f"# {old['label']} → {new['label']}（half={half}）", "",
+             "| 方向 | 指标 | 新对旧错 | 旧对新错 | 净 | 波动范围 |", "|---|---|---|---|---|---|"]
+    for d in sorted(result, key=lambda x: (x == "all", x)):
+        for metric in cmp.METRICS:
+            m = result[d][metric]
+            rng = (ranges or {}).get(d, {}).get(metric, "")
+            if metric == "needs_review":
+                lines.append(f"| {DIRECTION_NAMES.get(d, d)} | {METRIC_NAMES[metric]}（条数） | 旧 {m['old']} | 新 {m['new']} | {m['net']:+d} | {rng} |")
+            else:
+                lines.append(f"| {DIRECTION_NAMES.get(d, d)} | {METRIC_NAMES[metric]} | {m['new']} | {m['old']} | {m['net']:+d} | {rng} |")
+    if verdicts:
+        lines += ["", "| 方向 | 结论 | 变差的指标 | 变好的指标 | 刚好出波动范围 |", "|---|---|---|---|---|"]
+        names = {"worse": "变差了", "better": "变好了", "unchanged": "没变差"}
+        for d, v in sorted(verdicts.items(), key=lambda x: (x[0] == "all", x[0])):
+            lines.append(
+                f"| {DIRECTION_NAMES.get(d, d)} | {names[v['verdict']]} | {'、'.join(METRIC_NAMES[m] for m in v['worse']) or '—'}"
+                f" | {'、'.join(METRIC_NAMES[m] for m in v['gains']) or '—'} | {'是' if v['marginal'] else '否'} |"
+            )
+    return "\n".join(lines) + "\n"
+
+
+def main(argv: list[str] | None = None) -> int:
+    parser = argparse.ArgumentParser(prog="python -m tests.quality_bench", description=__doc__,
+                                     formatter_class=argparse.RawDescriptionHelpFormatter)
+    sub = parser.add_subparsers(dest="command", required=True)
+    build = sub.add_parser("build", help="write the sample files")
+    build.add_argument("--out", type=Path, required=True)
+    for name in ("run", "e0"):
+        p = sub.add_parser(name)
+        p.add_argument("--label", required=True)
+        p.add_argument("--fake", action="store_true")
+        p.add_argument("--docs", nargs="*", help="only these sample ids or groups")
+        p.add_argument("--workers", type=int, default=4, help="documents translated at once")
+        p.add_argument("--concurrency", type=int, default=0, help="app requests at once per document (default: app)")
+    c = sub.add_parser("compare")
+    c.add_argument("old")
+    c.add_argument("new")
+    c.add_argument("--ranges", help="fluctuation file name under results/fluctuation (default: newest)")
+    c.add_argument("--half", choices=("all", "dev", "holdout"), default="all")
+    c.add_argument("--fake", action="store_true")
+    s = sub.add_parser("summary")
+    s.add_argument("label")
+    s.add_argument("--half", choices=("all", "dev", "holdout"), default="all")
+    s.add_argument("--fake", action="store_true")
+    args = parser.parse_args(argv)
+
+    if args.command == "build":
+        for doc in all_docs():
+            print(render(doc, args.out))
+        return 0
+    if args.command == "summary":
+        _print_summary(load_run(runs_dir(args.fake) / f"{args.label}.json"), args.half)
+        return 0
+    conn = _connection(args)
+    if args.command == "run":
+        run = _one_run(args, args.label, conn)
+        _print_summary(run, "all")
+        return 1 if run["void"] else 0
+    if args.command == "e0":
+        runs = [_one_run(args, f"{args.label}-{i}", conn) for i in (1, 2, 3)]
+        if any(r["void"] for r in runs):
+            return 1
+        judged = {}
+        for i, j in ((0, 1), (0, 2), (1, 2)):
+            judged[(i, j)] = _judgments(runs[i], runs[j], conn, fake=conn["fake"])
+        out = {"label": args.label, "runs": [r["label"] for r in runs], "model": runs[0]["model"],
+               "commit": runs[0]["commit"]}
+        for half in ("all", "dev", "holdout"):
+            out[half] = cmp.fluctuation(runs, judged, half=half)
+        folder = (SCRATCH if conn["fake"] else RESULTS) / "fluctuation"
+        folder.mkdir(parents=True, exist_ok=True)
+        (folder / f"{args.label}.json").write_text(json.dumps(out, ensure_ascii=False, indent=1), encoding="utf-8")
+        for run in runs:
+            _print_summary(run, "all")
+        print(json.dumps(out["all"], ensure_ascii=False, indent=1))
+        return 0
+    if args.command == "compare":
+        old = load_run(runs_dir(args.fake) / f"{args.old}.json")
+        new = load_run(runs_dir(args.fake) / f"{args.new}.json")
+        judged = _judgments(old, new, conn, fake=conn["fake"])
+        result = cmp.compare(old, new, judged, half=args.half)
+        folder = (SCRATCH if conn["fake"] else RESULTS) / "fluctuation"
+        files = sorted(folder.glob("*.json"), key=lambda p: p.stat().st_mtime) if folder.exists() else []
+        chosen = (folder / f"{args.ranges}.json") if args.ranges else (files[-1] if files else None)
+        ranges = json.loads(chosen.read_text(encoding="utf-8"))[args.half] if chosen and chosen.exists() else None
+        verdicts = cmp.verdict(result, ranges) if ranges else None
+        text = _report(old, new, result, ranges, verdicts, args.half)
+        print(text)
+        if not ranges:
+            print("（还没有波动范围：先跑 e0。没有它不下结论。）")
+        reports = (SCRATCH if conn["fake"] else RESULTS) / "reports"
+        reports.mkdir(parents=True, exist_ok=True)
+        (reports / f"{old['label']}__{new['label']}__{args.half}.md").write_text(text, encoding="utf-8")
+        return 0
+    return 2
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
