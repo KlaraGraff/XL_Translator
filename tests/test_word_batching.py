@@ -190,10 +190,11 @@ class WordBatchingTests(unittest.TestCase):
 
         self.assertEqual(first.action, API_CONCURRENCY_ACTION_REDUCED)
         self.assertEqual(first.previous_capacity, 5)
-        self.assertEqual(first.current_capacity, 4)
+        # 5 × 0.7 → 3 (concurrency recovery steps down by ×0.7).
+        self.assertEqual(first.current_capacity, 3)
         self.assertEqual(stale.action, API_CONCURRENCY_ACTION_RETRY_CURRENT)
-        self.assertEqual(stale.current_capacity, 4)
-        self.assertEqual(scheduler.snapshot().capacity, 4)
+        self.assertEqual(stale.current_capacity, 3)
+        self.assertEqual(scheduler.snapshot().capacity, 3)
         self.assertEqual(scheduler.snapshot().active_total_weight, 0)
 
     def test_scheduler_wait_can_be_cancelled_before_provider_call(self) -> None:

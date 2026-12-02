@@ -10,6 +10,12 @@ from collections.abc import Callable, Hashable, Iterable, Iterator, Mapping
 from contextlib import contextmanager
 from dataclasses import dataclass
 
+from core.adaptive_concurrency import (
+    AdaptiveConcurrency,
+    recall_stable_level,
+    recovery_enabled,
+    remember_stable_level,
+)
 from core.api_scheduler import (
     API_CONCURRENCY_ACTION_REDUCED,
     API_REQUEST_CATEGORY_NORMAL,
@@ -120,6 +126,8 @@ class TaskGroupScheduler:
             yield lease
         finally:
             self.release(lease, category=category)
+        # Only reached when the request inside the slot did not raise.
+        self.record_success(lease)
 
     def acquire(
         self,
@@ -157,6 +165,9 @@ class TaskGroupScheduler:
     def set_capacity(self, capacity: int) -> None:
         self._group.set_capacity(capacity)
 
+    def record_success(self, lease: ApiSchedulerLease | int | None = 1) -> None:
+        self._group.record_success(lease)
+
     def register_concurrency_limit_hit(
         self,
         request_generation: int | None,
@@ -180,10 +191,15 @@ class FairApiGroupScheduler:
     changes only this in-memory group.
     """
 
-    def __init__(self) -> None:
+    def __init__(self, resource_key: Hashable | None = None) -> None:
         self.capacity = 1
         self.initial_capacity = 1
         self.minimum_capacity = 1
+        # 并发回升（细则 3.1）：档位跟着连接走，同一连接上的任务共用一个档位；
+        # 连接上的任务都结束时把档位记 10 分钟，下一个任务从它起步。
+        self._resource_key = resource_key
+        self._recovery_on = recovery_enabled()
+        self._recovery: AdaptiveConcurrency | None = None
         self._adaptive_capacity_levels = build_adaptive_capacity_levels(1)
         self._normal_soft_ratio = _NORMAL_SOFT_RATIO
         self.normal_soft_limit = _normal_soft_limit(self.capacity, self._normal_soft_ratio)
@@ -215,6 +231,12 @@ class FairApiGroupScheduler:
             self._remove_waiter_locked(owner_key)
             if self._task_capacities:
                 self._reset_capacity_locked()
+            elif self._recovery is not None and self._resource_key is not None:
+                remember_stable_level(
+                    self._resource_key,
+                    self._recovery.stable_level,
+                    self._recovery.ceiling,
+                )
             self._condition.notify_all()
 
     @property
@@ -321,8 +343,29 @@ class FairApiGroupScheduler:
                 waiting_recovery_count=self._waiting_recovery_count,
             )
 
+    def record_success(self, lease: ApiSchedulerLease | int | None = 1) -> None:
+        """A request finished without error: may let concurrency climb back."""
+        if self._recovery is None:
+            return
+        weight = lease.weight if isinstance(lease, ApiSchedulerLease) else _normalize_weight(lease)
+        with self._condition:
+            raised = self._recovery.record_success(weight, self.capacity)
+            if raised is not None and raised > self.capacity:
+                self.capacity = raised
+                self._refresh_normal_soft_limit_locked()
+                self._condition.notify_all()
+
     def set_capacity(self, capacity: int) -> None:
         with self._condition:
+            if self._recovery is not None:
+                normalized = max(1, int(capacity or 1))
+                was_reduced = self.capacity < self._recovery.ceiling
+                self._recovery.set_ceiling(normalized)
+                self.initial_capacity = normalized
+                self.capacity = min(self.capacity, normalized) if was_reduced else normalized
+                self._refresh_normal_soft_limit_locked()
+                self._condition.notify_all()
+                return
             self.capacity = max(int(capacity or 1), self._active_total_weight, 1)
             self.initial_capacity = max(self.initial_capacity, self.capacity)
             self._adaptive_capacity_levels = build_adaptive_capacity_levels(
@@ -337,12 +380,15 @@ class FairApiGroupScheduler:
         request_generation: int | None,
     ) -> ApiConcurrencyLimitDecision:
         with self._condition:
+            if self._recovery is not None:
+                self._recovery.note_limit_signal()
             decision = decide_concurrency_limit_hit(
                 capacity=self.capacity,
                 minimum_capacity=self.minimum_capacity,
                 levels=self._adaptive_capacity_levels,
                 generation=self._generation,
                 request_generation=request_generation,
+                reduce=self._recovery.reduce if self._recovery is not None else None,
             )
             if decision.action == API_CONCURRENCY_ACTION_REDUCED:
                 self.capacity = decision.current_capacity
@@ -352,9 +398,34 @@ class FairApiGroupScheduler:
             return decision
 
     def _reset_capacity_locked(self) -> None:
+        total = max(1, max(self._task_capacities.values(), default=1))
+        if self._recovery_on:
+            # Concurrency recovery on: the level belongs to the connection, so
+            # a task joining or leaving keeps it (only the ceiling follows the
+            # tasks' values), and a fresh group starts from the level the last
+            # tasks on this connection ended at, if that was recent.
+            if self._recovery is None:
+                start = (
+                    recall_stable_level(self._resource_key)
+                    if self._resource_key is not None
+                    else None
+                )
+                self._recovery = AdaptiveConcurrency(total, start=start)
+                self.capacity = self._recovery.capacity
+            else:
+                was_reduced = self.capacity < self._recovery.ceiling
+                self._recovery.set_ceiling(total)
+                self.capacity = min(self.capacity, total) if was_reduced else total
+                self._recovery.capacity = self.capacity
+            self.initial_capacity = total
+            self._adaptive_capacity_levels = build_adaptive_capacity_levels(total)
+            self.minimum_capacity = 1
+            self._refresh_normal_soft_limit_locked()
+            self._generation += 1
+            self._condition.notify_all()
+            return
         # A membership change creates a new runtime group.  Resetting here is
         # deliberate: a 429 reduction must not leak into a later task group.
-        total = max(1, max(self._task_capacities.values(), default=1))
         self.capacity = max(total, self._active_total_weight)
         self.initial_capacity = total
         self._adaptive_capacity_levels = build_adaptive_capacity_levels(total)
@@ -539,7 +610,9 @@ class TaskResourceRegistry:
             schedulers: dict[Hashable, TaskGroupScheduler] = {}
             self._scheduled[token] = candidate
             for resource, capacity in capacities.items():
-                group = self._groups.setdefault(resource, FairApiGroupScheduler())
+                group = self._groups.get(resource)
+                if group is None:
+                    group = self._groups[resource] = FairApiGroupScheduler(resource)
                 schedulers[resource] = group.add_task(candidate.owner_key, capacity)
             self._revision += 1
             return TaskReservationAttempt(
