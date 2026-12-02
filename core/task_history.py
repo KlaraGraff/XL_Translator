@@ -13,8 +13,36 @@ import settings as app_settings
 
 
 _PATH_LOCKS: dict[Path, threading.RLock] = {}
+_PATH_STATES: dict[Path, "_SharedState"] = {}
 _PATH_LOCKS_GUARD = threading.Lock()
 TASK_HISTORY_RECOVERY_SCOPE = "task_history"
+
+# 内部开关（细则 3.4，工作包 1.4）：任务历史在内存里常驻一份，列表从内存回答，
+# 文件没变就不重读；运行中的进度只记在内存，由任务管理器按间隔合并写盘。
+# 设成 0 退回旧做法：每次读整份文件，进度每秒整份重写。
+TASK_HISTORY_CACHE_ENV = "TRANSLATOR_TASK_HISTORY_CACHE"
+
+
+def history_cache_enabled() -> bool:
+    return os.environ.get(TASK_HISTORY_CACHE_ENV, "1").strip().lower() not in {"0", "false", "off", "no"}
+
+
+class _SharedState:
+    """In-memory copy of one history file, shared by every store on that path.
+
+    The task manager and the maintenance page each build their own store, so
+    the copy cannot live on the instance: a clear from one would leave the
+    other serving, and later writing back, records that are gone.
+    """
+
+    __slots__ = ("records", "signature", "dirty")
+
+    def __init__(self) -> None:
+        self.records: list[dict[str, Any]] | None = None
+        self.signature: tuple[int, int, int] | None = None
+        # Memory holds updates the file does not have yet.  While set, memory
+        # wins over the file (an outside edit is overwritten on the next write).
+        self.dirty = False
 
 
 class TaskHistoryError(RuntimeError):
@@ -36,6 +64,12 @@ def _lock_for_path(path: Path) -> threading.RLock:
     normalized = path.expanduser().resolve()
     with _PATH_LOCKS_GUARD:
         return _PATH_LOCKS.setdefault(normalized, threading.RLock())
+
+
+def _state_for_path(path: Path) -> _SharedState:
+    normalized = path.expanduser().resolve()
+    with _PATH_LOCKS_GUARD:
+        return _PATH_STATES.setdefault(normalized, _SharedState())
 
 
 # 每条任务记录里保留的日志行数上限（审计 高-4）。完整日志在任务日志文件和诊断包里。
@@ -61,26 +95,84 @@ class TaskHistoryStore:
         self._path = path or default_history_path()
         self._limit = max(1, int(limit))
         self._lock = _lock_for_path(self._path)
+        self._state = _state_for_path(self._path)
         self._blocked_reason = ""
 
     def records(self) -> list[dict[str, Any]]:
-        with self._lock:
-            return self._read_locked()
+        """Current records, newest first.
 
-    def upsert(self, record: dict[str, Any]) -> None:
+        With the cache on, the list and its dicts are the shared in-memory
+        copy: callers must treat them as read-only (copy before changing).
+        """
+        with self._lock:
+            return list(self._current_locked())
+
+    def upsert(self, record: dict[str, Any], *, write: bool = True) -> None:
+        """Put ``record`` first.  ``write=False`` keeps it in memory only.
+
+        A memory-only update reaches the file on the next ``flush()`` or the
+        next written update, whichever comes first.  Without the cache there
+        is no memory copy, so every update is written.
+        """
         task_id = str(record.get("task_id") or "").strip()
         if not task_id:
             return
         with self._lock:
             records = [
                 item
-                for item in self._read_locked()
+                for item in self._current_locked()
                 if str(item.get("task_id") or "") != task_id
             ]
             records.insert(0, dict(record))
             self._ensure_writable()
             # 旧版本写下的记录可能带着几万行日志；顺手剪到上限，文件下一次写入时就瘦下来。
-            self._write_locked([_trim_logs(item) for item in records[: self._limit]])
+            records = [_trim_logs(item) for item in records[: self._limit]]
+            if not history_cache_enabled():
+                self._write_locked(records)
+                return
+            self._state.records = records
+            self._state.dirty = True
+            if write:
+                self._write_locked(records)
+
+    def flush(self) -> bool:
+        """Write memory-only updates out.  Returns whether a write happened."""
+        with self._lock:
+            state = self._state
+            if not history_cache_enabled() or not state.dirty or state.records is None:
+                return False
+            self._ensure_writable()
+            self._write_locked(state.records)
+            return True
+
+    def has_unwritten_updates(self) -> bool:
+        with self._lock:
+            return bool(self._state.dirty)
+
+    def _current_locked(self) -> list[dict[str, Any]]:
+        """Records from memory when the file has not changed since we saw it."""
+        if not history_cache_enabled():
+            return self._read_locked()
+        state = self._state
+        if state.records is not None and (state.dirty or state.signature == self._signature()):
+            return state.records
+        records = self._read_locked()
+        if self._blocked_reason:
+            # Never cache what could not be read: the next call tries again.
+            state.records = None
+            state.signature = None
+            return records
+        state.records = records
+        state.signature = self._signature()
+        state.dirty = False
+        return records
+
+    def _signature(self) -> tuple[int, int, int] | None:
+        try:
+            info = self._path.stat()
+        except OSError:
+            return None
+        return (info.st_mtime_ns, info.st_size, info.st_ino)
 
     def remove(self, task_id: str) -> bool:
         """Drop one record in a single locked read-filter-write.
@@ -96,7 +188,7 @@ class TaskHistoryStore:
         if not wanted:
             return False
         with self._lock:
-            records = self._read_locked()
+            records = self._current_locked()
             self._ensure_writable()
             kept = [
                 item
@@ -113,7 +205,7 @@ class TaskHistoryStore:
         active_states = {"preflight", "running", "paused", "stopping", "finalizing"}
         changed: list[str] = []
         with self._lock:
-            records = self._read_locked()
+            records = self._current_locked()
             for item in records:
                 if str(item.get("state") or "") not in active_states:
                     continue
@@ -148,6 +240,9 @@ class TaskHistoryStore:
             self._path.unlink(missing_ok=True)
             for stray in self._stray_temp_paths():
                 stray.unlink(missing_ok=True)
+            self._state.records = [] if history_cache_enabled() else None
+            self._state.signature = None
+            self._state.dirty = False
             self._blocked_reason = ""
             app_settings.clear_recovery_record([TASK_HISTORY_RECOVERY_SCOPE])
             return count
@@ -234,7 +329,7 @@ class TaskHistoryStore:
 
     def health_status(self) -> dict[str, object]:
         with self._lock:
-            self._read_locked()
+            self._current_locked()
             return {
                 "state": "unreadable" if self._blocked_reason else "current",
                 "stored_version": None,
@@ -257,6 +352,10 @@ class TaskHistoryStore:
             temporary.replace(self._path)
         finally:
             temporary.unlink(missing_ok=True)
+        if history_cache_enabled():
+            self._state.records = records
+            self._state.signature = self._signature()
+            self._state.dirty = False
 
 
 def _now_epoch() -> float:
