@@ -48,6 +48,10 @@ DIRECTION_NAMES = {"zh-en": "中译英", "zh-fr": "中译法", "fr-zh": "法译�
 METRIC_NAMES = {"checks": "检查点", "terms": "术语一致", "blind": "盲评", "needs_review": "需复核"}
 
 
+def runs_dir(fake: bool) -> Path:
+    return (SCRATCH if fake else RESULTS) / "runs"
+
+
 def _connection(args) -> dict:
     if args.fake:
         return {"fake": True}
@@ -204,7 +208,6 @@ def main(argv: list[str] | None = None) -> int:
         for doc in all_docs():
             print(render(doc, args.out))
         return 0
-    runs_dir = lambda fake: (SCRATCH if fake else RESULTS) / "runs"
     if args.command == "summary":
         _print_summary(load_run(runs_dir(args.fake) / f"{args.label}.json"), args.half)
         return 0
