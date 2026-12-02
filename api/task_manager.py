@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import copy
 import json
 import hashlib
 import os
@@ -27,7 +28,12 @@ from core.task_logger import redact_absolute_paths, sanitize_task_log_message
 from core.path_utils import normalize_user_path
 from core.surface_settings import surface_setting
 from core.task_resources import ScheduledTaskLease, TaskResourceRegistry
-from core.task_history import MAX_TASK_LOG_LINES, TaskHistoryError, TaskHistoryStore
+from core.task_history import (
+    MAX_TASK_LOG_LINES,
+    TaskHistoryError,
+    TaskHistoryStore,
+    history_cache_enabled,
+)
 from loguru import logger
 from core.tm_cleaning_task_runner import TmCleaningTaskRunner
 from core.user_facing_errors import user_facing_reason
@@ -62,6 +68,10 @@ TaskSurface = str
 # file, so a task emitting thousands of events paid O(n^2) for a summary that
 # only has to be roughly current until the task ends.
 HISTORY_WRITE_INTERVAL_SECONDS = 1.0
+# 细则 3.4（工作包 1.4）：历史在内存里常驻后，运行中的进度和日志尾巴只改内存，
+# 由一个共用的写盘线程最多每 30 秒合并写一次；状态和阶段变化仍然立即写。
+# 应用崩溃最多丢最近 30 秒的进度数字和日志尾巴，任务状态、输出和断点不受影响。
+HISTORY_FLUSH_INTERVAL_SECONDS = 30.0
 # How many finished tasks keep an in-memory record.  Older ones are dropped:
 # their summary, result and logs are already on disk, and the task center
 # falls back to that record.
@@ -221,6 +231,11 @@ class TranslationTaskManager:
         self._history_warning_tasks: set[str] = set()
         self._pending_history: dict[str, dict[str, Any]] = {}
         self._pending_history_lock = threading.RLock()
+        # One background writer for every running task (see _history_writer_loop).
+        self._history_flush_interval = HISTORY_FLUSH_INTERVAL_SECONDS
+        self._history_writer: threading.Thread | None = None
+        self._history_writer_guard = threading.Lock()
+        self._history_writer_warned = False
         try:
             self._history.mark_active_interrupted()
         except (TaskHistoryError, OSError):
@@ -992,7 +1007,9 @@ class TranslationTaskManager:
                 return dict(pending)
         for item in self._history.records():
             if str(item.get("task_id") or "") == wanted:
-                return item
+                # The store hands out its shared in-memory copy; callers of this
+                # method may adjust what they get back.
+                return copy.deepcopy(item)
         return None
 
     def _status_payload(self, task: ApiTask, *, include_result: bool) -> dict[str, Any]:
@@ -1056,7 +1073,7 @@ class TranslationTaskManager:
                 task.history_dirty = True
             else:
                 task.last_persisted_at = time.time()
-                task.last_persisted_state = str(record["state"])
+                task.last_persisted_state = _persisted_state_key(record)
                 task.history_dirty = task.updated_at != record["updated_at"]
 
     def _retry_pending_history(self, key: str, record: dict[str, Any]) -> None:
@@ -2245,19 +2262,86 @@ class TranslationTaskManager:
             task.condition.notify_all()
         if pending_record is not None:
             self._write_task_history(task, pending_record)
+        elif not task.terminal and history_cache_enabled():
+            self._ensure_history_writer()
 
     @staticmethod
     def _history_write_due(task: ApiTask, now: float) -> bool:
         """Decide whether this event is worth a full history rewrite.
 
-        A state change is always worth it — the task center reads state from
-        the persisted record.  Everything else (progress ticks, log lines) can
-        wait for the interval, because it only makes the summary slightly
-        stale, never wrong.
+        A state or phase change is always worth it — the task center reads
+        state from the persisted record.  Everything else (progress ticks, log
+        lines) can wait, because it only makes the summary slightly stale,
+        never wrong.  With the in-memory history the shared writer thread
+        picks those up; without it, the per-task interval below does.
         """
-        if task.state != task.last_persisted_state:
+        if _task_state_key(task) != task.last_persisted_state:
             return True
+        if history_cache_enabled():
+            return False
         return (now - task.last_persisted_at) >= HISTORY_WRITE_INTERVAL_SECONDS
+
+    def _ensure_history_writer(self) -> None:
+        """Start the shared history writer if it is not already running."""
+        if self._shutdown.is_set():
+            return
+        with self._history_writer_guard:
+            writer = self._history_writer
+            if writer is not None and writer.is_alive():
+                return
+            writer = threading.Thread(
+                target=self._history_writer_loop,
+                name="task-history-writer",
+                daemon=True,
+            )
+            self._history_writer = writer
+            writer.start()
+
+    def _history_writer_loop(self) -> None:
+        """Every interval, fold all running tasks' held-back updates into one write.
+
+        Two tasks running side by side still cost one file write per interval,
+        not one each.  The thread ends once no task is running; the next held
+        back event starts a new one.
+        """
+        while not self._shutdown.wait(self._history_flush_interval):
+            self.flush_running_history()
+            with self._lock:
+                running = any(not task.terminal for task in self._tasks.values())
+            if not running:
+                break
+        with self._history_writer_guard:
+            if self._history_writer is threading.current_thread():
+                self._history_writer = None
+
+    def flush_running_history(self) -> None:
+        """Snapshot every running task with unsaved updates, then write once."""
+        with self._lock:
+            tasks = [task for task in self._tasks.values() if not task.terminal]
+        snapshots: list[tuple[ApiTask, dict[str, Any]]] = []
+        for task in tasks:
+            with task.condition:
+                if task.terminal or not task.history_dirty:
+                    continue
+                snapshots.append((task, self._status_payload(task, include_result=True)))
+        if not snapshots:
+            return
+        try:
+            with self._pending_history_lock:
+                for _task, record in snapshots:
+                    self._history.upsert(record, write=False)
+                self._history.flush()
+        except (TaskHistoryError, OSError):
+            if not self._history_writer_warned:
+                self._history_writer_warned = True
+                logger.warning("任务历史暂时无法保存；任务继续执行，结果保留在本次运行中。")
+            return
+        self._history_writer_warned = False
+        now = time.time()
+        for task, record in snapshots:
+            with task.condition:
+                task.last_persisted_at = now
+                task.history_dirty = task.updated_at != record["updated_at"]
 
     def flush_history(self) -> None:
         """Write out summaries whose last events were held back by the throttle."""
@@ -2358,6 +2442,17 @@ def overall_progress_percent(
     index = max(1, min(phase_total, phase_index))
     done = sum(weights[: index - 1]) + weights[index - 1] * stage_percent / 100.0
     return min(100.0, max(0.0, 100.0 * done / total))
+
+
+def _task_state_key(task: ApiTask) -> str:
+    """What has to reach the file at once: the state and the current phase."""
+    return f"{task.state}|{task.progress.get('phase_index', '')}"
+
+
+def _persisted_state_key(record: dict[str, Any]) -> str:
+    progress = record.get("progress")
+    phase = progress.get("phase_index", "") if isinstance(progress, dict) else ""
+    return f"{record.get('state')}|{phase}"
 
 
 def _without_logs(record: dict[str, Any]) -> dict[str, Any]:

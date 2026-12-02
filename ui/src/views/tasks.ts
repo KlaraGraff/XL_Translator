@@ -41,6 +41,7 @@ import { fmtNum, isChineseLocale, localeTag, t, tx, localized } from "../i18n";
 import { extSurfaceIcon, extSurfaceLabel, isExtSurface, localizedText, surfaceDescriptor, surfaceDescriptors } from "../surface-descriptors";
 import { entranceElapsed, motionAllowed } from "../motion";
 import "./tasks.css";
+import { morphChildren, syncAttributes } from "../morph";
 import { FIT_CLIP, fitPlaceholder } from "../text-fit";
 
 // ---------------------------------------------------------------------------
@@ -1114,12 +1115,96 @@ function refreshTopbarStatus(): void {
   });
 }
 
+// 细则 3.5（工作包 1.7）：事件流里每来一个进度事件，以前就把整张列表（存满时 200 行）重建一遍。
+// 现在同一帧里的事件合并成一次更新；只有一条任务变了时只改那一行，列表整体只在增删任务、
+// 排序或筛选结果变化、选中项变化时重画。内部开关：localStorage 里
+// translator.task-list-incremental = "0" 退回旧做法（每个事件同步整表重画）。
+const INCREMENTAL_LIST_STORAGE_KEY = "translator.task-list-incremental";
+let pendingTouchIds = new Set<string>();
+let pendingTouchAll = false;
+let touchScheduled = false;
+let touchTimer: number | null = null;
+let touchFrame: number | null = null;
+/** 上一次整表重画时列表里的任务（按显示顺序）和当时的选中项，用来判断能不能只改一行。 */
+let renderedIds: string[] = [];
+let renderedSelectedId: string | null = null;
+
+function incrementalListEnabled(): boolean {
+  try {
+    return window.localStorage.getItem(INCREMENTAL_LIST_STORAGE_KEY) !== "0";
+  } catch {
+    return true;
+  }
+}
+
 function touch(taskId?: string): void {
+  if (!incrementalListEnabled()) {
+    updateBadge();
+    refreshTopbarStatus();
+    if (!mounted) return;
+    renderList();
+    if (!taskId || selectedId === taskId) renderDetail();
+    return;
+  }
+  if (taskId) pendingTouchIds.add(taskId);
+  else pendingTouchAll = true;
+  if (touchScheduled) return;
+  touchScheduled = true;
+  // 画面下一帧之前统一处理。窗口被藏起来时 requestAnimationFrame 不跑，徽标仍靠定时器兜底跟上。
+  if (typeof window.requestAnimationFrame === "function") touchFrame = window.requestAnimationFrame(flushTouches);
+  touchTimer = window.setTimeout(flushTouches, 200);
+}
+
+function flushTouches(): void {
+  if (!touchScheduled) return;
+  touchScheduled = false;
+  if (touchFrame !== null && typeof window.cancelAnimationFrame === "function") window.cancelAnimationFrame(touchFrame);
+  if (touchTimer !== null) window.clearTimeout(touchTimer);
+  touchFrame = null;
+  touchTimer = null;
+  const all = pendingTouchAll;
+  const ids = pendingTouchIds;
+  pendingTouchAll = false;
+  pendingTouchIds = new Set<string>();
   updateBadge();
   refreshTopbarStatus();
-  if (!mounted) return;
-  renderList();
-  if (!taskId || selectedId === taskId) renderDetail();
+  if (!mounted || !rowsEl) return;
+  const visible = visibleOrder();
+  const sameRows =
+    !all &&
+    !listStagger &&
+    selectedId === renderedSelectedId &&
+    visible.length === renderedIds.length &&
+    visible.every((id, index) => renderedIds[index] === id);
+  if (sameRows) {
+    for (const id of ids) {
+      const index = visible.indexOf(id);
+      if (index >= 0) patchRow(id, index);
+    }
+  } else {
+    renderList();
+  }
+  if (all || (selectedId !== null && ids.has(selectedId))) renderDetail();
+}
+
+/** 只改一行：新画一张卡片，和旧节点比对后原地更新（同 patchKeyedChildren 的规则）。 */
+function patchRow(id: string, index: number): void {
+  if (!rowsEl) return;
+  const old = Array.from(rowsEl.children).find(
+    (node) => node instanceof HTMLElement && node.dataset.taskId === id,
+  ) as HTMLElement | undefined;
+  if (!old) {
+    renderList();
+    return;
+  }
+  const fresh = renderCard(id, index);
+  if (old.tagName !== fresh.tagName) {
+    old.replaceWith(fresh);
+    return;
+  }
+  if (old.outerHTML === fresh.outerHTML) return;
+  syncAttributes(old, fresh);
+  morphChildren(old, fresh);
 }
 
 // ---------------------------------------------------------------------------
@@ -1245,6 +1330,11 @@ function handleEvent(taskId: string, event: SseEvent): void {
   touch(taskId);
 }
 
+/** 每条任务各自的成像，用来找出一次巡检里到底哪几条变了。 */
+function entrySignatures(): Map<string, string> {
+  return new Map(order.map((id) => [id, JSON.stringify(tasks.get(id))]));
+}
+
 /** 登记册里所有会画到页面上的状态，用来判断一次巡检有没有带来变化。 */
 function registrySignature(): string {
   return JSON.stringify(order.map((id) => tasks.get(id)));
@@ -1256,6 +1346,7 @@ async function refreshRegistry(): Promise<void> {
     const payload = await client.listTasks();
     const combined = [...(Array.isArray(payload.active) ? payload.active : []), ...(Array.isArray(payload.recent) ? payload.recent : [])];
     const before = registrySignature();
+    const beforeEntries = entrySignatures();
     const selectedBefore = selectedId;
     for (const task of combined) {
       // upsert 返回 null 表示这条记录已经被用户删掉（墓碑命中），这次快照只是在途的旧成像，
@@ -1269,7 +1360,17 @@ async function refreshRegistry(): Promise<void> {
     if (!selectedId) selectedId = visibleOrder()[0] ?? null;
     // 快照跟上次一模一样就不重建列表和详情：整块重建会打断悬停、选中的文字和正在播的动画。
     if (selectedId === selectedBefore && registrySignature() === before) return;
-    touch();
+    // 只有某几条任务变了（运行中的那条进度在走）：逐条交给 touch，列表只改这几行；
+    // 增删任务、选中项变了才整表重画（新冒出来的任务会让 flushTouches 自己改走整表）。
+    const afterEntries = entrySignatures();
+    const removed = [...beforeEntries.keys()].some((id) => !afterEntries.has(id));
+    if (selectedId !== selectedBefore || removed || !incrementalListEnabled()) {
+      touch();
+      return;
+    }
+    for (const id of order) {
+      if (afterEntries.get(id) !== beforeEntries.get(id)) touch(id);
+    }
   } catch {
     // sidecar 尚未就绪或临时不可达；下一次巡检自然会重试，这里不打扰用户。
   }
@@ -1768,6 +1869,8 @@ function renderCard(id: string, index: number): HTMLButtonElement {
 function renderList(): void {
   if (!rowsEl) return;
   const ids = visibleOrder();
+  renderedIds = ids;
+  renderedSelectedId = selectedId;
   const now = performance.now();
   // 进页、切筛选、搜索：整列重建，从头错落浮现。其余重画（4 秒巡检、事件流）沿用原来的行节点，
   // 只改变了的内容；浮现还没播完的行接着播，新冒出来的一行自己浮上来。
