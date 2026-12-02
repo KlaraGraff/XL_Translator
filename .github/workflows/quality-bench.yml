@@ -39,7 +39,7 @@ on:
         required: false
 
 permissions:
-  contents: read
+  contents: write  # 只用来把结果推到 quality-bench-results/<run_id> 分支
 
 concurrency:
   group: quality-bench
@@ -92,6 +92,18 @@ jobs:
             compare)
               python -m tests.quality_bench compare "$OLD" "$NEW" --half "$HALF" | tee -a "$GITHUB_STEP_SUMMARY" ;;
           esac
+      - name: Push results to a branch
+        if: always()
+        env:
+          BRANCH: quality-bench-results/${{ github.run_id }}
+        run: |
+          [ -d tests/quality_bench/results ] || exit 0
+          git config user.name "github-actions[bot]"
+          git config user.email "41898283+github-actions[bot]@users.noreply.github.com"
+          git checkout -b "$BRANCH"
+          git add -f tests/quality_bench/results
+          git commit -q -m "quality bench results, run ${{ github.run_id }}" || exit 0
+          git push -q origin "$BRANCH"
       - name: Upload results
         if: always()
         uses: actions/upload-artifact@v7.0.1
