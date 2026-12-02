@@ -80,6 +80,7 @@ PURPOSE_LABELS: dict[str, str] = {
     "tm_clean": "记忆库清洗",
     "pdf_page": "PDF 页面",
     "pdf_review": "PDF 页面复查",
+    "gap_fill": "补缺条",
     PURPOSE_OTHER: "其他",
 }
 
@@ -263,6 +264,8 @@ class CallLedger:
         self._item_calls: dict[int, int] = {}
         self._phases: list[tuple[str, float]] = []
         self._closed = False
+        # 带编号返回（工作包 2b）：几批缺了条、缺了几条、其中几批是被截断的
+        self._gaps = {"batches": 0, "items": 0, "truncated": 0}
 
     # ── 写 ──
 
@@ -308,6 +311,25 @@ class CallLedger:
     def write_event(self, row: dict[str, Any]) -> None:
         with self._lock:
             self._append_locked([row])
+
+    def note_gap(self, missing: int, total: int, *, truncated: bool = False) -> None:
+        """一批的回答缺了几条（漏的、空的、截断后面没写的），只补缺的那几条。"""
+        with self._lock:
+            self._gaps["batches"] += 1
+            self._gaps["items"] += int(missing)
+            if truncated:
+                self._gaps["truncated"] += 1
+            self._append_locked(
+                [
+                    {
+                        "type": "gap",
+                        "at": round(self._clock() - self.started, 3),
+                        "missing": int(missing),
+                        "items": int(total),
+                        "truncated": bool(truncated),
+                    }
+                ]
+            )
 
     def _new_id(self) -> int:
         with self._lock:
@@ -431,6 +453,7 @@ class CallLedger:
                 "seconds": round(total, 3),
                 "phases": phases,
                 "model_wait": waits,
+                "gaps": dict(self._gaps),
             }
             if close and not self._closed:
                 self._closed = True
@@ -650,6 +673,12 @@ def note_rejected(texts: Iterable[str], reason: str = REASON_RULE_FAILED) -> Non
         ledger.note_rejected(texts, reason)
 
 
+def note_gap(missing: int, total: int, *, truncated: bool = False) -> None:
+    ledger = _LEDGER.get()
+    if ledger is not None:
+        ledger.note_gap(missing, total, truncated=truncated)
+
+
 def mark_phase(name: str) -> None:
     ledger = _LEDGER.get()
     if ledger is not None:
@@ -829,7 +858,12 @@ def _frame(kind: str, *, items: int, chars: int, texts: list[str] | None, defaul
             if failure is not None:
                 row.result, row.reason = RESULT_DISCARDED, classify_failure(failure)
             frame.rows.append(row)
-        if failure is not None and len(frame.rows) > before and frame.rows[-1].result == RESULT_ADOPTED:
+        if (
+            failure is not None
+            and not getattr(failure, "partial_adopted", False)
+            and len(frame.rows) > before
+            and frame.rows[-1].result == RESULT_ADOPTED
+        ):
             # 请求本身成功，但回来的东西用不了（格式不对、条数不对）：这次调用作废。
             frame.rows[-1].result = RESULT_DISCARDED
             frame.rows[-1].reason = classify_failure(failure)

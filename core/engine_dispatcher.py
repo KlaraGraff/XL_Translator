@@ -56,6 +56,8 @@ from core.language_preflight import TranslationLanguageResult
 from core.local_endpoint import is_this_computer_url
 from core.call_ledger import REASON_RULE_FAILED, ledger_purpose, ledger_scope, note_plan, note_rejected
 from core.prompt_cache import carry_meter
+from core.length_anomaly import length_anomaly
+from core.numbered_batch import PartialBatchError, numbered_enabled
 from core.unit_order import UnitOrder, plan_batches
 from core.surface_settings import is_extension_key, surface_setting
 from core.translation_protocol import should_apply_quality_filter
@@ -1114,6 +1116,24 @@ def _translate_batch_with_fallback(
             logger.debug(f"停止期间批次请求中断：{exc!r}")
             stats.record_stopped(batch)
             return {text: text for text in batch}
+        if isinstance(exc, PartialBatchError):
+            in_batch = set(batch)
+            kept = {text: value for text, value in exc.partial.items() if text in in_batch}
+            rest = [text for text in batch if text not in kept]
+            if kept and rest:
+                # 带编号返回（工作包 2b）：拿到的先收下，只把缺的几条交给下面原来的拆批和逐条重试。
+                logger.info(f"{context_label} 一批 {len(batch)} 条里有 {len(rest)} 条没返回译文，只补这几条")
+                more = _translate_batch_with_fallback(
+                    rest, engine=engine, target_lang=target_lang,
+                    system_prompt=system_prompt, source_lang=source_lang,
+                    api_scheduler=api_scheduler, request_category=request_category,
+                    should_stop=should_stop, error_callback=error_callback, stats=stats,
+                    split_depth=split_depth + 1,
+                    max_transient_retries=max_transient_retries,
+                    item_retries=item_retries,
+                    context_label=context_label,
+                )
+                return {**kept, **more}
         if api_scheduler is not None and concurrency_round < _MAX_CONCURRENCY_RETRY_ROUNDS:
             decision = handle_api_concurrency_limit(
                 exc,
@@ -1471,6 +1491,27 @@ def _translate_batch_with_sources_fallback(
             logger.debug(f"停止期间批次请求中断：{exc!r}")
             stats.record_stopped(batch)
             return _untranslated_language_results(batch, target_lang)
+        if isinstance(exc, PartialBatchError):
+            in_batch = set(batch)
+            kept_items = {
+                text: item for text, item in exc.partial.items()
+                if text in in_batch and isinstance(item, TranslationLanguageResult)
+            }
+            rest = [text for text in batch if text not in kept_items]
+            if kept_items and rest:
+                # 带编号返回（工作包 2b）：拿到的先收下，只把缺的几条交给下面原来的拆批和逐条重试。
+                logger.info(f"{context_label} 一批 {len(batch)} 条里有 {len(rest)} 条没返回译文，只补这几条")
+                more = _translate_batch_with_sources_fallback(
+                    rest, engine=engine, target_lang=target_lang,
+                    system_prompt=system_prompt, api_scheduler=api_scheduler,
+                    request_category=request_category, should_stop=should_stop,
+                    error_callback=error_callback, stats=stats,
+                    split_depth=split_depth + 1,
+                    max_transient_retries=max_transient_retries,
+                    item_retries=item_retries,
+                    context_label=context_label,
+                )
+                return {**kept_items, **more}
         if api_scheduler is not None and concurrency_round < _MAX_CONCURRENCY_RETRY_ROUNDS:
             decision = handle_api_concurrency_limit(
                 exc,
@@ -1935,6 +1976,9 @@ def _apply_quality_filter(
         and engine_supports_chat(review.engine)
         and not (review.should_stop and review.should_stop())
     )
+    # 只因长度异常送复查的（工作包 2b）：复查不了、没答上就照用原译文，不恢复成原文。
+    soft: set[str] = set()
+    check_length = numbered_enabled()
     for src in list(results.keys()):
         if src in already_untranslated:
             # API 失败回退的条目已按「未翻译」上报过。这里译文必然等于原文，
@@ -1947,6 +1991,12 @@ def _apply_quality_filter(
         problem = quality_rule_problem(
             src, results[src], target_lang, source_lang=source_lang, extra_check=extra_check,
         )
+        if not problem and check_length:
+            problem = length_anomaly(src, results[src])
+            if problem:
+                if not can_review:
+                    continue
+                soft.add(src)
         if not problem:
             continue
         if not can_review or hard_failure(results[src]):
@@ -1983,6 +2033,13 @@ def _apply_quality_filter(
             outcomes = {}
         for failure in failures:
             outcome = outcomes.get(failure.source)
+            if failure.source in soft and (
+                outcome is None or (outcome.status not in {OUTCOME_ACCEPTED, OUTCOME_FIXED} and not outcome.draft)
+            ):
+                # 只是长度异常：没答上照用；判了不一致又没改成的，照用并标需复核，不恢复成原文。
+                if outcome is not None:
+                    stats.record_review_draft(failure.source, outcome.reason or failure.problem)
+                continue
             if outcome is None:
                 reset(failure.source, failure.problem)
             elif outcome.status == OUTCOME_ACCEPTED:

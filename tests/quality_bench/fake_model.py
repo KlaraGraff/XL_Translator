@@ -42,6 +42,20 @@ def _answer(system: str, user: str) -> str:
         payload = json.loads(user)
     except ValueError:
         return "{}"
+    if isinstance(payload, list) and payload and all(isinstance(item, dict) and "id" in item for item in payload):
+        # 带编号返回（工作包 2b）：回编号到译文的对照。
+        target = _target_from_system(system)
+        if '"source_lang"' in system:
+            return json.dumps(
+                {
+                    item["id"]: {"translation": fake_translation(item.get("text", ""), target), "source_lang": "und"}
+                    for item in payload
+                },
+                ensure_ascii=False,
+            )
+        return json.dumps(
+            {item["id"]: fake_translation(item.get("text", ""), target) for item in payload}, ensure_ascii=False
+        )
     if isinstance(payload, list) and all(isinstance(item, str) for item in payload):
         target = _target_from_system(system)
         if '"source_lang"' in system:

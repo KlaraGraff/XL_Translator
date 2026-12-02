@@ -67,9 +67,12 @@ class TextTransportError(ValueError):
     """A transport failure that must not be replayed by batch splitting."""
     no_replay = True
 
-    def __init__(self, message: str, *, kind: str = "invalid_response"):
+    def __init__(self, message: str, *, kind: str = "invalid_response", partial_text: str = ""):
         super().__init__(message)
         self.kind = kind
+        # 回答被截断时已经写出来的那部分（工作包 2b：带编号返回从里面捞完整的几条）。
+        # 是客户文件的译文：只给调用方解析用，不进报错文字、不进日志。
+        self.partial_text = partial_text
 
 
 class TextTransportHTTPError(httpx.HTTPStatusError):
@@ -211,6 +214,7 @@ def _copy_cached_error(exc: Exception) -> Exception:
     copied = TextTransportError(
         str(exc),
         kind=getattr(exc, "kind", "request_failed"),
+        partial_text=getattr(exc, "partial_text", "") or "",
     )
     if hasattr(exc, "status_code"):
         copied.status_code = exc.status_code
@@ -237,6 +241,7 @@ def _sanitize_error(exc: Exception, api_key: str) -> Exception:
     sanitized = TextTransportError(
         replacement(str(exc)),
         kind=getattr(exc, "kind", "request_failed"),
+        partial_text=getattr(exc, "partial_text", "") or "",
     )
     if hasattr(exc, "status_code"):
         sanitized.status_code = exc.status_code
@@ -296,9 +301,20 @@ def _responses_truncated(payload: object) -> bool:
     return str(reason or "") in _TRUNCATED_RESPONSE_REASONS
 
 
+def _responses_output_text(payload: object) -> str:
+    chunks = []
+    for item in (payload.get("output") if isinstance(payload, dict) else None) or []:
+        if not isinstance(item, dict) or item.get("type") != "message":
+            continue
+        for part in item.get("content") or []:
+            if isinstance(part, dict) and part.get("type") == "output_text" and isinstance(part.get("text"), str):
+                chunks.append(part["text"])
+    return "".join(chunks)
+
+
 def _response_text(payload: object) -> str:
     if _responses_truncated(payload):
-        raise TextTransportError(TRUNCATED_MESSAGE, kind=TRUNCATED_ANSWER)
+        raise TextTransportError(TRUNCATED_MESSAGE, kind=TRUNCATED_ANSWER, partial_text=_responses_output_text(payload))
     if not isinstance(payload, dict) or payload.get("status") != "completed":
         raise TextTransportError("Responses 返回未完成或失败的结果。", kind="incomplete")
     chunks = []
@@ -322,7 +338,16 @@ def extract_chat_text(payload: object) -> str:
     choices = payload.get("choices")
     first = choices[0] if isinstance(choices, list) and choices else None
     if isinstance(first, dict) and first.get("finish_reason") == "length":
-        raise TextTransportError(TRUNCATED_MESSAGE, kind=TRUNCATED_ANSWER)
+        message = first.get("message") or {}
+        partial = message.get("content") if isinstance(message, dict) else None
+        if isinstance(partial, list):
+            partial = "".join(
+                part["text"] for part in partial
+                if isinstance(part, dict) and isinstance(part.get("text"), str)
+            )
+        raise TextTransportError(
+            TRUNCATED_MESSAGE, kind=TRUNCATED_ANSWER, partial_text=partial if isinstance(partial, str) else ""
+        )
     if not isinstance(first, dict) or first.get("finish_reason") != "stop":
         raise TextTransportError("Chat Completions 结果为空或未正常完成", kind="incomplete")
     message = first.get("message") or {}
@@ -366,7 +391,8 @@ class ResponsesEvents:
             raise TextTransportError("Responses 事件格式异常")
         kind = event.get("type")
         if kind == "response.incomplete" and _responses_truncated(event.get("response")):
-            raise TextTransportError(TRUNCATED_MESSAGE, kind=TRUNCATED_ANSWER)
+            partial = _responses_output_text(event.get("response")) or "".join(self.deltas)
+            raise TextTransportError(TRUNCATED_MESSAGE, kind=TRUNCATED_ANSWER, partial_text=partial)
         if kind in {"response.failed", "response.incomplete", "error"}:
             raise TextTransportError("Responses 返回失败或未完成事件", kind="incomplete")
         if kind == "response.output_text.delta" and isinstance(event.get("delta"), str):
@@ -408,8 +434,15 @@ def classify_http_error(exc: httpx.HTTPStatusError) -> tuple[str, str]:
     # Only known optional parameters are removable; input and JSON contracts aren't.
     if status in {400, 422} and any(s in body for s in ("unsupported", "unknown parameter", "unrecognized", "not supported")):
         param = str(error.get("param") or "")
-        if param in {"store", "stream"}:
+        if param in {"store", "stream", "response_format"}:
             return "parameter", param
+        if param.startswith("text"):
+            return "parameter", "text"
+    # 「只返回 JSON」参数（工作包 2b，开关 json_output）：不认就去掉重发并记住。
+    if status in {400, 422} and "response_format" in body:
+        return "parameter", "response_format"
+    if status in {400, 422} and "text.format" in body:
+        return "parameter", "text"
     # 深度思考开关：只能思考的模型不接受关闭，个别开源模型开着思考不能非流式输出。
     # 这类模型去掉这一项按它自己的默认重发，不让整批翻译因为一个可选设置失败。
     if status in {400, 422} and "enable_thinking" in body:
@@ -431,7 +464,14 @@ _CACHE_HINTS = frozenset({"cache_control", "prompt_cache_key"})
 _HEADERS_KEY = "_xlt_headers"
 
 
+# chat_extra 里的这个键表示「只返回 JSON」（工作包 2b，开关 json_output）：不原样发出去，
+# 按线路换成 chat 的 response_format 或 Responses 的 text.format。服务商不认就去掉重发并记住。
+JSON_OUTPUT_KEY = "_xlt_json_output"
+
+
 def _payload(route: Route, model: str, system: str, user: str, extra: dict | None = None) -> dict:
+    extra = dict(extra or {})
+    json_output = bool(extra.pop(JSON_OUTPUT_KEY, False))
     stable, volatile = split_system(system)
     text = "\n\n".join(part for part in (stable, volatile) if part)
     family = model_cache_family(model)
@@ -445,9 +485,13 @@ def _payload(route: Route, model: str, system: str, user: str, extra: dict | Non
         body = {"model": model, "messages": [{"role": "system", "content": system_content}, {"role": "user", "content": user}]}
         # 服务商自有的 chat 参数（百炼的 enable_thinking）。只加在 chat 上：Responses
         # 不认这些写法。
-        body.update(extra or {})
+        body.update(extra)
+        if json_output:
+            body["response_format"] = {"type": "json_object"}
     else:
         body = {"model": model, "instructions": text, "input": [{"role": "user", "content": [{"type": "input_text", "text": user}]}], "store": False, "stream": True}
+        if json_output:
+            body["text"] = {"format": {"type": "json_object"}}
     if family == FAMILY_OPENAI:
         body["prompt_cache_key"] = prompt_cache_key(model, stable)
     elif family == FAMILY_GROK:

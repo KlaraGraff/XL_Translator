@@ -1,7 +1,9 @@
 """OpenAI-compatible translation through the shared text transport."""
 
 from config import OPENAI_BASE_URL
+from core.numbered_batch import json_answer_requested
 from core.text_transport import (
+    JSON_OUTPUT_KEY,
     request_text,
 )
 from engines.base_engine import BatchTranslateMixin, TranslationEngine
@@ -38,12 +40,16 @@ class OpenAIEngine(BatchTranslateMixin, TranslationEngine):
         return f"{self._engine_name_prefix}/{self._model}"
 
     def _call_api(self, system: str, user_msg: str) -> str:
+        extra = self._chat_extra
+        if json_answer_requested():
+            # 带编号返回时要服务商只返回 JSON（细则 5.4，开关 json_output）。
+            extra = {**extra, JSON_OUTPUT_KEY: True}
         text, self.last_route = request_text(
             base_url=self._base_url, api_key=self._api_key, model=self._model,
             system=system, user=user_msg, api_mode=self._api_mode or "auto",
             connection_id=self._connection_id,
             model_role=self._model_role,
-            chat_extra=self._chat_extra,
+            chat_extra=extra,
         )
         return text
 

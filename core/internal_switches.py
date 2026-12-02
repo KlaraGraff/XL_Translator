@@ -20,12 +20,18 @@ PERSISTENT_TRANSPORT = "persistent_transport"
 ORDERED_BATCHING = "ordered_batching"
 # 有序组批里，放不进一批的把握「高」的表按列排（关掉就一律按行；实验 E3 定）。
 ORDERED_COLUMNS = "ordered_columns"
+# 带编号返回：请求每条带编号、返回编号到译文的对照，缺哪条只补哪条（工作包 2b，core.numbered_batch）。
+NUMBERED_RETURN = "numbered_return"
+# 带编号返回时，兼容 OpenAI 的接口加「只返回 JSON」参数（细则 5.4；实验 E1 定要不要）。
+JSON_OUTPUT = "json_output"
 
 _DEFAULTS: dict[str, bool] = {
     CONCURRENCY_RECOVERY: True,
     PERSISTENT_TRANSPORT: True,
     ORDERED_BATCHING: True,
     ORDERED_COLUMNS: True,
+    NUMBERED_RETURN: False,
+    JSON_OUTPUT: False,
 }
 
 _TRUE = {"1", "true", "on", "yes"}

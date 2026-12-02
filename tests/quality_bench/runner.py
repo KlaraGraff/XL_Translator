@@ -106,6 +106,14 @@ def run_job(doc, target: str, *, model: str, cleaner: str, base_url: str, api_ke
                 {k: item.get(k) for k in ("location", "snippet", "problem")} for item in review.get("items") or []
             ][:50]
             job["api_call_count"] = result.get("api_call_count")
+            # 账本汇总（工作包 0b）：调用次数、作废几次为什么、缺条（2b）、用量和用时。
+            ledger = result.get("ledger") or {}
+            job["ledger"] = {
+                key: ledger.get(key)
+                for key in ("calls", "discarded", "partial", "reasons", "by_purpose", "gaps",
+                            "input_tokens", "output_tokens", "seconds")
+                if key in ledger
+            }
             job["units"] = extract(doc, Path(files[0]["output"]), sheet_names)
             job["ok"] = True
         except Exception as error:  # noqa: BLE001 - one broken job must not sink the run
