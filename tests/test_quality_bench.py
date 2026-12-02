@@ -328,3 +328,12 @@ def test_bench_runs_through_the_app_and_reads_every_checked_unit(tmp_path):
     assert all(job["ok"] for job in run["jobs"].values()), run["jobs"]
     assert set(run["jobs"]) == {"zh-a1@en", "zh-a1@fr", "fr-d2@zh"}
     assert all(entry["pass"] is not None for entry in run["checks"].values())
+
+
+def test_judge_parse_accepts_labelled_ids():
+    """gpt-6.2-sol answered with "条目 1" instead of "1": that must still count."""
+    from tests.quality_bench.judge import _parse
+
+    raw = '[{"id":"条目 1","better":"1","reason":"a"},{"id":"2","better":"译文2","reason":"b"},{"id":"条目 3","better":"平","reason":"c"}]'
+    got = _parse(raw, ["1", "2", "3"])
+    assert {k: v[0] for k, v in got.items()} == {"1": "1", "2": "2", "3": "平"}

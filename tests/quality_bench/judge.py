@@ -12,6 +12,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+import re
 from collections.abc import Callable
 from concurrent.futures import ThreadPoolExecutor, as_completed
 
@@ -69,8 +70,14 @@ def _parse(raw: str, ids: list[str]) -> dict[str, tuple[str, str]]:
     for entry in payload if isinstance(payload, list) else []:
         if not isinstance(entry, dict):
             continue
-        key = str(entry.get("id") or "").strip()
+        # The judge sometimes echoes the label ("条目 1") or the side ("译文2"):
+        # keep only the number.
+        key = "".join(re.findall(r"\d+", str(entry.get("id") or "")))
         better = str(entry.get("better") or "").strip()
+        if "平" in better or better.lower() in ("tie", "same", "equal"):
+            better = "平"
+        else:
+            better = "".join(re.findall(r"[12]", better)) if len(re.findall(r"\d", better)) == 1 else better
         if key in ids and better in ("1", "2", "平"):
             out[key] = (better, str(entry.get("reason") or "").strip()[:200])
     return out
