@@ -406,3 +406,13 @@ def test_verdict_uses_minimum_range():
     assert verdict({"zh-en": numbers(checks=MIN_RANGE)}, zero)["zh-en"]["verdict"] == "unchanged"
     assert verdict({"zh-en": numbers(checks=MIN_RANGE + 1)}, zero)["zh-en"]["verdict"] == "better"
     assert verdict({"zh-en": numbers(terms=-(MIN_RANGE + 1))}, zero)["zh-en"]["verdict"] == "worse"
+
+
+def test_a_sample_and_its_other_file_type_are_scored_separately():
+    """zh-d1 and zh-d1-dxf share check ids; one must not overwrite the other."""
+    from tests.quality_bench.samples import format_docs
+
+    base = next(d for d in all_docs() if d.id == "zh-d1")
+    other = next(d for d in format_docs() if d.id == "zh-d1-dxf")
+    keys = [e["key"] for e in items([base, other])["checks"]]
+    assert len(keys) == len(set(keys)) == 2 * len(items([base])["checks"])

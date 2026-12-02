@@ -1,230 +1,6 @@
 {
  "checks": {
-  "fr-a1-01@zh": {
-   "direction": "fr-zh",
-   "doc": "fr-a1-pptx",
-   "group": "A",
-   "half": "dev",
-   "pass": true,
-   "unit": "p2"
-  },
-  "fr-a1-02@zh": {
-   "direction": "fr-zh",
-   "doc": "fr-a1-pptx",
-   "group": "A",
-   "half": "holdout",
-   "pass": false,
-   "unit": "p4"
-  },
-  "fr-a1-03@zh": {
-   "direction": "fr-zh",
-   "doc": "fr-a1-pptx",
-   "group": "A",
-   "half": "dev",
-   "pass": true,
-   "unit": "p6"
-  },
-  "fr-a1-04@zh": {
-   "direction": "fr-zh",
-   "doc": "fr-a1-pptx",
-   "group": "A",
-   "half": "holdout",
-   "pass": false,
-   "unit": "p8"
-  },
-  "fr-a1-05@zh": {
-   "direction": "fr-zh",
-   "doc": "fr-a1-pptx",
-   "group": "A",
-   "half": "dev",
-   "pass": true,
-   "unit": "p11"
-  },
-  "fr-a1-06@zh": {
-   "direction": "fr-zh",
-   "doc": "fr-a1-pptx",
-   "group": "A",
-   "half": "holdout",
-   "pass": true,
-   "unit": "p12"
-  },
-  "fr-a1-07@zh": {
-   "direction": "fr-zh",
-   "doc": "fr-a1-pptx",
-   "group": "A",
-   "half": "dev",
-   "pass": true,
-   "unit": "p13"
-  },
-  "fr-a1-08@zh": {
-   "direction": "fr-zh",
-   "doc": "fr-a1-pptx",
-   "group": "A",
-   "half": "holdout",
-   "pass": true,
-   "unit": "p15"
-  },
-  "fr-a1-09@zh": {
-   "direction": "fr-zh",
-   "doc": "fr-a1-pptx",
-   "group": "A",
-   "half": "dev",
-   "pass": true,
-   "unit": "p16"
-  },
-  "fr-a1-10@zh": {
-   "direction": "fr-zh",
-   "doc": "fr-a1-pptx",
-   "group": "A",
-   "half": "holdout",
-   "pass": true,
-   "unit": "p22"
-  },
-  "fr-a1-11@zh": {
-   "direction": "fr-zh",
-   "doc": "fr-a1-pptx",
-   "group": "A",
-   "half": "dev",
-   "pass": true,
-   "unit": "p23"
-  },
-  "fr-a1-12@zh": {
-   "direction": "fr-zh",
-   "doc": "fr-a1-pptx",
-   "group": "A",
-   "half": "holdout",
-   "pass": true,
-   "unit": "p25"
-  },
-  "fr-a1-b01@zh": {
-   "direction": "fr-zh",
-   "doc": "fr-a1-pptx",
-   "group": "B",
-   "half": "holdout",
-   "pass": true,
-   "unit": "p17"
-  },
-  "fr-a1-b02@zh": {
-   "direction": "fr-zh",
-   "doc": "fr-a1-pptx",
-   "group": "B",
-   "half": "dev",
-   "pass": true,
-   "unit": "p19"
-  },
-  "fr-a1-b03@zh": {
-   "direction": "fr-zh",
-   "doc": "fr-a1-pptx",
-   "group": "B",
-   "half": "dev",
-   "pass": true,
-   "unit": "p26"
-  },
-  "fr-a2-01@zh": {
-   "direction": "fr-zh",
-   "doc": "fr-a2-txt",
-   "group": "A",
-   "half": "dev",
-   "pass": false,
-   "unit": "p2"
-  },
-  "fr-a2-02@zh": {
-   "direction": "fr-zh",
-   "doc": "fr-a2-txt",
-   "group": "A",
-   "half": "holdout",
-   "pass": true,
-   "unit": "p3"
-  },
-  "fr-a2-03@zh": {
-   "direction": "fr-zh",
-   "doc": "fr-a2-txt",
-   "group": "A",
-   "half": "dev",
-   "pass": false,
-   "unit": "p5"
-  },
-  "fr-a2-04@zh": {
-   "direction": "fr-zh",
-   "doc": "fr-a2-txt",
-   "group": "A",
-   "half": "holdout",
-   "pass": true,
-   "unit": "p7"
-  },
-  "fr-a2-05@zh": {
-   "direction": "fr-zh",
-   "doc": "fr-a2-txt",
-   "group": "A",
-   "half": "dev",
-   "pass": true,
-   "unit": "p9"
-  },
-  "fr-a2-06@zh": {
-   "direction": "fr-zh",
-   "doc": "fr-a2-txt",
-   "group": "A",
-   "half": "holdout",
-   "pass": true,
-   "unit": "p11"
-  },
-  "fr-a2-07@zh": {
-   "direction": "fr-zh",
-   "doc": "fr-a2-txt",
-   "group": "A",
-   "half": "dev",
-   "pass": true,
-   "unit": "t0r1c1"
-  },
-  "fr-a2-08@zh": {
-   "direction": "fr-zh",
-   "doc": "fr-a2-txt",
-   "group": "A",
-   "half": "holdout",
-   "pass": true,
-   "unit": "p14"
-  },
-  "fr-a2-09@zh": {
-   "direction": "fr-zh",
-   "doc": "fr-a2-txt",
-   "group": "A",
-   "half": "dev",
-   "pass": true,
-   "unit": "p15"
-  },
-  "fr-a2-10@zh": {
-   "direction": "fr-zh",
-   "doc": "fr-a2-txt",
-   "group": "A",
-   "half": "holdout",
-   "pass": true,
-   "unit": "p17"
-  },
-  "fr-a2-b01@zh": {
-   "direction": "fr-zh",
-   "doc": "fr-a2-txt",
-   "group": "B",
-   "half": "holdout",
-   "pass": true,
-   "unit": "t0r2c2"
-  },
-  "fr-a2-b02@zh": {
-   "direction": "fr-zh",
-   "doc": "fr-a2-txt",
-   "group": "B",
-   "half": "dev",
-   "pass": true,
-   "unit": "p12"
-  },
-  "fr-a2-b03@zh": {
-   "direction": "fr-zh",
-   "doc": "fr-a2-txt",
-   "group": "B",
-   "half": "dev",
-   "pass": true,
-   "unit": "p18"
-  },
-  "fr-d1-01@zh": {
+  "dxf:fr-d1-01@zh": {
    "direction": "fr-zh",
    "doc": "fr-d1-dxf",
    "group": "D",
@@ -232,7 +8,7 @@
    "pass": true,
    "unit": "s0!C2"
   },
-  "fr-d1-02@zh": {
+  "dxf:fr-d1-02@zh": {
    "direction": "fr-zh",
    "doc": "fr-d1-dxf",
    "group": "D",
@@ -240,7 +16,7 @@
    "pass": true,
    "unit": "s0!C3"
   },
-  "fr-d1-03@zh": {
+  "dxf:fr-d1-03@zh": {
    "direction": "fr-zh",
    "doc": "fr-d1-dxf",
    "group": "D",
@@ -248,7 +24,7 @@
    "pass": true,
    "unit": "s0!C6"
   },
-  "fr-d1-04@zh": {
+  "dxf:fr-d1-04@zh": {
    "direction": "fr-zh",
    "doc": "fr-d1-dxf",
    "group": "D",
@@ -256,7 +32,7 @@
    "pass": true,
    "unit": "s0!F2"
   },
-  "fr-d1-05@zh": {
+  "dxf:fr-d1-05@zh": {
    "direction": "fr-zh",
    "doc": "fr-d1-dxf",
    "group": "D",
@@ -264,7 +40,7 @@
    "pass": true,
    "unit": "s0!F3"
   },
-  "fr-d1-06@zh": {
+  "dxf:fr-d1-06@zh": {
    "direction": "fr-zh",
    "doc": "fr-d1-dxf",
    "group": "D",
@@ -272,7 +48,7 @@
    "pass": true,
    "unit": "s0!F4"
   },
-  "fr-d1-07@zh": {
+  "dxf:fr-d1-07@zh": {
    "direction": "fr-zh",
    "doc": "fr-d1-dxf",
    "group": "D",
@@ -280,7 +56,7 @@
    "pass": true,
    "unit": "s0!F5"
   },
-  "fr-d1-08@zh": {
+  "dxf:fr-d1-08@zh": {
    "direction": "fr-zh",
    "doc": "fr-d1-dxf",
    "group": "D",
@@ -288,7 +64,7 @@
    "pass": true,
    "unit": "s0!F6"
   },
-  "fr-d1-09@zh": {
+  "dxf:fr-d1-09@zh": {
    "direction": "fr-zh",
    "doc": "fr-d1-dxf",
    "group": "D",
@@ -296,7 +72,7 @@
    "pass": true,
    "unit": "s0!B3"
   },
-  "fr-d1-10@zh": {
+  "dxf:fr-d1-10@zh": {
    "direction": "fr-zh",
    "doc": "fr-d1-dxf",
    "group": "D",
@@ -304,7 +80,7 @@
    "pass": true,
    "unit": "s1!A2"
   },
-  "fr-d1-11@zh": {
+  "dxf:fr-d1-11@zh": {
    "direction": "fr-zh",
    "doc": "fr-d1-dxf",
    "group": "D",
@@ -312,7 +88,7 @@
    "pass": true,
    "unit": "s1!A3"
   },
-  "fr-d1-12@zh": {
+  "dxf:fr-d1-12@zh": {
    "direction": "fr-zh",
    "doc": "fr-d1-dxf",
    "group": "D",
@@ -320,7 +96,7 @@
    "pass": true,
    "unit": "s1!A4"
   },
-  "fr-d1-13@zh": {
+  "dxf:fr-d1-13@zh": {
    "direction": "fr-zh",
    "doc": "fr-d1-dxf",
    "group": "D",
@@ -328,7 +104,423 @@
    "pass": true,
    "unit": "s1!D4"
   },
-  "zh-a1-01@en": {
+  "dxf:zh-d1-01@en": {
+   "direction": "zh-en",
+   "doc": "zh-d1-dxf",
+   "group": "D",
+   "half": "holdout",
+   "pass": true,
+   "unit": "s0!C4"
+  },
+  "dxf:zh-d1-01@fr": {
+   "direction": "zh-fr",
+   "doc": "zh-d1-dxf",
+   "group": "D",
+   "half": "holdout",
+   "pass": true,
+   "unit": "s0!C4"
+  },
+  "dxf:zh-d1-02@en": {
+   "direction": "zh-en",
+   "doc": "zh-d1-dxf",
+   "group": "D",
+   "half": "holdout",
+   "pass": true,
+   "unit": "s0!C5"
+  },
+  "dxf:zh-d1-02@fr": {
+   "direction": "zh-fr",
+   "doc": "zh-d1-dxf",
+   "group": "D",
+   "half": "holdout",
+   "pass": true,
+   "unit": "s0!C5"
+  },
+  "dxf:zh-d1-03@en": {
+   "direction": "zh-en",
+   "doc": "zh-d1-dxf",
+   "group": "D",
+   "half": "dev",
+   "pass": true,
+   "unit": "s0!D4"
+  },
+  "dxf:zh-d1-03@fr": {
+   "direction": "zh-fr",
+   "doc": "zh-d1-dxf",
+   "group": "D",
+   "half": "dev",
+   "pass": true,
+   "unit": "s0!D4"
+  },
+  "dxf:zh-d1-04@en": {
+   "direction": "zh-en",
+   "doc": "zh-d1-dxf",
+   "group": "D",
+   "half": "dev",
+   "pass": true,
+   "unit": "s0!D5"
+  },
+  "dxf:zh-d1-04@fr": {
+   "direction": "zh-fr",
+   "doc": "zh-d1-dxf",
+   "group": "D",
+   "half": "dev",
+   "pass": true,
+   "unit": "s0!D5"
+  },
+  "dxf:zh-d1-05@en": {
+   "direction": "zh-en",
+   "doc": "zh-d1-dxf",
+   "group": "D",
+   "half": "holdout",
+   "pass": true,
+   "unit": "s0!D6"
+  },
+  "dxf:zh-d1-05@fr": {
+   "direction": "zh-fr",
+   "doc": "zh-d1-dxf",
+   "group": "D",
+   "half": "holdout",
+   "pass": true,
+   "unit": "s0!D6"
+  },
+  "dxf:zh-d1-06@en": {
+   "direction": "zh-en",
+   "doc": "zh-d1-dxf",
+   "group": "D",
+   "half": "dev",
+   "pass": true,
+   "unit": "s0!D7"
+  },
+  "dxf:zh-d1-06@fr": {
+   "direction": "zh-fr",
+   "doc": "zh-d1-dxf",
+   "group": "D",
+   "half": "dev",
+   "pass": true,
+   "unit": "s0!D7"
+  },
+  "dxf:zh-d1-07@en": {
+   "direction": "zh-en",
+   "doc": "zh-d1-dxf",
+   "group": "D",
+   "half": "dev",
+   "pass": true,
+   "unit": "s0!D2"
+  },
+  "dxf:zh-d1-07@fr": {
+   "direction": "zh-fr",
+   "doc": "zh-d1-dxf",
+   "group": "D",
+   "half": "dev",
+   "pass": true,
+   "unit": "s0!D2"
+  },
+  "dxf:zh-d1-08@en": {
+   "direction": "zh-en",
+   "doc": "zh-d1-dxf",
+   "group": "D",
+   "half": "holdout",
+   "pass": true,
+   "unit": "s0!I2"
+  },
+  "dxf:zh-d1-08@fr": {
+   "direction": "zh-fr",
+   "doc": "zh-d1-dxf",
+   "group": "D",
+   "half": "holdout",
+   "pass": false,
+   "unit": "s0!I2"
+  },
+  "dxf:zh-d1-09@en": {
+   "direction": "zh-en",
+   "doc": "zh-d1-dxf",
+   "group": "D",
+   "half": "dev",
+   "pass": true,
+   "unit": "s0!I3"
+  },
+  "dxf:zh-d1-09@fr": {
+   "direction": "zh-fr",
+   "doc": "zh-d1-dxf",
+   "group": "D",
+   "half": "dev",
+   "pass": false,
+   "unit": "s0!I3"
+  },
+  "dxf:zh-d1-10@en": {
+   "direction": "zh-en",
+   "doc": "zh-d1-dxf",
+   "group": "D",
+   "half": "holdout",
+   "pass": true,
+   "unit": "s1!A2"
+  },
+  "dxf:zh-d1-10@fr": {
+   "direction": "zh-fr",
+   "doc": "zh-d1-dxf",
+   "group": "D",
+   "half": "holdout",
+   "pass": true,
+   "unit": "s1!A2"
+  },
+  "dxf:zh-d1-11@en": {
+   "direction": "zh-en",
+   "doc": "zh-d1-dxf",
+   "group": "D",
+   "half": "dev",
+   "pass": true,
+   "unit": "s1!A5"
+  },
+  "dxf:zh-d1-11@fr": {
+   "direction": "zh-fr",
+   "doc": "zh-d1-dxf",
+   "group": "D",
+   "half": "dev",
+   "pass": true,
+   "unit": "s1!A5"
+  },
+  "dxf:zh-d1-12@en": {
+   "direction": "zh-en",
+   "doc": "zh-d1-dxf",
+   "group": "D",
+   "half": "holdout",
+   "pass": true,
+   "unit": "s1!D5"
+  },
+  "dxf:zh-d1-12@fr": {
+   "direction": "zh-fr",
+   "doc": "zh-d1-dxf",
+   "group": "D",
+   "half": "holdout",
+   "pass": true,
+   "unit": "s1!D5"
+  },
+  "fr-d1-01@zh": {
+   "direction": "fr-zh",
+   "doc": "fr-d1",
+   "group": "D",
+   "half": "dev",
+   "pass": true,
+   "unit": "s0!C2"
+  },
+  "fr-d1-02@zh": {
+   "direction": "fr-zh",
+   "doc": "fr-d1",
+   "group": "D",
+   "half": "holdout",
+   "pass": true,
+   "unit": "s0!C3"
+  },
+  "fr-d1-03@zh": {
+   "direction": "fr-zh",
+   "doc": "fr-d1",
+   "group": "D",
+   "half": "holdout",
+   "pass": true,
+   "unit": "s0!C6"
+  },
+  "fr-d1-04@zh": {
+   "direction": "fr-zh",
+   "doc": "fr-d1",
+   "group": "D",
+   "half": "holdout",
+   "pass": true,
+   "unit": "s0!F2"
+  },
+  "fr-d1-05@zh": {
+   "direction": "fr-zh",
+   "doc": "fr-d1",
+   "group": "D",
+   "half": "dev",
+   "pass": true,
+   "unit": "s0!F3"
+  },
+  "fr-d1-06@zh": {
+   "direction": "fr-zh",
+   "doc": "fr-d1",
+   "group": "D",
+   "half": "holdout",
+   "pass": true,
+   "unit": "s0!F4"
+  },
+  "fr-d1-07@zh": {
+   "direction": "fr-zh",
+   "doc": "fr-d1",
+   "group": "D",
+   "half": "dev",
+   "pass": true,
+   "unit": "s0!F5"
+  },
+  "fr-d1-08@zh": {
+   "direction": "fr-zh",
+   "doc": "fr-d1",
+   "group": "D",
+   "half": "dev",
+   "pass": true,
+   "unit": "s0!F6"
+  },
+  "fr-d1-09@zh": {
+   "direction": "fr-zh",
+   "doc": "fr-d1",
+   "group": "D",
+   "half": "dev",
+   "pass": true,
+   "unit": "s0!B3"
+  },
+  "fr-d1-10@zh": {
+   "direction": "fr-zh",
+   "doc": "fr-d1",
+   "group": "D",
+   "half": "holdout",
+   "pass": true,
+   "unit": "s1!A2"
+  },
+  "fr-d1-11@zh": {
+   "direction": "fr-zh",
+   "doc": "fr-d1",
+   "group": "D",
+   "half": "dev",
+   "pass": true,
+   "unit": "s1!A3"
+  },
+  "fr-d1-12@zh": {
+   "direction": "fr-zh",
+   "doc": "fr-d1",
+   "group": "D",
+   "half": "holdout",
+   "pass": true,
+   "unit": "s1!A4"
+  },
+  "fr-d1-13@zh": {
+   "direction": "fr-zh",
+   "doc": "fr-d1",
+   "group": "D",
+   "half": "dev",
+   "pass": true,
+   "unit": "s1!D4"
+  },
+  "pptx:fr-a1-01@zh": {
+   "direction": "fr-zh",
+   "doc": "fr-a1-pptx",
+   "group": "A",
+   "half": "dev",
+   "pass": true,
+   "unit": "p2"
+  },
+  "pptx:fr-a1-02@zh": {
+   "direction": "fr-zh",
+   "doc": "fr-a1-pptx",
+   "group": "A",
+   "half": "holdout",
+   "pass": false,
+   "unit": "p4"
+  },
+  "pptx:fr-a1-03@zh": {
+   "direction": "fr-zh",
+   "doc": "fr-a1-pptx",
+   "group": "A",
+   "half": "dev",
+   "pass": true,
+   "unit": "p6"
+  },
+  "pptx:fr-a1-04@zh": {
+   "direction": "fr-zh",
+   "doc": "fr-a1-pptx",
+   "group": "A",
+   "half": "holdout",
+   "pass": false,
+   "unit": "p8"
+  },
+  "pptx:fr-a1-05@zh": {
+   "direction": "fr-zh",
+   "doc": "fr-a1-pptx",
+   "group": "A",
+   "half": "dev",
+   "pass": true,
+   "unit": "p11"
+  },
+  "pptx:fr-a1-06@zh": {
+   "direction": "fr-zh",
+   "doc": "fr-a1-pptx",
+   "group": "A",
+   "half": "holdout",
+   "pass": true,
+   "unit": "p12"
+  },
+  "pptx:fr-a1-07@zh": {
+   "direction": "fr-zh",
+   "doc": "fr-a1-pptx",
+   "group": "A",
+   "half": "dev",
+   "pass": true,
+   "unit": "p13"
+  },
+  "pptx:fr-a1-08@zh": {
+   "direction": "fr-zh",
+   "doc": "fr-a1-pptx",
+   "group": "A",
+   "half": "holdout",
+   "pass": true,
+   "unit": "p15"
+  },
+  "pptx:fr-a1-09@zh": {
+   "direction": "fr-zh",
+   "doc": "fr-a1-pptx",
+   "group": "A",
+   "half": "dev",
+   "pass": true,
+   "unit": "p16"
+  },
+  "pptx:fr-a1-10@zh": {
+   "direction": "fr-zh",
+   "doc": "fr-a1-pptx",
+   "group": "A",
+   "half": "holdout",
+   "pass": true,
+   "unit": "p22"
+  },
+  "pptx:fr-a1-11@zh": {
+   "direction": "fr-zh",
+   "doc": "fr-a1-pptx",
+   "group": "A",
+   "half": "dev",
+   "pass": true,
+   "unit": "p23"
+  },
+  "pptx:fr-a1-12@zh": {
+   "direction": "fr-zh",
+   "doc": "fr-a1-pptx",
+   "group": "A",
+   "half": "holdout",
+   "pass": true,
+   "unit": "p25"
+  },
+  "pptx:fr-a1-b01@zh": {
+   "direction": "fr-zh",
+   "doc": "fr-a1-pptx",
+   "group": "B",
+   "half": "holdout",
+   "pass": true,
+   "unit": "p17"
+  },
+  "pptx:fr-a1-b02@zh": {
+   "direction": "fr-zh",
+   "doc": "fr-a1-pptx",
+   "group": "B",
+   "half": "dev",
+   "pass": true,
+   "unit": "p19"
+  },
+  "pptx:fr-a1-b03@zh": {
+   "direction": "fr-zh",
+   "doc": "fr-a1-pptx",
+   "group": "B",
+   "half": "dev",
+   "pass": true,
+   "unit": "p26"
+  },
+  "pptx:zh-a1-01@en": {
    "direction": "zh-en",
    "doc": "zh-a1-pptx",
    "group": "A",
@@ -336,15 +528,15 @@
    "pass": true,
    "unit": "p3"
   },
-  "zh-a1-01@fr": {
+  "pptx:zh-a1-01@fr": {
    "direction": "zh-fr",
    "doc": "zh-a1-pptx",
    "group": "A",
    "half": "dev",
-   "pass": false,
+   "pass": true,
    "unit": "p3"
   },
-  "zh-a1-02@fr": {
+  "pptx:zh-a1-02@fr": {
    "direction": "zh-fr",
    "doc": "zh-a1-pptx",
    "group": "A",
@@ -352,7 +544,7 @@
    "pass": false,
    "unit": "p5"
   },
-  "zh-a1-03@en": {
+  "pptx:zh-a1-03@en": {
    "direction": "zh-en",
    "doc": "zh-a1-pptx",
    "group": "A",
@@ -360,7 +552,7 @@
    "pass": true,
    "unit": "p7"
   },
-  "zh-a1-03@fr": {
+  "pptx:zh-a1-03@fr": {
    "direction": "zh-fr",
    "doc": "zh-a1-pptx",
    "group": "A",
@@ -368,7 +560,7 @@
    "pass": true,
    "unit": "p7"
   },
-  "zh-a1-04@en": {
+  "pptx:zh-a1-04@en": {
    "direction": "zh-en",
    "doc": "zh-a1-pptx",
    "group": "A",
@@ -376,7 +568,7 @@
    "pass": true,
    "unit": "p9"
   },
-  "zh-a1-04@fr": {
+  "pptx:zh-a1-04@fr": {
    "direction": "zh-fr",
    "doc": "zh-a1-pptx",
    "group": "A",
@@ -384,7 +576,7 @@
    "pass": true,
    "unit": "p9"
   },
-  "zh-a1-05@en": {
+  "pptx:zh-a1-05@en": {
    "direction": "zh-en",
    "doc": "zh-a1-pptx",
    "group": "A",
@@ -392,7 +584,7 @@
    "pass": true,
    "unit": "p12"
   },
-  "zh-a1-05@fr": {
+  "pptx:zh-a1-05@fr": {
    "direction": "zh-fr",
    "doc": "zh-a1-pptx",
    "group": "A",
@@ -400,7 +592,7 @@
    "pass": true,
    "unit": "p12"
   },
-  "zh-a1-06@en": {
+  "pptx:zh-a1-06@en": {
    "direction": "zh-en",
    "doc": "zh-a1-pptx",
    "group": "A",
@@ -408,7 +600,7 @@
    "pass": true,
    "unit": "p13"
   },
-  "zh-a1-06@fr": {
+  "pptx:zh-a1-06@fr": {
    "direction": "zh-fr",
    "doc": "zh-a1-pptx",
    "group": "A",
@@ -416,7 +608,7 @@
    "pass": true,
    "unit": "p13"
   },
-  "zh-a1-07@fr": {
+  "pptx:zh-a1-07@fr": {
    "direction": "zh-fr",
    "doc": "zh-a1-pptx",
    "group": "A",
@@ -424,7 +616,7 @@
    "pass": true,
    "unit": "p15"
   },
-  "zh-a1-08@en": {
+  "pptx:zh-a1-08@en": {
    "direction": "zh-en",
    "doc": "zh-a1-pptx",
    "group": "A",
@@ -432,7 +624,7 @@
    "pass": true,
    "unit": "p20"
   },
-  "zh-a1-08@fr": {
+  "pptx:zh-a1-08@fr": {
    "direction": "zh-fr",
    "doc": "zh-a1-pptx",
    "group": "A",
@@ -440,7 +632,7 @@
    "pass": true,
    "unit": "p20"
   },
-  "zh-a1-09@en": {
+  "pptx:zh-a1-09@en": {
    "direction": "zh-en",
    "doc": "zh-a1-pptx",
    "group": "A",
@@ -448,7 +640,7 @@
    "pass": true,
    "unit": "p23"
   },
-  "zh-a1-09@fr": {
+  "pptx:zh-a1-09@fr": {
    "direction": "zh-fr",
    "doc": "zh-a1-pptx",
    "group": "A",
@@ -456,7 +648,7 @@
    "pass": true,
    "unit": "p23"
   },
-  "zh-a1-10@en": {
+  "pptx:zh-a1-10@en": {
    "direction": "zh-en",
    "doc": "zh-a1-pptx",
    "group": "A",
@@ -464,7 +656,7 @@
    "pass": true,
    "unit": "p26"
   },
-  "zh-a1-10@fr": {
+  "pptx:zh-a1-10@fr": {
    "direction": "zh-fr",
    "doc": "zh-a1-pptx",
    "group": "A",
@@ -472,7 +664,7 @@
    "pass": true,
    "unit": "p26"
   },
-  "zh-a1-11@en": {
+  "pptx:zh-a1-11@en": {
    "direction": "zh-en",
    "doc": "zh-a1-pptx",
    "group": "A",
@@ -480,15 +672,15 @@
    "pass": true,
    "unit": "p28"
   },
-  "zh-a1-11@fr": {
+  "pptx:zh-a1-11@fr": {
    "direction": "zh-fr",
    "doc": "zh-a1-pptx",
    "group": "A",
    "half": "holdout",
-   "pass": false,
+   "pass": true,
    "unit": "p28"
   },
-  "zh-a1-12@en": {
+  "pptx:zh-a1-12@en": {
    "direction": "zh-en",
    "doc": "zh-a1-pptx",
    "group": "A",
@@ -496,7 +688,7 @@
    "pass": true,
    "unit": "p30"
   },
-  "zh-a1-12@fr": {
+  "pptx:zh-a1-12@fr": {
    "direction": "zh-fr",
    "doc": "zh-a1-pptx",
    "group": "A",
@@ -504,7 +696,7 @@
    "pass": true,
    "unit": "p30"
   },
-  "zh-a1-b01@en": {
+  "pptx:zh-a1-b01@en": {
    "direction": "zh-en",
    "doc": "zh-a1-pptx",
    "group": "B",
@@ -512,7 +704,7 @@
    "pass": true,
    "unit": "t0r2c1"
   },
-  "zh-a1-b01@fr": {
+  "pptx:zh-a1-b01@fr": {
    "direction": "zh-fr",
    "doc": "zh-a1-pptx",
    "group": "B",
@@ -520,7 +712,7 @@
    "pass": true,
    "unit": "t0r2c1"
   },
-  "zh-a1-b02@en": {
+  "pptx:zh-a1-b02@en": {
    "direction": "zh-en",
    "doc": "zh-a1-pptx",
    "group": "B",
@@ -528,7 +720,7 @@
    "pass": true,
    "unit": "p18"
   },
-  "zh-a1-b02@fr": {
+  "pptx:zh-a1-b02@fr": {
    "direction": "zh-fr",
    "doc": "zh-a1-pptx",
    "group": "B",
@@ -536,7 +728,7 @@
    "pass": true,
    "unit": "p18"
   },
-  "zh-a1-b03@en": {
+  "pptx:zh-a1-b03@en": {
    "direction": "zh-en",
    "doc": "zh-a1-pptx",
    "group": "B",
@@ -544,7 +736,7 @@
    "pass": true,
    "unit": "p21"
   },
-  "zh-a1-b03@fr": {
+  "pptx:zh-a1-b03@fr": {
    "direction": "zh-fr",
    "doc": "zh-a1-pptx",
    "group": "B",
@@ -552,7 +744,7 @@
    "pass": true,
    "unit": "p21"
   },
-  "zh-a1-b04@en": {
+  "pptx:zh-a1-b04@en": {
    "direction": "zh-en",
    "doc": "zh-a1-pptx",
    "group": "B",
@@ -560,7 +752,7 @@
    "pass": true,
    "unit": "p31"
   },
-  "zh-a1-b04@fr": {
+  "pptx:zh-a1-b04@fr": {
    "direction": "zh-fr",
    "doc": "zh-a1-pptx",
    "group": "B",
@@ -568,7 +760,111 @@
    "pass": true,
    "unit": "p31"
   },
-  "zh-a2-01@en": {
+  "txt:fr-a2-01@zh": {
+   "direction": "fr-zh",
+   "doc": "fr-a2-txt",
+   "group": "A",
+   "half": "dev",
+   "pass": false,
+   "unit": "p2"
+  },
+  "txt:fr-a2-02@zh": {
+   "direction": "fr-zh",
+   "doc": "fr-a2-txt",
+   "group": "A",
+   "half": "holdout",
+   "pass": true,
+   "unit": "p3"
+  },
+  "txt:fr-a2-03@zh": {
+   "direction": "fr-zh",
+   "doc": "fr-a2-txt",
+   "group": "A",
+   "half": "dev",
+   "pass": true,
+   "unit": "p5"
+  },
+  "txt:fr-a2-04@zh": {
+   "direction": "fr-zh",
+   "doc": "fr-a2-txt",
+   "group": "A",
+   "half": "holdout",
+   "pass": true,
+   "unit": "p7"
+  },
+  "txt:fr-a2-05@zh": {
+   "direction": "fr-zh",
+   "doc": "fr-a2-txt",
+   "group": "A",
+   "half": "dev",
+   "pass": true,
+   "unit": "p9"
+  },
+  "txt:fr-a2-06@zh": {
+   "direction": "fr-zh",
+   "doc": "fr-a2-txt",
+   "group": "A",
+   "half": "holdout",
+   "pass": true,
+   "unit": "p11"
+  },
+  "txt:fr-a2-07@zh": {
+   "direction": "fr-zh",
+   "doc": "fr-a2-txt",
+   "group": "A",
+   "half": "dev",
+   "pass": true,
+   "unit": "t0r1c1"
+  },
+  "txt:fr-a2-08@zh": {
+   "direction": "fr-zh",
+   "doc": "fr-a2-txt",
+   "group": "A",
+   "half": "holdout",
+   "pass": true,
+   "unit": "p14"
+  },
+  "txt:fr-a2-09@zh": {
+   "direction": "fr-zh",
+   "doc": "fr-a2-txt",
+   "group": "A",
+   "half": "dev",
+   "pass": true,
+   "unit": "p15"
+  },
+  "txt:fr-a2-10@zh": {
+   "direction": "fr-zh",
+   "doc": "fr-a2-txt",
+   "group": "A",
+   "half": "holdout",
+   "pass": true,
+   "unit": "p17"
+  },
+  "txt:fr-a2-b01@zh": {
+   "direction": "fr-zh",
+   "doc": "fr-a2-txt",
+   "group": "B",
+   "half": "holdout",
+   "pass": true,
+   "unit": "t0r2c2"
+  },
+  "txt:fr-a2-b02@zh": {
+   "direction": "fr-zh",
+   "doc": "fr-a2-txt",
+   "group": "B",
+   "half": "dev",
+   "pass": true,
+   "unit": "p12"
+  },
+  "txt:fr-a2-b03@zh": {
+   "direction": "fr-zh",
+   "doc": "fr-a2-txt",
+   "group": "B",
+   "half": "dev",
+   "pass": true,
+   "unit": "p18"
+  },
+  "txt:zh-a2-01@en": {
    "direction": "zh-en",
    "doc": "zh-a2-txt",
    "group": "A",
@@ -576,15 +872,15 @@
    "pass": true,
    "unit": "p2"
   },
-  "zh-a2-01@fr": {
+  "txt:zh-a2-01@fr": {
    "direction": "zh-fr",
    "doc": "zh-a2-txt",
    "group": "A",
    "half": "dev",
-   "pass": false,
+   "pass": true,
    "unit": "p2"
   },
-  "zh-a2-02@en": {
+  "txt:zh-a2-02@en": {
    "direction": "zh-en",
    "doc": "zh-a2-txt",
    "group": "A",
@@ -592,7 +888,7 @@
    "pass": true,
    "unit": "p4"
   },
-  "zh-a2-02@fr": {
+  "txt:zh-a2-02@fr": {
    "direction": "zh-fr",
    "doc": "zh-a2-txt",
    "group": "A",
@@ -600,7 +896,7 @@
    "pass": true,
    "unit": "p4"
   },
-  "zh-a2-03@en": {
+  "txt:zh-a2-03@en": {
    "direction": "zh-en",
    "doc": "zh-a2-txt",
    "group": "A",
@@ -608,7 +904,7 @@
    "pass": true,
    "unit": "p6"
   },
-  "zh-a2-03@fr": {
+  "txt:zh-a2-03@fr": {
    "direction": "zh-fr",
    "doc": "zh-a2-txt",
    "group": "A",
@@ -616,7 +912,7 @@
    "pass": true,
    "unit": "p6"
   },
-  "zh-a2-04@en": {
+  "txt:zh-a2-04@en": {
    "direction": "zh-en",
    "doc": "zh-a2-txt",
    "group": "A",
@@ -624,7 +920,7 @@
    "pass": true,
    "unit": "p8"
   },
-  "zh-a2-04@fr": {
+  "txt:zh-a2-04@fr": {
    "direction": "zh-fr",
    "doc": "zh-a2-txt",
    "group": "A",
@@ -632,7 +928,7 @@
    "pass": true,
    "unit": "p8"
   },
-  "zh-a2-05@en": {
+  "txt:zh-a2-05@en": {
    "direction": "zh-en",
    "doc": "zh-a2-txt",
    "group": "A",
@@ -640,7 +936,7 @@
    "pass": true,
    "unit": "t0r1c2"
   },
-  "zh-a2-05@fr": {
+  "txt:zh-a2-05@fr": {
    "direction": "zh-fr",
    "doc": "zh-a2-txt",
    "group": "A",
@@ -648,7 +944,7 @@
    "pass": true,
    "unit": "t0r1c2"
   },
-  "zh-a2-06@en": {
+  "txt:zh-a2-06@en": {
    "direction": "zh-en",
    "doc": "zh-a2-txt",
    "group": "A",
@@ -656,7 +952,7 @@
    "pass": true,
    "unit": "p12"
   },
-  "zh-a2-06@fr": {
+  "txt:zh-a2-06@fr": {
    "direction": "zh-fr",
    "doc": "zh-a2-txt",
    "group": "A",
@@ -664,7 +960,7 @@
    "pass": true,
    "unit": "p12"
   },
-  "zh-a2-07@en": {
+  "txt:zh-a2-07@en": {
    "direction": "zh-en",
    "doc": "zh-a2-txt",
    "group": "A",
@@ -672,7 +968,7 @@
    "pass": true,
    "unit": "p14"
   },
-  "zh-a2-07@fr": {
+  "txt:zh-a2-07@fr": {
    "direction": "zh-fr",
    "doc": "zh-a2-txt",
    "group": "A",
@@ -680,7 +976,7 @@
    "pass": true,
    "unit": "p14"
   },
-  "zh-a2-08@en": {
+  "txt:zh-a2-08@en": {
    "direction": "zh-en",
    "doc": "zh-a2-txt",
    "group": "A",
@@ -688,7 +984,7 @@
    "pass": true,
    "unit": "p16"
   },
-  "zh-a2-08@fr": {
+  "txt:zh-a2-08@fr": {
    "direction": "zh-fr",
    "doc": "zh-a2-txt",
    "group": "A",
@@ -696,7 +992,7 @@
    "pass": true,
    "unit": "p16"
   },
-  "zh-a2-09@en": {
+  "txt:zh-a2-09@en": {
    "direction": "zh-en",
    "doc": "zh-a2-txt",
    "group": "A",
@@ -704,7 +1000,7 @@
    "pass": false,
    "unit": "p18"
   },
-  "zh-a2-09@fr": {
+  "txt:zh-a2-09@fr": {
    "direction": "zh-fr",
    "doc": "zh-a2-txt",
    "group": "A",
@@ -712,7 +1008,7 @@
    "pass": false,
    "unit": "p18"
   },
-  "zh-a2-10@en": {
+  "txt:zh-a2-10@en": {
    "direction": "zh-en",
    "doc": "zh-a2-txt",
    "group": "A",
@@ -720,7 +1016,7 @@
    "pass": true,
    "unit": "p21"
   },
-  "zh-a2-10@fr": {
+  "txt:zh-a2-10@fr": {
    "direction": "zh-fr",
    "doc": "zh-a2-txt",
    "group": "A",
@@ -728,7 +1024,7 @@
    "pass": true,
    "unit": "p21"
   },
-  "zh-a2-11@en": {
+  "txt:zh-a2-11@en": {
    "direction": "zh-en",
    "doc": "zh-a2-txt",
    "group": "A",
@@ -736,7 +1032,7 @@
    "pass": true,
    "unit": "p23"
   },
-  "zh-a2-11@fr": {
+  "txt:zh-a2-11@fr": {
    "direction": "zh-fr",
    "doc": "zh-a2-txt",
    "group": "A",
@@ -744,7 +1040,7 @@
    "pass": true,
    "unit": "p23"
   },
-  "zh-a2-12@en": {
+  "txt:zh-a2-12@en": {
    "direction": "zh-en",
    "doc": "zh-a2-txt",
    "group": "A",
@@ -752,7 +1048,7 @@
    "pass": true,
    "unit": "p25"
   },
-  "zh-a2-12@fr": {
+  "txt:zh-a2-12@fr": {
    "direction": "zh-fr",
    "doc": "zh-a2-txt",
    "group": "A",
@@ -760,7 +1056,7 @@
    "pass": true,
    "unit": "p25"
   },
-  "zh-a2-b01@en": {
+  "txt:zh-a2-b01@en": {
    "direction": "zh-en",
    "doc": "zh-a2-txt",
    "group": "B",
@@ -768,7 +1064,7 @@
    "pass": true,
    "unit": "t0r2c1"
   },
-  "zh-a2-b01@fr": {
+  "txt:zh-a2-b01@fr": {
    "direction": "zh-fr",
    "doc": "zh-a2-txt",
    "group": "B",
@@ -776,7 +1072,7 @@
    "pass": true,
    "unit": "t0r2c1"
   },
-  "zh-a2-b02@en": {
+  "txt:zh-a2-b02@en": {
    "direction": "zh-en",
    "doc": "zh-a2-txt",
    "group": "B",
@@ -784,7 +1080,7 @@
    "pass": true,
    "unit": "p9"
   },
-  "zh-a2-b02@fr": {
+  "txt:zh-a2-b02@fr": {
    "direction": "zh-fr",
    "doc": "zh-a2-txt",
    "group": "B",
@@ -792,7 +1088,7 @@
    "pass": true,
    "unit": "p9"
   },
-  "zh-a2-b03@en": {
+  "txt:zh-a2-b03@en": {
    "direction": "zh-en",
    "doc": "zh-a2-txt",
    "group": "B",
@@ -800,7 +1096,7 @@
    "pass": true,
    "unit": "p26"
   },
-  "zh-a2-b03@fr": {
+  "txt:zh-a2-b03@fr": {
    "direction": "zh-fr",
    "doc": "zh-a2-txt",
    "group": "B",
@@ -808,7 +1104,7 @@
    "pass": true,
    "unit": "p26"
   },
-  "zh-a2-b04@en": {
+  "txt:zh-a2-b04@en": {
    "direction": "zh-en",
    "doc": "zh-a2-txt",
    "group": "B",
@@ -816,7 +1112,7 @@
    "pass": true,
    "unit": "p27"
   },
-  "zh-a2-b04@fr": {
+  "txt:zh-a2-b04@fr": {
    "direction": "zh-fr",
    "doc": "zh-a2-txt",
    "group": "B",
@@ -826,7 +1122,7 @@
   },
   "zh-d1-01@en": {
    "direction": "zh-en",
-   "doc": "zh-d1-dxf",
+   "doc": "zh-d1",
    "group": "D",
    "half": "holdout",
    "pass": true,
@@ -834,7 +1130,7 @@
   },
   "zh-d1-01@fr": {
    "direction": "zh-fr",
-   "doc": "zh-d1-dxf",
+   "doc": "zh-d1",
    "group": "D",
    "half": "holdout",
    "pass": true,
@@ -842,7 +1138,7 @@
   },
   "zh-d1-02@en": {
    "direction": "zh-en",
-   "doc": "zh-d1-dxf",
+   "doc": "zh-d1",
    "group": "D",
    "half": "holdout",
    "pass": true,
@@ -850,7 +1146,7 @@
   },
   "zh-d1-02@fr": {
    "direction": "zh-fr",
-   "doc": "zh-d1-dxf",
+   "doc": "zh-d1",
    "group": "D",
    "half": "holdout",
    "pass": true,
@@ -858,7 +1154,7 @@
   },
   "zh-d1-03@en": {
    "direction": "zh-en",
-   "doc": "zh-d1-dxf",
+   "doc": "zh-d1",
    "group": "D",
    "half": "dev",
    "pass": true,
@@ -866,7 +1162,7 @@
   },
   "zh-d1-03@fr": {
    "direction": "zh-fr",
-   "doc": "zh-d1-dxf",
+   "doc": "zh-d1",
    "group": "D",
    "half": "dev",
    "pass": true,
@@ -874,7 +1170,7 @@
   },
   "zh-d1-04@en": {
    "direction": "zh-en",
-   "doc": "zh-d1-dxf",
+   "doc": "zh-d1",
    "group": "D",
    "half": "dev",
    "pass": true,
@@ -882,7 +1178,7 @@
   },
   "zh-d1-04@fr": {
    "direction": "zh-fr",
-   "doc": "zh-d1-dxf",
+   "doc": "zh-d1",
    "group": "D",
    "half": "dev",
    "pass": true,
@@ -890,7 +1186,7 @@
   },
   "zh-d1-05@en": {
    "direction": "zh-en",
-   "doc": "zh-d1-dxf",
+   "doc": "zh-d1",
    "group": "D",
    "half": "holdout",
    "pass": true,
@@ -898,7 +1194,7 @@
   },
   "zh-d1-05@fr": {
    "direction": "zh-fr",
-   "doc": "zh-d1-dxf",
+   "doc": "zh-d1",
    "group": "D",
    "half": "holdout",
    "pass": true,
@@ -906,7 +1202,7 @@
   },
   "zh-d1-06@en": {
    "direction": "zh-en",
-   "doc": "zh-d1-dxf",
+   "doc": "zh-d1",
    "group": "D",
    "half": "dev",
    "pass": true,
@@ -914,7 +1210,7 @@
   },
   "zh-d1-06@fr": {
    "direction": "zh-fr",
-   "doc": "zh-d1-dxf",
+   "doc": "zh-d1",
    "group": "D",
    "half": "dev",
    "pass": true,
@@ -922,7 +1218,7 @@
   },
   "zh-d1-07@en": {
    "direction": "zh-en",
-   "doc": "zh-d1-dxf",
+   "doc": "zh-d1",
    "group": "D",
    "half": "dev",
    "pass": true,
@@ -930,7 +1226,7 @@
   },
   "zh-d1-07@fr": {
    "direction": "zh-fr",
-   "doc": "zh-d1-dxf",
+   "doc": "zh-d1",
    "group": "D",
    "half": "dev",
    "pass": true,
@@ -938,31 +1234,31 @@
   },
   "zh-d1-08@en": {
    "direction": "zh-en",
-   "doc": "zh-d1-dxf",
-   "group": "D",
-   "half": "holdout",
-   "pass": true,
-   "unit": "s0!I2"
-  },
-  "zh-d1-08@fr": {
-   "direction": "zh-fr",
-   "doc": "zh-d1-dxf",
+   "doc": "zh-d1",
    "group": "D",
    "half": "holdout",
    "pass": false,
    "unit": "s0!I2"
   },
+  "zh-d1-08@fr": {
+   "direction": "zh-fr",
+   "doc": "zh-d1",
+   "group": "D",
+   "half": "holdout",
+   "pass": true,
+   "unit": "s0!I2"
+  },
   "zh-d1-09@en": {
    "direction": "zh-en",
-   "doc": "zh-d1-dxf",
+   "doc": "zh-d1",
    "group": "D",
    "half": "dev",
-   "pass": true,
+   "pass": false,
    "unit": "s0!I3"
   },
   "zh-d1-09@fr": {
    "direction": "zh-fr",
-   "doc": "zh-d1-dxf",
+   "doc": "zh-d1",
    "group": "D",
    "half": "dev",
    "pass": false,
@@ -970,7 +1266,7 @@
   },
   "zh-d1-10@en": {
    "direction": "zh-en",
-   "doc": "zh-d1-dxf",
+   "doc": "zh-d1",
    "group": "D",
    "half": "holdout",
    "pass": true,
@@ -978,7 +1274,7 @@
   },
   "zh-d1-10@fr": {
    "direction": "zh-fr",
-   "doc": "zh-d1-dxf",
+   "doc": "zh-d1",
    "group": "D",
    "half": "holdout",
    "pass": true,
@@ -986,7 +1282,7 @@
   },
   "zh-d1-11@en": {
    "direction": "zh-en",
-   "doc": "zh-d1-dxf",
+   "doc": "zh-d1",
    "group": "D",
    "half": "dev",
    "pass": true,
@@ -994,7 +1290,7 @@
   },
   "zh-d1-11@fr": {
    "direction": "zh-fr",
-   "doc": "zh-d1-dxf",
+   "doc": "zh-d1",
    "group": "D",
    "half": "dev",
    "pass": true,
@@ -1002,7 +1298,7 @@
   },
   "zh-d1-12@en": {
    "direction": "zh-en",
-   "doc": "zh-d1-dxf",
+   "doc": "zh-d1",
    "group": "D",
    "half": "holdout",
    "pass": true,
@@ -1010,7 +1306,7 @@
   },
   "zh-d1-12@fr": {
    "direction": "zh-fr",
-   "doc": "zh-d1-dxf",
+   "doc": "zh-d1",
    "group": "D",
    "half": "holdout",
    "pass": true,
@@ -1874,7 +2170,7 @@
  "schema": 1,
  "switches": {},
  "terms": {
-  "fr-c1-t01@zh": {
+  "pptx:fr-c1-t01@zh": {
    "direction": "fr-zh",
    "doc": "fr-c-pptx",
    "half": "dev",
@@ -1882,28 +2178,25 @@
     [
      "p1",
      [
-      "垫层",
-      "素混凝土"
+      "素混凝土垫层"
      ]
     ],
     [
      "p2",
      [
-      "垫层",
-      "素混凝土"
+      "素混凝土垫层"
      ]
     ],
     [
      "p3",
      [
-      "垫层",
-      "素混凝土"
+      "素混凝土垫层"
      ]
     ]
    ],
    "state": "consistent"
   },
-  "fr-c1-t02@zh": {
+  "pptx:fr-c1-t02@zh": {
    "direction": "fr-zh",
    "doc": "fr-c-pptx",
    "half": "holdout",
@@ -1923,19 +2216,21 @@
    ],
    "state": "consistent"
   },
-  "fr-c1-t03@zh": {
+  "pptx:fr-c1-t03@zh": {
    "direction": "fr-zh",
    "doc": "fr-c-pptx",
    "half": "dev",
    "occurrences": [
     [
      "p20",
-     []
+     [
+      "检修口"
+     ]
     ]
    ],
    "state": null
   },
-  "fr-c1-t04@zh": {
+  "pptx:fr-c1-t04@zh": {
    "direction": "fr-zh",
    "doc": "fr-c-pptx",
    "half": "holdout",
@@ -1955,7 +2250,7 @@
    ],
    "state": "consistent"
   },
-  "fr-c1-t05@zh": {
+  "pptx:fr-c1-t05@zh": {
    "direction": "fr-zh",
    "doc": "fr-c-pptx",
    "half": "dev",
@@ -1984,7 +2279,7 @@
    ],
    "state": "consistent"
   },
-  "fr-c1-t06@zh": {
+  "pptx:fr-c1-t06@zh": {
    "direction": "fr-zh",
    "doc": "fr-c-pptx",
    "half": "holdout",
@@ -1997,7 +2292,9 @@
     ],
     [
      "p8",
-     []
+     [
+      "模板"
+     ]
     ],
     [
      "p9",
@@ -2012,9 +2309,9 @@
      ]
     ]
    ],
-   "state": "unclear"
+   "state": "consistent"
   },
-  "fr-c1-t07@zh": {
+  "pptx:fr-c1-t07@zh": {
    "direction": "fr-zh",
    "doc": "fr-c-pptx",
    "half": "dev",
@@ -2041,42 +2338,10 @@
    ],
    "state": "consistent"
   },
-  "fr-c1-t08@zh": {
+  "pptx:fr-c2-t01@zh": {
    "direction": "fr-zh",
    "doc": "fr-c-pptx",
    "half": "holdout",
-   "occurrences": [
-    [
-     "p9",
-     [
-      "止水"
-     ]
-    ],
-    [
-     "p13",
-     [
-      "止水"
-     ]
-    ],
-    [
-     "p14",
-     [
-      "防水"
-     ]
-    ],
-    [
-     "p15",
-     [
-      "防水"
-     ]
-    ]
-   ],
-   "state": "inconsistent"
-  },
-  "fr-c2-t01@zh": {
-   "direction": "fr-zh",
-   "doc": "fr-c-pptx",
-   "half": "dev",
    "occurrences": [
     [
      "p23",
@@ -2099,10 +2364,10 @@
    ],
    "state": "consistent"
   },
-  "fr-c2-t02@zh": {
+  "pptx:fr-c2-t02@zh": {
    "direction": "fr-zh",
    "doc": "fr-c-pptx",
-   "half": "holdout",
+   "half": "dev",
    "occurrences": [
     [
      "p25",
@@ -2137,10 +2402,10 @@
    ],
    "state": "consistent"
   },
-  "fr-c2-t03@zh": {
+  "pptx:fr-c2-t03@zh": {
    "direction": "fr-zh",
    "doc": "fr-c-pptx",
-   "half": "dev",
+   "half": "holdout",
    "occurrences": [
     [
      "p24",
@@ -2175,10 +2440,10 @@
    ],
    "state": "consistent"
   },
-  "fr-c2-t04@zh": {
+  "pptx:fr-c2-t04@zh": {
    "direction": "fr-zh",
    "doc": "fr-c-pptx",
-   "half": "holdout",
+   "half": "dev",
    "occurrences": [
     [
      "p34",
@@ -2205,10 +2470,10 @@
    ],
    "state": "consistent"
   },
-  "fr-c2-t05@zh": {
+  "pptx:fr-c2-t05@zh": {
    "direction": "fr-zh",
    "doc": "fr-c-pptx",
-   "half": "dev",
+   "half": "holdout",
    "occurrences": [
     [
      "p27",
@@ -2238,10 +2503,10 @@
    ],
    "state": "consistent"
   },
-  "fr-c2-t06@zh": {
+  "pptx:fr-c2-t06@zh": {
    "direction": "fr-zh",
    "doc": "fr-c-pptx",
-   "half": "holdout",
+   "half": "dev",
    "occurrences": [
     [
      "p32",
@@ -2258,10 +2523,10 @@
    ],
    "state": "consistent"
   },
-  "fr-c2-t07@zh": {
+  "pptx:fr-c2-t07@zh": {
    "direction": "fr-zh",
    "doc": "fr-c-pptx",
-   "half": "dev",
+   "half": "holdout",
    "occurrences": [
     [
      "p27",
@@ -2284,10 +2549,10 @@
    ],
    "state": "consistent"
   },
-  "fr-c2-t08@zh": {
+  "pptx:fr-c2-t08@zh": {
    "direction": "fr-zh",
    "doc": "fr-c-pptx",
-   "half": "holdout",
+   "half": "dev",
    "occurrences": [
     [
      "p1",

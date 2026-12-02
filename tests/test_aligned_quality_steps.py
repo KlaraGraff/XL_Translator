@@ -107,6 +107,8 @@ class ExtensionStepTests(_AdapterHarness):
         assert isinstance(done, DoneMsg), done
         return done
 
+    # 同一文件跑两遍：第二遍不能命中第一遍存进记忆库的整句（R9.1）。
+    @switches(ALIGN_STORE_SENTENCES, on=False)
     def test_literals_are_kept_without_a_request(self) -> None:
         path = self._file("a.txt", "GB/T 700-2006\nA3B12\nQ&A\nHello world\n")
         engine = FakeEngine()
@@ -177,6 +179,8 @@ class ExtensionStepTests(_AdapterHarness):
         assert made.call_count == 0
         assert runner._term_memory._term_picker is None
 
+    # 同一文件跑两遍：第二遍不能命中第一遍存进记忆库的整句（R9.1）。
+    @switches(ALIGN_STORE_SENTENCES, on=False)
     def test_residuals_are_repaired_by_the_model(self) -> None:
         path = self._file("a.txt", "安装设备说明\n")
 

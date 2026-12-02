@@ -68,6 +68,9 @@
 （第几张幻灯片哪个框第几段 / 表格格子；第几段；图元句柄）。默认的一遍不含它们：
 `--docs formats`（或 `pptx`、`txt`、`dxf`、样本编号）才跑。
 
+改了计分（比如校准了题目、修了编号冲突）后，不用重翻：`python -m tests.quality_bench rescore 结果名… [--e0 波动名]`
+用已存的译文重新计分，波动范围用已存的盲评重算。
+
 ## 内部开关
 
 `core/internal_switches.py` 里的开关从环境变量读（`TRANSLATOR_SWITCH_<名字>=1/0`）。工作流的

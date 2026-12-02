@@ -25,6 +25,10 @@ def items(docs) -> dict[str, list[dict]]:
     out: dict[str, list[dict]] = {"checks": [], "terms": [], "blind": []}
     for doc in docs:
         units = doc.units()
+        # A sample laid out as another file type (formats.py) keeps the checks
+        # and terms of its source sample: prefix the type so both can be scored
+        # in one run without one overwriting the other.
+        pre = f"{doc.fmt}:" if doc.fmt else ""
         for target in doc.targets:
             d = direction(doc.source, target)
             n = 0
@@ -33,7 +37,7 @@ def items(docs) -> dict[str, list[dict]]:
                     continue
                 out["checks"].append(
                     {
-                        "key": f"{unit.check.id}@{target}",
+                        "key": f"{pre}{unit.check.id}@{target}",
                         "check": unit.check,
                         "doc": doc.id,
                         "unit": unit.id,
@@ -47,7 +51,7 @@ def items(docs) -> dict[str, list[dict]]:
             for i, t in enumerate(doc.terms):
                 out["terms"].append(
                     {
-                        "key": f"{t.id}@{target}",
+                        "key": f"{pre}{t.id}@{target}",
                         "term": t,
                         "doc": doc.id,
                         "target": target,

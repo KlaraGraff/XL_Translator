@@ -23,7 +23,8 @@ ORDERED_COLUMNS = "ordered_columns"
 
 # 拉齐扩展格式（PPT、文本、字幕）、CAD、Excel 缺的质量工序（工作包 5.0 之后，maple 2026-12-02
 # 选「现在开拉齐工作包」）。编号对应 docs/UNIFIED_CORE_STEP_INVENTORY_2026-12-02.md。
-# 每项先关着做，尺子量过不变差再改成默认开。
+# 每项先关着做，尺子量过不变差再改成默认开：2026-12-02 量过（tests/quality_bench/results，align-off / align-on），
+# 全部默认开。
 #: R9.1 / R9.2：扩展格式、CAD 把整句最终译文存进记忆库（入库口同样拦带残留的）。
 ALIGN_STORE_SENTENCES = "align_store_sentences"
 #: R3.2：扩展格式、CAD 复查时带前后各 3 条原文。
@@ -44,13 +45,13 @@ _DEFAULTS: dict[str, bool] = {
     PERSISTENT_TRANSPORT: True,
     ORDERED_BATCHING: True,
     ORDERED_COLUMNS: True,
-    ALIGN_STORE_SENTENCES: False,
-    ALIGN_REVIEW_CONTEXT: False,
-    ALIGN_CAD_KEY_INFO: False,
-    ALIGN_DOCUMENT_TERMS: False,
-    ALIGN_RESIDUAL_REPAIR: False,
-    ALIGN_SKIP_LITERALS: False,
-    ALIGN_POST_WRITE_CHECK: False,
+    ALIGN_STORE_SENTENCES: True,
+    ALIGN_REVIEW_CONTEXT: True,
+    ALIGN_CAD_KEY_INFO: True,
+    ALIGN_DOCUMENT_TERMS: True,
+    ALIGN_RESIDUAL_REPAIR: True,
+    ALIGN_SKIP_LITERALS: True,
+    ALIGN_POST_WRITE_CHECK: True,
 }
 
 _TRUE = {"1", "true", "on", "yes"}
