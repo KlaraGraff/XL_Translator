@@ -337,3 +337,17 @@ def test_judge_parse_accepts_labelled_ids():
     raw = '[{"id":"条目 1","better":"1","reason":"a"},{"id":"2","better":"译文2","reason":"b"},{"id":"条目 3","better":"平","reason":"c"}]'
     got = _parse(raw, ["1", "2", "3"])
     assert {k: v[0] for k, v in got.items()} == {"1": "1", "2": "2", "3": "平"}
+
+
+def test_verdict_uses_minimum_range():
+    """A measured range of 0 must not turn one flipped item into a verdict."""
+    from tests.quality_bench.compare import METRICS, MIN_RANGE, verdict
+
+    def numbers(**net):
+        return {m: {"new": 0, "old": 0, "net": net.get(m, 0)} for m in METRICS}
+
+    zero = {"zh-en": {m: 0 for m in METRICS}}
+    assert verdict({"zh-en": numbers(checks=-1)}, zero)["zh-en"]["verdict"] == "unchanged"
+    assert verdict({"zh-en": numbers(checks=MIN_RANGE)}, zero)["zh-en"]["verdict"] == "unchanged"
+    assert verdict({"zh-en": numbers(checks=MIN_RANGE + 1)}, zero)["zh-en"]["verdict"] == "better"
+    assert verdict({"zh-en": numbers(terms=-(MIN_RANGE + 1))}, zero)["zh-en"]["verdict"] == "worse"

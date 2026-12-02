@@ -2,16 +2,16 @@
  "cache": {
   "fr-a1/p11@zh#4e021944a66b1742": {
    "answers": [
-    null,
-    "old"
+    "old",
+    "tie"
    ],
    "direction": "fr-zh",
    "half": "dev",
    "reasons": [
-    "",
-    "“整层高度一次性浇筑”更贴合原意。"
+    "“整层高度一次性浇筑”更贴合施工术语",
+    "两译均准确表达整层高度一次浇筑"
    ],
-   "winner": "error"
+   "winner": "tie"
   },
   "fr-a1/p12@zh#be6b69ccdadf2790": {
    "answers": [
@@ -68,15 +68,15 @@
   "fr-a1/p19@zh#702850dd6e956d9b": {
    "answers": [
     "tie",
-    null
+    "tie"
    ],
    "direction": "fr-zh",
    "half": "dev",
    "reasons": [
-    "仅空格格式不同，译意完全一致",
-    ""
+    "仅标点空格差异，含义和规范性相同",
+    "两译内容完全一致，仅空格不同"
    ],
-   "winner": "error"
+   "winner": "tie"
   },
   "fr-a1/p22@zh#2c85faa5d1f58a3c": {
    "answers": [
@@ -132,16 +132,16 @@
   },
   "fr-a1/p6@zh#5ac99f85ac59a76f": {
    "answers": [
-    null,
+    "old",
     "new"
    ],
    "direction": "fr-zh",
    "half": "dev",
    "reasons": [
-    "",
-    "保留PV缩写，术语对应更完整。"
+    "PV已在上下文说明，无需重复添加缩写",
+    "保留 PV 缩写，更完整对应原文表述。"
    ],
-   "winner": "error"
+   "winner": "tie"
   },
   "fr-a1/p8@zh#1d219ee4f94bbf73": {
    "answers": [
@@ -809,15 +809,15 @@
   "zh-a1/p26@en#312c0489ca2ae41c": {
    "answers": [
     "old",
-    null
+    "old"
    ],
    "direction": "zh-en",
    "half": "dev",
    "reasons": [
-    "轴线偏差应译为 axis deviation",
-    ""
+    "“轴线偏差”应译为 axis deviation，非 axial deviation",
+    "“轴线偏差”应译为 axis deviation，非 axial deviation。"
    ],
-   "winner": "error"
+   "winner": "old"
   },
   "zh-a1/p26@fr#81be2651438a5264": {
    "answers": [
@@ -874,15 +874,15 @@
   "zh-a1/p31@en#7848a0bcc093d346": {
    "answers": [
     "old",
-    null
+    "tie"
    ],
    "direction": "zh-en",
    "half": "holdout",
    "reasons": [
-    "current relevant national standards为惯用语序",
-    ""
+    "current relevant national standards语序更自然准确",
+    "两种语序均符合英语表达，含义一致。"
    ],
-   "winner": "error"
+   "winner": "tie"
   },
   "zh-a1/p31@fr#df44e030c0dd8706": {
    "answers": [
@@ -1016,16 +1016,16 @@
   },
   "zh-a2/p12@fr#04fe9eacb35b0a65": {
    "answers": [
-    "tie",
-    null
+    "old",
+    "new"
    ],
    "direction": "zh-fr",
    "half": "holdout",
    "reasons": [
-    "两者意思一致，均可准确表达原文",
-    ""
+    "保护定值通常译为 réglages de protection",
+    "复数形式更准确，符合保护装置设定语境。"
    ],
-   "winner": "error"
+   "winner": "tie"
   },
   "zh-a2/p14@en#79efffb1e9cef227": {
    "answers": [
@@ -1094,16 +1094,16 @@
   },
   "zh-a2/p21@en#6bde9824e7034d33": {
    "answers": [
-    "tie",
-    null
+    "new",
+    "new"
    ],
    "direction": "zh-en",
    "half": "holdout",
    "reasons": [
-    "两译均准确，术语和表达均自然",
-    ""
+    "surface course及 saw cuts 更符合路面工程术语",
+    "surface course 是路面工程中更规范的术语。"
    ],
-   "winner": "error"
+   "winner": "new"
   },
   "zh-a2/p21@fr#955c69041126310b": {
    "answers": [
@@ -1303,15 +1303,15 @@
   "zh-d1/s0!C5@en#b8eaae47e2890636": {
    "answers": [
     "old",
-    null
+    "old"
    ],
    "direction": "zh-en",
    "half": "holdout",
    "reasons": [
-    "复合定语加连字符更规范",
-    ""
+    "复合定语加连字符更符合英文规范",
+    "复合形容词加连字符更规范"
    ],
-   "winner": "error"
+   "winner": "old"
   },
   "zh-d1/s0!D2@en#ef30e6fef7e5cad8": {
    "answers": [
@@ -1601,16 +1601,16 @@
   },
   "zh-e/p10@en#f374ef44b1f2f847": {
    "answers": [
-    null,
-    null
+    "new",
+    "new"
    ],
    "direction": "zh-en",
    "half": "dev",
    "reasons": [
-    "",
-    ""
+    "“shall”更准确体现应当的义务性",
+    "“接班人员”应译为incoming operator，非shift"
    ],
-   "winner": "error"
+   "winner": "new"
   },
   "zh-e/p10@fr#d98d142bc2a8ac3a": {
    "answers": [
@@ -1888,15 +1888,15 @@
   "zh-e/p5@en#86eb5f61d357f963": {
    "answers": [
     "new",
-    null
+    "new"
    ],
    "direction": "zh-en",
    "half": "holdout",
    "reasons": [
-    "术语更明确，stroke length更符合设备领域习惯",
-    ""
+    "“stroke length”更准确对应“冲程”",
+    "明确译出冲程长度，表达更准确自然"
    ],
-   "winner": "error"
+   "winner": "new"
   },
   "zh-e/p5@fr#5c4c1d966f9f8284": {
    "answers": [
@@ -1913,16 +1913,16 @@
   },
   "zh-e/p6@en#b30af724adb1b461": {
    "answers": [
-    null,
-    "tie"
+    "new",
+    "old"
    ],
    "direction": "zh-en",
    "half": "dev",
    "reasons": [
-    "",
-    "两译均准确通顺，仅连字符和表达方式略有差异"
+    "“inspect it”指代明确，表达更自然",
+    "backpressure为更规范的术语写法"
    ],
-   "winner": "error"
+   "winner": "tie"
   },
   "zh-e/p6@fr#600238b225980bfa": {
    "answers": [
@@ -1939,16 +1939,16 @@
   },
   "zh-e/p7@en#c9130d99eade0ed7": {
    "answers": [
-    null,
-    "old"
+    "old",
+    "new"
    ],
    "direction": "zh-en",
    "half": "holdout",
    "reasons": [
-    "",
-    "单复数更贴合原文；“接触皮肤”略宽泛但不影响安全要求"
+    "原文“药剂”为单数，译文1指代更准确",
+    "复数药剂对应准确，指代清晰自然"
    ],
-   "winner": "error"
+   "winner": "tie"
   },
   "zh-e/p7@fr#16507e889140d55e": {
    "answers": [
@@ -2003,23 +2003,23 @@
    "winner": "tie"
   }
  },
- "errors": 12,
+ "errors": 0,
  "judge": "gpt-6.2-sol",
  "new": "v10.5.5-2",
  "old": "v10.5.5-1",
  "verdicts": {
   "fr-a1/p11@zh": {
    "answers": [
-    null,
-    "old"
+    "old",
+    "tie"
    ],
    "direction": "fr-zh",
    "half": "dev",
    "reasons": [
-    "",
-    "“整层高度一次性浇筑”更贴合原意。"
+    "“整层高度一次性浇筑”更贴合施工术语",
+    "两译均准确表达整层高度一次浇筑"
    ],
-   "winner": "error"
+   "winner": "tie"
   },
   "fr-a1/p12@zh": {
    "answers": [
@@ -2084,15 +2084,15 @@
   "fr-a1/p19@zh": {
    "answers": [
     "tie",
-    null
+    "tie"
    ],
    "direction": "fr-zh",
    "half": "dev",
    "reasons": [
-    "仅空格格式不同，译意完全一致",
-    ""
+    "仅标点空格差异，含义和规范性相同",
+    "两译内容完全一致，仅空格不同"
    ],
-   "winner": "error"
+   "winner": "tie"
   },
   "fr-a1/p22@zh": {
    "answers": [
@@ -2164,16 +2164,16 @@
   },
   "fr-a1/p6@zh": {
    "answers": [
-    null,
+    "old",
     "new"
    ],
    "direction": "fr-zh",
    "half": "dev",
    "reasons": [
-    "",
-    "保留PV缩写，术语对应更完整。"
+    "PV已在上下文说明，无需重复添加缩写",
+    "保留 PV 缩写，更完整对应原文表述。"
    ],
-   "winner": "error"
+   "winner": "tie"
   },
   "fr-a1/p8@zh": {
    "answers": [
@@ -2985,15 +2985,15 @@
   "zh-a1/p26@en": {
    "answers": [
     "old",
-    null
+    "old"
    ],
    "direction": "zh-en",
    "half": "dev",
    "reasons": [
-    "轴线偏差应译为 axis deviation",
-    ""
+    "“轴线偏差”应译为 axis deviation，非 axial deviation",
+    "“轴线偏差”应译为 axis deviation，非 axial deviation。"
    ],
-   "winner": "error"
+   "winner": "old"
   },
   "zh-a1/p26@fr": {
    "answers": [
@@ -3058,15 +3058,15 @@
   "zh-a1/p31@en": {
    "answers": [
     "old",
-    null
+    "tie"
    ],
    "direction": "zh-en",
    "half": "holdout",
    "reasons": [
-    "current relevant national standards为惯用语序",
-    ""
+    "current relevant national standards语序更自然准确",
+    "两种语序均符合英语表达，含义一致。"
    ],
-   "winner": "error"
+   "winner": "tie"
   },
   "zh-a1/p31@fr": {
    "answers": [
@@ -3216,16 +3216,16 @@
   },
   "zh-a2/p12@fr": {
    "answers": [
-    "tie",
-    null
+    "old",
+    "new"
    ],
    "direction": "zh-fr",
    "half": "holdout",
    "reasons": [
-    "两者意思一致，均可准确表达原文",
-    ""
+    "保护定值通常译为 réglages de protection",
+    "复数形式更准确，符合保护装置设定语境。"
    ],
-   "winner": "error"
+   "winner": "tie"
   },
   "zh-a2/p14@en": {
    "answers": [
@@ -3302,16 +3302,16 @@
   },
   "zh-a2/p21@en": {
    "answers": [
-    "tie",
-    null
+    "new",
+    "new"
    ],
    "direction": "zh-en",
    "half": "holdout",
    "reasons": [
-    "两译均准确，术语和表达均自然",
-    ""
+    "surface course及 saw cuts 更符合路面工程术语",
+    "surface course 是路面工程中更规范的术语。"
    ],
-   "winner": "error"
+   "winner": "new"
   },
   "zh-a2/p21@fr": {
    "answers": [
@@ -3591,15 +3591,15 @@
   "zh-d1/s0!C5@en": {
    "answers": [
     "old",
-    null
+    "old"
    ],
    "direction": "zh-en",
    "half": "holdout",
    "reasons": [
-    "复合定语加连字符更规范",
-    ""
+    "复合定语加连字符更符合英文规范",
+    "复合形容词加连字符更规范"
    ],
-   "winner": "error"
+   "winner": "old"
   },
   "zh-d1/s0!C5@fr": {
    "answers": [
@@ -4089,16 +4089,16 @@
   },
   "zh-e/p10@en": {
    "answers": [
-    null,
-    null
+    "new",
+    "new"
    ],
    "direction": "zh-en",
    "half": "dev",
    "reasons": [
-    "",
-    ""
+    "“shall”更准确体现应当的义务性",
+    "“接班人员”应译为incoming operator，非shift"
    ],
-   "winner": "error"
+   "winner": "new"
   },
   "zh-e/p10@fr": {
    "answers": [
@@ -4392,15 +4392,15 @@
   "zh-e/p5@en": {
    "answers": [
     "new",
-    null
+    "new"
    ],
    "direction": "zh-en",
    "half": "holdout",
    "reasons": [
-    "术语更明确，stroke length更符合设备领域习惯",
-    ""
+    "“stroke length”更准确对应“冲程”",
+    "明确译出冲程长度，表达更准确自然"
    ],
-   "winner": "error"
+   "winner": "new"
   },
   "zh-e/p5@fr": {
    "answers": [
@@ -4417,16 +4417,16 @@
   },
   "zh-e/p6@en": {
    "answers": [
-    null,
-    "tie"
+    "new",
+    "old"
    ],
    "direction": "zh-en",
    "half": "dev",
    "reasons": [
-    "",
-    "两译均准确通顺，仅连字符和表达方式略有差异"
+    "“inspect it”指代明确，表达更自然",
+    "backpressure为更规范的术语写法"
    ],
-   "winner": "error"
+   "winner": "tie"
   },
   "zh-e/p6@fr": {
    "answers": [
@@ -4443,16 +4443,16 @@
   },
   "zh-e/p7@en": {
    "answers": [
-    null,
-    "old"
+    "old",
+    "new"
    ],
    "direction": "zh-en",
    "half": "holdout",
    "reasons": [
-    "",
-    "单复数更贴合原文；“接触皮肤”略宽泛但不影响安全要求"
+    "原文“药剂”为单数，译文1指代更准确",
+    "复数药剂对应准确，指代清晰自然"
    ],
-   "winner": "error"
+   "winner": "tie"
   },
   "zh-e/p7@fr": {
    "answers": [
