@@ -25,7 +25,7 @@ from typing import Any, TypeVar
 
 from loguru import logger
 
-from core.internal_switches import ORDERED_BATCHING, is_enabled
+from core.internal_switches import ORDERED_BATCHING, ORDERED_COLUMNS, is_enabled
 
 T = TypeVar("T")
 
@@ -304,6 +304,7 @@ def register_excel_file(
     only_sheets = set(sheet_names)
     item_limit = max(1, int(batch_items or 1))
     char_limit = max(1, int(batch_chars or 1))
+    by_columns = is_enabled(ORDERED_COLUMNS)
     try:
         grids = read_workbook_grids(path)
     except Exception as exc:  # noqa: BLE001 - 读不出来就按收集的先后，不影响翻译
@@ -335,7 +336,8 @@ def register_excel_file(
                 new_texts = [t for t in dict.fromkeys(new_texts) if t in pending]
                 fits = len(new_texts) <= item_limit and sum(len(t) for t in new_texts) <= char_limit
                 if (
-                    not fits
+                    by_columns
+                    and not fits
                     and region.confidence == HIGH
                     and region.kind in (KIND_TABLE, KIND_CROSSTAB)
                 ):
