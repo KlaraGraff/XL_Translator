@@ -22,8 +22,10 @@ from typing import Any
 from loguru import logger
 
 from core.connection_switch_report import connection_switch_reporting
+from core import call_ledger
+from core.call_ledger import format_timing_summary, format_usage_summary, task_ledger
 from core.prompt_cache import usage_metering
-from core.task_runner_messages import ConnectionSwitchMsg, LogMsg
+from core.task_runner_messages import ConnectionSwitchMsg, DoneMsg, ErrorMsg, LogMsg, ProgressMsg, StoppedMsg
 from settings import provider_key_overrides
 
 
@@ -50,6 +52,8 @@ class BaseTaskRunner:
     def start(self) -> None:
         self._before_start()
         self._stop_event.clear()
+        # 嵌在别的任务里跑时（PDF「转成 Word」开一个 Word 任务），调用记进外层任务的账本。
+        self._parent_ledger_context = call_ledger.capture()
         self._thread = threading.Thread(
             target=self._thread_main, daemon=True, name=self._thread_name
         )
@@ -61,7 +65,21 @@ class BaseTaskRunner:
     def _thread_main(self) -> None:
         # 任务里所有模型请求读回的缓存命中数，由 core.request_log 按翻译步骤写进日志。
         # 中途换到备用连接时报回任务（顶栏「正在用的模型」读它），见 core.connection_switch_report。
-        with usage_metering(), connection_switch_reporting(self._report_live_connection):
+        # 账本（core.call_ledger）：每次模型调用一行，加各阶段用时；任务收尾时汇总进结果。
+        parent = getattr(self, "_parent_ledger_context", None) or call_ledger.capture()
+        with (
+            call_ledger.restored(parent),
+            usage_metering(),
+            task_ledger() as ledger,
+            connection_switch_reporting(self._report_live_connection),
+        ):
+            # 只有自己开的账本才由自己记阶段、收尾；嵌在外层任务里时交给外层。
+            self._call_ledger = None if call_ledger.has_carried_values(parent) else ledger
+            # 过程目录在线程开始前就建好的（CAD 在构造时建）：直接接上。
+            existing = getattr(self, "_process_artifacts", None)
+            work_dir = getattr(existing, "work_dir", None)
+            if work_dir is not None and self._call_ledger is not None:
+                ledger.attach(work_dir)
             if self._uses_key_overrides:
                 with provider_key_overrides(getattr(self, "_key_overrides", None) or {}):
                     self._run()
@@ -96,9 +114,35 @@ class BaseTaskRunner:
     def get_message(self, timeout: float = 0.05) -> Any:
         """Next queued message, or ``None`` when nothing arrives within ``timeout``."""
         try:
-            return self._queue.get(timeout=timeout)
+            message = self._queue.get(timeout=timeout)
         except queue.Empty:
             return None
+        self._observe_for_ledger(message)
+        return message
+
+    def _observe_for_ledger(self, message: Any) -> None:
+        """阶段切换记进账本；任务收尾时把调用汇总和各阶段用时放进结果（``ledger``）。
+
+        在取消息这一侧看（任务中心每 0.05 秒取一次），不用每个 runner 各自加计时点：
+        阶段名就是进度条上的那几个（读取文件、翻译、生成文件……）。
+        """
+        ledger = getattr(self, "_call_ledger", None)
+        if ledger is None:
+            return
+        if isinstance(message, ProgressMsg):
+            ledger.mark_phase(message.phase_name.split(" · ")[0])
+            return
+        if isinstance(message, (DoneMsg, ErrorMsg, StoppedMsg)) and hasattr(message, "ledger"):
+            try:
+                data = ledger.summary(close=True)
+            except Exception as exc:  # noqa: BLE001 - statistics never fail a finished task
+                logger.warning(f"账本汇总失败：{exc!r}")
+                return
+            message.ledger = data
+            for line in (format_usage_summary(data), format_timing_summary(data)):
+                if line:
+                    # 先只进 app.log；给用户看的那一行等 maple 定了措辞再放进运行日志。
+                    logger.info(f"[账本] {line}")
 
     def _log(self, level: str, message: str, *, relay: bool = False) -> None:
         self._queue.put(LogMsg(level=level, message=message, relay=relay))

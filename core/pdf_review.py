@@ -12,7 +12,7 @@ from typing import Any, Protocol
 import httpx
 from loguru import logger
 
-from core import system_proxy
+from core import call_ledger, system_proxy
 from core.image_generation import (
     is_model_not_found_error,
     is_model_unavailable_error,
@@ -143,13 +143,18 @@ class OpenAICompatiblePdfReviewClient:
             "First image is the original source PDF page. "
             "Second image is the translated candidate page."
         )
-        text = self.read_images(
-            model_config=model_config,
-            instructions=PDF_PAGE_REVIEW_PROMPT,
-            user_text=user_text,
-            images=[source_image_path, translated_image_path],
-        )
-        return parse_pdf_review_result(text)
+        # 账本（core.call_ledger）：每复查一页记一行；回答解析不出来的算作废。
+        with call_ledger.external_call(
+            "pdf_review", model=model_config.model, base_url=str(getattr(model_config, "base_url", "") or "")
+        ):
+            text = self.read_images(
+                model_config=model_config,
+                instructions=PDF_PAGE_REVIEW_PROMPT,
+                user_text=user_text,
+                images=[source_image_path, translated_image_path],
+            )
+        with call_ledger.parsing_answer():
+            return parse_pdf_review_result(text)
 
     def read_images(
         self,

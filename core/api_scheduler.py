@@ -4,9 +4,12 @@ from __future__ import annotations
 
 import math
 import threading
+import time
 from contextlib import contextmanager
 from dataclasses import dataclass
 from typing import Callable, Iterator
+
+from core import call_ledger
 
 
 API_REQUEST_CATEGORY_NORMAL = "normal"
@@ -99,11 +102,14 @@ class WeightedApiScheduler:
         category: str = API_REQUEST_CATEGORY_NORMAL,
         should_stop: Callable[[], bool] | None = None,
     ) -> Iterator[ApiSchedulerLease]:
+        waited_from = time.monotonic()
         lease = self.acquire_lease(
             weight,
             category=category,
             should_stop=should_stop,
         )
+        # 账本（core.call_ledger）：这次请求排了多久、当时的并发档位。
+        call_ledger.note_slot(time.monotonic() - waited_from, self.capacity)
         try:
             yield lease
         finally:

@@ -9,6 +9,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass, field
 from datetime import datetime
+from typing import Any
 
 
 @dataclass
@@ -114,6 +115,9 @@ class DoneMsg:
     review_dir: str = ""
     summary_path: str = ""
     checkpoint_path: str = ""
+    # 账本汇总（core.call_ledger.CallLedger.summary）：调用次数、作废、用量、各阶段用时。
+    # 由 core.runner_base 在任务收尾时填上；旧任务记录没有这一项。
+    ledger: Any = field(default_factory=dict)
 
 
 @dataclass
@@ -137,6 +141,9 @@ class ErrorMsg:
     review_dir: str = ""
     summary_path: str = ""
     checkpoint_path: str = ""
+    # 账本汇总（core.call_ledger.CallLedger.summary）：调用次数、作废、用量、各阶段用时。
+    # 由 core.runner_base 在任务收尾时填上；旧任务记录没有这一项。
+    ledger: Any = field(default_factory=dict)
 
 
 @dataclass
@@ -169,6 +176,9 @@ class StoppedMsg:
     # 新增字段带默认值，旧任务记录/旧消息反序列化时缺这个键按空列表处理，不影响
     # 旧数据可读。
     issues: list[dict] = field(default_factory=list)
+    # 账本汇总（core.call_ledger.CallLedger.summary）：调用次数、作废、用量、各阶段用时。
+    # 由 core.runner_base 在任务收尾时填上；旧任务记录没有这一项。
+    ledger: Any = field(default_factory=dict)
 
 
 class TaskStopped(Exception):

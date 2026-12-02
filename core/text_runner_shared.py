@@ -16,6 +16,7 @@ import threading
 from pathlib import Path
 from types import ModuleType
 from typing import Any
+from core.call_ledger import with_purpose
 
 
 class TextRunnerSharedMixin:
@@ -70,6 +71,7 @@ class TextRunnerSharedMixin:
         detector_calls = {"count": 0}
         detector_lock = threading.Lock()
 
+        @with_purpose("language")
         def _detect_file_language(samples, detected_target):
             with detector_lock:
                 detector_calls["count"] += 1

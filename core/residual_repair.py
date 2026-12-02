@@ -24,6 +24,7 @@ from dataclasses import dataclass, field
 
 from loguru import logger
 
+from core.call_ledger import with_purpose
 from core.api_scheduler import API_REQUEST_CATEGORY_RECOVERY
 from core.prompt_cache import carry_meter
 from core.residual_classifier import (
@@ -311,6 +312,7 @@ class RepairLadderResult:
     stopped_count: int = 0
 
 
+@with_purpose("repair")
 def run_repair_ladder(
     units,
     *,

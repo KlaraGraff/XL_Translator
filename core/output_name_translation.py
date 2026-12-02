@@ -5,11 +5,13 @@ from __future__ import annotations
 import re
 from pathlib import Path
 
+from core.call_ledger import with_purpose
 from core.language_registry import get_source_lang_display, get_target_lang_display
 from core.safe_filename import clean_filename_fragment
 
 
 
+@with_purpose("file_name")
 def translate_names(
     engine,
     names: list[str],

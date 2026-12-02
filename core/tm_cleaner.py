@@ -17,6 +17,8 @@ from dataclasses import dataclass, replace
 
 from loguru import logger
 
+from core.call_ledger import with_purpose
+from core.prompt_cache import carry_meter
 from core import tm_manager
 from core.language_registry import (
     append_prompt_block,
@@ -777,7 +779,7 @@ def _run_cleaning_threaded(
                 batch = next(batch_iter)
             except StopIteration:
                 return False
-            future = executor.submit(_submit_batch, batch)
+            future = executor.submit(carry_meter(_submit_batch), batch)
             future_map[future] = batch
             return True
 
@@ -845,6 +847,7 @@ def _run_cleaning_threaded(
     return suggestions
 
 
+@with_purpose("tm_clean")
 def _clean_batch_sync(
     entries: list[dict],
     engine: TranslationEngine,

@@ -20,6 +20,7 @@ from typing import Callable, Iterable
 
 from loguru import logger
 
+from core.call_ledger import with_purpose
 from core import tm_manager
 from core.source_layout import SourceLayout
 from core.local_endpoint import runtime_mode, settings_runs_locally
@@ -2237,6 +2238,7 @@ class WordTaskRunner(TextRunnerSharedMixin, BaseTaskRunner):
         results = map_concurrently(retranslate, sources, max_workers=max(1, int(concurrency or 1)))
         return {source: candidate for source, candidate in zip(sources, results) if candidate}
 
+    @with_purpose("short_terms")
     def _unify_short_text_terms(
         self,
         *,
@@ -2286,6 +2288,7 @@ class WordTaskRunner(TextRunnerSharedMixin, BaseTaskRunner):
         if accepted:
             self._log_relayed("OK", f"{len(accepted)} 段已按同一译法重译。")
 
+    @with_purpose("heading_review")
     def _review_title_terms(
         self,
         *,
@@ -4300,6 +4303,7 @@ def _needs_word_translation_retry(
     ).accepted
 
 
+@with_purpose("heading_review")
 def _run_header_footer_batch(
     engine,
     lines: list[str],

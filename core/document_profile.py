@@ -23,6 +23,7 @@ import re
 from collections import Counter
 from collections.abc import Callable, Iterable, Mapping
 
+from core.call_ledger import with_purpose
 from core.prompt_cache import append_context_block
 from core.user_facing_errors import humanize_error
 
@@ -134,6 +135,7 @@ def _clean_profile(text: object) -> str:
     return value
 
 
+@with_purpose("profile")
 def request_document_profile(
     chat: Callable[[str, str], str],
     texts: Iterable[str],

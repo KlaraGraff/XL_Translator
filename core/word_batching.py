@@ -42,6 +42,7 @@ from core.request_progress import (
     notify_batch_event,
 )
 from engines.base_engine import TranslationEngine
+from core.call_ledger import ledger_scope, note_plan
 from settings import WordBatchSettings
 
 _CJK_RE = re.compile(r"[\u4e00-\u9fff]")
@@ -232,6 +233,13 @@ def translate_word_texts(
         request_callback,
         BatchRequestEvent(BATCH_EVENT_PLAN, batch_total=len(batches), items=len(units), concurrency=max_workers),
     )
+    note_plan(
+        items=len(units),
+        batches=len(batches),
+        batch_items=batch_settings.max_paragraphs_per_batch,
+        batch_chars=batch_settings.max_chars_per_batch,
+        concurrency=max_workers,
+    )
 
     try:
         _run_batches(
@@ -419,19 +427,20 @@ def _translate_units_with_fallback(
                 source_lang=source_lang,
             )
 
-        if api_scheduler is None:
-            raw_results = _request_translation()
-        else:
-            with api_scheduler.slot(
-                request_weight,
-                category=request_category,
-                should_stop=should_stop,
-            ) as lease:
-                request_generation = lease.generation
-                if should_stop and should_stop():
-                    return {}
+        with ledger_scope(payloads):
+            if api_scheduler is None:
                 raw_results = _request_translation()
-        _validate_batch_integrity(payloads, raw_results)
+            else:
+                with api_scheduler.slot(
+                    request_weight,
+                    category=request_category,
+                    should_stop=should_stop,
+                ) as lease:
+                    request_generation = lease.generation
+                    if should_stop and should_stop():
+                        return {}
+                    raw_results = _request_translation()
+            _validate_batch_integrity(payloads, raw_results)
         if source_result_callback:
             for unit in units:
                 result = reported_results.get(unit.text)

@@ -19,6 +19,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Iterator
 
+from core import call_ledger
 from config import (
     APP_DATA_DIR,
     PROCESS_RETENTION_FAILED_RUNS_DEFAULT,
@@ -323,6 +324,8 @@ class ProcessArtifacts:
                 "category": "active",
                 "resumable": False,
             })
+        # 这个任务的账本（core.call_ledger）写进这个目录的 ledger.jsonl。
+        call_ledger.attach_current(directory)
         return cls(directory, root)
 
     def finish(self, status: str) -> None:

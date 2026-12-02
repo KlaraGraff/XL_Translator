@@ -33,6 +33,7 @@ from docx.oxml.ns import qn
 from docx.text.paragraph import Paragraph
 from loguru import logger
 
+from core.call_ledger import with_purpose
 from core.word_document import (
     _CHINESE_NUMBER_FORMATS,
     _LABEL_SEPARATORS,
@@ -408,6 +409,7 @@ def _template_prompt(source: str, target: str) -> str:
     )
 
 
+@with_purpose("numbering")
 def translate_numbering_templates(engine, templates: list[str], target_lang: str, source_lang: str = "auto") -> dict[str, str]:
     """``{原格式: 译好的格式}``。翻不出来或占位符对不上的不放进结果，写回时沿用原格式。"""
     templates = [item for item in dict.fromkeys(templates) if template_needs_translation(item)]

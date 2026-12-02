@@ -16,6 +16,7 @@ from typing import Callable
 
 from loguru import logger
 
+from core.call_ledger import with_purpose
 from core import tm_manager
 from core.api_concurrency_control import (
     ApiKeyTemporarilyUnavailableError,
@@ -179,6 +180,7 @@ def arbitrate_coverage_units(
     return outcome
 
 
+@with_purpose("coverage_review")
 def run_pair_arbitration_batch(
     engine,
     pairs: list[ArbitrationPair],
