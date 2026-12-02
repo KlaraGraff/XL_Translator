@@ -6,6 +6,7 @@ import "./dev-tauri-shim";
 import "./styles/tokens.css";
 import "./styles/palettes.css";
 import "./styles/app.css";
+import "./styles/latin-locale.css";
 
 import { installLoopingAnimationSync, withColorFade } from "./motion";
 import { injectIconSprite } from "./icons";
