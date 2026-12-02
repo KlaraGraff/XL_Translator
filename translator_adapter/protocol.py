@@ -14,6 +14,8 @@ from collections.abc import Mapping
 from dataclasses import dataclass, field
 from typing import Any
 
+from translator_adapter.labels import normalize_label
+
 #: The protocol version this package describes.  An adapter's manifest names
 #: the version it was written for; the app accepts the versions it supports.
 ADAPTER_API_VERSION = 1
@@ -85,7 +87,8 @@ class TextUnit:
     #: Where the text sits, as the user reads it in the review list
     #: ("line 12", "table B3"); left empty, the review list shows ``id``.
     context: str = ""
-    #: What the text is ("paragraph", "heading", "list_item", "cell" …).
+    #: What the text is: a label from ``translator_adapter.labels`` ("paragraph",
+    #: "heading", "list_item", "table_cell" …).  Older spellings ("cell") are accepted.
     kind: str = "paragraph"
     #: Never translated: written back as is (code blocks, front matter).
     locked: bool = False
@@ -118,7 +121,7 @@ class TextUnit:
             id=_text(data.get("id")),
             text=_text(data.get("text")),
             context=_text(data.get("context")),
-            kind=_text(data.get("kind")) or "paragraph",
+            kind=normalize_label(_text(data.get("kind"))),
             locked=bool(data.get("locked", False)),
             protected=_texts(data.get("protected")),
             marked=_text(data.get("marked")),

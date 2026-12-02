@@ -88,6 +88,7 @@ from core.translation_filter import (
 from core.unit_order import build_excel_order as build_excel_unit_order
 from core.unit_order import enabled as unit_order_enabled
 from core.unit_order import with_order_note
+from core.context_pack import ContextPack, context_level, has_anaphora, skeleton_enabled, with_context_note
 from core.engine_dispatcher import (
     TranslationBatchRunStats,
     build_engine,
@@ -960,18 +961,31 @@ class TaskRunner(TextRunnerSharedMixin, BaseTaskRunner):
 
             # 有序组批（工作包 2a，内部开关 ordered_batching）：待译文字按原文先后排，
             # 分批不跨文件、尽量不跨表格区。关着时照旧。
+            # 上下文包（工作包 3a，内部开关 context_pack / context_neighbours / skeleton_first）：
+            # 读表结构时顺带记下位置和表头，每批请求附上。要有序组批的先后表才建。
+            context_pack = (
+                ContextPack()
+                if unit_order_enabled() and (context_level() > 0 or skeleton_enabled())
+                else None
+            )
+            self._context_pack = context_pack
             unit_order = (
                 self._build_unit_order(
                     process_paths=process_paths,
                     file_texts=file_texts,
                     coverage_plans=coverage_plans,
                     batch_items=batch_size,
+                    context_pack=context_pack,
                 )
                 if unit_order_enabled()
                 else None
             )
             if unit_order is not None:
                 system_prompt = with_order_note(system_prompt)
+            if context_pack is not None:
+                if context_pack.level > 0:
+                    system_prompt = with_context_note(system_prompt)
+                logger.info(f"[上下文包] Excel：{context_pack.summary()}")
             # 混合语言先分流，避免旧 TM 命中污染已双语/夹杂外文内容。
             all_texts_list = (
                 unit_order.sort(global_unique_texts)
@@ -1021,6 +1035,9 @@ class TaskRunner(TextRunnerSharedMixin, BaseTaskRunner):
             self._term_session = term_session
             hits = term_session.resolve(text_tm_pairs, profile=document_profile)
             misses = [text for text in normal_texts if text not in hits]
+            if context_pack is not None:
+                # 前后文和表头里碰到记忆库已有的，附上它的既定译法（细则 6.2）。
+                context_pack.learn(hits)
 
             def term_pair_for_text(text: str) -> str | None:
                 pairs = text_tm_pairs.get(text) or set()
@@ -1094,6 +1111,7 @@ class TaskRunner(TextRunnerSharedMixin, BaseTaskRunner):
                 text_source_scopes=text_source_scopes,
                 normal_api_translations=normal_api_translations,
                 unit_order=unit_order,
+                context_pack=context_pack,
             )
                 # TM 写入挪到了残留修复阶梯之后：这里写会把「修复前」的
                 # 带残留译文存进库，下个文档 TM 命中直接短路，残留就固化了。
@@ -1779,6 +1797,7 @@ class TaskRunner(TextRunnerSharedMixin, BaseTaskRunner):
         text_source_scopes,
         normal_api_translations,
         unit_order=None,
+        context_pack=None,
     ) -> dict[str, str]:
         """阶段 2：把 TM 未命中的词条（含混合语言词条）送模型翻译，结果写进 api_translations；返回普通词条的译文表。"""
         if (misses or mixed_texts) and not self._stop_event.is_set():
@@ -1918,6 +1937,7 @@ class TaskRunner(TextRunnerSharedMixin, BaseTaskRunner):
                         item_retries=self._rate.item_retry,
                         request_callback=request_log.on_event,
                         unit_order=unit_order,
+                        context_pack=context_pack,
                     )
                     normal_api_language_results.update(language_results)
                     return {
@@ -1943,6 +1963,13 @@ class TaskRunner(TextRunnerSharedMixin, BaseTaskRunner):
                     item_retries=self._rate.item_retry,
                     request_callback=request_log.on_event,
                     unit_order=unit_order,
+                    context_pack=context_pack,
+                    # 复查时带位置、表头和前后几格（#423 留给 3a 的 Excel 一项，细则 R3.2）。
+                    review_contexts=(
+                        context_pack.review_contexts(misses)
+                        if context_pack is not None and context_pack.level > 0
+                        else None
+                    ),
                 )
 
             def run_mixed_api_translation():
@@ -3753,6 +3780,11 @@ class TaskRunner(TextRunnerSharedMixin, BaseTaskRunner):
         # 复查几轮仍没通过、写入最后一版的：已标需复核，更不能当标准译法存起来。
         if source_text in getattr(self, "_review_draft_sources", {}):
             return True
+        # 带了前后文翻的、原文里有指代词（该、此、上述、同上；it、this；ce、ledit……）的：
+        # 译文是照这个位置译的，离开了这个位置可能不成立（细则 6.2 最后一行）。
+        pack = getattr(self, "_context_pack", None)
+        if pack is not None and pack.level > 0 and has_anaphora(source_text):
+            return True
         return bool(getattr(self, "_smart_mode", False)) and is_context_sensitive(source_text)
 
     def _log_tm_hygiene(self, hygiene) -> None:
@@ -4357,8 +4389,12 @@ class TaskRunner(TextRunnerSharedMixin, BaseTaskRunner):
         file_texts: list,
         coverage_plans: list,
         batch_items: int,
+        context_pack=None,
     ):
-        """有序组批（工作包 2a）：整个任务的先后表。读不出结构的文件按文字排，不影响翻译。"""
+        """有序组批（工作包 2a）：整个任务的先后表。读不出结构的文件按文字排，不影响翻译。
+
+        ``context_pack``（工作包 3a）：同一遍读结构时登记位置和表头。
+        """
         files = []
         for index, texts in enumerate(file_texts):
             path = process_paths[index] if index < len(process_paths) else None
@@ -4369,6 +4405,7 @@ class TaskRunner(TextRunnerSharedMixin, BaseTaskRunner):
             files,
             batch_items=batch_items,
             batch_chars=self._rate.batch_chars,
+            pack=context_pack,
         )
 
     def _collect_embedded_texts(

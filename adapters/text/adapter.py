@@ -27,7 +27,7 @@ import re
 from dataclasses import dataclass
 from pathlib import Path
 
-from translator_adapter import MODE_BILINGUAL, OutputFile, ScanItem, TextUnit, TranslatedUnit
+from translator_adapter import MODE_BILINGUAL, OutputFile, ScanItem, TextUnit, TranslatedUnit, labels
 from translator_adapter.text_file import TextSource, read_text_file
 
 MARKDOWN_SUFFIXES = frozenset({".md", ".markdown"})
@@ -37,7 +37,7 @@ MAX_UNIT_CHARS = 1500
 INLINE_SEPARATOR = " / "
 #: Units whose translation follows on the next line of the same block in bilingual mode:
 #: a blank line inside a list item would turn a tight list into a loose one.
-_SAME_BLOCK_KINDS = frozenset({"list_item", "footnote"})
+_SAME_BLOCK_KINDS = frozenset({labels.LIST_ITEM, labels.FOOTNOTE})
 
 _NEWLINE = re.compile(r"\r\n|\r|\n")
 
@@ -273,7 +273,7 @@ class _Document:
                 id=f"L{line.number}C{column}",
                 text=content,
                 context=f"{_where(line.number)} · 表格第 {column} 列",
-                kind="table_cell",
+                kind=labels.TABLE_CELL,
                 protected=_protected(content, self._protect),
             )
             self.pieces.append(segment[:start])
@@ -322,7 +322,7 @@ def _parse_text(document: _Document) -> None:
         while end < len(lines) and lines[end].body.strip():
             end += 1
         records = [_record(line) for line in lines[index:end]]
-        document.text(records, "paragraph", records[0].lead)
+        document.text(records, labels.PARAGRAPH, records[0].lead)
         index = end
 
 
@@ -436,7 +436,7 @@ def _parse_markdown(document: _Document, lines: list[_Line], *, top: bool) -> No
     if top and count and lines[0].body.strip() == "---":
         for end in range(1, count):
             if lines[end].body.strip() in {"---", "..."}:
-                document.locked(lines[: end + 1], "front_matter")
+                document.locked(lines[: end + 1], labels.FRONT_MATTER)
                 index = end + 1
                 break
     while index < count:
@@ -455,23 +455,23 @@ def _parse_markdown(document: _Document, lines: list[_Line], *, top: bool) -> No
                 end += 1
             while not lines[end - 1].body.strip():
                 end -= 1
-            document.locked(lines[index:end], "code")
+            document.locked(lines[index:end], labels.CODE)
             index = end
             continue
         fence = _fence(body)
         if fence:
             end = _fence_end(lines, index, fence.group("fence"))
-            document.locked(lines[index:end], "code")
+            document.locked(lines[index:end], labels.CODE)
             index = end
             continue
         html = _html_start(body)
         if html:
             end = _html_end(lines, index, html)
-            document.locked(lines[index:end], "html")
+            document.locked(lines[index:end], labels.HTML)
             index = end
             continue
         if _REFERENCE.match(body):
-            document.locked([line], "reference")
+            document.locked([line], labels.REFERENCE)
             index += 1
             continue
         if _THEMATIC.match(body):
@@ -488,7 +488,7 @@ def _parse_markdown(document: _Document, lines: list[_Line], *, top: bool) -> No
                 heading.group("close"),
                 line.ending,
             )
-            document.text([record], "heading", "", inline=True)
+            document.text([record], labels.HEADING, "", inline=True)
             index += 1
             continue
         if _QUOTE.match(body):
@@ -504,7 +504,7 @@ def _parse_markdown(document: _Document, lines: list[_Line], *, top: bool) -> No
             continue
         if index + 1 < count and "|" in body and "|" in lines[index + 1].body and _TABLE_SEPARATOR.match(lines[index + 1].body):
             document.table_row(line)
-            document.locked([lines[index + 1]], "table_separator")
+            document.locked([lines[index + 1]], labels.TABLE_SEPARATOR)
             end = index + 2
             while end < count and lines[end].body.strip() and "|" in lines[end].body and not _starts_block(lines[end].body):
                 document.table_row(lines[end])
@@ -519,7 +519,7 @@ def _parse_markdown(document: _Document, lines: list[_Line], *, top: bool) -> No
                 records.append(_record(lines[end]))
                 end += 1
             # A footnote's later paragraphs are indented by four spaces.
-            document.text(records, "footnote", line.prefix + "    ")
+            document.text(records, labels.FOOTNOTE, line.prefix + "    ")
             index = end
             continue
         item = _LIST_ITEM.match(body)
@@ -532,7 +532,7 @@ def _parse_markdown(document: _Document, lines: list[_Line], *, top: bool) -> No
                 records.append(_record(lines[end]))
                 end += 1
             list_offset = len(marker.expandtabs(4))
-            document.text(records, "list_item", line.prefix + " " * list_offset)
+            document.text(records, labels.LIST_ITEM, line.prefix + " " * list_offset)
             index = end
             continue
         end = index + 1
@@ -543,11 +543,11 @@ def _parse_markdown(document: _Document, lines: list[_Line], *, top: bool) -> No
             end += 1
         records = [_record(paragraph_line) for paragraph_line in lines[index:end]]
         if end < count and _SETEXT.match(lines[end].body):
-            document.text(records, "heading", "", inline=True)
+            document.text(records, labels.HEADING, "", inline=True)
             document.raw(lines[end])
             end += 1
         else:
-            document.text(records, "paragraph", records[0].lead)
+            document.text(records, labels.PARAGRAPH, records[0].lead)
         index = end
 
 
@@ -579,7 +579,7 @@ def _tidy(translation: str, unit: TextUnit) -> str:
         # A model sometimes puts a space between a link's text and its address.
         if fragment[:1] in "([":
             translation = re.sub(r"\]\s+" + re.escape(fragment), lambda _match: "]" + fragment, translation)
-    if unit.kind == "table_cell":
+    if unit.kind == labels.TABLE_CELL:
         translation = re.sub(r"(?<!\\)\|", r"\\|", translation)
     return translation
 

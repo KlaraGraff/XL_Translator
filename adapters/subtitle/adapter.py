@@ -32,7 +32,7 @@ import unicodedata
 from dataclasses import dataclass, field
 from pathlib import Path
 
-from translator_adapter import MODE_BILINGUAL, OutputFile, ReviewItem, ScanItem, TextUnit, TranslatedUnit
+from translator_adapter import MODE_BILINGUAL, OutputFile, ReviewItem, ScanItem, TextUnit, TranslatedUnit, labels
 from translator_adapter.text_file import TextSource, read_text_file
 
 #: At most this many subtitles make one unit.
@@ -376,7 +376,7 @@ def _group(document: _Document) -> None:
             id=unit_id,
             text=text,
             context=_where(first, last),
-            kind="subtitle",
+            kind=labels.SUBTITLE,
             protected=protected,
             marked=marked,
         )
@@ -399,7 +399,7 @@ def _group(document: _Document) -> None:
                     id=unit_id,
                     text=part.text,
                     context=_where(cue, cue, part),
-                    kind="subtitle",
+                    kind=labels.SUBTITLE,
                     protected=list(dict.fromkeys(_PROTECTED.findall(part.text))),
                 )
                 document.groups.append(_Group(unit, [(cue, part)]))
