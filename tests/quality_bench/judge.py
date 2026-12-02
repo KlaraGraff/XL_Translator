@@ -13,6 +13,7 @@ from __future__ import annotations
 import hashlib
 import json
 from collections.abc import Callable
+from concurrent.futures import ThreadPoolExecutor, as_completed
 
 from tests.quality_bench.spec import normalize
 
@@ -151,6 +152,7 @@ def judge_pairs(
     cache: dict[str, dict] | None = None,
     on_progress: Callable[[int, int], None] | None = None,
     log: Callable[[str], None] | None = None,
+    workers: int = 8,
 ) -> dict[str, dict]:
     """``pairs``: dicts with key, source, context, source_lang, target, old, new.
 
@@ -173,10 +175,14 @@ def judge_pairs(
             continue
         todo.append(item)
     batches = [todo[i : i + batch_size] for i in range(0, len(todo), batch_size)]
-    for n, batch in enumerate(batches, 1):
-        for item, entry in _judge_batch(batch, chat, log):
-            result[item["key"]] = entry
-            cache[pair_key(item)] = entry
-        if on_progress:
-            on_progress(n, len(batches))
+    # Batches are independent: ask several at once (the judge model is slow), and
+    # collect the answers here in the calling thread so result/cache stay simple.
+    with ThreadPoolExecutor(max_workers=max(1, workers)) as pool:
+        futures = [pool.submit(_judge_batch, batch, chat, log) for batch in batches]
+        for n, future in enumerate(as_completed(futures), 1):
+            for item, entry in future.result():
+                result[item["key"]] = entry
+                cache[pair_key(item)] = entry
+            if on_progress:
+                on_progress(n, len(batches))
     return result
