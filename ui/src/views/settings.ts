@@ -71,6 +71,7 @@ import { refreshRateOverview, renderRateSection, renderTmParamsCard } from "./se
 import "./settings.css";
 import { docPromptAnatomy, openPromptAnatomy, pdfPromptAnatomy, promptAnatomyButton, type PromptAnatomy } from "./prompt-anatomy";
 import { localizedLanguageOptions } from "./workspace-util";
+import { renderFlowPage } from "./settings-flow";
 import {
   extSurfaceLabel,
   isExtSurface,
@@ -87,7 +88,7 @@ import { LOCALES, currentLocale, fmtNum, isLocale, localeTag, setLocale, storeLo
 // ---------------------------------------------------------------------------
 
 export type JsonObject = Record<string, unknown>;
-export type SettingsPage = "models" | "params" | "appearance" | "data" | "about";
+export type SettingsPage = "models" | "params" | "flow" | "appearance" | "data" | "about";
 // 运行时注册的类型（格式适配器，键为 `ext:<id>`）每种一个页签，标签用类型名，排在哪里跟
 // 「扩展」页的顺序一致（被隐藏的也保留页签）。paramsTab 直接记类型键。
 type TranslationSurface = "excel" | "word" | "cad" | ExtSurface;
@@ -477,7 +478,7 @@ export function mount(container: HTMLElement, params: ViewParams): void {
   pendingDomainPreset = typeof params.domainPreset === "string" ? params.domainPreset : null;
   pendingNewPrompt = pendingDomainPreset === NO_EXTRA_PROMPT;
   if (requestedRole) modelRole = requestedRole;
-  currentPage = requestedPage === "models" || requestedPage === "params" || requestedPage === "appearance"
+  currentPage = requestedPage === "models" || requestedPage === "params" || requestedPage === "flow" || requestedPage === "appearance"
     || requestedPage === "data" || requestedPage === "about"
     ? requestedPage
     : "models";
@@ -599,6 +600,7 @@ export function unmount(): void {
 const NAV_ITEMS: { id: SettingsPage; label: string; icon: IconName }[] = localized(() => ([
   { id: "models", label: t("模型服务"), icon: "gear" },
   { id: "params", label: t("翻译参数"), icon: "doc-file" },
+  { id: "flow", label: t("翻译流程"), icon: "trans" },
   { id: "appearance", label: t("外观与语言"), icon: "book" },
   { id: "data", label: t("数据与维护"), icon: "folder" },
   { id: "about", label: t("更新与关于"), icon: "help" },
@@ -812,6 +814,7 @@ export function renderBody(): void {
   switch (currentPage) {
     case "models": renderModelsPage(bodyHost); break;
     case "params": renderParamsPage(bodyHost); break;
+    case "flow": renderFlowPage(bodyHost); break;
     case "appearance": renderAppearancePage(bodyHost); break;
     case "data": renderDataPage(bodyHost); break;
     case "about": renderAboutPage(bodyHost); break;
