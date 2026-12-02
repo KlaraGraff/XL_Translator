@@ -23,12 +23,12 @@ from lxml import etree
 
 from core.user_facing_errors import humanize_error
 from core.output_metadata import is_translation_output
-from core.xlsx_patcher import (
+from core.opc_package import resolve_part as _resolve_part
+from core.xlsx_names import (
     NS_A,
     NS_XDR,
     REL_TYPE_COMMENTS,
     REL_TYPE_THREADED_COMMENT,
-    _resolve_part,
 )
 
 SUPPORTED_EXCEL_SUFFIXES = {".xlsx", ".xls"}

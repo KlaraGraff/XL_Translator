@@ -74,7 +74,7 @@ from core.request_log import BatchRequestLog
 from core.request_progress import BATCH_EVENT_DONE
 from core.residual_pipeline import run_residual_pass
 from core.runner_base import BaseTaskRunner
-from core.task_runner import user_facing_reason
+from core.user_facing_errors import user_facing_reason
 from core.task_runner_messages import DoneMsg, ErrorMsg, LogMsg, ProgressMsg, StoppedMsg
 from core.translation_coverage import looks_like_source_text
 from core.unit_ledger import (

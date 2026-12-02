@@ -58,24 +58,24 @@ from core.translation_protocol import extract_replace_translation, is_replace_tr
 from core.xlsx_rich_text import plan_rich_runs, restyle_runs, rich_cell, string_item_runs, write_rich_inline
 
 # ── 命名空间 ──────────────────────────────────────────────────────────────────
-NS_MAIN = "http://schemas.openxmlformats.org/spreadsheetml/2006/main"
-NS_REL = "http://schemas.openxmlformats.org/officeDocument/2006/relationships"
-NS_PKG_REL = "http://schemas.openxmlformats.org/package/2006/relationships"
-NS_CONTENT_TYPES = "http://schemas.openxmlformats.org/package/2006/content-types"
-NS_XDR = "http://schemas.openxmlformats.org/drawingml/2006/spreadsheetDrawing"
-NS_A = "http://schemas.openxmlformats.org/drawingml/2006/main"
-XML_SPACE = "{http://www.w3.org/XML/1998/namespace}space"
-
-REL_TYPE_OFFICE_DOCUMENT = f"{NS_REL}/officeDocument"
-REL_TYPE_WORKSHEET = f"{NS_REL}/worksheet"
-REL_TYPE_DRAWING = f"{NS_REL}/drawing"
-REL_TYPE_VML_DRAWING = f"{NS_REL}/vmlDrawing"
-REL_TYPE_COMMENTS = f"{NS_REL}/comments"
-REL_TYPE_TABLE = f"{NS_REL}/table"
-REL_TYPE_CALC_CHAIN = f"{NS_REL}/calcChain"
-REL_TYPE_THREADED_COMMENT = (
-    "http://schemas.microsoft.com/office/2017/10/relationships/threadedComment"
+from core.xlsx_names import (  # noqa: F401  调用方和测试仍从这里取
+    NS_MAIN,
+    NS_REL,
+    NS_PKG_REL,
+    NS_CONTENT_TYPES,
+    NS_XDR,
+    NS_A,
+    XML_SPACE,
+    REL_TYPE_OFFICE_DOCUMENT,
+    REL_TYPE_WORKSHEET,
+    REL_TYPE_DRAWING,
+    REL_TYPE_VML_DRAWING,
+    REL_TYPE_COMMENTS,
+    REL_TYPE_TABLE,
+    REL_TYPE_CALC_CHAIN,
+    REL_TYPE_THREADED_COMMENT,
 )
+
 # 与分表一一对应、不能被两个分表共享的内部部件，克隆分表时必须一并复制。
 REL_TYPES_SHEET_OWNED = (REL_TYPE_DRAWING, REL_TYPE_VML_DRAWING, REL_TYPE_COMMENTS)
 

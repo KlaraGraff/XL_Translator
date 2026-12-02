@@ -42,11 +42,6 @@ from core.model_roles import (
     resolve_effective_model_config,
     unsupported_capability_message,
 )
-from core.pdf_image_translation import (
-    PdfImageTranslationRunner,
-    scan_pdf_path,
-    scan_pdf_sources,
-)
 from core.pdf_models import SUPPORTED_IMAGE_SUFFIXES, SUPPORTED_PDF_SUFFIXES
 from settings import AppSettings
 
@@ -94,9 +89,13 @@ class PdfSurface(Surface):
         return {"include_images": bool(settings.pdf.include_images)}
 
     def scan(self, root: Path, options: TaskOptions, *, selected_paths=None) -> list[Any]:
+        from core.pdf_image_translation import scan_pdf_path  # 用到时再加载（工作包 1.9）
+
         return scan_pdf_path(root, include_images=options.include_images)
 
     def scan_sources(self, root: Path, request: Any) -> Any:
+        from core.pdf_image_translation import scan_pdf_sources  # 用到时再加载（工作包 1.9）
+
         return scan_pdf_sources(root, include_images=request.include_images)
 
     def validate_preflight(
@@ -223,6 +222,8 @@ class PdfSurface(Surface):
             inplace_hooks = _inplace_hooks(
                 settings, tuple(request.connection_chains.get("translation") or ())
             )
+        from core.pdf_image_translation import PdfImageTranslationRunner  # 用到时再加载（工作包 1.9）
+
         return PdfImageTranslationRunner(
             request.files,
             settings,

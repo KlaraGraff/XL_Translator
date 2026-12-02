@@ -29,11 +29,12 @@ from dataclasses import dataclass
 from datetime import datetime
 from functools import lru_cache
 from pathlib import Path
-from typing import Any, Callable
+from typing import TYPE_CHECKING, Any, Callable
 
 import httpx
 from loguru import logger
-from PIL import Image, ImageDraw, ImageFont
+if TYPE_CHECKING:
+    from PIL import Image, ImageFont
 
 IMAGE_INPUT_YES = "yes"
 IMAGE_INPUT_NO = "no"
@@ -83,11 +84,15 @@ def new_probe_code() -> str:
 
 @lru_cache(maxsize=1)
 def _probe_font() -> ImageFont.FreeTypeFont | ImageFont.ImageFont:
+    from PIL import ImageFont  # 用到时再加载（工作包 1.9）
+
     return ImageFont.load_default(size=PROBE_FONT_PX)
 
 
 def probe_glyph(char: str) -> Image.Image:
     """一个字符的格子：白底黑字，字在正中（灰度图）。"""
+    from PIL import Image, ImageDraw  # 用到时再加载（工作包 1.9）
+
     width, height = PROBE_CELL_SIZE
     cell = Image.new("L", (width, height), 255)
     ImageDraw.Draw(cell).text(
@@ -114,6 +119,8 @@ def draw_probe_image(code: str, path: Path) -> Path:
         PROBE_MARGIN_PX * 2 + len(code) * width + max(0, len(code) - 1) * PROBE_GAP_PX,
         PROBE_MARGIN_PX * 2 + height,
     )
+    from PIL import Image  # 用到时再加载（工作包 1.9）
+
     image = Image.new("L", size, 255)
     for char, origin in zip(code, probe_cell_origins(len(code))):
         image.paste(probe_glyph(char), origin)
