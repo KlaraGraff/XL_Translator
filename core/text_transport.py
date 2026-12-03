@@ -474,6 +474,7 @@ class ChatEvents:
         self.done = False
         self.usage: object = None
         self.progressed = False
+        self.error: object = None  # 流里的错误事件（服务端写的说明，不是译文）
 
     @property
     def partial(self) -> str:
@@ -502,6 +503,7 @@ class ChatEvents:
         if not isinstance(event, dict):
             raise TextTransportError("Chat 流事件格式异常", kind="incomplete", partial_text=self.partial)
         if event.get("error"):
+            self.error = event["error"]
             raise TextTransportError("Chat 流返回了错误事件", kind="incomplete", partial_text=self.partial)
         if isinstance(event.get("usage"), dict):
             self.usage = event["usage"]
@@ -761,10 +763,18 @@ async def _read_stream(response: httpx.Response, route: Route, budget: RequestBu
                 f"结束原因 {getattr(parser, 'finish_reason', None)!r}，[DONE] {getattr(parser, 'done', None)}，"
                 f"用量 {'有' if parser.usage else '无'}，最后一个事件的键 {stats['last_keys'] or '-'}，"
                 f"已收到 {len(parser.partial)} 字；{type(exc.__cause__).__name__ if exc.__cause__ else '-'}"
+                + (f"；错误事件 {_error_summary(getattr(parser, 'error', None))}" if getattr(parser, "error", None) else "")
             )
         raise
     finally:
         await lines.aclose()
+
+
+def _error_summary(error: object) -> str:
+    """流里错误事件的类型、代码和开头一段说明（服务端写的，截短）。"""
+    if not isinstance(error, dict):
+        return str(error)[:160]
+    return " / ".join(str(error.get(k))[:160] for k in ("type", "code", "status", "message") if error.get(k) is not None)
 
 
 async def _read_stream_body(parser, lines, budget: RequestBudget, stats: dict, *, started: float,
