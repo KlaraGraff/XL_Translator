@@ -37,7 +37,8 @@ JSON_OUTPUT = "json_output"
 # （tests/quality_bench/results，e1raw / e1raw-r2）：gpt-6-luna 到第 3 档不变差，默认开；
 # 没量过的模型照旧第 1 档。
 ADAPTIVE_BATCH = "adaptive_batch"
-# 翻译请求固定较低的采样温度（细则 Q6，实验 E5，core.sampling）。尺子量过之前默认关。
+# 翻译请求固定较低的采样温度（细则 Q6，实验 E5，core.sampling）。2026-12-03 量过 0.2 和 0：
+# gpt-6-luna 几遍之间没更一致、盲评变差，保持关（细则 7.7）。
 SAMPLING_TEMPERATURE = "sampling_temperature"
 
 # 拉齐扩展格式（PPT、文本、字幕）、CAD、Excel 缺的质量工序（工作包 5.0 之后，maple 2026-12-02
