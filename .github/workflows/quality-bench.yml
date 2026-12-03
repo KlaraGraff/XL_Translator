@@ -51,7 +51,8 @@ permissions:
 concurrency:
   # E4、Q4 定向实验不跑应用、只发几百次短请求，各自排队，不占尺子唯一的排队位。
   # 只跑 Q3 长样本 zh-x1 的（docs 填 zh-x1）也自己排队：一次几十分钟，只占这一份样本。
-  group: ${{ (inputs.command == 'e4' || inputs.command == 'q4') && format('quality-bench-{0}', inputs.command) || (inputs.docs == 'zh-x1' && 'quality-bench-xlong') || 'quality-bench' }}
+  # 只跑几份样本的小实验（switches 带 small=1）每次自己排队，也不占尺子排队位。
+  group: ${{ (inputs.command == 'e4' || inputs.command == 'q4') && format('quality-bench-{0}', inputs.command) || (inputs.docs == 'zh-x1' && 'quality-bench-xlong') || (contains(inputs.switches, 'small=1') && format('quality-bench-small-{0}', github.run_id)) || 'quality-bench' }}
   cancel-in-progress: false
 
 jobs:
@@ -107,6 +108,7 @@ jobs:
             if [[ "$name" == "temperature" && "$value" =~ ^[0-2](\.[0-9]+)?$ ]]; then
               export TRANSLATOR_TEMPERATURE="$value"; echo "翻译请求采样温度 $value"; continue
             fi
+            if [[ "$name" == "small" ]]; then continue; fi
             if [[ "$name" == "term_round_chars" && "$value" =~ ^[1-9][0-9]*$ ]]; then
               export TRANSLATOR_TERM_ROUND_CHARS="$value"; echo "统一用词每 $value 折算字一轮（Q3）"; continue
             fi

@@ -69,6 +69,7 @@
 
 `app_ref` 填 `v10.5.5` 这样的标签或提交：翻译用那个版本的程序，样本、打分用本分支的（用来让旧版本也翻新加的样本）。
 `switches` 里写 `model=模型名` 换翻译模型（同一把 RELAY_LUNA_API_KEY）。
+`switches` 里加 `small=1`：这次自己排队、不占尺子唯一的排队位，只用于 `docs` 填了几份样本的小实验（例如查某几题是不是退步）。
 
 结果推到分支 `quality-bench-results/<run_id>`（也上传 artifact）。把要留的文件挑出来另开 PR 提交进 main。每个合并进 main 的版本只评一次（设计 1.3 第 4 条）。
 
