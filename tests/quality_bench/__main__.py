@@ -290,6 +290,14 @@ def main(argv: list[str] | None = None) -> int:
     st.add_argument("--legacy", action="store_true", help="old string-array answers (numbered_return off)")
     st.add_argument("--concurrency", type=int, default=16, help="batches in flight at once")
     st.add_argument("--fake", action="store_true")
+    e4 = sub.add_parser("e4", help="full-review window size and reviewer (E4, tests/quality_bench/e4.py)")
+    e4.add_argument("--label", required=True)
+    e4.add_argument("--models", nargs="+", default=["luna", "sol"], choices=["luna", "sol"])
+    e4.add_argument("--sizes", nargs="+", default=["10x3000", "20x6000", "40x12000", "whole"],
+                    choices=["10x3000", "20x6000", "40x12000", "whole"])
+    e4.add_argument("--variants", type=int, default=11, help="planting rounds per direction")
+    e4.add_argument("--workers", type=int, default=4, help="model x size cells at once")
+    e4.add_argument("--fake", action="store_true")
     s = sub.add_parser("summary")
     s.add_argument("label")
     s.add_argument("--half", choices=("all", "dev", "holdout"), default="all")
@@ -311,6 +319,12 @@ def main(argv: list[str] | None = None) -> int:
         from tests.quality_bench.batch_stress import run_stress, table
 
         result = run_stress(args, conn, (SCRATCH if conn["fake"] else RESULTS) / "stress")
+        print(table(result))
+        return 0
+    if args.command == "e4":
+        from tests.quality_bench.e4 import run_e4, table
+
+        result = run_e4(args, conn, (SCRATCH if conn["fake"] else RESULTS) / "e4", _chat(conn))
         print(table(result))
         return 0
     if args.command == "run":
