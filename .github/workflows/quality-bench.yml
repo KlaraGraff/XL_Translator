@@ -11,9 +11,9 @@ on:
   workflow_dispatch:
     inputs:
       command:
-        description: "run = 跑一遍；e0 = 同一版本连跑三遍并量波动；e0-judge = 只重做已提交 e0 的盲评；compare = 对比两次已提交的结果；stress = 批大小压力测试（E1）；e1 = 批大小的质量对比（E1）；models = 列出中转站每把密钥能用的模型名；e4 = 全文审校的窗口和审校模型（E4）；q4 = 最后一轮重译换强模型的定向实验（Q4）"
+        description: "run = 跑一遍；e0 = 同一版本连跑三遍并量波动；e0-judge = 只重做已提交 e0 的盲评；compare = 对比两次已提交的结果；stress = 批大小压力测试（E1）；e1 = 批大小的质量对比（E1）；models = 列出中转站每把密钥能用的模型名；e4 = 全文审校的窗口和审校模型（E4）；q4 = 最后一轮重译换强模型的定向实验（Q4）；gen-long = 让裁判模型写一次 Q3 长样本的正文"
         type: choice
-        options: [run, e0, e0-judge, compare, stress, e1, models, e4, q4]
+        options: [run, e0, e0-judge, compare, stress, e1, models, e4, q4, gen-long]
         default: run
       label:
         description: "run / e0：这次结果的名字（例如 v10.5.5、2b-numbered）"
@@ -50,8 +50,8 @@ permissions:
 
 concurrency:
   # E4、Q4 定向实验不跑应用、只发几百次短请求，各自排队，不占尺子唯一的排队位。
-  # 只跑 Q3 长样本 zh-x1 的（docs 填 zh-x1）也自己排队：一次几十分钟，只占这一份样本。
-  group: ${{ (inputs.command == 'e4' || inputs.command == 'q4') && format('quality-bench-{0}', inputs.command) || (inputs.docs == 'zh-x1' && 'quality-bench-xlong') || 'quality-bench' }}
+  # 只跑 Q3 长样本 zh-x1 或 zh-x2 的（docs 只填其中一个）和 gen-long 也自己排队：一次几十分钟，只占这一份样本。
+  group: ${{ (inputs.command == 'e4' || inputs.command == 'q4') && format('quality-bench-{0}', inputs.command) || ((inputs.command == 'gen-long' || inputs.docs == 'zh-x1' || inputs.docs == 'zh-x2') && 'quality-bench-xlong') || 'quality-bench' }}
   cancel-in-progress: false
 
 jobs:
@@ -142,7 +142,7 @@ jobs:
               python -m tests.quality_bench "$COMMAND" "${args[@]}" ;;
             e0-judge)
               python -m tests.quality_bench e0-judge --label "$LABEL" ;;
-            stress|e1|e4|q4)
+            stress|e1|e4|q4|gen-long)
               python -m tests.quality_bench "$COMMAND" --label "$LABEL" "${extra[@]}" | tee -a "$GITHUB_STEP_SUMMARY" ;;
             compare)
               python -m tests.quality_bench compare "$OLD" "$NEW" --half "$HALF" "${extra[@]}" | tee -a "$GITHUB_STEP_SUMMARY" ;;

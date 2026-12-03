@@ -361,6 +361,10 @@ def main(argv: list[str] | None = None) -> int:
     q4.add_argument("--repeats", type=int, default=2)
     q4.add_argument("--workers", type=int, default=8)
     q4.add_argument("--fake", action="store_true")
+    gl = sub.add_parser("gen-long", help="write the text of the long Q3 sample once (tests/quality_bench/gen_long.py)")
+    gl.add_argument("--label", required=True)
+    gl.add_argument("--workers", type=int, default=8)
+    gl.add_argument("--fake", action="store_true")
     mg = sub.add_parser("merge", help="join E0s of one version on different samples into one E0 (no model calls)")
     mg.add_argument("label")
     mg.add_argument("parts", nargs="+", help="E0 names, e.g. v10.5.5r v10.5.5h")
@@ -395,6 +399,11 @@ def main(argv: list[str] | None = None) -> int:
 
         result = run_e4(args, conn, (SCRATCH if conn["fake"] else RESULTS) / "e4", _chat(conn))
         print(table(result))
+        return 0
+    if args.command == "gen-long":
+        from tests.quality_bench.gen_long import run_gen, table as gen_table
+
+        print(gen_table(run_gen(args, conn, (SCRATCH if conn["fake"] else RESULTS) / "gen", _chat(conn))))
         return 0
     if args.command == "q4":
         from tests.quality_bench.q4 import run_q4, table as q4_table
