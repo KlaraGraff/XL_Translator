@@ -91,7 +91,7 @@ def review_of(result: dict) -> tuple[int, list[dict]]:
 
 
 def _term_log(app_data: Path) -> list[str]:
-    """运行日志里「统一用词」那几行（几轮、各用了多久），最多 10 行。"""
+    """运行日志里「统一用词」「全文审校」那几行（几轮、各用了多久，审校做没做），最多 16 行。"""
     lines: list[str] = []
     for path in sorted(app_data.rglob("*")):
         if not path.is_file() or path.suffix not in {".log", ".txt", ".jsonl", ".json"}:
@@ -101,7 +101,7 @@ def _term_log(app_data: Path) -> list[str]:
         except OSError:
             continue
         for line in text.splitlines():
-            if "统一用词" in line and len(lines) < 10:
+            if ("统一用词" in line or "全文审校" in line) and len(lines) < 16:
                 lines.append(line.strip()[:300])
     return lines
 
