@@ -83,9 +83,9 @@ def install_docx_fast_text() -> bool:
         ORIGINAL_PROPERTIES.update(
             {"CT_P.text": CT_P.text, "CT_R.text": CT_R.text, "CT_Hyperlink.text": CT_Hyperlink.text}
         )
-        CT_P.text = property(paragraph_text, CT_P.text.fset, CT_P.text.fdel, CT_P.text.__doc__)
-        CT_R.text = property(run_text, set_run_text, CT_R.text.fdel, CT_R.text.__doc__)
-        CT_Hyperlink.text = property(
+        CT_P.text = property(paragraph_text, CT_P.text.fset, CT_P.text.fdel, CT_P.text.__doc__)  # pyright: ignore[reportAttributeAccessIssue]
+        CT_R.text = property(run_text, set_run_text, CT_R.text.fdel, CT_R.text.__doc__)  # pyright: ignore[reportAttributeAccessIssue]
+        CT_Hyperlink.text = property(  # pyright: ignore[reportAttributeAccessIssue]
             hyperlink_text, CT_Hyperlink.text.fset, CT_Hyperlink.text.fdel, CT_Hyperlink.text.__doc__
         )
         _installed = True
