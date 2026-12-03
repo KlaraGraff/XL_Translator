@@ -17,7 +17,7 @@ of the text recognition component (Chinese, Japanese and Latin script, with lang
 packs Korean, Cyrillic and Arabic; lines in those scripts other than Latin are checked
 on the model's own character probabilities).
 
-translation_source: model | memory | glossary | retained_identifier | retained_numeric
+translation_source: model | memory | glossary | retained_identifier | retained_numeric | retained_formula
                     | retained_by_model | none
 
 With a ``memory`` (core.term_session.DocumentTermMemory) the page follows the
@@ -146,6 +146,9 @@ def classify(row: dict, min_ocr: float, lang: str = "fr", strong_texts: set | No
     t = row["source_text"]
     if not any(c.isalpha() for c in t):
         return "keep_source", "retained_numeric"
+    if row.get("formula"):
+        # 整截都是公式（core.pdf_vector.extract._formula_only）：照原样留着
+        return "keep_source", "retained_formula"
     words = [w for w in WORD_RE.findall(t) if wordlike(w)]
     if not words and not NON_LATIN_SCRIPT_RE.search(t):
         return "keep_source", "retained_identifier"

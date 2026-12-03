@@ -112,6 +112,28 @@ def _line_pieces(ln, drawings, fills=()) -> list[list[tuple]]:
     return [p for p in pieces if any(not c.isspace() for c, _b, _s in p)]
 
 
+_TEX_ROMAN = re.compile(r"(?:CMR|CMBX|LMRoman)\d*(?:-\w+)?")
+_SUBSET = re.compile(r"^[A-Z]{6}\+")
+
+
+def _formula_only(inked) -> bool:
+    """这一截字是不是只有公式：有 TeX 数学字体（CMMI、CMSY…）或 Cambria Math 的字，去掉这些字后剩下的
+    没有要翻译的词（cos、exp、log 这类函数名不算词）。
+
+    LaTeX 论文的整行公式在 PDF 里是普通文字，以前原位替换整行送去翻译，「cos」成了「余弦」、「exp」成了
+    「指数函数」、「T_ad(t) = T_∞」成了「绝热温升Tad(t)=环境温度T∞」（README 样本论文第 1 页，2026-12-03）。
+    认法和转 Word 找整行公式（core.pdf_word_formulas）一样，用 core.math_words。"""
+    from core.math_words import OPERATOR_NAMES, is_math_font, is_word
+
+    if not any(is_math_font(s.get("font") or "") for _c, _b, s in inked):
+        # 公式里单独一截的「exp」「min」：TeX 用正文罗马体（CMR）排，这一截只有函数名
+        text = "".join(c for c, _b, _s in inked)
+        return (bool(inked) and all(_TEX_ROMAN.fullmatch(_SUBSET.sub("", s.get("font") or "")) for _c, _b, s in inked)
+                and bool(re.search(r"[^\W\d_]", text))
+                and all(word in OPERATOR_NAMES for word in re.findall(r"[^\W\d_]+", text)))
+    return not is_word("".join(c if not is_math_font(s.get("font") or "") else " " for c, _b, s in inked))
+
+
 def _body_size(inked) -> float:
     """The size most of the line's characters are set in (a large 「*」 in the line does not count)."""
     sizes = Counter(round(s["size"], 1) for _c, _b, s in inked)
@@ -162,6 +184,7 @@ def native_rows(page: fitz.Page, dpi: float) -> list[dict]:
                 rb = _union([box for _c, box, sp in inked if round(sp["size"], 1) == body]) * rm
                 col = spans[0]["color"]
                 out.append({
+                    "formula": _formula_only(inked),
                     "origin": "native", "source_text": text,
                     "display_box": [round(v * k, 1) for v in (r.x0, r.y0, r.x1, r.y1)],
                     "display_rotation": rot, "oblique": not any(abs(v) > 0.99 for v in (vx, vy)),
