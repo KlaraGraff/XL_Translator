@@ -208,6 +208,42 @@ class StreamingReceiveTests(unittest.TestCase):
         self.assertEqual(text, "OK")
         self.assertLess(time.monotonic() - started, 2)
 
+    def test_rate_limit_sent_as_a_stream_error_is_a_429(self) -> None:
+        # 中转站限流时回 200 加一个错误事件（2026-12-03 真模型压力测试里见到的样子）。
+        error = {"error": {"message": "上游服务繁忙，请稍后重试。", "type": "rate_limit_error",
+                           "code": "rate_limit_exceeded"}}
+        with self.assertRaises(httpx.HTTPStatusError) as caught:
+            self._call([_sse([(0, _event(error))])])
+        self.assertEqual(caught.exception.response.status_code, 429)
+        self.assertEqual(transport.classify_http_error(caught.exception)[0], "transient")
+
+    def test_stream_error_status_follows_the_event(self) -> None:
+        cases = [
+            ({"type": "rate_limit_error"}, 429),
+            ({"code": "insufficient_quota"}, 402),
+            ({"type": "authentication_error"}, 401),
+            ({"type": "invalid_request_error"}, 400),
+            ({"code": 503, "message": "x"}, 503),
+            ({"type": "server_error"}, 502),
+            ("boom", 502),
+        ]
+        for error, status in cases:
+            with self.subTest(error=error):
+                self.assertEqual(transport._stream_error_status(error), status)
+
+    def test_stream_error_after_some_words_keeps_the_partial(self) -> None:
+        error = {"error": {"type": "server_error", "message": "x"}}
+        with self.assertRaises(transport.TextTransportError) as caught:
+            self._call([_sse([(0, _content('{"1": "甲", ')), (0, _event(error))])])
+        self.assertEqual(caught.exception.kind, "incomplete")
+        self.assertEqual(caught.exception.partial_text, '{"1": "甲", ')
+
+    def test_responses_error_event_before_any_words_is_an_http_error(self) -> None:
+        event = {"type": "error", "code": "rate_limit_exceeded", "message": "slow down"}
+        with self.assertRaises(httpx.HTTPStatusError) as caught:
+            self._call([_sse([(0, _event(event))])], api_mode="responses")
+        self.assertEqual(caught.exception.response.status_code, 429)
+
     # ---- 超时 ----
 
     def test_slow_steady_output_is_not_a_timeout(self) -> None:

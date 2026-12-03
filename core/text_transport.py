@@ -405,6 +405,7 @@ class ResponsesEvents:
         self.usage: object = None
         # 收到了新内容（正文或思考过程的增量）：流式接收按它算空闲超时。
         self.progressed = False
+        self.error: object = None  # 流里的错误事件（服务端写的说明，不是译文）
 
     @property
     def partial(self) -> str:
@@ -431,6 +432,10 @@ class ResponsesEvents:
         if kind == "response.incomplete" and _responses_truncated(event.get("response")):
             partial = _responses_output_text(event.get("response")) or "".join(self.deltas)
             raise TextTransportError(TRUNCATED_MESSAGE, kind=TRUNCATED_ANSWER, partial_text=partial)
+        if kind == "error":
+            self.error = event.get("error") if isinstance(event.get("error"), dict) else event
+        elif kind == "response.failed" and isinstance(event.get("response"), dict):
+            self.error = event["response"].get("error") or {"type": "response.failed"}
         if kind in {"response.failed", "response.incomplete", "error"}:
             raise TextTransportError("Responses 返回失败或未完成事件", kind="incomplete")
         if isinstance(kind, str) and kind.endswith(".delta") and event.get("delta"):
@@ -755,6 +760,16 @@ async def _read_stream(response: httpx.Response, route: Route, budget: RequestBu
             last_progress=last_progress, got_content=got_content, finished_at=finished_at,
         )
     except TextTransportError as exc:
+        error = getattr(parser, "error", None)
+        if error and not parser.partial:
+            # 还没写正文就在流里报错（中转站限流时回 200 加一个错误事件，不回 429）：
+            # 当成同样的 HTTP 错误处理，限流、密钥被拒、服务端出错各走原来的路。
+            status = _stream_error_status(error)
+            logger.debug(f"[网络] 流里报错，按 HTTP {status} 处理：{_error_summary(error)}")
+            body = httpx.Response(status, json={"error": error}, request=response.request)
+            raise httpx.HTTPStatusError(
+                f"流式回答报错（按 HTTP {status} 处理）", request=response.request, response=body,
+            ) from exc
         if exc.kind != "cancelled":
             logger.warning(
                 f"[网络] 流式回答没有正常结束（{exc.kind}）：{route.mode}，"
@@ -768,6 +783,29 @@ async def _read_stream(response: httpx.Response, route: Route, budget: RequestBu
         raise
     finally:
         await lines.aclose()
+
+
+def _stream_error_status(error: object) -> int:
+    """流里错误事件相当于哪个 HTTP 状态码：有就用它给的，没有按类型猜，猜不出算 502（服务端出错）。"""
+    if isinstance(error, dict):
+        for key in ("status", "status_code", "code"):
+            value = error.get(key)
+            if isinstance(value, int | str) and str(value).isdigit() and 400 <= int(value) <= 599:
+                return int(value)
+        text = " ".join(str(error.get(k) or "") for k in ("type", "code")).casefold()
+    else:
+        text = str(error or "").casefold()
+    if "insufficient_quota" in text or "billing" in text:
+        return 402
+    if "rate_limit" in text or "too_many" in text or "concurrency" in text:
+        return 429
+    if "invalid_api_key" in text or "authentication" in text or "unauthorized" in text:
+        return 401
+    if "permission" in text:
+        return 403
+    if "invalid_request" in text or "bad_request" in text or "context_length" in text:
+        return 400
+    return 502
 
 
 def _error_summary(error: object) -> str:
