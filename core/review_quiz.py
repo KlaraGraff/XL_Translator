@@ -12,6 +12,7 @@ from __future__ import annotations
 
 import json
 import threading
+from concurrent.futures import ThreadPoolExecutor
 import time
 from collections.abc import Callable
 from dataclasses import dataclass
@@ -19,7 +20,9 @@ from pathlib import Path
 
 from loguru import logger
 
-from core.full_review import ReviewUnit, Window, ask_window, build_prompt
+from core.prompt_cache import carry_meter
+
+from core.full_review import ReviewUnit, Window, build_prompt, quiz_ask_window
 
 #: 及格线【初始值】
 PASS_FOUND = 5
@@ -151,12 +154,12 @@ def run_quiz(
 ) -> QuizResult:
     """12 道题各问一次。一道题的请求失败，结果就不完整（``complete`` 为 False）。"""
     prompt = build_prompt("zh")
-    found = misfired = wrong_total = clean_total = 0
-    complete = True
-    for window, wrong in _windows():
-        source_lang = "zh" if any("一" <= ch <= "鿿" for ch in window.units[0].source) else "auto"
+
+    def ask(entry: tuple[Window, str | None]):
+        window, _wrong = entry
+        source_lang = "zh" if any("\u4e00" <= ch <= "\u9fff" for ch in window.units[0].source) else "auto"
         target_lang = "en" if source_lang == "zh" else "zh"
-        answer = ask_window(
+        return quiz_ask_window(
             engine,
             window,
             system_prompt=prompt,
@@ -166,9 +169,16 @@ def run_quiz(
             should_stop=should_stop,
             context_label="审校小测验",
         )
+
+    entries = _windows()
+    # 12 道题同时问：只在模型第一次审校时跑一次，不让任务多等十几个来回。
+    with ThreadPoolExecutor(max_workers=len(entries)) as pool:
+        answers = list(pool.map(carry_meter(ask), entries))
+    found = misfired = wrong_total = clean_total = 0
+    complete = all(answer is not None for answer in answers)
+    for (_window, wrong), answer in zip(entries, answers):
         if answer is None:
-            complete = False
-            break
+            continue
         flagged = {suggestion.id for suggestion in answer}
         if wrong is None:
             clean_total += 1

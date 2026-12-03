@@ -444,8 +444,7 @@ def _is_local(engine) -> bool:
     return str(getattr(engine, "engine_name", "") or "").startswith(("ollama/", "local_openai/"))
 
 
-@with_purpose("full_review")
-def ask_window(
+def _ask_window(
     engine,
     window: Window,
     *,
@@ -533,6 +532,11 @@ def _letters(text: str) -> str:
 
 def _lines(text: str) -> int:
     return len([line for line in str(text or "").split("\n") if line.strip()])
+
+
+#: 审一个窗口（账本里记「全文审校」）；小测验用 ``quiz_ask_window``（记「审校小测验」）。
+ask_window = with_purpose("full_review")(_ask_window)
+quiz_ask_window = with_purpose("review_quiz")(_ask_window)
 
 
 def gate_change(
