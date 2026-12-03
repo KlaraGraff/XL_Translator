@@ -262,7 +262,7 @@ def run(source: Path, output: Path, manifest: Path, report: Path, out: Path, led
     wid = {w["id"] for w in written}
     apply_removal(tmp[0], [rows[i] for i in wid], dpi,
                   [r["display_box"] for r in rows.values() if r["id"] not in wid and r.get("origin") == "ocr"],
-                  kept_text=_kept_native(rows.values(), wid))
+                  kept_text=_kept_native(rows.values(), wid), paint_raster=bool(rep.get("paint_raster")))
     rg = render(tmp[0], dpi).convert("L")
     tmp.close()
     hits = []

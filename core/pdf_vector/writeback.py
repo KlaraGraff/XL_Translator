@@ -155,14 +155,22 @@ def ink_count_beside_lines(gray: Image.Image, box, levels: tuple[int, int], line
     return sum(hist[max(0, lo):min(255, hi) + 1]) if lo <= hi else 0
 
 
-def sample_color(rgb: Image.Image, box) -> tuple[float, float, float]:
-    """Dominant ink colour inside the box (mode of quantised ink pixels)."""
+def sample_color(rgb: Image.Image, box, ground: tuple[int, int, int] | None = None) -> tuple[float, float, float]:
+    """Dominant ink colour inside the box (mode of quantised ink pixels).
+
+    ``ground`` is the colour the text sits on, when known (screenshots: a gray chat
+    bubble, a dark-mode screen).  Ink is then whatever stands well apart from it, so
+    a light-gray band is not taken for gray text and white letters on a dark screen
+    are not written back in black."""
     b = clamp_box(box, rgb)
     if b[2] <= b[0] or b[3] <= b[1]:
         return (0.0, 0.0, 0.0)
     crop = rgb.crop(b)
     px = list(crop.get_flattened_data() if hasattr(crop, "get_flattened_data") else crop.getdata())
-    ink = [p for p in px if (765 - sum(p)) > 150 or (max(p) - min(p)) > 90]
+    if ground is not None:
+        ink = [p for p in px if sum(abs(c - g) for c, g in zip(p, ground)) > 150]
+    else:
+        ink = [p for p in px if (765 - sum(p)) > 150 or (max(p) - min(p)) > 90]
     if not ink:
         return (0.0, 0.0, 0.0)
     buckets: dict = {}
@@ -492,6 +500,55 @@ def redaction_rect(row, page, dpi):
     return disp, display_pt_to_page(px_to_display_pt(disp, dpi), page)
 
 
+# Text inside a raster image (a screenshot wrapped into a page, core/pdf_screenshot.py)
+# cannot be redacted away.  ``paint_raster`` covers each line with the colour around it
+# instead: the most common colour in a thin ring just outside the line's box.  Lines whose
+# ring is not one plain colour (text over a photo, a gradient) are left alone; their ink
+# then survives the trial removal and they keep their source (source_not_removable).
+PAINT_RING_PX = 2
+PAINT_MIN_SHARE = 0.6      # share of the ring that must be that one colour
+PAINT_SAME = 60            # sum of the three channel differences still counted as the same colour
+
+
+def ground_color(rgb: Image.Image, box, ring: int = PAINT_RING_PX) -> tuple[tuple[int, int, int], float] | None:
+    """(colour, share): the commonest colour of the ``ring``-px band just outside ``box``
+    (display px), and the share of the band within PAINT_SAME of it."""
+    b = clamp_box(box, rgb)
+    outer = clamp_box((b[0] - ring, b[1] - ring, b[2] + ring, b[3] + ring), rgb)
+    if outer[2] <= outer[0] or outer[3] <= outer[1]:
+        return None
+    crop = rgb.crop(outer)
+    px: list = list(crop.get_flattened_data() if hasattr(crop, "get_flattened_data")  # pyright: ignore[reportArgumentType]
+                    else crop.getdata())
+    w = outer[2] - outer[0]
+    ix0, iy0, ix1, iy1 = b[0] - outer[0], b[1] - outer[1], b[2] - outer[0], b[3] - outer[1]
+    band = [p for i, p in enumerate(px) if not (ix0 <= i % w < ix1 and iy0 <= i // w < iy1)]
+    if not band:
+        return None
+    buckets: dict = {}
+    for p in band:
+        buckets.setdefault((p[0] // 8, p[1] // 8, p[2] // 8), []).append(p)
+    top = max(buckets.values(), key=len)
+    colour = tuple(sorted(q[i] for q in top)[len(top) // 2] for i in range(3))
+    same = sum(1 for p in band if sum(abs(c - g) for c, g in zip(p, colour)) <= PAINT_SAME)
+    return colour, same / len(band)
+
+
+def paint_grounds(rgb: Image.Image, rows, page, dpi) -> list[tuple[object, tuple[float, float, float]]]:
+    """(page rect, fill) for every line of the OCR ``rows`` that sits on one plain colour."""
+    out = []
+    for r in rows:
+        if r.get("origin") == "native":
+            continue
+        for lb in r.get("line_boxes") or [r["display_box"]]:
+            disp, rect = redaction_rect(dict(r, display_box=lb), page, dpi)
+            found = ground_color(rgb, disp)
+            if found is None or found[1] < PAINT_MIN_SHARE:
+                continue
+            out.append((rect, tuple(c / 255.0 for c in found[0])))
+    return out
+
+
 def _passes(rects):
     """Split rectangles into groups whose members do not overlap.
 
@@ -572,9 +629,13 @@ def _kept_native(rows, removed_ids) -> list:
             for b in (r.get("line_boxes") or [r["display_box"]])]
 
 
-def apply_removal(page, rows, dpi, protect=None, kept_text=None):
+def apply_removal(page, rows, dpi, protect=None, kept_text=None, paint_raster=False):
     """Remove the rows' source text.  ``kept_text`` are the display boxes of text
-    lines that stay; native redactions are kept off them (_clear_of_kept_text)."""
+    lines that stay; native redactions are kept off them (_clear_of_kept_text).
+    ``paint_raster``: also cover the OCR rows with their ground colour (text inside a
+    raster image, see paint_grounds), after every redaction pass, which would otherwise
+    take the new rectangles away again."""
+    paint = paint_grounds(render(page, dpi), rows, page, dpi) if paint_raster else []
     native, outline = [], []
     for r in rows:
         rot = int(r.get("display_rotation", 0))
@@ -606,6 +667,8 @@ def apply_removal(page, rows, dpi, protect=None, kept_text=None):
             page.apply_redactions(images=fitz.PDF_REDACT_IMAGE_NONE,
                                   graphics=fitz.PDF_REDACT_LINE_ART_REMOVE_IF_COVERED,
                                   text=fitz.PDF_REDACT_TEXT_NONE)
+    for rect, fill in paint:
+        page.draw_rect(rect, color=None, fill=fill, width=0, overlay=True)
 
 
 def straddlers(page, rows, dpi, protect):
@@ -1008,10 +1071,11 @@ def pick_fonts(rows, fonts: FontSet) -> dict[str, str]:
 
 def run(source: Path, manifest: Path, output: Path, preview: Path, report: Path, font_path: Path | None = None,
         trial_preview: Path | None = None, *, fonts: FontSet | None = None, fit: FitSettings | None = None,
-        overflow_policy: str = "write_translation") -> dict:
+        overflow_policy: str = "write_translation", paint_raster: bool = False) -> dict:
     """Write the manifest's translations into ``output``.  ``fonts`` picks the font of
     each line (``font_path`` forces one font for all); ``fit`` is the shrink ladder
-    (default: the Chinese one, full size first)."""
+    (default: the Chinese one, full size first).  ``paint_raster``: the page is a picture
+    (a screenshot); the source lines are covered with their ground colour (apply_removal)."""
     fonts = fonts or FontSet(forced=font_path)
     fit = (fit or DEFAULT_FIT_SETTINGS_ZH).normalized()
     data = read_json(manifest)
@@ -1035,7 +1099,11 @@ def run(source: Path, manifest: Path, output: Path, preview: Path, report: Path,
     src_rgb = render(src_page, dpi)
     src_gray = src_rgb.convert("L")
     for r in cand:
-        r["_color"] = r.get("color") or sample_color(src_rgb, r["display_box"])
+        ground = None
+        if paint_raster and r.get("origin") != "native":
+            found = ground_color(src_rgb, redaction_rect(r, src_page, dpi)[0])
+            ground = found[0] if found else None
+        r["_color"] = r.get("color") or sample_color(src_rgb, r["display_box"], ground)
 
     # 1) trial removal on a copy; repeat while a row would alter real graphics
     protect = [r["display_box"] for r in rows if r["id"] not in cand_ids and r.get("origin") == "ocr"]
@@ -1045,7 +1113,7 @@ def run(source: Path, manifest: Path, output: Path, preview: Path, report: Path,
     trial = fitz.open(source)
     tp = trial[0]
     active_ids = {r["id"] for r in active}
-    apply_removal(tp, active, dpi, protect, kept_text=_kept_native(rows, active_ids))
+    apply_removal(tp, active, dpi, protect, kept_text=_kept_native(rows, active_ids), paint_raster=paint_raster)
     replay_non_glyph(tp, src_sigs, src_draw, active, dpi)
     trial_gray = render(tp, dpi).convert("L")
     if trial_preview:
@@ -1078,7 +1146,7 @@ def run(source: Path, manifest: Path, output: Path, preview: Path, report: Path,
     n_img_src = len(src_page.get_images(full=True))
     ok_ids = {r["id"] for r in ok}
     apply_removal(page, ok, dpi, protect + [r["display_box"] for r in cand if r["id"] not in ok_ids],
-                  kept_text=_kept_native(rows, ok_ids))
+                  kept_text=_kept_native(rows, ok_ids), paint_raster=paint_raster)
     replayed = replay_non_glyph(page, src_sigs, src_draw, ok, dpi)
     n_restored = len(replayed)
     after_gray = render(page, dpi).convert("L")
@@ -1120,7 +1188,7 @@ def run(source: Path, manifest: Path, output: Path, preview: Path, report: Path,
         doc.close()
         keep_ids = {r["id"] for r in placed}
         return run_restricted(source, manifest, output, preview, report, keep_ids, skipped, data, fonts, fit,
-                              overflow_policy)
+                              overflow_policy, paint_raster)
 
     written: dict[str, tuple[object, set[str]]] = {}
     for r in placed:
@@ -1163,13 +1231,14 @@ def run(source: Path, manifest: Path, output: Path, preview: Path, report: Path,
                      "display_rotation": r.get("display_rotation", 0), "origin": r.get("origin")} for r in placed],
         "skipped": [{"id": k, "reason": v} for k, v in skipped.items()],
         "replayed_paths": replayed,
+        "paint_raster": bool(paint_raster),
     }
     write_json(report, rep)
     return rep
 
 
 def run_restricted(source, manifest, output, preview, report, keep_ids, skipped, data, fonts, fit,
-                   overflow_policy="write_translation"):
+                   overflow_policy="write_translation", paint_raster=False):
     rows = data["rows"]
     for r in rows:
         if r.get("decision") == "write" and r["id"] not in keep_ids:
@@ -1180,7 +1249,8 @@ def run_restricted(source, manifest, output, preview, report, keep_ids, skipped,
             del r[key]
     tmp = Path(report).with_name(Path(report).stem + "_restricted_manifest.json")
     write_json(tmp, data)
-    rep = run(source, tmp, output, preview, report, fonts=fonts, fit=fit, overflow_policy=overflow_policy)
+    rep = run(source, tmp, output, preview, report, fonts=fonts, fit=fit, overflow_policy=overflow_policy,
+              paint_raster=paint_raster)
     return rep
 
 
