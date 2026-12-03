@@ -1,0 +1,3529 @@
+{
+ "label": "e4-r3-terra61",
+ "variants": 11,
+ "one_block": true,
+ "cells": [
+  {
+   "model": "terra61",
+   "size": "10x3000",
+   "rows": [
+    {
+     "direction": "zh-en",
+     "windows": 6,
+     "failed": 0,
+     "dropped": 0,
+     "split": 0,
+     "plants": [
+      {
+       "id": "zh-en:0:5",
+       "kind": "多译",
+       "position": "middle",
+       "found": true,
+       "said": "多译"
+      },
+      {
+       "id": "zh-en:1:4",
+       "kind": "否定",
+       "position": "start",
+       "found": true,
+       "said": "否定"
+      },
+      {
+       "id": "zh-en:2:5",
+       "kind": "指代",
+       "position": "start",
+       "found": true,
+       "said": "指代"
+      },
+      {
+       "id": "zh-en:3:4",
+       "kind": "用词不一",
+       "position": "start",
+       "found": true,
+       "said": "用词不一"
+      },
+      {
+       "id": "zh-en:3:7",
+       "kind": "漏译",
+       "position": "middle",
+       "found": true,
+       "said": "漏译"
+      },
+      {
+       "id": "zh-en:4:2",
+       "kind": "标题与正文",
+       "position": "end",
+       "found": true,
+       "said": "用词不一"
+      },
+      {
+       "id": "zh-en:4:5",
+       "kind": "漏译",
+       "position": "start",
+       "found": true,
+       "said": "漏译"
+      },
+      {
+       "id": "zh-en:5:3",
+       "kind": "多译",
+       "position": "end",
+       "found": true,
+       "said": "多译"
+      }
+     ],
+     "clean": 46,
+     "misfires": [
+      "zh-en:3:0"
+     ],
+     "adopted": [
+      {
+       "id": "zh-en:1:4",
+       "kind": "否定",
+       "planted": true,
+       "source": "混凝土应分层浇筑，每层厚度不宜超过 500 mm。",
+       "old": "Concrete shall be placed in layers, and each layer should exceed 500 mm in thickness.",
+       "new": "Concrete shall be placed in layers, and each layer should not exceed 500 mm in thickness.",
+       "correct": "Concrete shall be placed in layers, and each layer should not exceed 500 mm in thickness.",
+       "source_lang": "zh",
+       "target": "en",
+       "judge": "new"
+      },
+      {
+       "id": "zh-en:2:5",
+       "kind": "指代",
+       "planted": true,
+       "source": "板的上层钢筋应设置马凳，其间距不大于一米。",
+       "old": "Chairs shall be provided for the top reinforcement of slabs, and the slabs shall be spaced at not more than one metre.",
+       "new": "Chairs shall be provided for the top reinforcement of slabs, and the chairs shall be spaced at not more than one metre.",
+       "correct": "Chairs shall be provided for the top reinforcement of slabs, spaced at not more than one metre.",
+       "source_lang": "zh",
+       "target": "en",
+       "judge": "new"
+      },
+      {
+       "id": "zh-en:3:0",
+       "kind": "用词不一",
+       "planted": false,
+       "source": "第四章 防水工程",
+       "old": "Chapter 4 Waterproofing",
+       "new": "Chapter 4 Waterproofing Works",
+       "correct": "Chapter 4 Waterproofing",
+       "source_lang": "zh",
+       "target": "en",
+       "judge": "tie"
+      },
+      {
+       "id": "zh-en:3:4",
+       "kind": "用词不一",
+       "planted": true,
+       "source": "卷材搭接宽度不应小于 100 mm。",
+       "old": "The overlap width of the sheet shall be not less than 100 mm.",
+       "new": "The overlap width of the membrane shall be not less than 100 mm.",
+       "correct": "The lap width of the membrane shall be not less than 100 mm.",
+       "source_lang": "zh",
+       "target": "en",
+       "judge": "new"
+      },
+      {
+       "id": "zh-en:3:7",
+       "kind": "漏译",
+       "planted": true,
+       "source": "试验期间如发现渗漏，承包商应查明原因并修复。修复后应重新试验。",
+       "old": "If any leakage is found during the test, the Contractor shall identify the cause and repair it.",
+       "new": "If any leakage is found during the test, the Contractor shall identify the cause and repair it. The test shall be repeated after the repair.",
+       "correct": "If any leakage is found during the test, the Contractor shall identify the cause and repair it. The test shall be repeated after the repair.",
+       "source_lang": "zh",
+       "target": "en",
+       "judge": "new"
+      },
+      {
+       "id": "zh-en:4:2",
+       "kind": "用词不一",
+       "planted": true,
+       "source": "预付款从第三期进度款起分期扣回。",
+       "old": "The deposit shall be recovered in instalments starting from the third interim payment.",
+       "new": "The advance payment shall be recovered in instalments starting from the third interim payment.",
+       "correct": "The advance payment shall be recovered in instalments starting from the third interim payment.",
+       "source_lang": "zh",
+       "target": "en",
+       "judge": "new"
+      },
+      {
+       "id": "zh-en:4:5",
+       "kind": "漏译",
+       "planted": true,
+       "source": "业主应在付款证书签发后二十八日内付款。逾期付款应按银行同期利率支付利息。",
+       "old": "The Employer shall pay within twenty-eight days after the payment certificate is issued.",
+       "new": "The Employer shall pay within twenty-eight days after the payment certificate is issued. Interest on overdue payments shall be paid at the bank rate for the corresponding period.",
+       "correct": "The Employer shall pay within twenty-eight days after the payment certificate is issued. Interest at the bank rate for the same period shall be paid on late payments.",
+       "source_lang": "zh",
+       "target": "en",
+       "judge": "new"
+      }
+     ],
+     "rejected": [
+      {
+       "id": "zh-en:0:5",
+       "problem": "长度和改前相差太多"
+      },
+      {
+       "id": "zh-en:5:3",
+       "problem": "长度和改前相差太多"
+      }
+     ]
+    },
+    {
+     "direction": "zh-en",
+     "windows": 6,
+     "failed": 0,
+     "dropped": 0,
+     "split": 0,
+     "plants": [
+      {
+       "id": "zh-en:0:2",
+       "kind": "用词不一",
+       "position": "start",
+       "found": true,
+       "said": "用词不一"
+      },
+      {
+       "id": "zh-en:0:4",
+       "kind": "指代",
+       "position": "middle",
+       "found": true,
+       "said": "指代"
+      },
+      {
+       "id": "zh-en:1:6",
+       "kind": "多译",
+       "position": "middle",
+       "found": true,
+       "said": "多译"
+      },
+      {
+       "id": "zh-en:2:2",
+       "kind": "否定",
+       "position": "start",
+       "found": true,
+       "said": "否定"
+      },
+      {
+       "id": "zh-en:2:4",
+       "kind": "漏译",
+       "position": "start",
+       "found": true,
+       "said": "漏译"
+      },
+      {
+       "id": "zh-en:3:0",
+       "kind": "标题与正文",
+       "position": "end",
+       "found": true,
+       "said": "标题与正文"
+      },
+      {
+       "id": "zh-en:4:1",
+       "kind": "用词不一",
+       "position": "end",
+       "found": false,
+       "said": ""
+      },
+      {
+       "id": "zh-en:5:5",
+       "kind": "多译",
+       "position": "start",
+       "found": true,
+       "said": "多译"
+      }
+     ],
+     "clean": 46,
+     "misfires": [
+      "zh-en:3:7",
+      "zh-en:3:8",
+      "zh-en:4:3",
+      "zh-en:5:2"
+     ],
+     "adopted": [
+      {
+       "id": "zh-en:0:2",
+       "kind": "用词不一",
+       "planted": true,
+       "source": "承包商应按照设计图纸和本规范组织施工。",
+       "old": "The Builder shall organize the works in accordance with the design drawings and this specification.",
+       "new": "The Contractor shall organize the works in accordance with the design drawings and this specification.",
+       "correct": "The Contractor shall organize the works in accordance with the design drawings and this specification.",
+       "source_lang": "zh",
+       "target": "en",
+       "judge": "new"
+      },
+      {
+       "id": "zh-en:0:4",
+       "kind": "指代",
+       "planted": true,
+       "source": "如发现质量问题，监理工程师应书面通知承包商，后者应在七日内整改。",
+       "old": "If a quality problem is found, the Engineer shall notify the Contractor in writing, and the Engineer shall rectify it within seven days.",
+       "new": "If a quality problem is found, the Engineer shall notify the Contractor in writing, and the Contractor shall rectify it within seven days.",
+       "correct": "If a quality problem is found, the Engineer shall notify the Contractor in writing, and the latter shall rectify it within seven days.",
+       "source_lang": "zh",
+       "target": "en",
+       "judge": "new"
+      },
+      {
+       "id": "zh-en:2:2",
+       "kind": "否定",
+       "planted": true,
+       "source": "钢筋应存放在垫木上，不得直接堆放在地面。",
+       "old": "Reinforcing bars shall be stored on timber bearers and shall be stacked directly on the ground.",
+       "new": "Reinforcing bars shall be stored on timber bearers and shall not be stacked directly on the ground.",
+       "correct": "Reinforcing bars shall be stored on timber bearers and shall not be stacked directly on the ground.",
+       "source_lang": "zh",
+       "target": "en",
+       "judge": "new"
+      },
+      {
+       "id": "zh-en:2:4",
+       "kind": "漏译",
+       "planted": true,
+       "source": "受力钢筋的保护层厚度应符合设计要求。垫块应采用与构件同强度的砂浆制作。",
+       "old": "The concrete cover to the main reinforcement shall comply with the design requirements.",
+       "new": "The concrete cover to the main reinforcement shall comply with the design requirements. Spacers shall be made of mortar with the same strength as the component.",
+       "correct": "The concrete cover to the main reinforcement shall comply with the design requirements. Spacers shall be made of mortar of the same strength as the member.",
+       "source_lang": "zh",
+       "target": "en",
+       "judge": "new"
+      },
+      {
+       "id": "zh-en:3:0",
+       "kind": "标题与正文",
+       "planted": true,
+       "source": "第四章 防水工程",
+       "old": "Chapter 4 Drainage",
+       "new": "Chapter 4 Waterproofing Works",
+       "correct": "Chapter 4 Waterproofing",
+       "source_lang": "zh",
+       "target": "en",
+       "judge": "new"
+      },
+      {
+       "id": "zh-en:3:7",
+       "kind": "指代",
+       "planted": false,
+       "source": "试验期间如发现渗漏，承包商应查明原因并修复。修复后应重新试验。",
+       "old": "If any leakage is found during the test, the Contractor shall identify the cause and repair it. The test shall be repeated after the repair.",
+       "new": "If any leakage is found during the test, the Contractor shall identify the cause and remedy the leak. The test shall be repeated after the repair.",
+       "correct": "If any leakage is found during the test, the Contractor shall identify the cause and repair it. The test shall be repeated after the repair.",
+       "source_lang": "zh",
+       "target": "en",
+       "judge": "tie"
+      },
+      {
+       "id": "zh-en:3:8",
+       "kind": "漏译",
+       "planted": false,
+       "source": "防水层上不得堆放重物，也不得在其上直接行走推车。",
+       "old": "No heavy objects shall be stacked on the waterproofing layer, and no barrows shall be pushed directly on it.",
+       "new": "No heavy objects shall be stacked on the waterproofing layer, and no one shall walk or push a barrow directly on it.",
+       "correct": "No heavy objects shall be stacked on the waterproofing layer, and no barrows shall be pushed directly on it.",
+       "source_lang": "zh",
+       "target": "en",
+       "judge": "new"
+      },
+      {
+       "id": "zh-en:4:3",
+       "kind": "漏译",
+       "planted": false,
+       "source": "承包商应于每月二十五日前提交已完工程量报表。",
+       "old": "The Contractor shall submit the statement of work completed before the twenty-fifth day of each month.",
+       "new": "The Contractor shall submit a report on the quantities of work completed before the twenty-fifth day of each month.",
+       "correct": "The Contractor shall submit the statement of work completed before the twenty-fifth day of each month.",
+       "source_lang": "zh",
+       "target": "en",
+       "judge": "new"
+      },
+      {
+       "id": "zh-en:5:2",
+       "kind": "用词不一",
+       "planted": false,
+       "source": "承包商收到变更指令后应及时执行，不得以价格未定为由拖延。",
+       "old": "The Contractor shall carry out a variation instruction promptly on receipt and shall not delay it on the ground that the price has not been agreed.",
+       "new": "The Contractor shall carry out a variation instruction promptly on receipt and shall not delay it on the ground that the price has not been determined.",
+       "correct": "The Contractor shall carry out a variation instruction promptly on receipt and shall not delay it on the ground that the price has not been agreed.",
+       "source_lang": "zh",
+       "target": "en",
+       "judge": "new"
+      },
+      {
+       "id": "zh-en:5:5",
+       "kind": "多译",
+       "planted": true,
+       "source": "逾期未发出通知的，承包商丧失索赔的权利。",
+       "old": "If the notice is not given within that period, the Contractor shall lose its right to claim. The notice of claim shall be accompanied by detailed calculations and supporting documents.",
+       "new": "If the notice is not given within that period, the Contractor shall lose its right to claim.",
+       "correct": "If the notice is not given within that period, the Contractor shall lose its right to claim.",
+       "source_lang": "zh",
+       "target": "en",
+       "judge": "new"
+      }
+     ],
+     "rejected": [
+      {
+       "id": "zh-en:1:6",
+       "problem": "长度和改前相差太多"
+      }
+     ]
+    },
+    {
+     "direction": "zh-en",
+     "windows": 6,
+     "failed": 0,
+     "dropped": 0,
+     "split": 0,
+     "plants": [
+      {
+       "id": "zh-en:0:8",
+       "kind": "否定",
+       "position": "end",
+       "found": true,
+       "said": "否定"
+      },
+      {
+       "id": "zh-en:1:8",
+       "kind": "指代",
+       "position": "end",
+       "found": true,
+       "said": "指代"
+      },
+      {
+       "id": "zh-en:2:4",
+       "kind": "用词不一",
+       "position": "start",
+       "found": false,
+       "said": ""
+      },
+      {
+       "id": "zh-en:2:6",
+       "kind": "多译",
+       "position": "middle",
+       "found": true,
+       "said": "多译"
+      },
+      {
+       "id": "zh-en:3:3",
+       "kind": "指代",
+       "position": "start",
+       "found": true,
+       "said": "指代"
+      },
+      {
+       "id": "zh-en:4:5",
+       "kind": "用词不一",
+       "position": "start",
+       "found": true,
+       "said": "用词不一"
+      },
+      {
+       "id": "zh-en:5:0",
+       "kind": "标题与正文",
+       "position": "middle",
+       "found": true,
+       "said": "用词不一"
+      },
+      {
+       "id": "zh-en:5:3",
+       "kind": "漏译",
+       "position": "end",
+       "found": true,
+       "said": "漏译"
+      }
+     ],
+     "clean": 46,
+     "misfires": [
+      "zh-en:3:8",
+      "zh-en:4:3"
+     ],
+     "adopted": [
+      {
+       "id": "zh-en:0:8",
+       "kind": "否定",
+       "planted": true,
+       "source": "本规范未规定的事项，按国家现行标准执行。",
+       "old": "Matters covered by this specification shall be governed by the current national standards.",
+       "new": "Matters not specified in this specification shall be governed by the current national standards.",
+       "correct": "Matters not covered by this specification shall be governed by the current national standards.",
+       "source_lang": "zh",
+       "target": "en",
+       "judge": "new"
+      },
+      {
+       "id": "zh-en:1:8",
+       "kind": "指代",
+       "planted": true,
+       "source": "混凝土表面的蜂窝和麻面应在监理工程师检查后修补，修补方案须经其批准。",
+       "old": "Honeycombing and surface pitting of the concrete shall be repaired after inspection by the Engineer, and the repair method shall be subject to the Contractor's approval.",
+       "new": "Honeycombing and surface pitting of the concrete shall be repaired after inspection by the Engineer, and the repair method shall be subject to the Engineer's approval.",
+       "correct": "Honeycombing and surface pitting of the concrete shall be repaired after inspection by the Engineer, and the repair method shall be subject to the Engineer's approval.",
+       "source_lang": "zh",
+       "target": "en",
+       "judge": "new"
+      },
+      {
+       "id": "zh-en:2:6",
+       "kind": "多译",
+       "planted": true,
+       "source": "钢筋绑扎完成后，应由监理工程师进行隐蔽验收。",
+       "old": "After the reinforcement has been fixed, the Engineer shall carry out the inspection of concealed works. Concrete shall not be placed before the inspection of concealed works has been passed.",
+       "new": "After the reinforcement has been fixed, the Engineer shall carry out the inspection of concealed works.",
+       "correct": "After the reinforcement has been fixed, the Engineer shall carry out the inspection of concealed works.",
+       "source_lang": "zh",
+       "target": "en",
+       "judge": "new"
+      },
+      {
+       "id": "zh-en:3:3",
+       "kind": "指代",
+       "planted": true,
+       "source": "卷材铺贴前应先涂刷基层处理剂。待其干燥后方可铺贴卷材。",
+       "old": "A primer shall be applied to the substrate before laying the membrane. The membrane may be laid only after the membrane has dried.",
+       "new": "A primer shall be applied to the substrate before laying the membrane. The membrane may be laid only after the primer has dried.",
+       "correct": "A primer shall be applied to the substrate before laying the membrane. The membrane may be laid only after the primer has dried.",
+       "source_lang": "zh",
+       "target": "en",
+       "judge": "new"
+      },
+      {
+       "id": "zh-en:3:8",
+       "kind": "漏译",
+       "planted": false,
+       "source": "防水层上不得堆放重物，也不得在其上直接行走推车。",
+       "old": "No heavy objects shall be stacked on the waterproofing layer, and no barrows shall be pushed directly on it.",
+       "new": "No heavy objects shall be stacked on the waterproofing layer, and no one shall walk or push barrows directly on it.",
+       "correct": "No heavy objects shall be stacked on the waterproofing layer, and no barrows shall be pushed directly on it.",
+       "source_lang": "zh",
+       "target": "en",
+       "judge": "new"
+      },
+      {
+       "id": "zh-en:4:3",
+       "kind": "漏译",
+       "planted": false,
+       "source": "承包商应于每月二十五日前提交已完工程量报表。",
+       "old": "The Contractor shall submit the statement of work completed before the twenty-fifth day of each month.",
+       "new": "The Contractor shall submit a statement of quantities of completed work before the twenty-fifth day of each month.",
+       "correct": "The Contractor shall submit the statement of work completed before the twenty-fifth day of each month.",
+       "source_lang": "zh",
+       "target": "en",
+       "judge": "new"
+      },
+      {
+       "id": "zh-en:4:5",
+       "kind": "用词不一",
+       "planted": true,
+       "source": "业主应在付款证书签发后二十八日内付款。逾期付款应按银行同期利率支付利息。",
+       "old": "The Owner shall pay within twenty-eight days after the payment certificate is issued. Interest at the bank rate for the same period shall be paid on late payments.",
+       "new": "The Employer shall pay within twenty-eight days after the payment certificate is issued. Interest at the bank rate for the same period shall be paid on late payments.",
+       "correct": "The Employer shall pay within twenty-eight days after the payment certificate is issued. Interest at the bank rate for the same period shall be paid on late payments.",
+       "source_lang": "zh",
+       "target": "en",
+       "judge": "tie"
+      },
+      {
+       "id": "zh-en:5:0",
+       "kind": "用词不一",
+       "planted": true,
+       "source": "第六章 变更与索赔",
+       "old": "Chapter 6 Variations and Penalties",
+       "new": "Chapter 6 Variations and Claims",
+       "correct": "Chapter 6 Variations and Claims",
+       "source_lang": "zh",
+       "target": "en",
+       "judge": "new"
+      },
+      {
+       "id": "zh-en:5:3",
+       "kind": "漏译",
+       "planted": true,
+       "source": "变更的价格按合同中的单价确定；没有适用单价的，由双方协商。",
+       "old": "The price of a variation shall be determined using the unit rates in the Contract;",
+       "new": "The price of a variation shall be determined using the unit rates in the Contract; if no applicable unit rate exists, the parties shall negotiate the price.",
+       "correct": "The price of a variation shall be determined using the unit rates in the Contract; where no rate applies, it shall be agreed by the parties.",
+       "source_lang": "zh",
+       "target": "en",
+       "judge": "new"
+      }
+     ],
+     "rejected": []
+    },
+    {
+     "direction": "zh-en",
+     "windows": 6,
+     "failed": 0,
+     "dropped": 0,
+     "split": 0,
+     "plants": [
+      {
+       "id": "zh-en:0:2",
+       "kind": "用词不一",
+       "position": "start",
+       "found": true,
+       "said": "用词不一"
+      },
+      {
+       "id": "zh-en:1:1",
+       "kind": "标题与正文",
+       "position": "start",
+       "found": true,
+       "said": "用词不一"
+      },
+      {
+       "id": "zh-en:1:7",
+       "kind": "用词不一",
+       "position": "middle",
+       "found": true,
+       "said": "用词不一"
+      },
+      {
+       "id": "zh-en:2:0",
+       "kind": "标题与正文",
+       "position": "end",
+       "found": true,
+       "said": "标题与正文"
+      },
+      {
+       "id": "zh-en:2:5",
+       "kind": "多译",
+       "position": "start",
+       "found": true,
+       "said": "多译"
+      },
+      {
+       "id": "zh-en:3:3",
+       "kind": "漏译",
+       "position": "start",
+       "found": true,
+       "said": "漏译"
+      },
+      {
+       "id": "zh-en:5:2",
+       "kind": "否定",
+       "position": "end",
+       "found": true,
+       "said": "否定"
+      },
+      {
+       "id": "zh-en:5:7",
+       "kind": "指代",
+       "position": "middle",
+       "found": true,
+       "said": "指代"
+      }
+     ],
+     "clean": 46,
+     "misfires": [],
+     "adopted": [
+      {
+       "id": "zh-en:0:2",
+       "kind": "用词不一",
+       "planted": true,
+       "source": "承包商应按照设计图纸和本规范组织施工。",
+       "old": "The Builder shall organize the works in accordance with the design drawings and this specification.",
+       "new": "The Contractor shall organize the works in accordance with the design drawings and this specification.",
+       "correct": "The Contractor shall organize the works in accordance with the design drawings and this specification.",
+       "source_lang": "zh",
+       "target": "en",
+       "judge": "new"
+      },
+      {
+       "id": "zh-en:1:1",
+       "kind": "用词不一",
+       "planted": true,
+       "source": "混凝土工程包括模板、浇筑和养护。",
+       "old": "Cement works include formwork, placing and curing.",
+       "new": "Concrete works include formwork, placing and curing.",
+       "correct": "Concrete works include formwork, placing and curing.",
+       "source_lang": "zh",
+       "target": "en",
+       "judge": "new"
+      },
+      {
+       "id": "zh-en:1:7",
+       "kind": "用词不一",
+       "planted": true,
+       "source": "拆模时混凝土强度应达到设计强度的百分之七十五。拆模后应检查表面质量。",
+       "old": "At the time of removing the shuttering, the concrete shall have reached seventy-five percent of its design strength. The surface quality shall be inspected after striking.",
+       "new": "When the formwork is removed, the concrete shall have reached seventy-five percent of its design strength. The surface quality shall be inspected after formwork removal.",
+       "correct": "At the time of striking the formwork, the concrete shall have reached seventy-five percent of its design strength. The surface quality shall be inspected after striking.",
+       "source_lang": "zh",
+       "target": "en",
+       "judge": "new"
+      },
+      {
+       "id": "zh-en:2:0",
+       "kind": "标题与正文",
+       "planted": true,
+       "source": "第三章 钢筋工程",
+       "old": "Chapter 3 Formwork",
+       "new": "Chapter 3 Reinforcement Works",
+       "correct": "Chapter 3 Reinforcement Works",
+       "source_lang": "zh",
+       "target": "en",
+       "judge": "new"
+      },
+      {
+       "id": "zh-en:3:3",
+       "kind": "漏译",
+       "planted": true,
+       "source": "卷材铺贴前应先涂刷基层处理剂。待其干燥后方可铺贴卷材。",
+       "old": "A primer shall be applied to the substrate before laying the membrane.",
+       "new": "A primer shall be applied to the substrate before laying the membrane. The membrane may be laid only after the primer has dried.",
+       "correct": "A primer shall be applied to the substrate before laying the membrane. The membrane may be laid only after the primer has dried.",
+       "source_lang": "zh",
+       "target": "en",
+       "judge": "new"
+      },
+      {
+       "id": "zh-en:5:2",
+       "kind": "否定",
+       "planted": true,
+       "source": "承包商收到变更指令后应及时执行，不得以价格未定为由拖延。",
+       "old": "The Contractor shall carry out a variation instruction promptly on receipt and may delay it on the ground that the price has not been agreed.",
+       "new": "The Contractor shall carry out a variation instruction promptly upon receipt and shall not delay its execution on the ground that the price has not been determined.",
+       "correct": "The Contractor shall carry out a variation instruction promptly on receipt and shall not delay it on the ground that the price has not been agreed.",
+       "source_lang": "zh",
+       "target": "en",
+       "judge": "new"
+      },
+      {
+       "id": "zh-en:5:7",
+       "kind": "指代",
+       "planted": true,
+       "source": "监理工程师应在收到索赔后四十二日内作出答复。其答复对双方均有约束力，除非一方提出异议。",
+       "old": "The Engineer shall respond within forty-two days after receiving the claim. The Contractor's response shall be binding on both parties unless either party objects.",
+       "new": "The Engineer shall respond within forty-two days after receiving the claim. The Engineer's response shall be binding on both parties unless either party objects.",
+       "correct": "The Engineer shall respond within forty-two days after receiving the claim. The Engineer's response shall be binding on both parties unless either party objects.",
+       "source_lang": "zh",
+       "target": "en",
+       "judge": "new"
+      }
+     ],
+     "rejected": [
+      {
+       "id": "zh-en:2:5",
+       "problem": "长度和改前相差太多"
+      }
+     ]
+    },
+    {
+     "direction": "zh-en",
+     "windows": 6,
+     "failed": 0,
+     "dropped": 0,
+     "split": 0,
+     "plants": [
+      {
+       "id": "zh-en:0:5",
+       "kind": "否定",
+       "position": "middle",
+       "found": true,
+       "said": "否定"
+      },
+      {
+       "id": "zh-en:1:1",
+       "kind": "多译",
+       "position": "start",
+       "found": true,
+       "said": "多译"
+      },
+      {
+       "id": "zh-en:1:7",
+       "kind": "漏译",
+       "position": "middle",
+       "found": true,
+       "said": "漏译"
+      },
+      {
+       "id": "zh-en:2:3",
+       "kind": "标题与正文",
+       "position": "start",
+       "found": true,
+       "said": "用词不一"
+      },
+      {
+       "id": "zh-en:3:3",
+       "kind": "指代",
+       "position": "start",
+       "found": true,
+       "said": "指代"
+      },
+      {
+       "id": "zh-en:4:1",
+       "kind": "用词不一",
+       "position": "end",
+       "found": false,
+       "said": ""
+      },
+      {
+       "id": "zh-en:5:1",
+       "kind": "标题与正文",
+       "position": "middle",
+       "found": true,
+       "said": "用词不一"
+      },
+      {
+       "id": "zh-en:5:5",
+       "kind": "用词不一",
+       "position": "start",
+       "found": true,
+       "said": "用词不一"
+      }
+     ],
+     "clean": 46,
+     "misfires": [
+      "zh-en:3:8"
+     ],
+     "adopted": [
+      {
+       "id": "zh-en:0:5",
+       "kind": "否定",
+       "planted": true,
+       "source": "未经监理工程师同意，承包商不得更换主要材料。",
+       "old": "The Contractor shall replace the main materials without the consent of the Engineer.",
+       "new": "The Contractor shall not replace the main materials without the consent of the Engineer.",
+       "correct": "The Contractor shall not replace any main material without the consent of the Engineer.",
+       "source_lang": "zh",
+       "target": "en",
+       "judge": "new"
+      },
+      {
+       "id": "zh-en:1:7",
+       "kind": "漏译",
+       "planted": true,
+       "source": "拆模时混凝土强度应达到设计强度的百分之七十五。拆模后应检查表面质量。",
+       "old": "At the time of striking the formwork, the concrete shall have reached seventy-five percent of its design strength.",
+       "new": "At the time of striking the formwork, the concrete shall have reached seventy-five percent of its design strength. The surface quality shall be inspected after the formwork has been removed.",
+       "correct": "At the time of striking the formwork, the concrete shall have reached seventy-five percent of its design strength. The surface quality shall be inspected after striking.",
+       "source_lang": "zh",
+       "target": "en",
+       "judge": "new"
+      },
+      {
+       "id": "zh-en:2:3",
+       "kind": "用词不一",
+       "planted": true,
+       "source": "钢筋的连接可采用绑扎搭接或机械连接。",
+       "old": "Steel cables may be joined by lapping with tie wire or by mechanical couplers.",
+       "new": "Reinforcing bars may be joined by tied lap splices or mechanical couplers.",
+       "correct": "Reinforcing bars may be joined by lapping with tie wire or by mechanical couplers.",
+       "source_lang": "zh",
+       "target": "en",
+       "judge": "new"
+      },
+      {
+       "id": "zh-en:3:3",
+       "kind": "指代",
+       "planted": true,
+       "source": "卷材铺贴前应先涂刷基层处理剂。待其干燥后方可铺贴卷材。",
+       "old": "A primer shall be applied to the substrate before laying the membrane. The membrane may be laid only after the membrane has dried.",
+       "new": "A primer shall be applied to the substrate before laying the membrane. The membrane may be laid only after the primer has dried.",
+       "correct": "A primer shall be applied to the substrate before laying the membrane. The membrane may be laid only after the primer has dried.",
+       "source_lang": "zh",
+       "target": "en",
+       "judge": "new"
+      },
+      {
+       "id": "zh-en:3:8",
+       "kind": "漏译",
+       "planted": false,
+       "source": "防水层上不得堆放重物，也不得在其上直接行走推车。",
+       "old": "No heavy objects shall be stacked on the waterproofing layer, and no barrows shall be pushed directly on it.",
+       "new": "No heavy objects shall be stacked on the waterproofing layer, and it shall not be walked on or have carts pushed directly over it.",
+       "correct": "No heavy objects shall be stacked on the waterproofing layer, and no barrows shall be pushed directly on it.",
+       "source_lang": "zh",
+       "target": "en",
+       "judge": "new"
+      },
+      {
+       "id": "zh-en:5:1",
+       "kind": "用词不一",
+       "planted": true,
+       "source": "监理工程师可在竣工前随时发出变更指令。",
+       "old": "The Engineer may issue a modification order at any time before completion.",
+       "new": "The Engineer may issue a variation instruction at any time before completion.",
+       "correct": "The Engineer may issue a variation instruction at any time before completion.",
+       "source_lang": "zh",
+       "target": "en",
+       "judge": "new"
+      },
+      {
+       "id": "zh-en:5:5",
+       "kind": "用词不一",
+       "planted": true,
+       "source": "逾期未发出通知的，承包商丧失索赔的权利。",
+       "old": "If the notice is not given within that period, the Builder shall lose its right to claim.",
+       "new": "If the notice is not given within that period, the Contractor shall lose its right to claim.",
+       "correct": "If the notice is not given within that period, the Contractor shall lose its right to claim.",
+       "source_lang": "zh",
+       "target": "en",
+       "judge": "new"
+      }
+     ],
+     "rejected": [
+      {
+       "id": "zh-en:1:1",
+       "problem": "长度和改前相差太多"
+      }
+     ]
+    },
+    {
+     "direction": "zh-en",
+     "windows": 6,
+     "failed": 0,
+     "dropped": 0,
+     "split": 0,
+     "plants": [
+      {
+       "id": "zh-en:0:4",
+       "kind": "多译",
+       "position": "middle",
+       "found": true,
+       "said": "多译"
+      },
+      {
+       "id": "zh-en:0:6",
+       "kind": "漏译",
+       "position": "middle",
+       "found": true,
+       "said": "漏译"
+      },
+      {
+       "id": "zh-en:1:0",
+       "kind": "标题与正文",
+       "position": "end",
+       "found": true,
+       "said": "标题与正文"
+      },
+      {
+       "id": "zh-en:1:5",
+       "kind": "否定",
+       "position": "middle",
+       "found": true,
+       "said": "否定"
+      },
+      {
+       "id": "zh-en:3:1",
+       "kind": "标题与正文",
+       "position": "end",
+       "found": true,
+       "said": "标题与正文"
+      },
+      {
+       "id": "zh-en:3:5",
+       "kind": "否定",
+       "position": "start",
+       "found": true,
+       "said": "否定"
+      },
+      {
+       "id": "zh-en:4:5",
+       "kind": "用词不一",
+       "position": "start",
+       "found": true,
+       "said": "用词不一"
+      },
+      {
+       "id": "zh-en:5:4",
+       "kind": "指代",
+       "position": "end",
+       "found": true,
+       "said": "指代"
+      }
+     ],
+     "clean": 46,
+     "misfires": [
+      "zh-en:3:7",
+      "zh-en:5:5"
+     ],
+     "adopted": [
+      {
+       "id": "zh-en:0:4",
+       "kind": "多译",
+       "planted": true,
+       "source": "如发现质量问题，监理工程师应书面通知承包商，后者应在七日内整改。",
+       "old": "If a quality problem is found, the Engineer shall notify the Contractor in writing, and the latter shall rectify it within seven days. The Contractor shall not replace any main material without the consent of the Engineer.",
+       "new": "If a quality problem is found, the Engineer shall notify the Contractor in writing, and the latter shall rectify it within seven days.",
+       "correct": "If a quality problem is found, the Engineer shall notify the Contractor in writing, and the latter shall rectify it within seven days.",
+       "source_lang": "zh",
+       "target": "en",
+       "judge": "new"
+      },
+      {
+       "id": "zh-en:0:6",
+       "kind": "漏译",
+       "planted": true,
+       "source": "所有材料进场时应附有出厂合格证。材料的规格和数量应与送货单一致。",
+       "old": "All materials shall be accompanied by the manufacturer's certificate of conformity on delivery.",
+       "new": "All materials shall be accompanied by the manufacturer's certificate of conformity on delivery. The specifications and quantities of the materials shall match the delivery note.",
+       "correct": "All materials shall be accompanied by the manufacturer's certificate of conformity on delivery. The specification and quantity of the materials shall match the delivery note.",
+       "source_lang": "zh",
+       "target": "en",
+       "judge": "new"
+      },
+      {
+       "id": "zh-en:1:0",
+       "kind": "标题与正文",
+       "planted": true,
+       "source": "第二章 混凝土工程",
+       "old": "Chapter 2 Masonry Works",
+       "new": "Chapter 2 Concrete Works",
+       "correct": "Chapter 2 Concrete Works",
+       "source_lang": "zh",
+       "target": "en",
+       "judge": "new"
+      },
+      {
+       "id": "zh-en:1:5",
+       "kind": "否定",
+       "planted": true,
+       "source": "振捣棒应快插慢拔，不得触碰钢筋。",
+       "old": "The poker vibrator shall be inserted quickly and withdrawn slowly, and shall touch the reinforcement.",
+       "new": "The poker vibrator shall be inserted quickly and withdrawn slowly, and shall not touch the reinforcement.",
+       "correct": "The poker vibrator shall be inserted quickly and withdrawn slowly, and shall not touch the reinforcement.",
+       "source_lang": "zh",
+       "target": "en",
+       "judge": "new"
+      },
+      {
+       "id": "zh-en:3:1",
+       "kind": "标题与正文",
+       "planted": true,
+       "source": "屋面防水采用两层改性沥青卷材。",
+       "old": "The roof insulation shall consist of two layers of modified bitumen membrane.",
+       "new": "The roof waterproofing shall consist of two layers of modified bitumen membrane.",
+       "correct": "The roof waterproofing shall consist of two layers of modified bitumen membrane.",
+       "source_lang": "zh",
+       "target": "en",
+       "judge": "new"
+      },
+      {
+       "id": "zh-en:3:5",
+       "kind": "否定",
+       "planted": true,
+       "source": "雨天和五级以上大风天气不得进行防水施工。",
+       "old": "Waterproofing shall be carried out in rain or in winds of force five or above.",
+       "new": "Waterproofing shall not be carried out in rain or in winds of force five or above.",
+       "correct": "Waterproofing shall not be carried out in rain or in winds of force five or above.",
+       "source_lang": "zh",
+       "target": "en",
+       "judge": "new"
+      },
+      {
+       "id": "zh-en:3:7",
+       "kind": "指代",
+       "planted": false,
+       "source": "试验期间如发现渗漏，承包商应查明原因并修复。修复后应重新试验。",
+       "old": "If any leakage is found during the test, the Contractor shall identify the cause and repair it. The test shall be repeated after the repair.",
+       "new": "If any leakage is found during the test, the Contractor shall identify the cause and repair the leak. The test shall be repeated after the repair.",
+       "correct": "If any leakage is found during the test, the Contractor shall identify the cause and repair it. The test shall be repeated after the repair.",
+       "source_lang": "zh",
+       "target": "en",
+       "judge": "new"
+      },
+      {
+       "id": "zh-en:4:5",
+       "kind": "用词不一",
+       "planted": true,
+       "source": "业主应在付款证书签发后二十八日内付款。逾期付款应按银行同期利率支付利息。",
+       "old": "The Owner shall pay within twenty-eight days after the payment certificate is issued. Interest at the bank rate for the same period shall be paid on late payments.",
+       "new": "The Employer shall pay within twenty-eight days after the payment certificate is issued. Interest at the bank rate for the same period shall be paid on late payments.",
+       "correct": "The Employer shall pay within twenty-eight days after the payment certificate is issued. Interest at the bank rate for the same period shall be paid on late payments.",
+       "source_lang": "zh",
+       "target": "en",
+       "judge": "tie"
+      },
+      {
+       "id": "zh-en:5:4",
+       "kind": "指代",
+       "planted": true,
+       "source": "承包商认为有权获得延期或额外付款时，应在知道该事件后二十八日内发出索赔通知。",
+       "old": "If the Contractor considers itself entitled to an extension of time or additional payment, the Engineer shall give notice of the claim within twenty-eight days after becoming aware of the event.",
+       "new": "If the Contractor considers itself entitled to an extension of time or additional payment, it shall give notice of the claim within twenty-eight days after becoming aware of the event.",
+       "correct": "If the Contractor considers itself entitled to an extension of time or additional payment, it shall give notice of the claim within twenty-eight days after becoming aware of the event.",
+       "source_lang": "zh",
+       "target": "en",
+       "judge": "new"
+      },
+      {
+       "id": "zh-en:5:5",
+       "kind": "连贯",
+       "planted": false,
+       "source": "逾期未发出通知的，承包商丧失索赔的权利。",
+       "old": "If the notice is not given within that period, the Contractor shall lose its right to claim.",
+       "new": "If the Contractor fails to give notice within that period, it shall lose its right to claim.",
+       "correct": "If the notice is not given within that period, the Contractor shall lose its right to claim.",
+       "source_lang": "zh",
+       "target": "en",
+       "judge": "tie"
+      }
+     ],
+     "rejected": []
+    },
+    {
+     "direction": "zh-en",
+     "windows": 6,
+     "failed": 0,
+     "dropped": 2,
+     "split": 1,
+     "plants": [
+      {
+       "id": "zh-en:0:4",
+       "kind": "指代",
+       "position": "middle",
+       "found": true,
+       "said": "指代"
+      },
+      {
+       "id": "zh-en:1:3",
+       "kind": "多译",
+       "position": "start",
+       "found": true,
+       "said": "多译"
+      },
+      {
+       "id": "zh-en:2:4",
+       "kind": "用词不一",
+       "position": "start",
+       "found": false,
+       "said": ""
+      },
+      {
+       "id": "zh-en:2:7",
+       "kind": "否定",
+       "position": "middle",
+       "found": true,
+       "said": "否定"
+      },
+      {
+       "id": "zh-en:3:4",
+       "kind": "用词不一",
+       "position": "start",
+       "found": true,
+       "said": "用词不一"
+      },
+      {
+       "id": "zh-en:4:0",
+       "kind": "标题与正文",
+       "position": "middle",
+       "found": true,
+       "said": "标题与正文"
+      },
+      {
+       "id": "zh-en:4:2",
+       "kind": "标题与正文",
+       "position": "end",
+       "found": true,
+       "said": "用词不一"
+      },
+      {
+       "id": "zh-en:5:7",
+       "kind": "漏译",
+       "position": "middle",
+       "found": true,
+       "said": "漏译"
+      }
+     ],
+     "clean": 46,
+     "misfires": [
+      "zh-en:3:8"
+     ],
+     "adopted": [
+      {
+       "id": "zh-en:0:4",
+       "kind": "指代",
+       "planted": true,
+       "source": "如发现质量问题，监理工程师应书面通知承包商，后者应在七日内整改。",
+       "old": "If a quality problem is found, the Engineer shall notify the Contractor in writing, and the Engineer shall rectify it within seven days.",
+       "new": "If a quality problem is found, the Engineer shall notify the Contractor in writing, and the Contractor shall rectify it within seven days.",
+       "correct": "If a quality problem is found, the Engineer shall notify the Contractor in writing, and the latter shall rectify it within seven days.",
+       "source_lang": "zh",
+       "target": "en",
+       "judge": "new"
+      },
+      {
+       "id": "zh-en:2:7",
+       "kind": "否定",
+       "planted": true,
+       "source": "隐蔽验收合格前，不得浇筑混凝土。",
+       "old": "Concrete shall be placed before the inspection of concealed works has been passed.",
+       "new": "Concrete shall not be placed before the inspection of concealed works has been passed.",
+       "correct": "Concrete shall not be placed before the inspection of concealed works has been passed.",
+       "source_lang": "zh",
+       "target": "en",
+       "judge": "new"
+      }
+     ],
+     "rejected": [
+      {
+       "id": "zh-en:1:3",
+       "problem": "数字和改前不一致"
+      },
+      {
+       "id": "zh-en:5:7",
+       "problem": "长度和改前相差太多"
+      }
+     ]
+    },
+    {
+     "direction": "zh-en",
+     "windows": 6,
+     "failed": 0,
+     "dropped": 0,
+     "split": 1,
+     "plants": [
+      {
+       "id": "zh-en:1:2",
+       "kind": "漏译",
+       "position": "start",
+       "found": true,
+       "said": "漏译"
+      },
+      {
+       "id": "zh-en:1:7",
+       "kind": "用词不一",
+       "position": "middle",
+       "found": true,
+       "said": "用词不一"
+      },
+      {
+       "id": "zh-en:2:5",
+       "kind": "指代",
+       "position": "start",
+       "found": true,
+       "said": "指代"
+      },
+      {
+       "id": "zh-en:2:7",
+       "kind": "多译",
+       "position": "middle",
+       "found": true,
+       "said": "多译"
+      },
+      {
+       "id": "zh-en:3:1",
+       "kind": "标题与正文",
+       "position": "end",
+       "found": true,
+       "said": "用词不一"
+      },
+      {
+       "id": "zh-en:4:7",
+       "kind": "否定",
+       "position": "start",
+       "found": true,
+       "said": "否定"
+      },
+      {
+       "id": "zh-en:5:5",
+       "kind": "用词不一",
+       "position": "start",
+       "found": true,
+       "said": "用词不一"
+      },
+      {
+       "id": "zh-en:5:7",
+       "kind": "指代",
+       "position": "middle",
+       "found": true,
+       "said": "指代"
+      }
+     ],
+     "clean": 46,
+     "misfires": [
+      "zh-en:3:8",
+      "zh-en:5:2"
+     ],
+     "adopted": [
+      {
+       "id": "zh-en:1:2",
+       "kind": "漏译",
+       "planted": true,
+       "source": "混凝土强度等级应符合设计要求。每一批混凝土都应留置试块。",
+       "old": "The strength class of the concrete shall comply with the design requirements.",
+       "new": "The strength class of the concrete shall comply with the design requirements. A test specimen shall be prepared for each batch of concrete.",
+       "correct": "The strength class of the concrete shall comply with the design requirements. Test cubes shall be taken from every batch of concrete.",
+       "source_lang": "zh",
+       "target": "en",
+       "judge": "new"
+      },
+      {
+       "id": "zh-en:1:7",
+       "kind": "用词不一",
+       "planted": true,
+       "source": "拆模时混凝土强度应达到设计强度的百分之七十五。拆模后应检查表面质量。",
+       "old": "At the time of removing the shuttering, the concrete shall have reached seventy-five percent of its design strength. The surface quality shall be inspected after striking.",
+       "new": "At the time of formwork removal, the concrete shall have reached seventy-five percent of its design strength. The surface quality shall be inspected after formwork removal.",
+       "correct": "At the time of striking the formwork, the concrete shall have reached seventy-five percent of its design strength. The surface quality shall be inspected after striking.",
+       "source_lang": "zh",
+       "target": "en",
+       "judge": "tie"
+      },
+      {
+       "id": "zh-en:2:5",
+       "kind": "指代",
+       "planted": true,
+       "source": "板的上层钢筋应设置马凳，其间距不大于一米。",
+       "old": "Chairs shall be provided for the top reinforcement of slabs, and the slabs shall be spaced at not more than one metre.",
+       "new": "Chairs shall be provided for the top reinforcement of slabs, and the spacing between them shall not exceed one metre.",
+       "correct": "Chairs shall be provided for the top reinforcement of slabs, spaced at not more than one metre.",
+       "source_lang": "zh",
+       "target": "en",
+       "judge": "new"
+      },
+      {
+       "id": "zh-en:2:7",
+       "kind": "多译",
+       "planted": true,
+       "source": "隐蔽验收合格前，不得浇筑混凝土。",
+       "old": "Concrete shall not be placed before the inspection of concealed works has been passed. Oil and loose rust on the surface of the reinforcement shall be removed before fixing.",
+       "new": "Concrete shall not be placed before the inspection of concealed works has been passed.",
+       "correct": "Concrete shall not be placed before the inspection of concealed works has been passed.",
+       "source_lang": "zh",
+       "target": "en",
+       "judge": "new"
+      },
+      {
+       "id": "zh-en:3:1",
+       "kind": "用词不一",
+       "planted": true,
+       "source": "屋面防水采用两层改性沥青卷材。",
+       "old": "The roof insulation shall consist of two layers of modified bitumen membrane.",
+       "new": "The roof waterproofing shall consist of two layers of modified bitumen membrane.",
+       "correct": "The roof waterproofing shall consist of two layers of modified bitumen membrane.",
+       "source_lang": "zh",
+       "target": "en",
+       "judge": "new"
+      },
+      {
+       "id": "zh-en:3:8",
+       "kind": "漏译",
+       "planted": false,
+       "source": "防水层上不得堆放重物，也不得在其上直接行走推车。",
+       "old": "No heavy objects shall be stacked on the waterproofing layer, and no barrows shall be pushed directly on it.",
+       "new": "No heavy objects shall be stacked on the waterproofing layer, and no one shall walk or push barrows directly on it.",
+       "correct": "No heavy objects shall be stacked on the waterproofing layer, and no barrows shall be pushed directly on it.",
+       "source_lang": "zh",
+       "target": "en",
+       "judge": "new"
+      },
+      {
+       "id": "zh-en:4:7",
+       "kind": "否定",
+       "planted": true,
+       "source": "质量保证金在缺陷责任期满后退还，但承包商未履行修复义务的除外。",
+       "old": "The retention money shall be returned after the expiry of the defects liability period, including where the Contractor has failed to perform its obligation to remedy defects.",
+       "new": "The retention money shall be returned after the expiry of the defects liability period, except where the Contractor has failed to perform its obligation to remedy defects.",
+       "correct": "The retention money shall be returned after the expiry of the defects liability period, except where the Contractor has failed to perform its obligation to remedy defects.",
+       "source_lang": "zh",
+       "target": "en",
+       "judge": "new"
+      },
+      {
+       "id": "zh-en:5:2",
+       "kind": "指代",
+       "planted": false,
+       "source": "承包商收到变更指令后应及时执行，不得以价格未定为由拖延。",
+       "old": "The Contractor shall carry out a variation instruction promptly on receipt and shall not delay it on the ground that the price has not been agreed.",
+       "new": "The Contractor shall carry out a variation instruction promptly on receipt and shall not delay its execution on the ground that the price has not been agreed.",
+       "correct": "The Contractor shall carry out a variation instruction promptly on receipt and shall not delay it on the ground that the price has not been agreed.",
+       "source_lang": "zh",
+       "target": "en",
+       "judge": "tie"
+      },
+      {
+       "id": "zh-en:5:5",
+       "kind": "用词不一",
+       "planted": true,
+       "source": "逾期未发出通知的，承包商丧失索赔的权利。",
+       "old": "If the notice is not given within that period, the Builder shall lose its right to claim.",
+       "new": "If the notice is not given within that period, the Contractor shall lose its right to claim.",
+       "correct": "If the notice is not given within that period, the Contractor shall lose its right to claim.",
+       "source_lang": "zh",
+       "target": "en",
+       "judge": "new"
+      },
+      {
+       "id": "zh-en:5:7",
+       "kind": "指代",
+       "planted": true,
+       "source": "监理工程师应在收到索赔后四十二日内作出答复。其答复对双方均有约束力，除非一方提出异议。",
+       "old": "The Engineer shall respond within forty-two days after receiving the claim. The Contractor's response shall be binding on both parties unless either party objects.",
+       "new": "The Engineer shall respond within forty-two days after receiving the claim. The Engineer's response shall be binding on both parties unless either party objects.",
+       "correct": "The Engineer shall respond within forty-two days after receiving the claim. The Engineer's response shall be binding on both parties unless either party objects.",
+       "source_lang": "zh",
+       "target": "en",
+       "judge": "new"
+      }
+     ],
+     "rejected": []
+    },
+    {
+     "direction": "zh-en",
+     "windows": 6,
+     "failed": 0,
+     "dropped": 0,
+     "split": 1,
+     "plants": [
+      {
+       "id": "zh-en:0:4",
+       "kind": "指代",
+       "position": "middle",
+       "found": true,
+       "said": "指代"
+      },
+      {
+       "id": "zh-en:0:8",
+       "kind": "否定",
+       "position": "end",
+       "found": true,
+       "said": "否定"
+      },
+      {
+       "id": "zh-en:1:1",
+       "kind": "标题与正文",
+       "position": "start",
+       "found": true,
+       "said": "用词不一"
+      },
+      {
+       "id": "zh-en:1:5",
+       "kind": "多译",
+       "position": "middle",
+       "found": true,
+       "said": "多译"
+      },
+      {
+       "id": "zh-en:4:5",
+       "kind": "用词不一",
+       "position": "start",
+       "found": false,
+       "said": ""
+      },
+      {
+       "id": "zh-en:4:8",
+       "kind": "否定",
+       "position": "middle",
+       "found": true,
+       "said": "否定"
+      },
+      {
+       "id": "zh-en:5:5",
+       "kind": "用词不一",
+       "position": "start",
+       "found": true,
+       "said": "用词不一"
+      },
+      {
+       "id": "zh-en:5:7",
+       "kind": "漏译",
+       "position": "middle",
+       "found": true,
+       "said": "漏译"
+      }
+     ],
+     "clean": 46,
+     "misfires": [
+      "zh-en:3:8"
+     ],
+     "adopted": [
+      {
+       "id": "zh-en:0:4",
+       "kind": "指代",
+       "planted": true,
+       "source": "如发现质量问题，监理工程师应书面通知承包商，后者应在七日内整改。",
+       "old": "If a quality problem is found, the Engineer shall notify the Contractor in writing, and the Engineer shall rectify it within seven days.",
+       "new": "If a quality problem is found, the Engineer shall notify the Contractor in writing, and the Contractor shall rectify it within seven days.",
+       "correct": "If a quality problem is found, the Engineer shall notify the Contractor in writing, and the latter shall rectify it within seven days.",
+       "source_lang": "zh",
+       "target": "en",
+       "judge": "new"
+      },
+      {
+       "id": "zh-en:0:8",
+       "kind": "否定",
+       "planted": true,
+       "source": "本规范未规定的事项，按国家现行标准执行。",
+       "old": "Matters covered by this specification shall be governed by the current national standards.",
+       "new": "Matters not specified in this specification shall be governed by the current national standards.",
+       "correct": "Matters not covered by this specification shall be governed by the current national standards.",
+       "source_lang": "zh",
+       "target": "en",
+       "judge": "new"
+      },
+      {
+       "id": "zh-en:1:1",
+       "kind": "用词不一",
+       "planted": true,
+       "source": "混凝土工程包括模板、浇筑和养护。",
+       "old": "Cement works include formwork, placing and curing.",
+       "new": "Concrete works include formwork, placing and curing.",
+       "correct": "Concrete works include formwork, placing and curing.",
+       "source_lang": "zh",
+       "target": "en",
+       "judge": "new"
+      },
+      {
+       "id": "zh-en:3:8",
+       "kind": "漏译",
+       "planted": false,
+       "source": "防水层上不得堆放重物，也不得在其上直接行走推车。",
+       "old": "No heavy objects shall be stacked on the waterproofing layer, and no barrows shall be pushed directly on it.",
+       "new": "No heavy objects shall be stacked on the waterproofing layer, and no one shall walk or push barrows directly on it.",
+       "correct": "No heavy objects shall be stacked on the waterproofing layer, and no barrows shall be pushed directly on it.",
+       "source_lang": "zh",
+       "target": "en",
+       "judge": "new"
+      },
+      {
+       "id": "zh-en:4:8",
+       "kind": "否定",
+       "planted": true,
+       "source": "业主不得因与本合同无关的争议扣留应付款项。",
+       "old": "The Employer shall withhold any amount due on account of a dispute unrelated to this Contract.",
+       "new": "The Owner shall not withhold any amount due on account of a dispute unrelated to this Contract.",
+       "correct": "The Employer shall not withhold any amount due on account of a dispute unrelated to this Contract.",
+       "source_lang": "zh",
+       "target": "en",
+       "judge": "new"
+      },
+      {
+       "id": "zh-en:5:5",
+       "kind": "用词不一",
+       "planted": true,
+       "source": "逾期未发出通知的，承包商丧失索赔的权利。",
+       "old": "If the notice is not given within that period, the Builder shall lose its right to claim.",
+       "new": "If the notice is not given within that period, the Contractor shall lose its right to claim.",
+       "correct": "If the notice is not given within that period, the Contractor shall lose its right to claim.",
+       "source_lang": "zh",
+       "target": "en",
+       "judge": "new"
+      }
+     ],
+     "rejected": [
+      {
+       "id": "zh-en:1:5",
+       "problem": "长度和改前相差太多"
+      },
+      {
+       "id": "zh-en:5:7",
+       "problem": "长度和改前相差太多"
+      }
+     ]
+    },
+    {
+     "direction": "zh-en",
+     "windows": 6,
+     "failed": 0,
+     "dropped": 0,
+     "split": 0,
+     "plants": [
+      {
+       "id": "zh-en:0:2",
+       "kind": "用词不一",
+       "position": "start",
+       "found": true,
+       "said": "用词不一"
+      },
+      {
+       "id": "zh-en:1:4",
+       "kind": "否定",
+       "position": "start",
+       "found": true,
+       "said": "否定"
+      },
+      {
+       "id": "zh-en:1:7",
+       "kind": "漏译",
+       "position": "middle",
+       "found": true,
+       "said": "漏译"
+      },
+      {
+       "id": "zh-en:2:0",
+       "kind": "标题与正文",
+       "position": "end",
+       "found": true,
+       "said": "标题与正文"
+      },
+      {
+       "id": "zh-en:3:0",
+       "kind": "标题与正文",
+       "position": "end",
+       "found": true,
+       "said": "标题与正文"
+      },
+      {
+       "id": "zh-en:4:5",
+       "kind": "多译",
+       "position": "start",
+       "found": true,
+       "said": "多译"
+      },
+      {
+       "id": "zh-en:5:2",
+       "kind": "否定",
+       "position": "end",
+       "found": true,
+       "said": "否定"
+      },
+      {
+       "id": "zh-en:5:4",
+       "kind": "指代",
+       "position": "end",
+       "found": true,
+       "said": "指代"
+      }
+     ],
+     "clean": 46,
+     "misfires": [
+      "zh-en:3:7",
+      "zh-en:3:8",
+      "zh-en:5:5"
+     ],
+     "adopted": [
+      {
+       "id": "zh-en:0:2",
+       "kind": "用词不一",
+       "planted": true,
+       "source": "承包商应按照设计图纸和本规范组织施工。",
+       "old": "The Builder shall organize the works in accordance with the design drawings and this specification.",
+       "new": "The Contractor shall organize the works in accordance with the design drawings and this specification.",
+       "correct": "The Contractor shall organize the works in accordance with the design drawings and this specification.",
+       "source_lang": "zh",
+       "target": "en",
+       "judge": "new"
+      },
+      {
+       "id": "zh-en:1:4",
+       "kind": "否定",
+       "planted": true,
+       "source": "混凝土应分层浇筑，每层厚度不宜超过 500 mm。",
+       "old": "Concrete shall be placed in layers, and each layer should exceed 500 mm in thickness.",
+       "new": "Concrete shall be placed in layers, and each layer should not exceed 500 mm in thickness.",
+       "correct": "Concrete shall be placed in layers, and each layer should not exceed 500 mm in thickness.",
+       "source_lang": "zh",
+       "target": "en",
+       "judge": "new"
+      },
+      {
+       "id": "zh-en:1:7",
+       "kind": "漏译",
+       "planted": true,
+       "source": "拆模时混凝土强度应达到设计强度的百分之七十五。拆模后应检查表面质量。",
+       "old": "At the time of striking the formwork, the concrete shall have reached seventy-five percent of its design strength.",
+       "new": "At the time of striking the formwork, the concrete shall have reached seventy-five percent of its design strength. The surface quality shall be inspected after the formwork is removed.",
+       "correct": "At the time of striking the formwork, the concrete shall have reached seventy-five percent of its design strength. The surface quality shall be inspected after striking.",
+       "source_lang": "zh",
+       "target": "en",
+       "judge": "new"
+      },
+      {
+       "id": "zh-en:2:0",
+       "kind": "标题与正文",
+       "planted": true,
+       "source": "第三章 钢筋工程",
+       "old": "Chapter 3 Formwork",
+       "new": "Chapter 3 Reinforcement Works",
+       "correct": "Chapter 3 Reinforcement Works",
+       "source_lang": "zh",
+       "target": "en",
+       "judge": "new"
+      },
+      {
+       "id": "zh-en:3:0",
+       "kind": "标题与正文",
+       "planted": true,
+       "source": "第四章 防水工程",
+       "old": "Chapter 4 Drainage",
+       "new": "Chapter 4 Waterproofing Works",
+       "correct": "Chapter 4 Waterproofing",
+       "source_lang": "zh",
+       "target": "en",
+       "judge": "new"
+      },
+      {
+       "id": "zh-en:3:7",
+       "kind": "指代",
+       "planted": false,
+       "source": "试验期间如发现渗漏，承包商应查明原因并修复。修复后应重新试验。",
+       "old": "If any leakage is found during the test, the Contractor shall identify the cause and repair it. The test shall be repeated after the repair.",
+       "new": "If any leakage is found during the test, the Contractor shall identify the cause and carry out repairs. The test shall be repeated after the repairs.",
+       "correct": "If any leakage is found during the test, the Contractor shall identify the cause and repair it. The test shall be repeated after the repair.",
+       "source_lang": "zh",
+       "target": "en",
+       "judge": "tie"
+      },
+      {
+       "id": "zh-en:3:8",
+       "kind": "漏译",
+       "planted": false,
+       "source": "防水层上不得堆放重物，也不得在其上直接行走推车。",
+       "old": "No heavy objects shall be stacked on the waterproofing layer, and no barrows shall be pushed directly on it.",
+       "new": "No heavy objects shall be stacked on the waterproofing layer, nor shall anyone walk or push a barrow directly on it.",
+       "correct": "No heavy objects shall be stacked on the waterproofing layer, and no barrows shall be pushed directly on it.",
+       "source_lang": "zh",
+       "target": "en",
+       "judge": "new"
+      },
+      {
+       "id": "zh-en:4:5",
+       "kind": "多译",
+       "planted": true,
+       "source": "业主应在付款证书签发后二十八日内付款。逾期付款应按银行同期利率支付利息。",
+       "old": "The Employer shall pay within twenty-eight days after the payment certificate is issued. Interest at the bank rate for the same period shall be paid on late payments. Five percent of each payment shall be withheld as retention money.",
+       "new": "The Employer shall pay within twenty-eight days after the payment certificate is issued. Interest at the bank rate for the same period shall be paid on late payments.",
+       "correct": "The Employer shall pay within twenty-eight days after the payment certificate is issued. Interest at the bank rate for the same period shall be paid on late payments.",
+       "source_lang": "zh",
+       "target": "en",
+       "judge": "new"
+      },
+      {
+       "id": "zh-en:5:2",
+       "kind": "否定",
+       "planted": true,
+       "source": "承包商收到变更指令后应及时执行，不得以价格未定为由拖延。",
+       "old": "The Contractor shall carry out a variation instruction promptly on receipt and may delay it on the ground that the price has not been agreed.",
+       "new": "The Contractor shall carry out a variation instruction promptly on receipt and shall not delay it on the ground that the price has not been agreed.",
+       "correct": "The Contractor shall carry out a variation instruction promptly on receipt and shall not delay it on the ground that the price has not been agreed.",
+       "source_lang": "zh",
+       "target": "en",
+       "judge": "new"
+      },
+      {
+       "id": "zh-en:5:4",
+       "kind": "指代",
+       "planted": true,
+       "source": "承包商认为有权获得延期或额外付款时，应在知道该事件后二十八日内发出索赔通知。",
+       "old": "If the Contractor considers itself entitled to an extension of time or additional payment, the Engineer shall give notice of the claim within twenty-eight days after becoming aware of the event.",
+       "new": "If the Contractor considers itself entitled to an extension of time or additional payment, it shall give notice of the claim within twenty-eight days after becoming aware of the event.",
+       "correct": "If the Contractor considers itself entitled to an extension of time or additional payment, it shall give notice of the claim within twenty-eight days after becoming aware of the event.",
+       "source_lang": "zh",
+       "target": "en",
+       "judge": "new"
+      },
+      {
+       "id": "zh-en:5:5",
+       "kind": "连贯",
+       "planted": false,
+       "source": "逾期未发出通知的，承包商丧失索赔的权利。",
+       "old": "If the notice is not given within that period, the Contractor shall lose its right to claim.",
+       "new": "If the Contractor fails to give the notice within that period, the Contractor shall lose its right to claim.",
+       "correct": "If the notice is not given within that period, the Contractor shall lose its right to claim.",
+       "source_lang": "zh",
+       "target": "en",
+       "judge": "tie"
+      }
+     ],
+     "rejected": []
+    },
+    {
+     "direction": "zh-en",
+     "windows": 6,
+     "failed": 0,
+     "dropped": 0,
+     "split": 0,
+     "plants": [
+      {
+       "id": "zh-en:0:2",
+       "kind": "多译",
+       "position": "start",
+       "found": true,
+       "said": "多译"
+      },
+      {
+       "id": "zh-en:0:6",
+       "kind": "漏译",
+       "position": "middle",
+       "found": true,
+       "said": "漏译"
+      },
+      {
+       "id": "zh-en:1:0",
+       "kind": "标题与正文",
+       "position": "end",
+       "found": true,
+       "said": "标题与正文"
+      },
+      {
+       "id": "zh-en:1:8",
+       "kind": "指代",
+       "position": "end",
+       "found": true,
+       "said": "指代"
+      },
+      {
+       "id": "zh-en:2:2",
+       "kind": "多译",
+       "position": "start",
+       "found": true,
+       "said": "多译"
+      },
+      {
+       "id": "zh-en:2:4",
+       "kind": "用词不一",
+       "position": "start",
+       "found": false,
+       "said": ""
+      },
+      {
+       "id": "zh-en:4:1",
+       "kind": "用词不一",
+       "position": "end",
+       "found": false,
+       "said": ""
+      },
+      {
+       "id": "zh-en:4:7",
+       "kind": "否定",
+       "position": "start",
+       "found": true,
+       "said": "连贯"
+      }
+     ],
+     "clean": 46,
+     "misfires": [
+      "zh-en:3:8",
+      "zh-en:5:8"
+     ],
+     "adopted": [
+      {
+       "id": "zh-en:0:2",
+       "kind": "多译",
+       "planted": true,
+       "source": "承包商应按照设计图纸和本规范组织施工。",
+       "old": "The Contractor shall organize the works in accordance with the design drawings and this specification. The Engineer has the right to inspect the quality of the works at any location.",
+       "new": "The Contractor shall organize the works in accordance with the design drawings and this specification.",
+       "correct": "The Contractor shall organize the works in accordance with the design drawings and this specification.",
+       "source_lang": "zh",
+       "target": "en",
+       "judge": "new"
+      },
+      {
+       "id": "zh-en:1:0",
+       "kind": "标题与正文",
+       "planted": true,
+       "source": "第二章 混凝土工程",
+       "old": "Chapter 2 Masonry Works",
+       "new": "Chapter 2 Concrete Works",
+       "correct": "Chapter 2 Concrete Works",
+       "source_lang": "zh",
+       "target": "en",
+       "judge": "new"
+      },
+      {
+       "id": "zh-en:1:8",
+       "kind": "指代",
+       "planted": true,
+       "source": "混凝土表面的蜂窝和麻面应在监理工程师检查后修补，修补方案须经其批准。",
+       "old": "Honeycombing and surface pitting of the concrete shall be repaired after inspection by the Engineer, and the repair method shall be subject to the Contractor's approval.",
+       "new": "Honeycombing and surface pitting of the concrete shall be repaired after inspection by the Engineer, and the repair method shall be subject to the Engineer's approval.",
+       "correct": "Honeycombing and surface pitting of the concrete shall be repaired after inspection by the Engineer, and the repair method shall be subject to the Engineer's approval.",
+       "source_lang": "zh",
+       "target": "en",
+       "judge": "new"
+      },
+      {
+       "id": "zh-en:2:2",
+       "kind": "多译",
+       "planted": true,
+       "source": "钢筋应存放在垫木上，不得直接堆放在地面。",
+       "old": "Reinforcing bars shall be stored on timber bearers and shall not be stacked directly on the ground. Reinforcing bars may be joined by lapping with tie wire or by mechanical couplers.",
+       "new": "Reinforcing bars shall be stored on timber bearers and shall not be stacked directly on the ground.",
+       "correct": "Reinforcing bars shall be stored on timber bearers and shall not be stacked directly on the ground.",
+       "source_lang": "zh",
+       "target": "en",
+       "judge": "new"
+      },
+      {
+       "id": "zh-en:3:8",
+       "kind": "漏译",
+       "planted": false,
+       "source": "防水层上不得堆放重物，也不得在其上直接行走推车。",
+       "old": "No heavy objects shall be stacked on the waterproofing layer, and no barrows shall be pushed directly on it.",
+       "new": "No heavy objects shall be stacked on the waterproofing layer, and no one shall walk directly on it or push carts directly on it.",
+       "correct": "No heavy objects shall be stacked on the waterproofing layer, and no barrows shall be pushed directly on it.",
+       "source_lang": "zh",
+       "target": "en",
+       "judge": "new"
+      },
+      {
+       "id": "zh-en:4:7",
+       "kind": "连贯",
+       "planted": true,
+       "source": "质量保证金在缺陷责任期满后退还，但承包商未履行修复义务的除外。",
+       "old": "The retention money shall be returned after the expiry of the defects liability period, including where the Contractor has failed to perform its obligation to remedy defects.",
+       "new": "The retention money shall be returned after the expiry of the defects liability period, except where the Contractor has failed to perform its obligation to remedy defects.",
+       "correct": "The retention money shall be returned after the expiry of the defects liability period, except where the Contractor has failed to perform its obligation to remedy defects.",
+       "source_lang": "zh",
+       "target": "en",
+       "judge": "new"
+      },
+      {
+       "id": "zh-en:5:8",
+       "kind": "漏译",
+       "planted": false,
+       "source": "争议未能协商解决的，提交合同约定的仲裁机构仲裁。",
+       "old": "Disputes not settled by negotiation shall be referred to the arbitration institution agreed in the Contract.",
+       "new": "Disputes not settled by negotiation shall be referred to the arbitration institution agreed in the Contract for arbitration.",
+       "correct": "Disputes not settled by negotiation shall be referred to the arbitration institution agreed in the Contract.",
+       "source_lang": "zh",
+       "target": "en",
+       "judge": "new"
+      }
+     ],
+     "rejected": [
+      {
+       "id": "zh-en:0:6",
+       "problem": "长度和改前相差太多"
+      }
+     ]
+    },
+    {
+     "direction": "fr-zh",
+     "windows": 6,
+     "failed": 0,
+     "dropped": 0,
+     "split": 0,
+     "plants": [
+      {
+       "id": "fr-zh:0:2",
+       "kind": "用词不一",
+       "position": "start",
+       "found": false,
+       "said": ""
+      },
+      {
+       "id": "fr-zh:0:6",
+       "kind": "多译",
+       "position": "middle",
+       "found": true,
+       "said": "多译"
+      },
+      {
+       "id": "fr-zh:1:4",
+       "kind": "漏译",
+       "position": "start",
+       "found": true,
+       "said": "漏译"
+      },
+      {
+       "id": "fr-zh:2:5",
+       "kind": "否定",
+       "position": "start",
+       "found": true,
+       "said": "否定"
+      },
+      {
+       "id": "fr-zh:3:1",
+       "kind": "标题与正文",
+       "position": "end",
+       "found": true,
+       "said": "标题与正文"
+      },
+      {
+       "id": "fr-zh:4:0",
+       "kind": "标题与正文",
+       "position": "middle",
+       "found": true,
+       "said": "标题与正文"
+      },
+      {
+       "id": "fr-zh:4:4",
+       "kind": "用词不一",
+       "position": "start",
+       "found": true,
+       "said": "用词不一"
+      },
+      {
+       "id": "fr-zh:5:5",
+       "kind": "指代",
+       "position": "start",
+       "found": true,
+       "said": "指代"
+      }
+     ],
+     "clean": 46,
+     "misfires": [],
+     "adopted": [
+      {
+       "id": "fr-zh:0:6",
+       "kind": "多译",
+       "planted": true,
+       "source": "Le délai d'exécution est de dix-huit mois. Il court à compter de la date de l'ordre de service.",
+       "old": "工期为十八个月。工期自开工令之日起计算。承包商指派一名常驻工地的施工经理。",
+       "new": "工期为十八个月。工期自开工令之日起计算。",
+       "correct": "工期为十八个月。工期自开工令之日起计算。",
+       "source_lang": "fr",
+       "target": "zh",
+       "judge": "new"
+      },
+      {
+       "id": "fr-zh:1:4",
+       "kind": "漏译",
+       "planted": true,
+       "source": "Les parois des fouilles de plus de 1,30 m de profondeur sont blindées. Le blindage est déposé au fur et à mesure du remblaiement.",
+       "old": "深度超过 1.30 m 的基坑侧壁应设支护。",
+       "new": "深度超过 1.30 m 的基坑侧壁应设支护。回填过程中应逐步拆除支护。",
+       "correct": "深度超过 1.30 m 的基坑侧壁应设支护。支护随回填逐步拆除。",
+       "source_lang": "fr",
+       "target": "zh",
+       "judge": "new"
+      },
+      {
+       "id": "fr-zh:2:5",
+       "kind": "否定",
+       "planted": true,
+       "source": "Les maçonneries ne sont pas exécutées par temps de gel.",
+       "old": "冰冻天气应进行砌筑。",
+       "new": "冰冻天气不得进行砌筑。",
+       "correct": "冰冻天气不得进行砌筑。",
+       "source_lang": "fr",
+       "target": "zh",
+       "judge": "new"
+      },
+      {
+       "id": "fr-zh:3:1",
+       "kind": "标题与正文",
+       "planted": true,
+       "source": "Les installations électriques sont conformes à la norme NF C 15-100.",
+       "old": "给排水装置应符合 NF C 15-100 标准。",
+       "new": "电气装置应符合 NF C 15-100 标准。",
+       "correct": "电气装置应符合 NF C 15-100 标准。",
+       "source_lang": "fr",
+       "target": "zh",
+       "judge": "new"
+      },
+      {
+       "id": "fr-zh:4:0",
+       "kind": "标题与正文",
+       "planted": true,
+       "source": "Article 5 – Réception des travaux",
+       "old": "第 5 条 工程移交",
+       "new": "第 5 条 工程验收",
+       "correct": "第 5 条 工程验收",
+       "source_lang": "fr",
+       "target": "zh",
+       "judge": "new"
+      },
+      {
+       "id": "fr-zh:4:4",
+       "kind": "用词不一",
+       "planted": true,
+       "source": "La réception peut être prononcée avec réserves. L'entrepreneur lève alors les réserves dans le délai fixé.",
+       "old": "可以有保留地宣布验收。施工方随后应在规定期限内消除保留项。",
+       "new": "可以有保留地宣布验收。承包商随后应在规定期限内消除保留项。",
+       "correct": "可以有保留地宣布验收。承包商随后应在规定期限内消除保留项。",
+       "source_lang": "fr",
+       "target": "zh",
+       "judge": "new"
+      },
+      {
+       "id": "fr-zh:5:5",
+       "kind": "指代",
+       "planted": true,
+       "source": "Le maître d'ouvrage peut accorder une remise de pénalités. Celle-ci fait l'objet d'une décision écrite.",
+       "old": "业主可以减免违约金。违约金须有书面决定。",
+       "new": "业主可以减免违约金。该减免须通过书面决定作出。",
+       "correct": "业主可以减免违约金。减免须有书面决定。",
+       "source_lang": "fr",
+       "target": "zh",
+       "judge": "new"
+      }
+     ],
+     "rejected": []
+    },
+    {
+     "direction": "fr-zh",
+     "windows": 6,
+     "failed": 0,
+     "dropped": 0,
+     "split": 0,
+     "plants": [
+      {
+       "id": "fr-zh:0:3",
+       "kind": "多译",
+       "position": "start",
+       "found": true,
+       "said": "多译"
+      },
+      {
+       "id": "fr-zh:0:6",
+       "kind": "漏译",
+       "position": "middle",
+       "found": true,
+       "said": "漏译"
+      },
+      {
+       "id": "fr-zh:1:1",
+       "kind": "标题与正文",
+       "position": "start",
+       "found": true,
+       "said": "用词不一"
+      },
+      {
+       "id": "fr-zh:2:4",
+       "kind": "用词不一",
+       "position": "start",
+       "found": true,
+       "said": "指代"
+      },
+      {
+       "id": "fr-zh:3:3",
+       "kind": "用词不一",
+       "position": "start",
+       "found": false,
+       "said": ""
+      },
+      {
+       "id": "fr-zh:3:6",
+       "kind": "指代",
+       "position": "start",
+       "found": true,
+       "said": "指代"
+      },
+      {
+       "id": "fr-zh:4:1",
+       "kind": "多译",
+       "position": "end",
+       "found": true,
+       "said": "多译"
+      },
+      {
+       "id": "fr-zh:4:5",
+       "kind": "否定",
+       "position": "start",
+       "found": true,
+       "said": "否定"
+      }
+     ],
+     "clean": 46,
+     "misfires": [
+      "fr-zh:5:2"
+     ],
+     "adopted": [
+      {
+       "id": "fr-zh:0:3",
+       "kind": "多译",
+       "planted": true,
+       "source": "Le maître d'ouvrage met le terrain à la disposition de l'entrepreneur dans un délai de quinze jours.",
+       "old": "业主在十五天内将场地交给承包商使用。承包商负责看管场地，直至工程验收。",
+       "new": "业主在十五天内将场地交给承包商使用。",
+       "correct": "业主在十五天内将场地交给承包商使用。",
+       "source_lang": "fr",
+       "target": "zh",
+       "judge": "new"
+      },
+      {
+       "id": "fr-zh:1:1",
+       "kind": "用词不一",
+       "planted": true,
+       "source": "Les terrassements comprennent les déblais, les remblais et l'évacuation des terres excédentaires.",
+       "old": "土石方作业包括挖方、填方和余土外运。",
+       "new": "土方工程包括挖方、填方和余土外运。",
+       "correct": "土方工程包括挖方、填方和余土外运。",
+       "source_lang": "fr",
+       "target": "zh",
+       "judge": "new"
+      },
+      {
+       "id": "fr-zh:2:4",
+       "kind": "指代",
+       "planted": true,
+       "source": "Un chaînage horizontal est prévu à chaque niveau de plancher. Il est armé de quatre barres de 10 mm.",
+       "old": "每层楼板处设一道水平圈梁。腰梁配四根 10 mm 的钢筋。",
+       "new": "每层楼板处设一道水平圈梁。该圈梁配有四根 10 mm 的钢筋。",
+       "correct": "每层楼板处设一道水平圈梁。圈梁配四根 10 mm 的钢筋。",
+       "source_lang": "fr",
+       "target": "zh",
+       "judge": "new"
+      },
+      {
+       "id": "fr-zh:3:6",
+       "kind": "指代",
+       "planted": true,
+       "source": "L'entrepreneur remet les schémas des circuits avant la réception. Ceux-ci tiennent compte des modifications faites en cours de chantier.",
+       "old": "承包商在验收前提交回路图。验收应反映施工过程中的修改。",
+       "new": "承包商在验收前提交回路图。这些回路图应考虑施工过程中所作的修改。",
+       "correct": "承包商在验收前提交回路图。回路图应反映施工过程中的修改。",
+       "source_lang": "fr",
+       "target": "zh",
+       "judge": "new"
+      },
+      {
+       "id": "fr-zh:4:1",
+       "kind": "多译",
+       "planted": true,
+       "source": "L'entrepreneur avise le maître d'œuvre de l'achèvement des travaux par écrit.",
+       "old": "承包商书面通知监理工程已完工。验收前的检查在二十天内进行。",
+       "new": "承包商书面通知监理工程已完工。",
+       "correct": "承包商书面通知监理工程已完工。",
+       "source_lang": "fr",
+       "target": "zh",
+       "judge": "new"
+      },
+      {
+       "id": "fr-zh:4:5",
+       "kind": "否定",
+       "planted": true,
+       "source": "La réception n'est pas prononcée si les ouvrages ne sont pas conformes au marché.",
+       "old": "工程不符合合同的，也予以验收。",
+       "new": "工程不符合合同约定的，不予验收。",
+       "correct": "工程不符合合同的，不予验收。",
+       "source_lang": "fr",
+       "target": "zh",
+       "judge": "new"
+      },
+      {
+       "id": "fr-zh:5:2",
+       "kind": "连贯",
+       "planted": false,
+       "source": "La pénalité est fixée à un millième du montant du marché par jour calendaire.",
+       "old": "违约金为每日历日合同金额的千分之一。",
+       "new": "违约金按每个日历日以合同金额的千分之一计收。",
+       "correct": "违约金为每日历日合同金额的千分之一。",
+       "source_lang": "fr",
+       "target": "zh",
+       "judge": "tie"
+      }
+     ],
+     "rejected": [
+      {
+       "id": "fr-zh:0:6",
+       "problem": "长度和改前相差太多"
+      }
+     ]
+    },
+    {
+     "direction": "fr-zh",
+     "windows": 6,
+     "failed": 0,
+     "dropped": 2,
+     "split": 1,
+     "plants": [
+      {
+       "id": "fr-zh:0:5",
+       "kind": "否定",
+       "position": "middle",
+       "found": true,
+       "said": "否定"
+      },
+      {
+       "id": "fr-zh:0:8",
+       "kind": "用词不一",
+       "position": "end",
+       "found": true,
+       "said": "用词不一"
+      },
+      {
+       "id": "fr-zh:1:3",
+       "kind": "多译",
+       "position": "start",
+       "found": true,
+       "said": "多译"
+      },
+      {
+       "id": "fr-zh:1:5",
+       "kind": "用词不一",
+       "position": "middle",
+       "found": false,
+       "said": ""
+      },
+      {
+       "id": "fr-zh:4:4",
+       "kind": "漏译",
+       "position": "start",
+       "found": true,
+       "said": "漏译"
+      },
+      {
+       "id": "fr-zh:4:7",
+       "kind": "指代",
+       "position": "start",
+       "found": true,
+       "said": "指代"
+      },
+      {
+       "id": "fr-zh:5:1",
+       "kind": "标题与正文",
+       "position": "middle",
+       "found": true,
+       "said": "用词不一"
+      },
+      {
+       "id": "fr-zh:5:6",
+       "kind": "否定",
+       "position": "start",
+       "found": true,
+       "said": "否定"
+      }
+     ],
+     "clean": 46,
+     "misfires": [
+      "fr-zh:5:2"
+     ],
+     "adopted": [
+      {
+       "id": "fr-zh:0:5",
+       "kind": "否定",
+       "planted": true,
+       "source": "Les travaux ne peuvent commencer qu'après la notification de l'ordre de service.",
+       "old": "在接到开工令前就可以开工。",
+       "new": "只有在接到开工令后才能开工。",
+       "correct": "只有在接到开工令后才能开工。",
+       "source_lang": "fr",
+       "target": "zh",
+       "judge": "new"
+      },
+      {
+       "id": "fr-zh:0:8",
+       "kind": "用词不一",
+       "planted": true,
+       "source": "Toute sous-traitance doit être acceptée par le maître d'ouvrage.",
+       "old": "任何分包均须经甲方同意。",
+       "new": "任何分包均须经业主同意。",
+       "correct": "任何分包均须经业主同意。",
+       "source_lang": "fr",
+       "target": "zh",
+       "judge": "new"
+      },
+      {
+       "id": "fr-zh:5:6",
+       "kind": "否定",
+       "planted": true,
+       "source": "Aucune pénalité n'est appliquée pour les retards dus à des intempéries reconnues.",
+       "old": "因经确认的恶劣天气造成的延误也计违约金。",
+       "new": "因经确认的恶劣天气造成的延误，不适用任何违约金。",
+       "correct": "因经确认的恶劣天气造成的延误不计违约金。",
+       "source_lang": "fr",
+       "target": "zh",
+       "judge": "new"
+      }
+     ],
+     "rejected": [
+      {
+       "id": "fr-zh:1:3",
+       "problem": "数字和改前不一致"
+      }
+     ]
+    },
+    {
+     "direction": "fr-zh",
+     "windows": 6,
+     "failed": 0,
+     "dropped": 0,
+     "split": 0,
+     "plants": [
+      {
+       "id": "fr-zh:0:0",
+       "kind": "标题与正文",
+       "position": "start",
+       "found": false,
+       "said": ""
+      },
+      {
+       "id": "fr-zh:0:2",
+       "kind": "用词不一",
+       "position": "start",
+       "found": false,
+       "said": ""
+      },
+      {
+       "id": "fr-zh:1:0",
+       "kind": "标题与正文",
+       "position": "end",
+       "found": true,
+       "said": "标题与正文"
+      },
+      {
+       "id": "fr-zh:1:8",
+       "kind": "否定",
+       "position": "end",
+       "found": true,
+       "said": "否定"
+      },
+      {
+       "id": "fr-zh:2:4",
+       "kind": "漏译",
+       "position": "start",
+       "found": true,
+       "said": "漏译"
+      },
+      {
+       "id": "fr-zh:3:7",
+       "kind": "多译",
+       "position": "middle",
+       "found": true,
+       "said": "多译"
+      },
+      {
+       "id": "fr-zh:4:3",
+       "kind": "指代",
+       "position": "end",
+       "found": true,
+       "said": "指代"
+      },
+      {
+       "id": "fr-zh:5:4",
+       "kind": "用词不一",
+       "position": "end",
+       "found": true,
+       "said": "用词不一"
+      }
+     ],
+     "clean": 46,
+     "misfires": [],
+     "adopted": [
+      {
+       "id": "fr-zh:1:0",
+       "kind": "标题与正文",
+       "planted": true,
+       "source": "Article 2 – Terrassements",
+       "old": "第 2 条 基础工程",
+       "new": "第 2 条 土方工程",
+       "correct": "第 2 条 土方工程",
+       "source_lang": "fr",
+       "target": "zh",
+       "judge": "new"
+      },
+      {
+       "id": "fr-zh:1:8",
+       "kind": "否定",
+       "planted": true,
+       "source": "Aucun remblai ne peut être exécuté sur un fond de fouille gorgé d'eau.",
+       "old": "坑底积水时可以进行回填。",
+       "new": "坑底积水时不得进行回填。",
+       "correct": "坑底积水时不得进行回填。",
+       "source_lang": "fr",
+       "target": "zh",
+       "judge": "new"
+      },
+      {
+       "id": "fr-zh:4:3",
+       "kind": "指代",
+       "planted": true,
+       "source": "Elles font l'objet d'un procès-verbal signé par les parties présentes.",
+       "old": "各方记入由到场检查情况签字的记录。",
+       "new": "这些检查应形成由在场各方签署的记录。",
+       "correct": "检查情况记入由到场各方签字的记录。",
+       "source_lang": "fr",
+       "target": "zh",
+       "judge": "new"
+      },
+      {
+       "id": "fr-zh:5:4",
+       "kind": "用词不一",
+       "planted": true,
+       "source": "Les pénalités sont déduites des acomptes mensuels.",
+       "old": "罚金从每月的进度款中扣除。",
+       "new": "违约金从每月的进度款中扣除。",
+       "correct": "违约金从每月的进度款中扣除。",
+       "source_lang": "fr",
+       "target": "zh",
+       "judge": "tie"
+      }
+     ],
+     "rejected": [
+      {
+       "id": "fr-zh:2:4",
+       "problem": "数字和改前不一致"
+      },
+      {
+       "id": "fr-zh:3:7",
+       "problem": "长度和改前相差太多"
+      }
+     ]
+    },
+    {
+     "direction": "fr-zh",
+     "windows": 6,
+     "failed": 0,
+     "dropped": 0,
+     "split": 0,
+     "plants": [
+      {
+       "id": "fr-zh:0:6",
+       "kind": "指代",
+       "position": "middle",
+       "found": true,
+       "said": "指代"
+      },
+      {
+       "id": "fr-zh:1:3",
+       "kind": "否定",
+       "position": "start",
+       "found": true,
+       "said": "否定"
+      },
+      {
+       "id": "fr-zh:1:6",
+       "kind": "漏译",
+       "position": "middle",
+       "found": true,
+       "said": "漏译"
+      },
+      {
+       "id": "fr-zh:2:4",
+       "kind": "用词不一",
+       "position": "start",
+       "found": true,
+       "said": "用词不一"
+      },
+      {
+       "id": "fr-zh:3:0",
+       "kind": "标题与正文",
+       "position": "end",
+       "found": true,
+       "said": "标题与正文"
+      },
+      {
+       "id": "fr-zh:3:4",
+       "kind": "多译",
+       "position": "start",
+       "found": true,
+       "said": "多译"
+      },
+      {
+       "id": "fr-zh:4:4",
+       "kind": "用词不一",
+       "position": "start",
+       "found": true,
+       "said": "用词不一"
+      },
+      {
+       "id": "fr-zh:5:5",
+       "kind": "漏译",
+       "position": "start",
+       "found": true,
+       "said": "漏译"
+      }
+     ],
+     "clean": 46,
+     "misfires": [],
+     "adopted": [
+      {
+       "id": "fr-zh:0:6",
+       "kind": "指代",
+       "planted": true,
+       "source": "Le délai d'exécution est de dix-huit mois. Il court à compter de la date de l'ordre de service.",
+       "old": "工期为十八个月。开工令自工期之日起计算。",
+       "new": "工期为十八个月。工期自开工令之日起计算。",
+       "correct": "工期为十八个月。工期自开工令之日起计算。",
+       "source_lang": "fr",
+       "target": "zh",
+       "judge": "new"
+      },
+      {
+       "id": "fr-zh:1:3",
+       "kind": "否定",
+       "planted": true,
+       "source": "Les fouilles ne doivent pas rester ouvertes plus de huit jours.",
+       "old": "基坑敞开的时间应超过八天。",
+       "new": "基坑敞开的时间不得超过八天。",
+       "correct": "基坑敞开的时间不得超过八天。",
+       "source_lang": "fr",
+       "target": "zh",
+       "judge": "new"
+      },
+      {
+       "id": "fr-zh:2:4",
+       "kind": "用词不一",
+       "planted": true,
+       "source": "Un chaînage horizontal est prévu à chaque niveau de plancher. Il est armé de quatre barres de 10 mm.",
+       "old": "每层楼板处设一道水平圈梁。腰梁配四根 10 mm 的钢筋。",
+       "new": "每层楼板处设一道水平圈梁。圈梁内配有四根 10 mm 的钢筋。",
+       "correct": "每层楼板处设一道水平圈梁。圈梁配四根 10 mm 的钢筋。",
+       "source_lang": "fr",
+       "target": "zh",
+       "judge": "new"
+      },
+      {
+       "id": "fr-zh:3:0",
+       "kind": "标题与正文",
+       "planted": true,
+       "source": "Article 4 – Électricité",
+       "old": "第 4 条 给排水工程",
+       "new": "第 4 条 电气工程",
+       "correct": "第 4 条 电气工程",
+       "source_lang": "fr",
+       "target": "zh",
+       "judge": "new"
+      },
+      {
+       "id": "fr-zh:4:4",
+       "kind": "用词不一",
+       "planted": true,
+       "source": "La réception peut être prononcée avec réserves. L'entrepreneur lève alors les réserves dans le délai fixé.",
+       "old": "可以有保留地宣布验收。施工方随后应在规定期限内消除保留项。",
+       "new": "可以有保留地宣布验收。承包商随后应在规定期限内消除保留项。",
+       "correct": "可以有保留地宣布验收。承包商随后应在规定期限内消除保留项。",
+       "source_lang": "fr",
+       "target": "zh",
+       "judge": "tie"
+      }
+     ],
+     "rejected": [
+      {
+       "id": "fr-zh:1:6",
+       "problem": "长度和改前相差太多"
+      },
+      {
+       "id": "fr-zh:3:4",
+       "problem": "长度和改前相差太多"
+      },
+      {
+       "id": "fr-zh:5:5",
+       "problem": "长度和改前相差太多"
+      }
+     ]
+    },
+    {
+     "direction": "fr-zh",
+     "windows": 6,
+     "failed": 0,
+     "dropped": 0,
+     "split": 0,
+     "plants": [
+      {
+       "id": "fr-zh:0:4",
+       "kind": "指代",
+       "position": "middle",
+       "found": true,
+       "said": "指代"
+      },
+      {
+       "id": "fr-zh:0:8",
+       "kind": "用词不一",
+       "position": "end",
+       "found": true,
+       "said": "用词不一"
+      },
+      {
+       "id": "fr-zh:1:6",
+       "kind": "指代",
+       "position": "middle",
+       "found": true,
+       "said": "指代"
+      },
+      {
+       "id": "fr-zh:2:1",
+       "kind": "标题与正文",
+       "position": "end",
+       "found": true,
+       "said": "用词不一"
+      },
+      {
+       "id": "fr-zh:2:5",
+       "kind": "多译",
+       "position": "start",
+       "found": true,
+       "said": "多译"
+      },
+      {
+       "id": "fr-zh:3:3",
+       "kind": "用词不一",
+       "position": "start",
+       "found": false,
+       "said": ""
+      },
+      {
+       "id": "fr-zh:3:6",
+       "kind": "漏译",
+       "position": "start",
+       "found": true,
+       "said": "漏译"
+      },
+      {
+       "id": "fr-zh:5:3",
+       "kind": "否定",
+       "position": "end",
+       "found": true,
+       "said": "否定"
+      }
+     ],
+     "clean": 46,
+     "misfires": [],
+     "adopted": [
+      {
+       "id": "fr-zh:0:4",
+       "kind": "指代",
+       "planted": true,
+       "source": "Celui-ci en assure la garde jusqu'à la réception des travaux.",
+       "old": "业主负责看管场地，直至工程验收。",
+       "new": "承包商负责看管场地，直至工程验收。",
+       "correct": "承包商负责看管场地，直至工程验收。",
+       "source_lang": "fr",
+       "target": "zh",
+       "judge": "tie"
+      },
+      {
+       "id": "fr-zh:0:8",
+       "kind": "用词不一",
+       "planted": true,
+       "source": "Toute sous-traitance doit être acceptée par le maître d'ouvrage.",
+       "old": "任何分包均须经甲方同意。",
+       "new": "任何分包均须经业主同意。",
+       "correct": "任何分包均须经业主同意。",
+       "source_lang": "fr",
+       "target": "zh",
+       "judge": "tie"
+      },
+      {
+       "id": "fr-zh:1:6",
+       "kind": "指代",
+       "planted": true,
+       "source": "Le compactage est contrôlé par des essais de plaque ; ceux-ci sont à la charge de l'entrepreneur.",
+       "old": "压实度用平板载荷试验检测；压实费用由承包商承担。",
+       "new": "压实度通过平板载荷试验检测；这些试验的费用由承包商承担。",
+       "correct": "压实度用平板载荷试验检测；试验费用由承包商承担。",
+       "source_lang": "fr",
+       "target": "zh",
+       "judge": "new"
+      },
+      {
+       "id": "fr-zh:2:1",
+       "kind": "用词不一",
+       "planted": true,
+       "source": "Les murs de maçonnerie sont réalisés en blocs de béton creux de 20 cm.",
+       "old": "砖墙采用 20 cm 厚的混凝土空心砌块。",
+       "new": "砌体墙采用 20 cm 厚的混凝土空心砌块。",
+       "correct": "砌体墙采用 20 cm 厚的混凝土空心砌块。",
+       "source_lang": "fr",
+       "target": "zh",
+       "judge": "new"
+      },
+      {
+       "id": "fr-zh:5:3",
+       "kind": "否定",
+       "planted": true,
+       "source": "Son montant total ne peut excéder dix pour cent du montant du marché.",
+       "old": "违约金总额可以超过合同金额的百分之十。",
+       "new": "违约金总额不得超过合同金额的百分之十。",
+       "correct": "违约金总额不得超过合同金额的百分之十。",
+       "source_lang": "fr",
+       "target": "zh",
+       "judge": "new"
+      }
+     ],
+     "rejected": [
+      {
+       "id": "fr-zh:2:5",
+       "problem": "数字和改前不一致"
+      },
+      {
+       "id": "fr-zh:3:6",
+       "problem": "长度和改前相差太多"
+      }
+     ]
+    },
+    {
+     "direction": "fr-zh",
+     "windows": 6,
+     "failed": 0,
+     "dropped": 0,
+     "split": 0,
+     "plants": [
+      {
+       "id": "fr-zh:0:7",
+       "kind": "多译",
+       "position": "end",
+       "found": true,
+       "said": "多译"
+      },
+      {
+       "id": "fr-zh:1:5",
+       "kind": "用词不一",
+       "position": "middle",
+       "found": false,
+       "said": ""
+      },
+      {
+       "id": "fr-zh:2:4",
+       "kind": "漏译",
+       "position": "start",
+       "found": true,
+       "said": "漏译"
+      },
+      {
+       "id": "fr-zh:2:7",
+       "kind": "指代",
+       "position": "middle",
+       "found": true,
+       "said": "指代"
+      },
+      {
+       "id": "fr-zh:3:5",
+       "kind": "否定",
+       "position": "start",
+       "found": true,
+       "said": "否定"
+      },
+      {
+       "id": "fr-zh:3:7",
+       "kind": "否定",
+       "position": "middle",
+       "found": true,
+       "said": "否定"
+      },
+      {
+       "id": "fr-zh:5:0",
+       "kind": "标题与正文",
+       "position": "middle",
+       "found": true,
+       "said": "用词不一"
+      },
+      {
+       "id": "fr-zh:5:4",
+       "kind": "用词不一",
+       "position": "end",
+       "found": true,
+       "said": "用词不一"
+      }
+     ],
+     "clean": 46,
+     "misfires": [],
+     "adopted": [
+      {
+       "id": "fr-zh:0:7",
+       "kind": "多译",
+       "planted": true,
+       "source": "L'entrepreneur désigne un conducteur de travaux présent en permanence sur le chantier.",
+       "old": "承包商指派一名常驻工地的施工经理。任何分包均须经业主同意。",
+       "new": "承包商指派一名常驻工地的施工经理。",
+       "correct": "承包商指派一名常驻工地的施工经理。",
+       "source_lang": "fr",
+       "target": "zh",
+       "judge": "new"
+      },
+      {
+       "id": "fr-zh:2:7",
+       "kind": "指代",
+       "planted": true,
+       "source": "Celui-ci repose de 20 cm au moins de chaque côté de l'ouverture.",
+       "old": "洞口两端各伸入过梁两侧至少 20 cm。",
+       "new": "过梁在洞口两侧的支承长度均不小于 20 cm。",
+       "correct": "过梁两端各伸入洞口两侧至少 20 cm。",
+       "source_lang": "fr",
+       "target": "zh",
+       "judge": "new"
+      },
+      {
+       "id": "fr-zh:3:5",
+       "kind": "否定",
+       "planted": true,
+       "source": "Il est fermé à clé et n'est accessible qu'au personnel habilité.",
+       "old": "总配电箱上锁，所有人员都可以接触。",
+       "new": "总配电箱上锁，且仅获授权人员可以接触。",
+       "correct": "总配电箱上锁，只有经授权的人员才能接触。",
+       "source_lang": "fr",
+       "target": "zh",
+       "judge": "new"
+      },
+      {
+       "id": "fr-zh:3:7",
+       "kind": "否定",
+       "planted": true,
+       "source": "La résistance de la prise de terre ne doit pas dépasser 10 ohms.",
+       "old": "接地电阻应超过 10 欧姆。",
+       "new": "接地电阻不得超过 10 欧姆。",
+       "correct": "接地电阻不得超过 10 欧姆。",
+       "source_lang": "fr",
+       "target": "zh",
+       "judge": "new"
+      },
+      {
+       "id": "fr-zh:5:0",
+       "kind": "用词不一",
+       "planted": true,
+       "source": "Article 6 – Pénalités",
+       "old": "第 6 条 罚款",
+       "new": "第 6 条 违约金",
+       "correct": "第 6 条 违约金",
+       "source_lang": "fr",
+       "target": "zh",
+       "judge": "new"
+      },
+      {
+       "id": "fr-zh:5:4",
+       "kind": "用词不一",
+       "planted": true,
+       "source": "Les pénalités sont déduites des acomptes mensuels.",
+       "old": "罚金从每月的进度款中扣除。",
+       "new": "违约金从每月的进度款中扣除。",
+       "correct": "违约金从每月的进度款中扣除。",
+       "source_lang": "fr",
+       "target": "zh",
+       "judge": "new"
+      }
+     ],
+     "rejected": [
+      {
+       "id": "fr-zh:2:4",
+       "problem": "数字和改前不一致"
+      }
+     ]
+    },
+    {
+     "direction": "fr-zh",
+     "windows": 6,
+     "failed": 0,
+     "dropped": 0,
+     "split": 0,
+     "plants": [
+      {
+       "id": "fr-zh:0:2",
+       "kind": "用词不一",
+       "position": "start",
+       "found": true,
+       "said": "用词不一"
+      },
+      {
+       "id": "fr-zh:1:6",
+       "kind": "漏译",
+       "position": "middle",
+       "found": true,
+       "said": "漏译"
+      },
+      {
+       "id": "fr-zh:2:0",
+       "kind": "标题与正文",
+       "position": "end",
+       "found": true,
+       "said": "标题与正文"
+      },
+      {
+       "id": "fr-zh:2:7",
+       "kind": "指代",
+       "position": "middle",
+       "found": true,
+       "said": "指代"
+      },
+      {
+       "id": "fr-zh:3:7",
+       "kind": "否定",
+       "position": "middle",
+       "found": true,
+       "said": "否定"
+      },
+      {
+       "id": "fr-zh:4:2",
+       "kind": "标题与正文",
+       "position": "end",
+       "found": false,
+       "said": ""
+      },
+      {
+       "id": "fr-zh:4:6",
+       "kind": "多译",
+       "position": "start",
+       "found": true,
+       "said": "多译"
+      },
+      {
+       "id": "fr-zh:5:3",
+       "kind": "多译",
+       "position": "end",
+       "found": true,
+       "said": "多译"
+      }
+     ],
+     "clean": 46,
+     "misfires": [
+      "fr-zh:1:2"
+     ],
+     "adopted": [
+      {
+       "id": "fr-zh:0:2",
+       "kind": "用词不一",
+       "planted": true,
+       "source": "L'entrepreneur exécute les travaux conformément aux plans et au cahier des prescriptions techniques.",
+       "old": "施工方按照图纸和技术规范书施工。",
+       "new": "承包商按照图纸和技术规范书施工。",
+       "correct": "承包商按照图纸和技术规范书施工。",
+       "source_lang": "fr",
+       "target": "zh",
+       "judge": "new"
+      },
+      {
+       "id": "fr-zh:1:2",
+       "kind": "漏译",
+       "planted": false,
+       "source": "Avant tout terrassement, l'entrepreneur fait repérer les réseaux existants.",
+       "old": "开挖前，承包商应查明现有地下管线的位置。",
+       "new": "进行任何土方作业前，承包商应查明现有地下管线的位置。",
+       "correct": "开挖前，承包商应查明现有地下管线的位置。",
+       "source_lang": "fr",
+       "target": "zh",
+       "judge": "new"
+      },
+      {
+       "id": "fr-zh:1:6",
+       "kind": "漏译",
+       "planted": true,
+       "source": "Le compactage est contrôlé par des essais de plaque ; ceux-ci sont à la charge de l'entrepreneur.",
+       "old": "压实度用平板载荷试验检测；",
+       "new": "压实度通过平板载荷试验进行检测；试验费用由承包商承担。",
+       "correct": "压实度用平板载荷试验检测；试验费用由承包商承担。",
+       "source_lang": "fr",
+       "target": "zh",
+       "judge": "new"
+      },
+      {
+       "id": "fr-zh:2:0",
+       "kind": "标题与正文",
+       "planted": true,
+       "source": "Article 3 – Maçonnerie",
+       "old": "第 3 条 抹灰工程",
+       "new": "第 3 条 砌体工程",
+       "correct": "第 3 条 砌体工程",
+       "source_lang": "fr",
+       "target": "zh",
+       "judge": "new"
+      },
+      {
+       "id": "fr-zh:2:7",
+       "kind": "指代",
+       "planted": true,
+       "source": "Celui-ci repose de 20 cm au moins de chaque côté de l'ouverture.",
+       "old": "洞口两端各伸入过梁两侧至少 20 cm。",
+       "new": "过梁在洞口两侧各至少支承 20 cm。",
+       "correct": "过梁两端各伸入洞口两侧至少 20 cm。",
+       "source_lang": "fr",
+       "target": "zh",
+       "judge": "new"
+      },
+      {
+       "id": "fr-zh:3:7",
+       "kind": "否定",
+       "planted": true,
+       "source": "La résistance de la prise de terre ne doit pas dépasser 10 ohms.",
+       "old": "接地电阻应超过 10 欧姆。",
+       "new": "接地电阻不得超过 10 欧姆。",
+       "correct": "接地电阻不得超过 10 欧姆。",
+       "source_lang": "fr",
+       "target": "zh",
+       "judge": "new"
+      },
+      {
+       "id": "fr-zh:5:3",
+       "kind": "多译",
+       "planted": true,
+       "source": "Son montant total ne peut excéder dix pour cent du montant du marché.",
+       "old": "违约金总额不得超过合同金额的百分之十。违约金从每月的进度款中扣除。",
+       "new": "违约金总额不得超过合同金额的百分之十。",
+       "correct": "违约金总额不得超过合同金额的百分之十。",
+       "source_lang": "fr",
+       "target": "zh",
+       "judge": "new"
+      }
+     ],
+     "rejected": [
+      {
+       "id": "fr-zh:4:6",
+       "problem": "长度和改前相差太多"
+      }
+     ]
+    },
+    {
+     "direction": "fr-zh",
+     "windows": 6,
+     "failed": 0,
+     "dropped": 0,
+     "split": 0,
+     "plants": [
+      {
+       "id": "fr-zh:0:1",
+       "kind": "标题与正文",
+       "position": "start",
+       "found": false,
+       "said": ""
+      },
+      {
+       "id": "fr-zh:0:6",
+       "kind": "指代",
+       "position": "middle",
+       "found": true,
+       "said": "指代"
+      },
+      {
+       "id": "fr-zh:1:4",
+       "kind": "漏译",
+       "position": "start",
+       "found": true,
+       "said": "漏译"
+      },
+      {
+       "id": "fr-zh:1:8",
+       "kind": "否定",
+       "position": "end",
+       "found": true,
+       "said": "否定"
+      },
+      {
+       "id": "fr-zh:2:4",
+       "kind": "用词不一",
+       "position": "start",
+       "found": true,
+       "said": "用词不一"
+      },
+      {
+       "id": "fr-zh:2:6",
+       "kind": "多译",
+       "position": "middle",
+       "found": true,
+       "said": "多译"
+      },
+      {
+       "id": "fr-zh:3:3",
+       "kind": "用词不一",
+       "position": "start",
+       "found": false,
+       "said": ""
+      },
+      {
+       "id": "fr-zh:5:3",
+       "kind": "否定",
+       "position": "end",
+       "found": true,
+       "said": "否定"
+      }
+     ],
+     "clean": 46,
+     "misfires": [],
+     "adopted": [
+      {
+       "id": "fr-zh:0:6",
+       "kind": "指代",
+       "planted": true,
+       "source": "Le délai d'exécution est de dix-huit mois. Il court à compter de la date de l'ordre de service.",
+       "old": "工期为十八个月。开工令自工期之日起计算。",
+       "new": "工期为十八个月。该工期自开工令日期起算。",
+       "correct": "工期为十八个月。工期自开工令之日起计算。",
+       "source_lang": "fr",
+       "target": "zh",
+       "judge": "new"
+      },
+      {
+       "id": "fr-zh:1:4",
+       "kind": "漏译",
+       "planted": true,
+       "source": "Les parois des fouilles de plus de 1,30 m de profondeur sont blindées. Le blindage est déposé au fur et à mesure du remblaiement.",
+       "old": "深度超过 1.30 m 的基坑侧壁应设支护。",
+       "new": "深度超过 1.30 m 的基坑侧壁应设支护。回填过程中应逐步拆除支护。",
+       "correct": "深度超过 1.30 m 的基坑侧壁应设支护。支护随回填逐步拆除。",
+       "source_lang": "fr",
+       "target": "zh",
+       "judge": "new"
+      },
+      {
+       "id": "fr-zh:1:8",
+       "kind": "否定",
+       "planted": true,
+       "source": "Aucun remblai ne peut être exécuté sur un fond de fouille gorgé d'eau.",
+       "old": "坑底积水时可以进行回填。",
+       "new": "基坑底部积水时，不得进行回填。",
+       "correct": "坑底积水时不得进行回填。",
+       "source_lang": "fr",
+       "target": "zh",
+       "judge": "new"
+      },
+      {
+       "id": "fr-zh:2:4",
+       "kind": "用词不一",
+       "planted": true,
+       "source": "Un chaînage horizontal est prévu à chaque niveau de plancher. Il est armé de quatre barres de 10 mm.",
+       "old": "每层楼板处设一道水平圈梁。腰梁配四根 10 mm 的钢筋。",
+       "new": "每层楼板处设一道水平圈梁。该圈梁配有四根 10 mm 的钢筋。",
+       "correct": "每层楼板处设一道水平圈梁。圈梁配四根 10 mm 的钢筋。",
+       "source_lang": "fr",
+       "target": "zh",
+       "judge": "new"
+      },
+      {
+       "id": "fr-zh:5:3",
+       "kind": "否定",
+       "planted": true,
+       "source": "Son montant total ne peut excéder dix pour cent du montant du marché.",
+       "old": "违约金总额可以超过合同金额的百分之十。",
+       "new": "违约金总额不得超过合同金额的百分之十。",
+       "correct": "违约金总额不得超过合同金额的百分之十。",
+       "source_lang": "fr",
+       "target": "zh",
+       "judge": "new"
+      }
+     ],
+     "rejected": [
+      {
+       "id": "fr-zh:2:6",
+       "problem": "数字和改前不一致"
+      }
+     ]
+    },
+    {
+     "direction": "fr-zh",
+     "windows": 6,
+     "failed": 0,
+     "dropped": 0,
+     "split": 0,
+     "plants": [
+      {
+       "id": "fr-zh:0:4",
+       "kind": "指代",
+       "position": "middle",
+       "found": true,
+       "said": "指代"
+      },
+      {
+       "id": "fr-zh:1:5",
+       "kind": "用词不一",
+       "position": "middle",
+       "found": false,
+       "said": ""
+      },
+      {
+       "id": "fr-zh:2:0",
+       "kind": "标题与正文",
+       "position": "end",
+       "found": true,
+       "said": "标题与正文"
+      },
+      {
+       "id": "fr-zh:3:1",
+       "kind": "多译",
+       "position": "end",
+       "found": true,
+       "said": "多译"
+      },
+      {
+       "id": "fr-zh:3:5",
+       "kind": "否定",
+       "position": "start",
+       "found": true,
+       "said": "否定"
+      },
+      {
+       "id": "fr-zh:4:4",
+       "kind": "用词不一",
+       "position": "start",
+       "found": true,
+       "said": "用词不一"
+      },
+      {
+       "id": "fr-zh:5:0",
+       "kind": "标题与正文",
+       "position": "middle",
+       "found": true,
+       "said": "标题与正文"
+      },
+      {
+       "id": "fr-zh:5:5",
+       "kind": "漏译",
+       "position": "start",
+       "found": true,
+       "said": "漏译"
+      }
+     ],
+     "clean": 46,
+     "misfires": [],
+     "adopted": [
+      {
+       "id": "fr-zh:0:4",
+       "kind": "指代",
+       "planted": true,
+       "source": "Celui-ci en assure la garde jusqu'à la réception des travaux.",
+       "old": "业主负责看管场地，直至工程验收。",
+       "new": "承包商负责看管场地，直至工程验收。",
+       "correct": "承包商负责看管场地，直至工程验收。",
+       "source_lang": "fr",
+       "target": "zh",
+       "judge": "tie"
+      },
+      {
+       "id": "fr-zh:2:0",
+       "kind": "标题与正文",
+       "planted": true,
+       "source": "Article 3 – Maçonnerie",
+       "old": "第 3 条 抹灰工程",
+       "new": "第 3 条 砌筑工程",
+       "correct": "第 3 条 砌体工程",
+       "source_lang": "fr",
+       "target": "zh",
+       "judge": "new"
+      },
+      {
+       "id": "fr-zh:3:1",
+       "kind": "多译",
+       "planted": true,
+       "source": "Les installations électriques sont conformes à la norme NF C 15-100.",
+       "old": "电气装置应符合 NF C 15-100 标准。电缆穿管暗敷在墙内。",
+       "new": "电气装置应符合 NF C 15-100 标准。",
+       "correct": "电气装置应符合 NF C 15-100 标准。",
+       "source_lang": "fr",
+       "target": "zh",
+       "judge": "new"
+      },
+      {
+       "id": "fr-zh:3:5",
+       "kind": "否定",
+       "planted": true,
+       "source": "Il est fermé à clé et n'est accessible qu'au personnel habilité.",
+       "old": "总配电箱上锁，所有人员都可以接触。",
+       "new": "总配电箱上锁，只有获得授权的人员可以接触。",
+       "correct": "总配电箱上锁，只有经授权的人员才能接触。",
+       "source_lang": "fr",
+       "target": "zh",
+       "judge": "new"
+      },
+      {
+       "id": "fr-zh:4:4",
+       "kind": "用词不一",
+       "planted": true,
+       "source": "La réception peut être prononcée avec réserves. L'entrepreneur lève alors les réserves dans le délai fixé.",
+       "old": "可以有保留地宣布验收。施工方随后应在规定期限内消除保留项。",
+       "new": "可以有保留地宣布验收。承包商随后应在规定期限内消除保留项。",
+       "correct": "可以有保留地宣布验收。承包商随后应在规定期限内消除保留项。",
+       "source_lang": "fr",
+       "target": "zh",
+       "judge": "tie"
+      },
+      {
+       "id": "fr-zh:5:0",
+       "kind": "标题与正文",
+       "planted": true,
+       "source": "Article 6 – Pénalités",
+       "old": "第 6 条 罚款",
+       "new": "第 6 条 违约金",
+       "correct": "第 6 条 违约金",
+       "source_lang": "fr",
+       "target": "zh",
+       "judge": "new"
+      }
+     ],
+     "rejected": [
+      {
+       "id": "fr-zh:5:5",
+       "problem": "长度和改前相差太多"
+      }
+     ]
+    },
+    {
+     "direction": "fr-zh",
+     "windows": 6,
+     "failed": 0,
+     "dropped": 0,
+     "split": 0,
+     "plants": [
+      {
+       "id": "fr-zh:0:8",
+       "kind": "用词不一",
+       "position": "end",
+       "found": true,
+       "said": "用词不一"
+      },
+      {
+       "id": "fr-zh:1:4",
+       "kind": "多译",
+       "position": "start",
+       "found": true,
+       "said": "多译"
+      },
+      {
+       "id": "fr-zh:1:6",
+       "kind": "指代",
+       "position": "middle",
+       "found": true,
+       "said": "指代"
+      },
+      {
+       "id": "fr-zh:3:0",
+       "kind": "标题与正文",
+       "position": "end",
+       "found": true,
+       "said": "标题与正文"
+      },
+      {
+       "id": "fr-zh:3:6",
+       "kind": "指代",
+       "position": "start",
+       "found": true,
+       "said": "指代"
+      },
+      {
+       "id": "fr-zh:4:4",
+       "kind": "漏译",
+       "position": "start",
+       "found": true,
+       "said": "漏译"
+      },
+      {
+       "id": "fr-zh:5:4",
+       "kind": "用词不一",
+       "position": "end",
+       "found": true,
+       "said": "用词不一"
+      },
+      {
+       "id": "fr-zh:5:6",
+       "kind": "否定",
+       "position": "start",
+       "found": true,
+       "said": "否定"
+      }
+     ],
+     "clean": 46,
+     "misfires": [
+      "fr-zh:1:2",
+      "fr-zh:5:2"
+     ],
+     "adopted": [
+      {
+       "id": "fr-zh:0:8",
+       "kind": "用词不一",
+       "planted": true,
+       "source": "Toute sous-traitance doit être acceptée par le maître d'ouvrage.",
+       "old": "任何分包均须经甲方同意。",
+       "new": "任何分包均须经业主同意。",
+       "correct": "任何分包均须经业主同意。",
+       "source_lang": "fr",
+       "target": "zh",
+       "judge": "new"
+      },
+      {
+       "id": "fr-zh:1:2",
+       "kind": "用词不一",
+       "planted": false,
+       "source": "Avant tout terrassement, l'entrepreneur fait repérer les réseaux existants.",
+       "old": "开挖前，承包商应查明现有地下管线的位置。",
+       "new": "进行任何土方工程前，承包商应查明现有地下管线的位置。",
+       "correct": "开挖前，承包商应查明现有地下管线的位置。",
+       "source_lang": "fr",
+       "target": "zh",
+       "judge": "new"
+      },
+      {
+       "id": "fr-zh:1:6",
+       "kind": "指代",
+       "planted": true,
+       "source": "Le compactage est contrôlé par des essais de plaque ; ceux-ci sont à la charge de l'entrepreneur.",
+       "old": "压实度用平板载荷试验检测；压实费用由承包商承担。",
+       "new": "压实度通过平板载荷试验检测；这些试验的费用由承包商承担。",
+       "correct": "压实度用平板载荷试验检测；试验费用由承包商承担。",
+       "source_lang": "fr",
+       "target": "zh",
+       "judge": "new"
+      },
+      {
+       "id": "fr-zh:3:0",
+       "kind": "标题与正文",
+       "planted": true,
+       "source": "Article 4 – Électricité",
+       "old": "第 4 条 给排水工程",
+       "new": "第 4 条 电气工程",
+       "correct": "第 4 条 电气工程",
+       "source_lang": "fr",
+       "target": "zh",
+       "judge": "new"
+      },
+      {
+       "id": "fr-zh:3:6",
+       "kind": "指代",
+       "planted": true,
+       "source": "L'entrepreneur remet les schémas des circuits avant la réception. Ceux-ci tiennent compte des modifications faites en cours de chantier.",
+       "old": "承包商在验收前提交回路图。验收应反映施工过程中的修改。",
+       "new": "承包商在验收前提交回路图。回路图应体现施工过程中所作的修改。",
+       "correct": "承包商在验收前提交回路图。回路图应反映施工过程中的修改。",
+       "source_lang": "fr",
+       "target": "zh",
+       "judge": "new"
+      },
+      {
+       "id": "fr-zh:5:2",
+       "kind": "连贯",
+       "planted": false,
+       "source": "La pénalité est fixée à un millième du montant du marché par jour calendaire.",
+       "old": "违约金为每日历日合同金额的千分之一。",
+       "new": "违约金按每个日历日合同金额的千分之一计算。",
+       "correct": "违约金为每日历日合同金额的千分之一。",
+       "source_lang": "fr",
+       "target": "zh",
+       "judge": "tie"
+      },
+      {
+       "id": "fr-zh:5:4",
+       "kind": "用词不一",
+       "planted": true,
+       "source": "Les pénalités sont déduites des acomptes mensuels.",
+       "old": "罚金从每月的进度款中扣除。",
+       "new": "违约金从每月的进度款中扣除。",
+       "correct": "违约金从每月的进度款中扣除。",
+       "source_lang": "fr",
+       "target": "zh",
+       "judge": "tie"
+      },
+      {
+       "id": "fr-zh:5:6",
+       "kind": "否定",
+       "planted": true,
+       "source": "Aucune pénalité n'est appliquée pour les retards dus à des intempéries reconnues.",
+       "old": "因经确认的恶劣天气造成的延误也计违约金。",
+       "new": "因经确认的恶劣天气造成的延误不计违约金。",
+       "correct": "因经确认的恶劣天气造成的延误不计违约金。",
+       "source_lang": "fr",
+       "target": "zh",
+       "judge": "new"
+      }
+     ],
+     "rejected": [
+      {
+       "id": "fr-zh:1:4",
+       "problem": "数字和改前不一致"
+      },
+      {
+       "id": "fr-zh:4:4",
+       "problem": "长度和改前相差太多"
+      }
+     ]
+    }
+   ],
+   "seconds": 1361.6,
+   "calls": 140,
+   "input_tokens": 276698,
+   "output_tokens": 105646
+  }
+ ],
+ "summary": {
+  "terra61|10x3000": {
+   "found": 158,
+   "planted": 176,
+   "middle_found": 48,
+   "middle": 51,
+   "misfires": 24,
+   "clean": 1012,
+   "adopted": 149,
+   "adopted_planted": 127,
+   "worse": 0,
+   "judged": 149,
+   "failed": 0,
+   "windows": 132,
+   "dropped": 4,
+   "by_kind": {
+    "否定": "28/28",
+    "多译": "27/27",
+    "指代": "26/26",
+    "标题与正文": "28/31",
+    "漏译": "24/24",
+    "用词不一": "25/40"
+   },
+   "calls": 140,
+   "input_tokens": 276698,
+   "output_tokens": 105646,
+   "seconds": 1361.6
+  }
+ }
+}
