@@ -33,6 +33,7 @@ from typing import Any, Generic, TypeVar
 
 from loguru import logger
 
+from core.context_pack import ContextPack, split_skeleton
 from core.internal_switches import ADAPTIVE_BATCH, is_enabled
 from core.unit_order import BatchCursor, UnitOrder
 
@@ -360,6 +361,10 @@ class BatchFeed(Generic[T]):
             self.total = max(self.total, self.sent)
             return self.sent, batch, tier
 
+    @property
+    def done(self) -> bool:
+        return self._cursor.done
+
     def __iter__(self) -> Iterator[tuple[int, list[T], int]]:
         while True:
             entry = self.next()
@@ -377,19 +382,104 @@ class BatchFeed(Generic[T]):
         return result
 
 
+class WaveFeed(Generic[T]):
+    """一波或两波的批。开了「先翻骨架」（工作包 3a，core.context_pack）时，标题、表头是第一波，
+    第一波的批全部回来（``finish``）之前，正文批先不发（``take`` 返回 None）。两波共用一个档位。
+
+    批的序号两波连着编；``in_first_wave`` 说某一批是不是骨架。只有一波时就是那个 ``BatchFeed``。
+    """
+
+    def __init__(self, waves: Sequence[BatchFeed[T]]) -> None:
+        self._waves = list(waves)
+        self._lock = threading.Lock()
+        self._wave = 0
+        self._offset = 0
+        self._first: set[int] = set()
+        self._waiting = 0
+        self.sizer = self._waves[0].sizer
+        self.start_items = self._waves[0].start_items
+        self.start_chars = self._waves[0].start_chars
+
+    @property
+    def total(self) -> int:
+        return sum(wave.total for wave in self._waves)
+
+    @property
+    def exhausted(self) -> bool:
+        return all(wave.done for wave in self._waves)
+
+    def take(self) -> tuple[int, list[T], int] | None:
+        """下一批（第几批，条目，档位）；切完了、或者还在等第一波回来时是 None。"""
+        with self._lock:
+            while self._wave < len(self._waves):
+                feed = self._waves[self._wave]
+                entry = feed.next()
+                if entry is not None:
+                    index, batch, tier = entry
+                    index += self._offset
+                    if self._wave == 0 and len(self._waves) > 1:
+                        self._first.add(index)
+                        self._waiting += 1
+                    return index, batch, tier
+                if self._wave == 0 and self._waiting > 0:
+                    return None
+                self._offset += feed.sent
+                self._wave += 1
+            return None
+
+    next = take
+
+    def finish(self, index: int) -> None:
+        with self._lock:
+            if index in self._first:
+                self._waiting -= 1
+
+    def in_first_wave(self, index: int) -> bool:
+        return index in self._first
+
+    def __iter__(self) -> Iterator[tuple[int, list[T], int]]:
+        """一批一批按顺序跑（单线程）：取下一批前，上一批已经回来了。"""
+        while True:
+            entry = self.take()
+            if entry is None:
+                return
+            yield entry
+            self.finish(entry[0])
+
+    def run(self, tier: int, call: Callable[[], Any]) -> Any:
+        return self._waves[0].run(tier, call)
+
+
+def waves(
+    items: Sequence[T],
+    *,
+    context_pack: ContextPack | None,
+    make: Callable[[Sequence[T]], BatchFeed[T]],
+    source_of: Callable[[T], str] = lambda item: item,  # type: ignore[assignment,return-value]
+) -> WaveFeed[T]:
+    """按「先翻骨架」分成一波或两波（不开或者没有骨架时一波）。"""
+    skeleton, rest = split_skeleton(items, context_pack, source_of)
+    return WaveFeed([make(skeleton), make(rest)] if skeleton else [make(list(items))])
+
+
 def text_feed(
     texts: Sequence[str],
     *,
     sizer: FixedSizer,
     unit_order: UnitOrder | None = None,
-) -> BatchFeed[str]:
+    context_pack: ContextPack | None = None,
+) -> WaveFeed[str]:
     """Excel 那条路（engine_dispatcher.translate_texts）：单条够一批字数就自己一批。"""
-    return BatchFeed(
-        texts,
-        sizer=sizer,
-        size_of=lambda text: len(str(text or "")),
-        place_of=unit_order.place if unit_order is not None else None,
-    )
+
+    def make(part: Sequence[str]) -> BatchFeed[str]:
+        return BatchFeed(
+            part,
+            sizer=sizer,
+            size_of=lambda text: len(str(text or "")),
+            place_of=unit_order.place if unit_order is not None else None,
+        )
+
+    return waves(texts, context_pack=context_pack, make=make)
 
 
 # ---------------------------------------------------------------------------

@@ -60,6 +60,7 @@ from core.length_anomaly import length_anomaly
 from core.numbered_batch import PartialBatchError, numbered_enabled
 from core.batch_tiers import FixedSizer, report_error, report_ok, text_feed
 from core.unit_order import UnitOrder, plan_batches
+from core.context_pack import ContextPack
 from core.surface_settings import is_extension_key, surface_setting
 from core.translation_protocol import should_apply_quality_filter
 from core.user_facing_errors import humanize_error
@@ -616,6 +617,7 @@ def translate_texts(
     review_contexts: Mapping[str, str] | None = None,
     unit_order: UnitOrder | None = None,
     sizer: FixedSizer | None = None,
+    context_pack: ContextPack | None = None,
 ) -> dict[str, str]:
     """
     将 texts 分批送入 engine，汇总返回 {原文: 译文}。
@@ -645,9 +647,13 @@ def translate_texts(
       （core.unit_order.plan_batches）。不给时照旧按 texts 的先后切。
     - sizer（可选，工作包 3b）：每批的条数、字数按档位走（core.batch_tiers），自适应时跟着
       格式失败率升降。不给时就是 batch_size / max_chars，和以前一样。
+    - context_pack（可选，工作包 3a）：每批请求附上本批的前后文（core.context_pack）；
+      开了「先翻骨架」时，标题、表头先翻成第一波，全部回来后再发正文。
     """
     if not texts:
         return {}
+    if context_pack is not None:
+        engine = context_pack.wrap(engine)
 
     # 最后一道参数钳位：强制将 batch_size 限制在合规区间，
     # 防止配置脏数据或 UI 传参异常导致越界请求。
@@ -660,7 +666,9 @@ def translate_texts(
         chunk = max(1, min(maximum, int(batch_size)))
 
     char_budget = _batch_char_budget(max_chars, is_local)
-    feed = text_feed(texts, sizer=sizer or FixedSizer(chunk, char_budget), unit_order=unit_order)
+    feed = text_feed(
+        texts, sizer=sizer or FixedSizer(chunk, char_budget), unit_order=unit_order, context_pack=context_pack
+    )
     total = len(texts)
     run_stats = stats or TranslationBatchRunStats()
     run_stats.original_count = total
@@ -706,6 +714,8 @@ def translate_texts(
                 stats=run_stats,
             )
             results.update(partial)
+            if context_pack is not None and feed.in_first_wave(batch_index):
+                context_pack.learn(partial)
             done += len(batch)
             if progress_callback:
                 progress_callback(done, total)
@@ -772,21 +782,24 @@ def translate_texts(
               concurrency=min(max_workers, feed.total))
     with ThreadPoolExecutor(max_workers=max_workers) as executor:
         future_map: dict = {}
+        # 先翻骨架时，第一波（标题、表头）全部回来之前不发正文批（core.batch_tiers.WaveFeed）。
 
         def _submit_next() -> bool:
             if should_stop and should_stop():
                 return False
-            entry = feed.next()
+            entry = feed.take()
             if entry is None:
                 return False
             batch_index, batch, tier = entry
             future = executor.submit(carry_meter(_submit_batch), batch_index, batch, tier)
-            future_map[future] = batch
+            future_map[future] = batch_index
             return True
 
-        for _ in range(min(max_workers, feed.total)):
-            if not _submit_next():
-                break
+        def _fill() -> None:
+            while len(future_map) < max_workers and _submit_next():
+                pass
+
+        _fill()
 
         # key 被判「暂时不能用」时整轮任务会以致命错误收场，但在那之前已经有批次
         # 翻好、付过钱了。以前第一个异常直接从这里抛出去，这些译文跟着局部变量
@@ -796,7 +809,8 @@ def translate_texts(
         while future_map:
             done_futures, _ = wait(tuple(future_map.keys()), return_when=FIRST_COMPLETED)
             for future in done_futures:
-                future_map.pop(future, None)
+                batch_index = future_map.pop(future, 0)
+                feed.finish(batch_index)
                 try:
                     batch, partial = future.result()
                 except ApiKeyTemporarilyUnavailableError as exc:
@@ -807,8 +821,10 @@ def translate_texts(
                     done_count += len(batch)
                     if progress_callback:
                         progress_callback(min(done_count, total), total)
-                if fatal is None and not (should_stop and should_stop()):
-                    _submit_next()
+                if context_pack is not None and feed.in_first_wave(batch_index):
+                    context_pack.learn(partial)
+            if fatal is None and not (should_stop and should_stop()):
+                _fill()
 
     run_stats.batch_count = feed.total
     try:
@@ -883,16 +899,20 @@ def translate_texts_with_sources(
     context_label: str = "Excel",
     unit_order: UnitOrder | None = None,
     sizer: FixedSizer | None = None,
+    context_pack: ContextPack | None = None,
 ) -> dict[str, TranslationLanguageResult]:
     """Translate bounded batches while retaining model-reported source codes.
 
     This path is deliberately used only by automatic-language workflows.  It
     keeps the normal legacy string protocol intact and gives automatic TM
     insertion a real per-item language rather than an inferred ``auto-*``.
-    ``request_callback`` gets the same per-batch events as ``translate_texts``.
+    ``request_callback`` gets the same per-batch events as ``translate_texts``,
+    and ``context_pack`` works the same way (工作包 3a).
     """
     if not texts:
         return {}
+    if context_pack is not None:
+        engine = context_pack.wrap(engine)
     is_local = is_local_engine_name(engine.engine_name)
     item_limit = (
         max(1, min(2**31 - 1 if throughput_unlocked else CHUNK_LOCAL_MAX, batch_size))
@@ -900,7 +920,9 @@ def translate_texts_with_sources(
         else max(1, min(2**31 - 1 if throughput_unlocked else CHUNK_CLOUD_MAX, batch_size))
     )
     char_budget = _batch_char_budget(max_chars, is_local)
-    feed = text_feed(texts, sizer=sizer or FixedSizer(item_limit, char_budget), unit_order=unit_order)
+    feed = text_feed(
+        texts, sizer=sizer or FixedSizer(item_limit, char_budget), unit_order=unit_order, context_pack=context_pack
+    )
     run_stats = stats or TranslationBatchRunStats()
     run_stats.original_count = len(texts)
     run_stats.batch_count = feed.total
@@ -931,9 +953,11 @@ def translate_texts_with_sources(
             stats=run_stats,
         ))
 
-    def _record(batch: list[str], partial: dict[str, TranslationLanguageResult]) -> None:
+    def _record(batch_index: int, batch: list[str], partial: dict[str, TranslationLanguageResult]) -> None:
         nonlocal done
         results.update(partial)
+        if context_pack is not None and feed.in_first_wave(batch_index):
+            context_pack.learn(partial)
         done += len(batch)
         if progress_callback:
             progress_callback(min(done, len(texts)), len(texts))
@@ -955,7 +979,7 @@ def translate_texts_with_sources(
                 # 同 translate_texts：前面已付费的批次随异常带出去（审计 高-6）。
                 _attach_partial_results(exc, results)
                 raise
-            _record(batch, partial)
+            _record(batch_index, batch, partial)
         return results
 
     # 云端引擎和 translate_texts 一样按并发数同时提交。这里以前是逐批串行：
@@ -980,29 +1004,32 @@ def translate_texts_with_sources(
         def _submit_next() -> bool:
             if should_stop and should_stop():
                 return False
-            entry = feed.next()
+            entry = feed.take()
             if entry is None:
                 return False
             batch_index, batch, tier = entry
-            future_map[executor.submit(carry_meter(_run_batch), batch_index, batch, tier)] = batch
+            future_map[executor.submit(carry_meter(_run_batch), batch_index, batch, tier)] = (batch_index, batch)
             return True
 
-        for _ in range(min(max_workers, feed.total)):
-            if not _submit_next():
-                break
+        def _fill() -> None:
+            while len(future_map) < max_workers and _submit_next():
+                pass
+
+        _fill()
         while future_map:
             done_futures, _ = wait(tuple(future_map.keys()), return_when=FIRST_COMPLETED)
             for future in done_futures:
-                batch = future_map.pop(future)
+                batch_index, batch = future_map.pop(future)
+                feed.finish(batch_index)
                 try:
                     partial = future.result()
                 except ApiKeyTemporarilyUnavailableError as exc:
                     # 不再提交新批次，等在途的落定，已付费的译文随异常带出去（审计 高-6）。
                     fatal = fatal or exc
                     continue
-                _record(batch, partial)
-                if fatal is None and not (should_stop and should_stop()):
-                    _submit_next()
+                _record(batch_index, batch, partial)
+            if fatal is None and not (should_stop and should_stop()):
+                _fill()
     if fatal is not None:
         _attach_partial_results(fatal, results)
         raise fatal
@@ -1426,6 +1453,7 @@ def _translate_batch_with_sources_fallback(
     item_retries: int = 0,
     context_label: str = "Excel",
     unit_order: UnitOrder | None = None,
+    context_pack: ContextPack | None = None,
 ) -> dict[str, TranslationLanguageResult]:
     if not batch:
         return {}

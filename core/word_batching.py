@@ -46,8 +46,9 @@ from core.request_progress import (
 from engines.base_engine import TranslationEngine
 from core.call_ledger import ledger_scope, note_plan
 from core.numbered_batch import PartialBatchError
-from core.batch_tiers import BatchFeed, FixedSizer, report_error, report_ok
+from core.batch_tiers import BatchFeed, FixedSizer, WaveFeed, report_error, report_ok, waves
 from core.unit_order import UnitOrder, plan_batches
+from core.context_pack import ContextPack
 from settings import WordBatchSettings
 
 _CJK_RE = re.compile(r"[\u4e00-\u9fff]")
@@ -151,6 +152,7 @@ def translate_word_texts(
     transient_retries: int = 0,
     unit_order: UnitOrder | None = None,
     sizer: FixedSizer | None = None,
+    context_pack: ContextPack | None = None,
 ) -> dict[str, str]:
     """Translate Word paragraphs using character-budgeted batches with fallback retries.
 
@@ -169,9 +171,15 @@ def translate_word_texts(
     ``sizer`` (工作包 3b): paragraphs and characters per batch follow its tier
     (core.batch_tiers); long paragraphs are still split by ``batch_settings``,
     so only the grouping changes.  Without it the batches are exactly as before.
+
+    ``context_pack`` (工作包 3a): every request carries this batch's context
+    (``core.context_pack``); with "skeleton first" on, headings and table
+    headers go out as a first wave and the body waits for them.
     """
     if not texts:
         return {}
+    if context_pack is not None:
+        engine = context_pack.wrap(engine)
 
     run_stats = stats or WordBatchRunStats()
     run_stats.original_count = len(texts)
@@ -179,8 +187,15 @@ def translate_word_texts(
     units = _build_translation_units(texts, batch_settings)
     run_stats.unit_count = len(units)
     run_stats.split_source_count = len({unit.source for unit in units if unit.is_split_part})
+    if context_pack is not None:
+        parts: dict[str, list[str]] = {}
+        for unit in units:
+            if unit.is_split_part:
+                parts.setdefault(unit.source, []).append(unit.text)
+        for source, texts_of_parts in parts.items():
+            context_pack.alias_parts(source, texts_of_parts)
 
-    feed = _word_feed(units, batch_settings, unit_order=unit_order, sizer=sizer)
+    feed = _word_feed(units, batch_settings, unit_order=unit_order, sizer=sizer, context_pack=context_pack)
     run_stats.batch_count = feed.total
     total_units = max(len(units), 1)
     done_units = 0
@@ -241,6 +256,10 @@ def translate_word_texts(
                 ),
             )
         _record_progress(len(batch))
+        if context_pack is not None and feed.in_first_wave(index):
+            context_pack.learn(
+                {unit.source: partial[(unit.source, 0)] for unit in batch if not unit.is_split_part and (unit.source, 0) in partial}
+            )
         return partial
 
     max_workers = 1 if is_local_engine_name(engine.engine_name) else max(1, int(concurrency))
@@ -284,7 +303,7 @@ def translate_word_texts(
 
 
 def _run_batches(
-    feed: BatchFeed[WordTranslationUnit],
+    feed: WaveFeed[WordTranslationUnit],
     *,
     max_workers: int,
     translate_one_batch: Callable[[int, list[WordTranslationUnit], int], dict[tuple[str, int], str]],
@@ -302,30 +321,37 @@ def _run_batches(
     else:
         with ThreadPoolExecutor(max_workers=max_workers) as executor:
             future_map: dict = {}
+            # 先翻骨架时，第一波（标题、表头）全部回来之前不发正文批（core.batch_tiers.WaveFeed）。
+            drained = False
 
             def _submit_next() -> bool:
+                nonlocal drained
                 if should_stop and should_stop():
                     return False
-                entry = feed.next()
+                entry = feed.take()
                 if entry is None:
-                    notify_drained()
+                    if feed.exhausted and not drained:
+                        drained = True
+                        notify_drained()
                     return False
                 index, batch, tier = entry
                 future = executor.submit(carry_meter(translate_one_batch), index, batch, tier)
-                future_map[future] = batch
+                future_map[future] = index
                 return True
 
-            for _ in range(max_workers):
-                if not _submit_next():
-                    break
+            def _fill() -> None:
+                while len(future_map) < max_workers and _submit_next():
+                    pass
+
+            _fill()
 
             while future_map:
                 done_futures, _ = wait(tuple(future_map.keys()), return_when=FIRST_COMPLETED)
                 for future in done_futures:
-                    future_map.pop(future, None)
+                    feed.finish(future_map.pop(future, 0))
                     unit_results.update(future.result())
-                    if not (should_stop and should_stop()):
-                        _submit_next()
+                if not (should_stop and should_stop()):
+                    _fill()
 
 
 def _build_translation_units(
@@ -365,16 +391,22 @@ def _word_feed(
     *,
     unit_order: UnitOrder | None = None,
     sizer: FixedSizer | None = None,
-) -> BatchFeed[WordTranslationUnit]:
+    context_pack: ContextPack | None = None,
+) -> WaveFeed[WordTranslationUnit]:
     if sizer is None:
         sizer = FixedSizer(min(8, batch_settings.max_paragraphs_per_batch), batch_settings.max_chars_per_batch)
-    return BatchFeed(
-        units,
-        sizer=sizer,
-        size_of=lambda unit: len(unit.text),
-        place_of=(lambda unit: unit_order.place(unit.source)) if unit_order is not None else None,
-        single_for=_word_single_threshold,
-    )
+    chosen = sizer
+
+    def make(part) -> BatchFeed[WordTranslationUnit]:
+        return BatchFeed(
+            part,
+            sizer=chosen,
+            size_of=lambda unit: len(unit.text),
+            place_of=(lambda unit: unit_order.place(unit.source)) if unit_order is not None else None,
+            single_for=_word_single_threshold,
+        )
+
+    return waves(units, context_pack=context_pack, make=make, source_of=lambda unit: unit.source)
 
 
 def _build_word_batches(
