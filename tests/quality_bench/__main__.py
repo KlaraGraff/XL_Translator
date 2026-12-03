@@ -103,7 +103,10 @@ def _one_run(args, label: str, conn: dict) -> dict:
         from tests.quality_bench.fake_model import FakeModelServer
 
         with FakeModelServer() as server:
-            run = run_bench(docs, label=label, model="fake-model", cleaner="", base_url=server.base_url,
+            # QUALITY_BENCH_FAKE_MODEL / _CLEANER：假模型也可以叫 gpt-…，这样请求带上和真跑一样的缓存标识、清洗模型那几道工序也走一遍
+            # （量提示词缓存前缀用，配合 QUALITY_BENCH_CAPTURE）。
+            run = run_bench(docs, label=label, model=os.environ.get("QUALITY_BENCH_FAKE_MODEL", "").strip() or "fake-model",
+                            cleaner=os.environ.get("QUALITY_BENCH_FAKE_CLEANER", "").strip(), base_url=server.base_url,
                             api_key="sk-fake", workers=args.workers, fake=True)
     else:
         run = run_bench(docs, label=label, model=conn["model"], cleaner=conn["judge"], base_url=conn["base_url"],

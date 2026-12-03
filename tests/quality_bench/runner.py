@@ -128,7 +128,7 @@ def run_job(doc, target: str, *, model: str, cleaner: str, base_url: str, api_ke
             job["ledger"] = {
                 key: ledger.get(key)
                 for key in ("calls", "discarded", "partial", "reasons", "by_purpose", "gaps",
-                            "input_tokens", "output_tokens", "seconds")
+                            "input_tokens", "output_tokens", "cached_tokens", "tokens_by_use", "seconds")
                 if key in ledger
             }
             job["units"] = extract(doc, Path(files[0]["output"]), sheet_names)
