@@ -69,7 +69,7 @@ def looks_like_screenshot(path: Path | str) -> bool:
         return False
     if long_side > SAMPLE_LONG_SIDE:
         k = SAMPLE_LONG_SIDE / long_side
-        gray = gray.resize((max(1, round(gray.width * k)), max(1, round(gray.height * k))), Image.NEAREST)
+        gray = gray.resize((max(1, round(gray.width * k)), max(1, round(gray.height * k))), Image.Resampling.NEAREST)
     return flat_share(gray) >= FLAT_SHARE
 
 
