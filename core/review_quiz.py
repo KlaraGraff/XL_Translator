@@ -28,7 +28,7 @@ from pathlib import Path
 
 from loguru import logger
 
-from core.full_review import ReviewUnit, Window, build_prompt, quiz_ask_window
+from core.full_review import ReviewUnit, Window, _pause, build_prompt, quiz_ask_window
 from core.prompt_cache import carry_meter
 
 #: 及格线【初始值】
@@ -233,18 +233,6 @@ def run_quiz(
             wrong_total += 1
             found += 1 if wrong in flagged else 0
     return QuizResult(found, misfired, wrong_total, clean_total, complete, missing_wrong, missing_clean)
-
-
-def _pause(seconds: float, stopped: Callable[[], bool]) -> bool:
-    """歇 ``seconds`` 秒，期间被停止就提前返回 True。"""
-    deadline = time.monotonic() + seconds
-    while True:
-        if stopped():
-            return True
-        left = deadline - time.monotonic()
-        if left <= 0:
-            return False
-        time.sleep(min(0.5, left))
 
 
 def model_key(engine) -> str:

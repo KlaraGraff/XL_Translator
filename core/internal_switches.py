@@ -43,6 +43,10 @@ SAMPLING_TEMPERATURE = "sampling_temperature"
 # 全文审校（工作包 4，core.full_review）：翻译和各道检查都做完后，按窗口通读译文、只改窗口里看得出的问题。
 # maple 2026-12-02 定为默认开（细则 0.3 第 4 条）。
 FULL_REVIEW = "full_review"
+# 全文审校的窗口没审成（读超时、服务端出错、答案读不出）时隔一会再问（core.full_review.WINDOW_RETRY_DELAYS）。
+# 限流本来就按共享退避重发，不在此列。会让中转站忙时多审几个窗口、改动译文，所以先关着等批测
+# （docs/VERIFICATION_BATCHES.md，2026-12-03 中转站忙时尺子里一份文档 7 个窗口读超时没审）。
+FULL_REVIEW_RETRY = "full_review_retry"
 # 流式接收和空闲超时（工作包 3c，细则第八节，core.text_transport）：chat 路线也流式接收，
 # 超时改成「多久没收到新内容」，总时长上限随批的大小放宽，中途断了完整的几条先收下。
 # 不改译文内容（假模型下输出逐字节相同），默认开。
@@ -147,6 +151,7 @@ _DEFAULTS: dict[str, bool] = {
     DOCUMENT_TERMS_FAST: True,
     TYPOGRAPHY_RULES: True,
     FULL_REVIEW: True,
+    FULL_REVIEW_RETRY: False,
     STRONG_LAST_RETRY: True,
     DOCUMENT_TERMS_ROUNDS: True,
 }
