@@ -109,8 +109,10 @@ jobs:
             exit 0
           fi
           if [ "$COMMAND" = "cache-probe" ]; then
+            if ! [[ "$EXTRA_ARGS" =~ ^[-a-zA-Z0-9.\ ]*$ ]]; then echo "extra_args 写法不对" >&2; exit 2; fi
+            read -ra extra <<< "$EXTRA_ARGS"
             # 只打印模型名和 usage，不打印密钥和地址。
-            python -m tests.quality_bench.cache_probe | tee -a "$GITHUB_STEP_SUMMARY"
+            python -m tests.quality_bench.cache_probe "${extra[@]}" | tee -a "$GITHUB_STEP_SUMMARY"
             exit 0
           fi
           # 内部开关：name=1 → TRANSLATOR_SWITCH_NAME=1，翻译子进程继承。

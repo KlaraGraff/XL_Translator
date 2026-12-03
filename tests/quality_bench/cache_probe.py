@@ -97,14 +97,77 @@ def cached_of(usage: dict | None) -> tuple[int | None, int | None]:
     return total, cached
 
 
+def burst(base: str, keys: dict, run_tag: str, size: int = 8) -> None:
+    """同时发 size 个同前缀请求（冷），对比「先发一个、等它出第一个字、再发其余」（预热）。"""
+    import threading
+
+    print("\n## 同时发：冷启动 vs 先预热一个\n")
+    print("| 模型 | 做法 | 请求数 | 输入合计 | 命中合计 | 命中率 | 用时 |")
+    print("|---|---|---|---|---|---|---|")
+    for model, key in keys.items():
+        for primed in (False, True):
+            system = f"[burst {run_tag} {model} {primed}]\n" + fixed_system(3000)
+            ck = f"xlt-burst-{run_tag}-{model}-{primed}"
+            results: list = []
+            started = time.monotonic()
+
+            def one(i: int) -> None:
+                with httpx.Client() as client:
+                    results.append(send(client, base, key, model, "chat-stream", system,
+                                        f"Translate into Chinese: burst sentence {i} about valves.", ck))
+
+            threads = [threading.Thread(target=one, args=(i,)) for i in range(size)]
+            if primed:
+                first_token = threading.Event()
+                # 预热：第一个请求单独发，收到第一个字就放行其余（不等它答完）。
+                def primer() -> None:
+                    headers = {"Authorization": f"Bearer {key}", "Content-Type": "application/json"}
+                    body = {"model": model, "stream": True, "stream_options": {"include_usage": True},
+                            "prompt_cache_key": ck,
+                            "messages": [{"role": "system", "content": system},
+                                         {"role": "user", "content": "Translate into Chinese: primer sentence."}]}
+                    usage = None
+                    with httpx.Client() as client, client.stream("POST", base + "/chat/completions", headers=headers,
+                                                                  json=body, timeout=180) as response:
+                        lines = []
+                        for line in response.iter_lines():
+                            if line.startswith("data:") and '"content"' in line:
+                                first_token.set()
+                            lines.append(line)
+                        usage = _usage_from_sse(lines)
+                    first_token.set()
+                    results.append((usage, "", 0.0))
+                t0 = threading.Thread(target=primer)
+                t0.start()
+                first_token.wait(60)
+                for t in threads[1:]:
+                    t.start()
+                for t in [t0, *threads[1:]]:
+                    t.join()
+            else:
+                for t in threads:
+                    t.start()
+                for t in threads:
+                    t.join()
+            total = sum((cached_of(u)[0] or 0) for u, _, _ in results)
+            cached = sum((cached_of(u)[1] or 0) for u, _, _ in results)
+            print(f"| {model} | {'预热' if primed else '冷'} | {len(results)} | {total} | {cached} | "
+                  f"{cached * 100 / max(1, total):.0f}% | {time.monotonic() - started:.1f}s |", flush=True)
+
+
 def main(argv=None) -> int:
     parser = argparse.ArgumentParser()
     parser.add_argument("--repeats", type=int, default=3)
     parser.add_argument("--quick", action="store_true", help="只跑 chat 流式带 key 一组")
+    parser.add_argument("--burst", action="store_true", help="只跑「同时发」一组：冷启动 vs 先预热一个")
     args = parser.parse_args(argv)
     base = os.environ["RELAY_BASE_URL"].rstrip("/")
     keys = {"gpt-6-luna": os.environ["RELAY_LUNA_API_KEY"], "gpt-6.2-sol": os.environ["RELAY_SOL_API_KEY"]}
     run_tag = hashlib.sha256(str(time.time()).encode()).hexdigest()[:8]
+    if args.burst:
+        for round_no in range(2):
+            burst(base, keys, f"{run_tag}-{round_no}")
+        return 0
     print(f"## 提示词缓存探针（{run_tag}）\n")
     print("| 模型 | 线路 | cache key | 固定段 | 第几次 | 输入 | 命中 | 秒 | usage 原样 |")
     print("|---|---|---|---|---|---|---|---|---|")
