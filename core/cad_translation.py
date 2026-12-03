@@ -1770,8 +1770,18 @@ def read_profile_inputs(dxf: str | Path, options: CadPipelineOptions) -> tuple[l
         return None
     return (
         [unit.plain_text for unit in units],
-        short_text_rows(records, _plain_text, is_context_sensitive),
+        _profile_rows(records),
     )
+
+
+def _profile_rows(records: Sequence[Any]) -> list[str]:
+    """给写图纸说明那次请求看的短词连读：同一行紧挨着的（「FM 甲 1021」），再加表格里的行、列邻居
+    （内部开关 grid_context）。图纸说明在提示词里说短词以它为准：说明里把断路器列的「合」写成
+    「合格」，翻译批里再附表头也压不过来，所以写说明时也要看到表头。"""
+    rows = short_text_rows(records, _plain_text, is_context_sensitive)
+    if is_enabled(GRID_CONTEXT):
+        rows = rows + short_text_grid(records, _plain_text, is_context_sensitive)
+    return rows
 
 
 class CadTranslationPipeline:
@@ -2169,7 +2179,7 @@ class CadTranslationPipeline:
                     self.profile_requester(
                         [unit.plain_text for unit in units],
                         lambda level, message: self._emit("match", 0, 1, message, level=level),
-                        neighbor_rows=short_text_rows(records, _plain_text, is_context_sensitive),
+                        neighbor_rows=_profile_rows(records),
                     )
                     or ""
                 ).strip()
