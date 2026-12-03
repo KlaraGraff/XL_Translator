@@ -164,12 +164,18 @@ class FullReviewResult:
     outcomes: list[ChangeOutcome] = field(default_factory=list)
     #: 进入把关的建议（被「改动过多」丢掉的窗口不在其中）
     suggestions: list[Suggestion] = field(default_factory=list)
+    #: 条的 id → 原文
+    sources: dict[str, str] = field(default_factory=dict)
     #: 模型第一次看每个窗口时提的全部建议（切开、丢掉之前；E4 量查出率和误改率用）
     raw: list[Suggestion] = field(default_factory=list)
 
     @property
     def adopted(self) -> dict[str, ChangeOutcome]:
         return {o.id: o for o in self.outcomes if o.adopted}
+
+    def adopted_by_source(self) -> dict[str, ChangeOutcome]:
+        """{原文: 采用的改动}"""
+        return {self.sources[o.id]: o for o in self.outcomes if o.adopted and o.id in self.sources}
 
     @property
     def rejected(self) -> list[ChangeOutcome]:
@@ -654,6 +660,7 @@ def run_full_review(
             answers = list(pool.map(carry_meter(review), windows))
 
     by_id = {unit.id: unit for window in windows for unit in window.units}
+    result.sources = {unit_id: unit.source for unit_id, unit in by_id.items()}
     suggestions: list[Suggestion] = []
     for found, split, dropped, first in answers:
         result.raw.extend(first)

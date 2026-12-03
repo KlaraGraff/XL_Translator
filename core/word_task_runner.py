@@ -186,6 +186,7 @@ from core.unit_order import build_word_order as build_word_unit_order
 from core.unit_order import enabled as unit_order_enabled
 from core.unit_order import with_order_note
 from core.context_pack import ContextPack, context_level, has_anaphora, skeleton_enabled, with_context_note
+from core import full_review_step
 from core.numbered_batch import numbered_enabled
 from core.word_batching import (
     WordBatchRunStats,
@@ -1835,6 +1836,26 @@ class WordTaskRunner(TextRunnerSharedMixin, BaseTaskRunner):
                 api_scheduler=api_scheduler,
             )
 
+            # ── 全文审校（工作包 4，内部开关 full_review）：按窗口通读译文，只改窗口里看得出的
+            # 指代、连贯、用词不一、漏句多句、标题与正文不一；改动过了把关才采用。
+            self._full_review(
+                engine=engine,
+                global_translations=global_translations,
+                unit_order=unit_order,
+                segment_locations=segment_locations,
+                readonly=set(hits),
+                skip=unresolved_review_sources | identity_fallback_sources | set(review_marks),
+                term_session=term_session,
+                document_note=document_profile,
+                system_prompt=system_prompt,
+                target_lang=target_lang,
+                source_lang=source_lang,
+                api_scheduler=api_scheduler,
+                concurrency=concurrency if not settings_runs_locally(settings) else 1,
+                reason_lang=str(getattr(settings, "ui_language", "zh") or "zh"),
+                quality_issues=quality_issues,
+            )
+
             # ── 页眉页脚里只差数字的几行（各页页码），按第一页的写法统一（0 API）
             numbered_fills = _numbered_header_footer_fills(global_translations, segment_locations)
             if numbered_fills:
@@ -2431,6 +2452,68 @@ class WordTaskRunner(TextRunnerSharedMixin, BaseTaskRunner):
             self._log_relayed("OK", f"{changed} 句已改为与其他标题一致的译法。")
         else:
             self._log_relayed("INFO", "复查完成，这些句子的译法无需修改。")
+
+    def _full_review(
+        self,
+        *,
+        engine,
+        global_translations: dict[str, str],
+        unit_order,
+        segment_locations: dict[str, list[dict]],
+        readonly: set[str],
+        skip: set[str],
+        term_session,
+        document_note: str,
+        system_prompt: str,
+        target_lang: str,
+        source_lang: str,
+        api_scheduler,
+        concurrency: int,
+        reason_lang: str,
+        quality_issues: list[dict],
+    ) -> None:
+        """全文审校（core.full_review_step）。采用的改动写回词典，每处改动列进报告。"""
+        if self._stop_event.is_set():
+            return
+        try:
+            result = full_review_step.run_step(
+                engine=engine,
+                translations=global_translations,
+                unit_order=unit_order,
+                context_pack=getattr(self, "_context_pack", None),
+                occurrences=lambda source: len(segment_locations.get(source) or ()) or 1,
+                readonly=readonly,
+                skip=skip | set(self._marked_sources),
+                term_session=term_session,
+                source_lang=source_lang,
+                target_lang=target_lang,
+                document_note=document_note,
+                retry_prompt=_build_word_retry_prompt(system_prompt),
+                api_scheduler=api_scheduler,
+                should_stop=self.stop_requested,
+                concurrency=concurrency,
+                reason_lang=reason_lang,
+                log=self._log_relayed,
+            )
+        except ApiKeyTemporarilyUnavailableError:
+            raise
+        except Exception as exc:  # noqa: BLE001 - review is optional; the translations stay as they are
+            logger.warning(f"Word 全文审校出错（保持原译文）：{exc!r}")
+            self._log_relayed("WARN", "全文审校没有完成，保持原译文。")
+            return
+        if result is None:
+            return
+        for source, change in result.adopted_by_source().items():
+            _add_quality_issues(
+                quality_issues,
+                segment_locations,
+                [source],
+                problem=f"全文审校修改（{change.kind}）：{change.reason}" if change.reason else f"全文审校修改（{change.kind}）",
+                status=f"改前：{change.previous}\n改后：{change.translation}",
+                severity="resolved",
+            )
+        if result.too_many_changes:
+            self._log_relayed("WARN", "全文审校改动偏多，建议抽查报告里列出的改动。")
 
     def _realign_cell_lines(
         self,

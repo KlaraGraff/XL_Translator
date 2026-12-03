@@ -283,3 +283,92 @@ def test_quiz_record_expires(tmp_path, monkeypatch):
 def test_quiz_items_are_sane(item):
     assert len(item.pairs) >= 3
     assert item.wrong is None or 0 <= item.wrong < len(item.pairs)
+
+
+# ── 接进流程的那一步（core.full_review_step） ──
+
+
+def _order(texts, block=("f", 0)):
+    from core.unit_order import UnitOrder
+
+    order = UnitOrder()
+    for text in texts:
+        order.add(text, file=0, block=block, parent=("f",), kind=labels.PARAGRAPH)
+    return order
+
+
+def test_step_applies_adopted_change_and_respects_readonly_and_skip(tmp_path, monkeypatch):
+    from core import full_review_step
+
+    monkeypatch.setenv("TRANSLATOR_SWITCH_FULL_REVIEW", "1")
+    monkeypatch.setattr(review_quiz, "_path", lambda: tmp_path / "review_quiz.json")
+    texts = [f"第{i}段原文，内容比较长一些，用来凑够审校需要的字数，免得被当成很短的文档跳过。" for i in range(8)]
+    translations = {t: f"Paragraph {i} of the source text, long enough to be reviewed here." for i, t in enumerate(texts)}
+    quiz = _quiz_engine(True)
+
+    def answer(payload):
+        if any(item["source"] in translations for item in payload["items"]):
+            items = payload["items"]
+            return {"changes": [_change(item["id"], item["translation"].replace("long enough", "quite long enough"))
+                                for item in items]}
+        return quiz.answer(payload)
+
+    engine = FakeEngine(answer)
+    logs = []
+    result = full_review_step.run_step(
+        engine=engine, translations=translations, unit_order=_order(texts),
+        readonly={texts[0]}, skip={texts[1]}, source_lang="zh", target_lang="en",
+        log=lambda level, message: logs.append(message),
+    )
+    # 8 条里 1 条只读、1 条跳过：剩 6 条可改，全要改（超过三成）→ 对半切开后每半 2 条都要改 → 丢掉
+    assert result.adopted == {}
+    assert all("quite" not in value for value in translations.values())
+
+    def one_change(payload):
+        if any(item["source"] in translations for item in payload["items"]):
+            for item in payload["items"]:
+                if item.get("readonly"):
+                    continue
+                return {"changes": [_change(item["id"], item["translation"].replace("long enough", "quite long enough"))]}
+            return {"changes": []}
+        return quiz.answer(payload)
+
+    engine = FakeEngine(one_change)
+    result = full_review_step.run_step(
+        engine=engine, translations=translations, unit_order=_order(texts),
+        readonly={texts[0]}, skip={texts[1]}, source_lang="zh", target_lang="en",
+    )
+    assert list(result.adopted_by_source()) == [texts[2]]
+    assert "quite long enough" in translations[texts[2]]
+    assert "quite" not in translations[texts[0]] and "quite" not in translations[texts[1]]
+    sent = [p for p in engine.calls if any(i["source"] in translations for i in p["items"])]
+    assert all(texts[1] not in [i["source"] for i in p["items"]] for p in sent)
+
+
+def test_step_skips_when_model_fails_quiz(tmp_path, monkeypatch):
+    from core import full_review_step
+
+    monkeypatch.setenv("TRANSLATOR_SWITCH_FULL_REVIEW", "1")
+    monkeypatch.setattr(review_quiz, "_path", lambda: tmp_path / "review_quiz.json")
+    texts = [f"第{i}段原文，内容比较长一些，用来凑够审校需要的字数，免得被当成很短的文档跳过。" for i in range(8)]
+    translations = {t: f"Paragraph {i}, long enough to be reviewed here." for i, t in enumerate(texts)}
+    before = dict(translations)
+    bad = _quiz_engine(False)
+    logs = []
+    result = full_review_step.run_step(
+        engine=bad, translations=translations, unit_order=_order(texts), source_lang="zh", target_lang="en",
+        log=lambda level, message: logs.append((level, message)),
+    )
+    assert result.skipped_reason == "quiz_failed"
+    assert translations == before
+    assert logs and logs[0][0] == "WARN"
+
+
+def test_step_is_off_when_switch_off(monkeypatch):
+    from core import full_review_step
+
+    monkeypatch.setenv("TRANSLATOR_SWITCH_FULL_REVIEW", "0")
+    engine = FakeEngine({"changes": []})
+    assert full_review_step.run_step(engine=engine, translations={}, unit_order=_order([]),
+                                     source_lang="zh", target_lang="en") is None
+    assert engine.calls == []
