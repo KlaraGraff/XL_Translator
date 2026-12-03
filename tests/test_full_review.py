@@ -470,3 +470,41 @@ def test_step_warns_when_quiz_unfinished(tmp_path, monkeypatch):
     assert result is not None and result.skipped_reason == "quiz_unfinished"
     assert any(level == "WARN" and "全文审校这次没有做" in message for level, message in logs)
     assert full_review_step.report(result)["skipped_reason"] == "quiz_unfinished"
+
+
+# ── 窗口没审成时再问（内部开关 full_review_retry，默认关、等批测） ──
+
+
+def _window_flaky(fail_first: int):
+    attempts = {"n": 0}
+
+    def answer(payload):
+        attempts["n"] += 1
+        if attempts["n"] <= fail_first:
+            return RuntimeError("502 Bad Gateway")
+        return {"changes": [_change("1", "Sentence number 0 of the source, which is a bit longer.")]}
+
+    return FakeEngine(answer)
+
+
+def test_window_retry_off_by_default_keeps_old_behaviour(monkeypatch):
+    monkeypatch.delenv("TRANSLATOR_SWITCH_FULL_REVIEW_RETRY", raising=False)
+    engine = _window_flaky(1)
+    result = fr.run_full_review(_units(5), engine=engine, source_lang="zh", target_lang="en")
+    assert result.failed == 1 and result.adopted == {} and len(engine.calls) == 1
+
+
+def test_window_retry_on_reviews_after_failures(monkeypatch):
+    monkeypatch.setenv("TRANSLATOR_SWITCH_FULL_REVIEW_RETRY", "1")
+    monkeypatch.setattr(fr, "WINDOW_RETRY_DELAYS", (0.01, 0.01))
+    engine = _window_flaky(2)
+    result = fr.run_full_review(_units(5), engine=engine, source_lang="zh", target_lang="en")
+    assert result.failed == 0 and set(result.adopted) == {"u0"} and len(engine.calls) == 3
+
+
+def test_window_retry_gives_up_after_the_last_try(monkeypatch):
+    monkeypatch.setenv("TRANSLATOR_SWITCH_FULL_REVIEW_RETRY", "1")
+    monkeypatch.setattr(fr, "WINDOW_RETRY_DELAYS", (0.01, 0.01))
+    engine = _window_flaky(5)
+    result = fr.run_full_review(_units(5), engine=engine, source_lang="zh", target_lang="en")
+    assert result.failed == 1 and result.adopted == {} and len(engine.calls) == 3
