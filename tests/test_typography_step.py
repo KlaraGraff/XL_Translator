@@ -1,4 +1,4 @@
-"""Q7 排印规则接进各格式流程（core.typography_step）：开关关着一切照旧；开着时定稿前归一，
+"""Q7 排印规则接进各格式流程（core.typography_step）：默认开；关掉一切照旧，开着时定稿前归一，
 记忆库命中的不碰，段内格式版本跟着改，CAD 用普通空格。
 
 统一核心（PPT、文本、字幕、扩展格式）那一路的端到端测试在 tests/test_translation_core.py。
@@ -42,13 +42,14 @@ def switch(on: bool):
 
 
 class ApplyTests(unittest.TestCase):
-    def test_off_by_default(self) -> None:
+    def test_on_by_default_and_off_when_switched_off(self) -> None:
         with patch.dict(os.environ, {}, clear=False):
             os.environ.pop(env_name(TYPOGRAPHY_RULES), None)
-            self.assertFalse(is_enabled(TYPOGRAPHY_RULES))
-            translations = {SOURCE: FRENCH}
+            self.assertTrue(is_enabled(TYPOGRAPHY_RULES))
+        translations = {SOURCE: FRENCH}
+        with switch(False):
             self.assertEqual(typography_step.apply(translations, "fr"), [])
-            self.assertEqual(translations, {SOURCE: FRENCH})
+        self.assertEqual(translations, {SOURCE: FRENCH})
 
     def test_on_normalizes_and_skips_memory_hits(self) -> None:
         translations = {SOURCE: FRENCH, "名称是什么？": "Quel est le nom?"}

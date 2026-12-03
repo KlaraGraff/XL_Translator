@@ -193,7 +193,7 @@ REGISTRY: tuple[Rule, ...] = (
     Rule(
         "Q7", "typography", "按目标语言把标点和空格归一（法文问号前的空格、中文里的半角标点……），不调模型",
         Position.FIX, T.typography, When(switch=TYPOGRAPHY_RULES, target=_has_typography_pack),
-        origin="细则第十一节 Q7（PR #431），2026-12-03 登记成核心里第一条语言方向规则；默认关，尺子量过再开",
+        origin="细则第十一节 Q7（PR #431），2026-12-03 登记成核心里第一条语言方向规则；同日尺子量过，默认开",
         tests=("test_typography_rules", "test_translation_core"),
     ),
     # ── ⑤ 定稿后的检查（必须在所有改写之后） ──
