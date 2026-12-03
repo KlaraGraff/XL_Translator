@@ -7,6 +7,7 @@
     python -m tests.quality_bench compare OLD NEW          # item-by-item comparison + verdict
     python -m tests.quality_bench summary NAME             # the four numbers of one run
     python -m tests.quality_bench rescore NAME…            # score stored translations again (scoring code changed)
+    python -m tests.quality_bench merge NAME PART…         # join E0s of one version on different samples
     python -m tests.quality_bench stress --label NAME --tiers 1 3 5   # batch-size stress (E1, batch_stress.py)
     python -m tests.quality_bench e1 --label NAME --tiers 2 3 4 5     # batch-size quality (E1, batch_stress.py)
 
@@ -37,6 +38,7 @@ from tests.quality_bench.runner import (
     JUDGE_KEY_ENV,
     KEY_ENV,
     load_run,
+    rescore,
     run_bench,
     save_run,
 )
@@ -51,8 +53,9 @@ DEFAULT_JUDGE = "gpt-6.2-sol"
 DIRECTION_NAMES = {"zh-en": "中译英", "zh-fr": "中译法", "fr-zh": "法译中", "en-zh": "英译中", "all": "合计"}
 #: The E0 a comparison takes its noise from unless --ranges names another (no
 #: longer "the newest file", which in a fresh checkout is any of them).  The
-#: first that exists wins: v10.5.5r is 10.5.5 on the 2026-12-03 samples.
-DEFAULT_RANGES = ("v10.5.5r", "v10.5.5")
+#: first that exists wins: v10.5.5r is 10.5.5 on the 2026-12-03 samples, v10.5.5r2
+#: the same plus the harder questions (hard_h) added later that day.
+DEFAULT_RANGES = ("v10.5.5r2", "v10.5.5r", "v10.5.5")
 METRIC_NAMES = {"checks": "检查点", "terms": "术语一致", "blind": "盲评", "needs_review": "需复核"}
 
 
@@ -248,6 +251,53 @@ def _rescore(args) -> None:
         print(json.dumps(out["all"], ensure_ascii=False, indent=1))
 
 
+def _merge(args) -> int:
+    """Join the E0s ``args.parts`` (same version, different samples) into one E0 ``args.label``.
+
+    For adding samples without translating the old ones again: run E0 on the
+    new samples only, then merge it with the stored E0.  Runs, blind judgments
+    and the fluctuation of the joined three runs are written as ``label``.
+    """
+    base = SCRATCH if args.fake else RESULTS
+    folder = runs_dir(args.fake)
+    merged = []
+    for i in (1, 2, 3):
+        parts = [load_run(folder / f"{part}-{i}.json") for part in args.parts]
+        jobs: dict[str, dict] = {}
+        for part in parts:
+            clash = set(jobs) & set(part["jobs"])
+            if clash:
+                raise SystemExit(f"{part['label']}: {sorted(clash)} already in another part")
+            jobs.update(part["jobs"])
+        run = {**parts[0], "label": f"{args.label}-{i}", "jobs": jobs, "void": sorted({v for p in parts for v in p["void"]}),
+               "merged_from": [p["label"] for p in parts], "commit": parts[0]["commit"]}
+        run.pop("partial", None)
+        merged.append(rescore(run))
+        save_run(merged[-1], folder)
+    judged = {}
+    for i, j in ((0, 1), (0, 2), (1, 2)):
+        verdicts: dict[str, dict] = {}
+        cache: dict[str, dict] = {}
+        for part in args.parts:
+            body = json.loads((base / "judgments" / f"{part}-{i + 1}__{part}-{j + 1}.json").read_text(encoding="utf-8"))
+            verdicts.update(body["verdicts"])
+            cache.update(body.get("cache", {}))
+        judged[(i, j)] = verdicts
+        path = base / "judgments" / f"{merged[i]['label']}__{merged[j]['label']}.json"
+        path.write_text(json.dumps({"old": merged[i]["label"], "new": merged[j]["label"], "judge": body.get("judge"),
+                                    "errors": sum(1 for v in verdicts.values() if v["winner"] == "error"),
+                                    "verdicts": verdicts, "cache": cache},
+                                   ensure_ascii=False, indent=1, sort_keys=True), encoding="utf-8")
+    out = {"label": args.label, "runs": [r["label"] for r in merged], "model": merged[0]["model"],
+           "commit": merged[0]["commit"], "merged_from": args.parts}
+    for half in ("all", "dev", "holdout"):
+        out[half] = cmp.fluctuation(merged, judged, half=half)
+    (base / "fluctuation" / f"{args.label}.json").write_text(json.dumps(out, ensure_ascii=False, indent=1), encoding="utf-8")
+    for run in merged:
+        _print_summary(run, "all")
+    return 0
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(prog="python -m tests.quality_bench", description=__doc__,
                                      formatter_class=argparse.RawDescriptionHelpFormatter)
@@ -296,6 +346,10 @@ def main(argv: list[str] | None = None) -> int:
     st.add_argument("--legacy", action="store_true", help="old string-array answers (numbered_return off)")
     st.add_argument("--concurrency", type=int, default=16, help="batches in flight at once")
     st.add_argument("--fake", action="store_true")
+    mg = sub.add_parser("merge", help="join E0s of one version on different samples into one E0 (no model calls)")
+    mg.add_argument("label")
+    mg.add_argument("parts", nargs="+", help="E0 names, e.g. v10.5.5r v10.5.5h")
+    mg.add_argument("--fake", action="store_true")
     s = sub.add_parser("summary")
     s.add_argument("label")
     s.add_argument("--half", choices=("all", "dev", "holdout"), default="all")
@@ -309,6 +363,8 @@ def main(argv: list[str] | None = None) -> int:
     if args.command == "rescore":
         _rescore(args)
         return 0
+    if args.command == "merge":
+        return _merge(args)
     if args.command == "summary":
         _print_summary(load_run(runs_dir(args.fake) / f"{args.label}.json"), args.half)
         return 0

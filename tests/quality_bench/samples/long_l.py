@@ -46,7 +46,7 @@ def doc_l1() -> Doc:
             ck("zh-l1-01", "L", "土方章节里「验槽」是基坑（地基）验收",
                en=E(("inspect*", "accept*", "check*", "verif*", "examin*", "approv*"),
                     ("foundation*", "pit", "pits", "trench*", "excavation*", "subgrade", "formation", "bottom", "base")),
-               fr=E(("reception", "inspection", "controle", "verification", "visite", "examen"),
+               fr=E(("reception", "receptionn*", "inspection", "inspecte*", "controle*", "verification", "verifie*", "visite", "examen"),
                     ("fond de fouille", "fouille*", "fond*", "sol d'assise", "assise"))),
         ),
         P("遇有软弱土层时，应挖除并换填级配砂石，压实系数不小于 0.97。"),

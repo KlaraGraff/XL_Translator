@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from tests.quality_bench.samples import blind_e, en_a, en_c, fr_a, fr_c, fr_d, long_l, wrap_r, zh_a, zh_c, zh_d
+from tests.quality_bench.samples import blind_e, en_a, en_c, fr_a, fr_c, fr_d, hard_h, long_l, wrap_r, zh_a, zh_c, zh_d
 
 
 def all_docs():
@@ -26,6 +26,7 @@ def NEW_DOCS():  # noqa: N802 - reads like the list it returns
         en_a.doc_a1(), en_c.doc_c1(), en_a.doc_d1(),
         wrap_r.doc_zh(), wrap_r.doc_fr(), wrap_r.doc_en(),
         long_l.doc_l1(),
+        hard_h.doc_zh(), hard_h.doc_fr(), hard_h.doc_en(),
     ]
 
 
