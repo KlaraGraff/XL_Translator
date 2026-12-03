@@ -1,0 +1,81 @@
+"""统一翻译核心的九个接入点（细则 10.1），定死，不做「任意位置插任意东西」（10.2）。
+
+主流程从上到下走一遍，在下面这些「位置」把登记在那里的规则按登记表的顺序跑一遍。一个接入点
+可以在主流程里出现在不止一个位置，因为同一类事情有的按「每处出现」做（一条翻译单元一次），
+有的按「去重后的原文」做（同一句话只翻一次，一次就够）——细则 10.6 最后一条：核心同时留着
+这两张表。位置也是定死的，每个位置只属于一个接入点。
+"""
+
+from __future__ import annotations
+
+from enum import Enum
+
+
+class Hook(str, Enum):
+    SELECT = "① 取文字后：翻不翻"
+    MASK = "② 送模型前后：遮和还"
+    CONTEXT = "③ 上下文从哪来"
+    PROMPT = "④ 附加要求"
+    CHECK = "⑤ 逐条检查"
+    FIX = "⑥ 修复"
+    WHOLE = "⑦ 全文级的处理"
+    BEFORE_WRITE = "⑧ 写回前核对"
+    MEMORY = "⑨ 进不进记忆库"
+
+
+class Position(str, Enum):
+    """主流程里访问接入点的位置，按主流程的先后排。"""
+
+    #: 每条翻译单元：要不要送翻译（不送的原样写回）。
+    UNIT_SELECT = "unit_select"
+    #: 每条要送的翻译单元：送出前遮住不许动的片段、带上段内格式标记。
+    UNIT_MASK = "unit_mask"
+    #: 去重后的原文：哪些走专门通道（不进记忆库、不进普通批）。
+    TEXT_ROUTE = "text_route"
+    #: 这个文件的批附上什么前后文。
+    CONTEXT = "context"
+    #: 这个文件的提示词多说哪几句。
+    PROMPT = "prompt"
+    #: 模型交回的译文，收下之前逐条看一遍。
+    RECEIVE = "receive"
+    #: 定稿前的修复（改写译文的都在这里，检查都排在它后面）。
+    FIX = "fix"
+    #: 全文级的处理（现在扩展格式还没有，位置先留着）。
+    WHOLE = "whole"
+    #: 定稿后的逐条检查（关键信息核对必须在所有改写之后）。
+    FINAL_CHECK = "final_check"
+    #: 进不进记忆库。
+    MEMORY = "memory"
+    #: 每条翻译单元：把遮住的片段换回来，核对它们原样回来了。
+    UNIT_RESTORE = "unit_restore"
+    #: 每条翻译单元：段内格式标记补齐。
+    UNIT_MARKS = "unit_marks"
+    #: 写回前核对（现在扩展格式还没有，位置先留着）。
+    BEFORE_WRITE = "before_write"
+    #: 写出以后：格式自己报的需复核、成品体检。
+    AFTER_WRITE = "after_write"
+
+
+#: 每个位置属于哪个接入点。
+POSITION_HOOK: dict[Position, Hook] = {
+    Position.UNIT_SELECT: Hook.SELECT,
+    Position.UNIT_MASK: Hook.MASK,
+    Position.TEXT_ROUTE: Hook.SELECT,
+    Position.CONTEXT: Hook.CONTEXT,
+    Position.PROMPT: Hook.PROMPT,
+    Position.RECEIVE: Hook.CHECK,
+    Position.FIX: Hook.FIX,
+    Position.WHOLE: Hook.WHOLE,
+    Position.FINAL_CHECK: Hook.CHECK,
+    Position.MEMORY: Hook.MEMORY,
+    Position.UNIT_RESTORE: Hook.MASK,
+    Position.UNIT_MARKS: Hook.MASK,
+    Position.BEFORE_WRITE: Hook.BEFORE_WRITE,
+    Position.AFTER_WRITE: Hook.CHECK,
+}
+
+#: 主流程访问位置的先后。
+POSITION_ORDER: tuple[Position, ...] = tuple(Position)
+
+#: 按「每处出现」跑的位置（一条翻译单元一次）；其余按去重后的原文或整个文件跑。
+UNIT_POSITIONS = frozenset({Position.UNIT_SELECT, Position.UNIT_MASK, Position.UNIT_RESTORE})
