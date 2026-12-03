@@ -53,6 +53,30 @@ def neighbour_contexts(
     return contexts
 
 
+def contexts_by_block(texts: Sequence[str], blocks: Mapping[str, str]) -> dict[str, str]:
+    """前后文只在同一块里取（扩展协议第 2 版的 ``TextUnit.block``）。``blocks`` 是 ``{原文: 块}``，
+    同一句在几块里时按第一次出现的那块；全都没有块时和 :func:`neighbour_contexts` 一样，整个文件一块。"""
+    if not any(blocks.get(text) for text in texts):
+        return neighbour_contexts(texts)
+    grouped: dict[str, list[str]] = {}
+    for text in texts:
+        grouped.setdefault(str(blocks.get(text) or ""), []).append(text)
+    contexts: dict[str, str] = {}
+    for group in grouped.values():
+        contexts.update(neighbour_contexts(group))
+    return contexts
+
+
+def sent_blocks(units: Sequence, sent: Mapping[str, str]) -> dict[str, str]:
+    """``{送去翻译的文字: 它第一次出现的那个单元的块}``。"""
+    blocks: dict[str, str] = {}
+    for unit in units:
+        text = sent.get(unit.id)
+        if text is not None:
+            blocks.setdefault(text, str(getattr(unit, "block", "") or ""))
+    return blocks
+
+
 def contexts_by_file(segment_locations: Mapping[str, Sequence[Mapping]]) -> dict[str, str]:
     """Word：``segment_locations`` 按抽取顺序登记（正文段落、表格逐格……），按文件分开取前后文。"""
     files: dict[str, list[str]] = {}

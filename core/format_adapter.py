@@ -37,7 +37,7 @@ from translator_adapter import (
 
 #: 应用支持的适配器协议版本（含两端）。``translator_adapter.ADAPTER_API_VERSION`` 升版时
 #: 只往上加，旧版本写的适配器仍在区间内。
-SUPPORTED_ADAPTER_API_VERSIONS = (1, 1)
+SUPPORTED_ADAPTER_API_VERSIONS = (1, 2)
 
 MANIFEST_FILE = "adapter.json"
 ADAPTER_MODULE_FILE = "adapter.py"
