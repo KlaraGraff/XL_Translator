@@ -1,0 +1,73 @@
+"""每张图纸去重的走法里登记的规则（工作包 5.5，CAD）。
+
+每个函数收一个 :class:`~core.translation_core.drawing_job.DrawingJob`。实现就是图纸执行器
+（``core.cad_translation.CadTranslationPipeline``）上原来那几段，原样抽成方法，旧流程
+（``_translate_drawing``）和这里调的是同一个方法，先后一字不差（``tests/test_drawing_core_cad.py``）。
+和另外三种走法同编号的工序是各自的写法（清单里的 ◐），拉齐会改译文，要单独开关、尺子量过（细则 10.6）。
+
+几道和记忆库有关的（R5.11、R9.3、R9.1）在这张图纸没开记忆库会话时什么都不做，这个条件只有开工后才
+知道，写在方法里，不写成登记表的条件。
+"""
+
+from __future__ import annotations
+
+from core.translation_core.drawing_job import DrawingJob
+
+# ── ③ 上下文 ──
+
+
+def review_neighbours(job: DrawingJob) -> None:
+    """R3.2：复查时带前后各 3 条文字（按图纸里文字实体的先后取）。"""
+    job.shell._drawing_review_contexts(job)
+
+
+# ── ⑤ 收下模型译文 ──
+
+
+def receive(job: DrawingJob) -> None:
+    """R5.9：逐条收下，数字对不上、有乱码的不用；复查看过的只查硬伤。"""
+    job.shell._drawing_receive(job)
+
+
+def confirm_language(job: DrawingJob) -> None:
+    """R5.6：拿不准语种的请模型翻并回报语种，回报的就是目标语言时保留原文、不标复核。"""
+    job.shell._drawing_confirm_language(job)
+
+
+# ── ⑥ 修复 ──
+
+
+def repair_residuals(job: DrawingJob) -> None:
+    """R6.2：译文里还夹着原文的，带着残留片段请模型补译。"""
+    job.shell._drawing_repair_residuals(job)
+
+
+def typography(job: DrawingJob) -> None:
+    """Q7：按目标语言把标点和空格归一，只动这次模型译的；SHX 字体用普通空格。"""
+    job.shell._drawing_typography(job)
+
+
+# ── ⑤ 定稿后的检查 ──
+
+
+def key_info(job: DrawingJob) -> None:
+    """R5.12：证件号、日期、人名与原文对不上的标需复核。"""
+    job.shell._drawing_key_info(job)
+
+
+def terms_not_applied(job: DrawingJob) -> None:
+    """R5.11：「始终采用」的词条重译后仍没采用：照常写进图纸、标需复核。"""
+    job.shell._drawing_terms_not_applied(job)
+
+
+# ── ⑨ 进不进记忆库 ──
+
+
+def close_memory(job: DrawingJob) -> None:
+    """R9.3：收尾记忆库会话，自动存短词（R9.5）。"""
+    job.shell._drawing_close_memory(job)
+
+
+def store_sentences(job: DrawingJob) -> None:
+    """R9.1：整句最终译文存进记忆库。"""
+    job.shell._drawing_store_sentences(job)
