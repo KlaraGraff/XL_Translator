@@ -1,10 +1,21 @@
+<div align="center">
+
+<img src="docs/images/readme/app-icon.png" width="120" alt="Translator icon">
+
 # Translator
+
+**Translate Excel, Word, PowerPoint, PDF and CAD drawings with large language models, written back into the original format**
+
+[![Latest release](https://img.shields.io/github/v/release/KlaraGraff/XL_Translator?label=release&color=C8582F)](https://github.com/KlaraGraff/XL_Translator/releases/latest)
+[![Platforms](https://img.shields.io/badge/platform-macOS%20%7C%20Windows-4A4A4A)](https://github.com/KlaraGraff/XL_Translator/releases/latest)
+[![Downloads](https://img.shields.io/github/downloads/KlaraGraff/XL_Translator/total?label=downloads&color=4A4A4A)](https://github.com/KlaraGraff/XL_Translator/releases)
+[![License](https://img.shields.io/github/license/KlaraGraff/XL_Translator?label=license&color=4A4A4A)](LICENSE)
 
 [简体中文](README.md) | **English**
 
-A desktop app that translates Excel, Word, PowerPoint, PDF and CAD drawings with large language models. Translations are written back into the original file format, either bilingual or translation only. Available for macOS and Windows.
+[Download for macOS](https://github.com/KlaraGraff/XL_Translator/releases/latest) · [Download for Windows](https://github.com/KlaraGraff/XL_Translator/releases/latest)
 
-[Download the latest release](https://github.com/KlaraGraff/XL_Translator/releases/latest)
+</div>
 
 ![Drop a folder: files are listed by type and started together](docs/images/readme/app-batch.png)
 
@@ -13,53 +24,49 @@ A desktop app that translates Excel, Word, PowerPoint, PDF and CAD drawings with
 | File | Formats | After translation |
 |---|---|---|
 | Excel | `.xlsx` `.xls` | Bilingual or translation only; cell formatting kept; sheet names and formula values can be translated |
-| Word | `.docx` `.doc` | Bilingual or translation only; automatic numbering, tables, headers and footers kept |
+| Word | `.docx` `.doc` | Bilingual or translation only; equations, automatic numbering, tables, headers and footers kept |
 | PowerPoint | `.pptx` `.ppt` and more | Translation only or bilingual; text boxes grow or the font shrinks when text does not fit |
 | PDF and images | `.pdf` `.png` `.jpg` and more | Method chosen per page: text pages reflowed or replaced in place, scanned pages redrawn by an image model, then merged into one PDF |
 | CAD drawings | `.dxf` `.dwg` | Translation only or bilingual; long text shrinks to stay inside frames and clear of nearby text |
-| Subtitles, text | `.srt` `.vtt` `.ass` `.txt` `.md` | Turned on under Extensions; subtitle timecodes unchanged |
+| Subtitles, text | `.srt` `.vtt` `.ass` `.txt` `.md` | Extensions included with the app; subtitle timecodes unchanged |
+| Any other format | Write an extension | Only reading and writing back; same translation quality as the built-in formats (see below) |
 
-DWG drawings need the drawing converter, installed under Extensions → Components. Other file types can be added through [extensions](docs/EXTENSIONS.md).
+### Adding a format with an extension
+
+An extension does two things: it takes the text to translate out of the file, and writes the translations back. Everything in between (translation, line-by-line checks, repair, full review and translation memory) runs through the same pipeline shown below, so a new format gets the same translation quality as Excel and Word from the start.
+
+Extensions are written in Python: an `adapter.json` and an `adapter.py` with two functions, `extract` and `write`. Start from the [extension template](https://github.com/KlaraGraff/XL_Translator-extension-template) and share yours through the [extension list](https://github.com/KlaraGraff/XL_Translator-extensions); see [docs/EXTENSIONS.md](docs/EXTENSIONS.md).
 
 ## Results
 
-<p align="center">
-  <img src="docs/images/readme/result-excel-bilingual.jpg" width="90%" alt="Excel bilingual output">
-</p>
-<p align="center"><sub>Excel, bilingual: Chinese above, French below in each cell</sub></p>
+All of these are output files translated by a real model, with no manual edits. The samples were written for this purpose and are in [tests/quality_bench/readme_samples](tests/quality_bench/readme_samples).
+
+**Research paper (Word, English to Chinese, bilingual)**: inline and display equations kept; each paragraph is followed by its translation.
+
+![Word paper, bilingual](docs/images/readme/result-paper-word.png)
+
+**Research paper (PDF, English to Chinese)**: two-column layout unchanged; equations and figures stay in place; body text, headings and table text translated.
+
+![PDF paper, original and translation](docs/images/readme/result-paper-pdf.png)
+
+**Bill of quantities (Excel, Chinese to French, bilingual)**: merged cells, partly bold cells and number formats unchanged.
+
+![Excel bill of quantities, bilingual](docs/images/readme/result-boq.png)
+
+**Floor plan (CAD, Chinese to French)**: door and window schedule, notes and labels written back in place; long translations shrink to fit.
+
+![CAD floor plan, original and translation](docs/images/readme/result-cad.png)
+
+## How translation quality is kept
+
+- **Read first**: the whole document is read before translating to tell its type and field, so short terms are understood in that field; recurring terms get one translation for the whole document.
+- **Every line checked, failures marked**: each translation passes rule checks, and unclear cases go to model review; numbers, codes, dates and names that differ from the original are retranslated, and anything that still fails is marked for review rather than passed silently.
+- **A final full review**: after translation, the whole text is read again to make wording and headings consistent.
+- **Better with use**: translations are stored in a translation memory, and the entries you maintain always use your translation.
 
 <p align="center">
-  <img src="docs/images/readme/result-word-bilingual.jpg" width="55%" alt="Word bilingual output">
+  <img src="docs/images/readme/flow-en.png" width="100%" alt="Pipeline: read, prepare context, translate, check each line, repair, full review, write back">
 </p>
-<p align="center"><sub>Word, bilingual: each paragraph followed by its translation</sub></p>
-
-<p align="center">
-  <img src="docs/images/readme/result-pdf-original.jpg" width="49%" alt="PDF original (French)">
-  <img src="docs/images/readme/result-pdf-translated.jpg" width="49%" alt="PDF translation (Chinese)">
-</p>
-<p align="center"><sub>PDF: original (French) on the left, translation (Chinese) on the right</sub></p>
-
-![CAD floor plan, original (Chinese)](docs/images/readme/result-cad-plan-original.jpg)
-
-![CAD floor plan, translated (French)](docs/images/readme/result-cad-plan-bilingual.jpg)
-
-<p align="center"><sub>CAD: original (Chinese) above; below, the translated drawing opened in AutoCAD (original above, French below)</sub></p>
-
-## Translation quality
-
-- **Read first**: before translating, the model reads the document to tell its type and field, so short terms are understood in that field.
-- **Consistent terms**: recurring terms get one translation for the whole document; entries you maintain always use your translation.
-- **Translation memory**: translated content is stored and reused the next time it appears.
-- **Checks after translation**: numbers, codes, dates and names that differ from the original are marked for review with the original shown; a final read-through fixes inconsistencies.
-
-## Interface
-
-| | |
-|---|---|
-| ![Excel](docs/images/readme/app-excel.png) | ![PDF and images](docs/images/readme/app-pdf.png) |
-| Excel: pick files, choose languages and output on the right | PDF: results per page; any page can be regenerated |
-| ![CAD drawings](docs/images/readme/app-cad.png) | ![Tasks](docs/images/readme/app-tasks.png) |
-| CAD: write-back options on the right | Tasks: run several at once; a stopped task can finish only what is left |
 
 ## Models
 
@@ -72,6 +79,15 @@ Enter the provider, model name and API key under Settings → Models, then test 
 | Scanned PDF pages and images | A model that can generate images |
 
 Files are read and written on your computer. Only the text to translate (page images for scans and pictures) is sent to the model service you configure. With a local model, documents never leave your computer.
+
+## Interface
+
+| | |
+|---|---|
+| ![Excel](docs/images/readme/app-excel.png) | ![PDF and images](docs/images/readme/app-pdf.png) |
+| Excel: pick files, choose languages and output on the right | PDF: results per page; any page can be regenerated |
+| ![CAD drawings](docs/images/readme/app-cad.png) | ![Tasks](docs/images/readme/app-tasks.png) |
+| CAD: write-back options on the right | Tasks: run several at once; a stopped task can finish only what is left |
 
 ## Download and install
 
@@ -111,7 +127,7 @@ Translator works as an MCP server for Claude Code, Cursor, Claude Desktop and ot
 
 ## Development
 
-The desktop shell uses Tauri 2 (Rust), the interface TypeScript, and the document engine Python. See the [architecture notes](docs/ARCHITECTURE.md) and the [checklist for adding a file type](docs/ADDING_A_TRANSLATION_PAGE.md).
+The desktop shell uses Tauri 2 (Rust), the interface TypeScript, and the document engine Python. See the [architecture notes](docs/ARCHITECTURE.md) and the [checklist for adding a built-in file type](docs/ADDING_A_TRANSLATION_PAGE.md).
 
 ## License
 

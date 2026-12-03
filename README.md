@@ -1,10 +1,21 @@
+<div align="center">
+
+<img src="docs/images/readme/app-icon.png" width="120" alt="Translator 图标">
+
 # Translator
+
+**用大模型翻译 Excel、Word、PPT、PDF 和 CAD 图纸，译文写回原文件格式**
+
+[![最新版本](https://img.shields.io/github/v/release/KlaraGraff/XL_Translator?label=%E6%9C%80%E6%96%B0%E7%89%88%E6%9C%AC&color=C8582F)](https://github.com/KlaraGraff/XL_Translator/releases/latest)
+[![平台](https://img.shields.io/badge/%E5%B9%B3%E5%8F%B0-macOS%20%7C%20Windows-4A4A4A)](https://github.com/KlaraGraff/XL_Translator/releases/latest)
+[![下载量](https://img.shields.io/github/downloads/KlaraGraff/XL_Translator/total?label=%E4%B8%8B%E8%BD%BD%E9%87%8F&color=4A4A4A)](https://github.com/KlaraGraff/XL_Translator/releases)
+[![许可证](https://img.shields.io/github/license/KlaraGraff/XL_Translator?label=%E8%AE%B8%E5%8F%AF%E8%AF%81&color=4A4A4A)](LICENSE)
 
 **简体中文** | [English](README.en.md)
 
-用大模型翻译 Excel、Word、PPT、PDF 和 CAD 图纸的桌面应用，译文写回原文件格式，可输出双语对照或仅译文。支持 macOS 与 Windows。
+[下载 macOS 版](https://github.com/KlaraGraff/XL_Translator/releases/latest) · [下载 Windows 版](https://github.com/KlaraGraff/XL_Translator/releases/latest)
 
-[下载最新版本](https://github.com/KlaraGraff/XL_Translator/releases/latest)
+</div>
 
 ![拖入一个文件夹，各类文件按类型列出，一次全部开始](docs/images/readme/app-batch.png)
 
@@ -13,53 +24,49 @@
 | 文件 | 格式 | 翻译后 |
 |---|---|---|
 | Excel | `.xlsx` `.xls` | 双语对照或仅译文；保留单元格格式，可翻译工作表名和公式显示值 |
-| Word | `.docx` `.doc` | 双语对照或仅译文；保留自动编号、表格、页眉页脚 |
+| Word | `.docx` `.doc` | 双语对照或仅译文；公式、自动编号、表格、页眉页脚原样保留 |
 | PPT | `.pptx` `.ppt` 等 | 仅译文或双语对照；译文放不下时加高文本框或缩小字号 |
 | PDF 与图片 | `.pdf` `.png` `.jpg` 等 | 逐页选择方式：文字页重排或原位替换，扫描页由图像模型重绘，最后合成一份 PDF |
 | CAD 图纸 | `.dxf` `.dwg` | 仅译文或双语对照；译文过长时自动缩小，不压图框和相邻文字 |
-| 字幕、文本 | `.srt` `.vtt` `.ass` `.txt` `.md` | 在「扩展」中打开；字幕时间码不变 |
+| 字幕、文本 | `.srt` `.vtt` `.ass` `.txt` `.md` | 随应用提供的扩展；字幕时间码不变 |
+| 其他格式 | 自己写一个扩展 | 只写读取和写回，翻译效果与内置格式相同（见下） |
 
-DWG 图纸需先在「扩展 → 组件」安装图纸转换工具；其他文件类型可通过[扩展](docs/EXTENSIONS.md)增加。
+### 用扩展接入新格式
+
+扩展只做两件事：从文件里取出要翻译的文字，再把译文写回去。中间的翻译、逐条检查、修复、全文审校和记忆库，都由 Translator 用下面同一套流程完成，所以新格式一接入，就拿到和 Excel、Word 一样的翻译质量。
+
+扩展用 Python 写，一个 `adapter.json` 加一个 `adapter.py`（`extract`、`write` 两个函数）。从[扩展模板](https://github.com/KlaraGraff/XL_Translator-extension-template)开始，写好后可以提交到[扩展列表](https://github.com/KlaraGraff/XL_Translator-extensions)给别人用，步骤见 [docs/EXTENSIONS.md](docs/EXTENSIONS.md)。
 
 ## 翻译效果
 
-<p align="center">
-  <img src="docs/images/readme/result-excel-bilingual.jpg" width="90%" alt="Excel 双语输出">
-</p>
-<p align="center"><sub>Excel 双语对照：每个单元格中文在上，法语在下</sub></p>
+以下都是用真实模型翻出来的成品文件，没有手改。样本是专门编写的示例文件，放在 [tests/quality_bench/readme_samples](tests/quality_bench/readme_samples)。
 
-<p align="center">
-  <img src="docs/images/readme/result-word-bilingual.jpg" width="55%" alt="Word 双语输出">
-</p>
-<p align="center"><sub>Word 双语对照：每段原文后附译文</sub></p>
+**学术论文（Word，英译中，双语对照）**：行内和行间公式原样保留，译文段落紧跟原文。
 
-<p align="center">
-  <img src="docs/images/readme/result-pdf-original.jpg" width="49%" alt="PDF 原文（法语）">
-  <img src="docs/images/readme/result-pdf-translated.jpg" width="49%" alt="PDF 译文（中文）">
-</p>
-<p align="center"><sub>PDF：左为原文（法语），右为译文（中文）</sub></p>
+![Word 论文双语对照](docs/images/readme/result-paper-word.png)
 
-![CAD 平面图原图（中文）](docs/images/readme/result-cad-plan-original.jpg)
+**学术论文（PDF，英译中）**：双栏排版不变，公式、插图留在原位置，正文、标题和表格文字译成中文。
 
-![CAD 平面图译图（法语）](docs/images/readme/result-cad-plan-bilingual.jpg)
+![PDF 论文原文与译文](docs/images/readme/result-paper-pdf.png)
 
-<p align="center"><sub>CAD：上为原图（中文），下为在 AutoCAD 中打开的译图（原文在上，法语译文在下）</sub></p>
+**工程量清单（Excel，中译法，双语对照）**：合并单元格、单元格内局部加粗和数字格式保持不变。
+
+![Excel 工程量清单双语对照](docs/images/readme/result-boq.png)
+
+**建筑平面图（CAD，中译法）**：门窗表、说明和图中标注写回原位置，过长的译文自动缩小。
+
+![CAD 平面图原图与译图](docs/images/readme/result-cad.png)
 
 ## 怎样保证译文质量
 
-- **先读懂再翻译**：翻译前先通读文档，判断文档类型和所属专业，单独出现的短词按专业理解。
-- **全文用词一致**：反复出现的词先定好译法，全文统一；手动维护的词条始终按指定译法。
-- **记忆库复用**：翻译过的内容存入记忆库，下次遇到相同内容直接复用。
-- **译后核对**：数字、编号、日期、人名与原文不一致的，标为需复核并写明原文；最后再通读一遍译文，改正前后不一致的地方。
+- **先读懂再翻译**：翻译前通读全文，判断文档类型和专业，单独出现的短词按专业理解；反复出现的词先定好译法，全文统一。
+- **逐条检查，改不好就标出来**：每条译文都过一遍规则检查，拿不准的交给模型复查；数字、编号、日期、人名与原文不一致的会重译，仍不通过的标为需复核，不会悄悄放过。
+- **整篇再审一遍**：全部译完后通读整篇译文，统一前后说法和标题写法。
+- **越用越准**：翻译过的内容存入记忆库，你维护的词条始终按指定译法。
 
-## 界面
-
-| | |
-|---|---|
-| ![Excel 翻译](docs/images/readme/app-excel.png) | ![PDF 与图片翻译](docs/images/readme/app-pdf.png) |
-| Excel：读取后勾选文件，右侧选语言和输出方式 | PDF：逐页结果，单页可重新生成 |
-| ![CAD 图纸翻译](docs/images/readme/app-cad.png) | ![任务](docs/images/readme/app-tasks.png) |
-| CAD：译文写回方式在右侧设置 | 任务：多个任务同时运行，停止后可只翻剩下的部分 |
+<p align="center">
+  <img src="docs/images/readme/flow-zh.png" width="100%" alt="翻译流程：读取文件、准备上下文、翻译、逐条检查、修复、全文审校、写回原文件">
+</p>
 
 ## 模型
 
@@ -72,6 +79,15 @@ DWG 图纸需先在「扩展 → 组件」安装图纸转换工具；其他文�
 | PDF 扫描页与图片 | 需要支持图像生成的模型 |
 
 文件在本机读取和写入，只把待翻译的文字（扫描页和图片为页面图像）发给你配置的模型服务。使用本地模型时，文档不离开本机。
+
+## 界面
+
+| | |
+|---|---|
+| ![Excel 翻译](docs/images/readme/app-excel.png) | ![PDF 与图片翻译](docs/images/readme/app-pdf.png) |
+| Excel：读取后勾选文件，右侧选语言和输出方式 | PDF：逐页结果，单页可重新生成 |
+| ![CAD 图纸翻译](docs/images/readme/app-cad.png) | ![任务](docs/images/readme/app-tasks.png) |
+| CAD：译文写回方式在右侧设置 | 任务：多个任务同时运行，停止后可只翻剩下的部分 |
 
 ## 下载与安装
 
@@ -111,7 +127,7 @@ Translator 可作为 MCP 服务器，供 Claude Code、Cursor、Claude Desktop �
 
 ## 开发
 
-桌面外壳用 Tauri 2（Rust），界面用 TypeScript，文档处理引擎用 Python。代码结构见[架构说明](docs/ARCHITECTURE.md)，新增文件类型见[新增翻译模块清单](docs/ADDING_A_TRANSLATION_PAGE.md)。
+桌面外壳用 Tauri 2（Rust），界面用 TypeScript，文档处理引擎用 Python。代码结构见[架构说明](docs/ARCHITECTURE.md)，新增内置文件类型见[新增翻译模块清单](docs/ADDING_A_TRANSLATION_PAGE.md)。
 
 ## 许可证
 
