@@ -282,6 +282,8 @@ def luna_tested(monkeypatch):
 def test_untested_models_and_the_switch_off_keep_the_old_fixed_batch(monkeypatch):
     settings = _settings()
     rate = resolve_surface_rate(settings, "excel", mode="cloud")
+    assert task_sizer(settings, "excel", rate, MODEL).adaptive  # 默认开，gpt-6-luna 量过
+    monkeypatch.setenv(env_name(ADAPTIVE_BATCH), "0")
     sizer = task_sizer(settings, "excel", rate, MODEL)
     assert not sizer.adaptive and sizer.tier == 1  # 开关关着
     monkeypatch.setenv(env_name(ADAPTIVE_BATCH), "1")
