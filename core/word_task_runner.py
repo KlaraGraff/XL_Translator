@@ -101,6 +101,7 @@ from core.mixed_language import (
 )
 from core.model_roles import ROLE_TRANSLATION, resolve_effective_model_config
 from core.batch_tiers import remember as remember_batch_tier, task_sizer
+from core.strong_retry import strong_retry_for
 from core.surface_rate import engine_settings_for_rate, resolve_surface_rate
 from core.residual_classifier import (
     check_heading_consistency,
@@ -821,6 +822,8 @@ class WordTaskRunner(TextRunnerSharedMixin, BaseTaskRunner):
             self._word_batch = self._rate.word_batch_settings()
             # 批大小按模型自适应（工作包 3b）：只管主翻译那一步，逐段恢复、改稿照旧第 1 档。
             batch_sizer = task_sizer(settings, "word", self._rate, model_config)
+            # 最后一轮重译换更强的模型（细则 Q4，core.strong_retry）：配了另一个清洗模型才换。
+            strong_retry = strong_retry_for(settings, log=self._log)
             engine = build_engine(engine_settings_for_rate(settings, self._rate))
             system_prompt = get_system_prompt(
                 settings,
@@ -1287,6 +1290,7 @@ class WordTaskRunner(TextRunnerSharedMixin, BaseTaskRunner):
                     defer_until_started=True,
                     # 复查时带上前后几段/几格原文：单独一格「pi」离开上下文说不准是什么（反馈 #28）
                     review_contexts=contexts_by_file(segment_locations),
+                    strong_retry=strong_retry,
                 )
                 main_drain_gate = _MainTranslationDrainGate(
                     queue_count=int(bool(misses)) + int(bool(mixed_texts)),

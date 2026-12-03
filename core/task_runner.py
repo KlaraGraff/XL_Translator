@@ -102,6 +102,7 @@ from core.engine_dispatcher import (
 )
 from core.model_roles import ROLE_TRANSLATION, resolve_effective_model_config
 from core.batch_tiers import remember as remember_batch_tier, task_sizer
+from core.strong_retry import strong_retry_for
 from core.surface_rate import engine_settings_for_rate, resolve_surface_rate
 from core.residual_classifier import (
     check_heading_consistency,
@@ -363,6 +364,7 @@ class TaskRunner(TextRunnerSharedMixin, BaseTaskRunner):
         # 本次任务的速率与重试；_run 里按任务实际用的连接重新取一次。
         self._rate = resolve_surface_rate(settings, "excel")
         self._batch_sizer = None  # 批大小档位（工作包 3b），任务开始时按模型定
+        self._strong_retry = None  # 最后一轮重译换更强的模型（细则 Q4），任务开始时按设置定
         self._batch_model = None
         self._queue: queue.Queue = queue.Queue()
         self._file_progress = FileProgressReporter(
@@ -467,6 +469,8 @@ class TaskRunner(TextRunnerSharedMixin, BaseTaskRunner):
             # 批大小按模型自适应（工作包 3b）：只管主翻译那一步，补译、复查照旧第 1 档。
             self._batch_model = model_config
             self._batch_sizer = task_sizer(settings, "excel", self._rate, model_config)
+            # 最后一轮重译换更强的模型（细则 Q4，core.strong_retry）：配了另一个清洗模型才换。
+            self._strong_retry = strong_retry_for(settings, log=self._log)
             engine_settings = engine_settings_for_rate(settings, self._rate)
             # Only take the failover path when there is somewhere to fail over
             # to; a single-connection setup keeps exactly its previous engine.
@@ -1744,6 +1748,7 @@ class TaskRunner(TextRunnerSharedMixin, BaseTaskRunner):
             transient_retries=self._rate.request_retry,
             max_chars=self._rate.batch_chars,
             item_retries=self._rate.item_retry,
+            strong_retry=self._strong_retry,
         )
         errors = {item["source"]: item.get("error", "") for item in stats.failed_items}
         for source in stats.untranslated_sources:
@@ -2002,6 +2007,7 @@ class TaskRunner(TextRunnerSharedMixin, BaseTaskRunner):
                     unit_order=unit_order,
                     sizer=self._batch_sizer,
                     context_pack=context_pack,
+                    strong_retry=self._strong_retry,
                     # 复查时带位置、表头和前后几格（#423 留给 3a 的 Excel 一项，细则 R3.2）。
                     review_contexts=(
                         context_pack.review_contexts(misses)

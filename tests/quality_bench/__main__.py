@@ -10,6 +10,7 @@
     python -m tests.quality_bench merge NAME PART…         # join E0s of one version on different samples
     python -m tests.quality_bench stress --label NAME --tiers 1 3 5   # batch-size stress (E1, batch_stress.py)
     python -m tests.quality_bench e1 --label NAME --tiers 2 3 4 5     # batch-size quality (E1, batch_stress.py)
+    python -m tests.quality_bench q4 --label NAME --repeats 2         # last retry round on a stronger model (Q4, q4.py)
 
 The model connection comes from the environment (never from the repo), the
 names of maple's GitHub Actions secrets: ``RELAY_BASE_URL`` (OpenAI-compatible
@@ -355,6 +356,11 @@ def main(argv: list[str] | None = None) -> int:
     e4.add_argument("--workers", type=int, default=4, help="model x size cells at once")
     e4.add_argument("--one-block", action="store_true", help="each document as one long chapter (window sizes differ)")
     e4.add_argument("--fake", action="store_true")
+    q4 = sub.add_parser("q4", help="last retry round on a stronger model (Q4, tests/quality_bench/q4.py)")
+    q4.add_argument("--label", required=True)
+    q4.add_argument("--repeats", type=int, default=2)
+    q4.add_argument("--workers", type=int, default=8)
+    q4.add_argument("--fake", action="store_true")
     mg = sub.add_parser("merge", help="join E0s of one version on different samples into one E0 (no model calls)")
     mg.add_argument("label")
     mg.add_argument("parts", nargs="+", help="E0 names, e.g. v10.5.5r v10.5.5h")
@@ -389,6 +395,11 @@ def main(argv: list[str] | None = None) -> int:
 
         result = run_e4(args, conn, (SCRATCH if conn["fake"] else RESULTS) / "e4", _chat(conn))
         print(table(result))
+        return 0
+    if args.command == "q4":
+        from tests.quality_bench.q4 import run_q4, table as q4_table
+
+        print(q4_table(run_q4(args, conn, (SCRATCH if conn["fake"] else RESULTS) / "q4")))
         return 0
     if args.command == "run":
         run = _one_run(args, args.label, conn)
