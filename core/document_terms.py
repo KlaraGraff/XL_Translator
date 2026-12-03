@@ -34,6 +34,7 @@ from dataclasses import dataclass
 from loguru import logger
 
 from engines.base_engine import engine_supports_chat, strip_markdown_json
+from core import internal_switches
 from core.call_ledger import parsing_answer, with_purpose
 
 # 至少出现在几段不同的文字里才算「反复出现」。
@@ -148,6 +149,56 @@ def _positions(text: str, term: str) -> list[int]:
 
 def _free_edges(term: str, texts: Sequence[str], where: Sequence[int]) -> bool:
     """词的两头在文中是活的：左边、右边都接过不同的字（标点、段首段尾每次都算一种新的），
+    而且没有哪一个字占了八成以上。「坑开挖」左边永远是「基」，「下一道工」右边几乎总是
+    「序」，「合格后方可进行下一道」两头永远是同样的字（同一句话反复出现），都只是
+    更长片段的一截。
+
+    结果与 :func:`_free_edges_reference` 完全相同，只是快：一次任务对几千个词、几十万处
+    出现逐个判断。「标点、段首段尾每次都算一种新的」那些边各只出现一次，所以只数个数，
+    不再给每一个造一个名字放进计数表；判断是不是汉字改成直接比大小（与 ``_CJK_RUN_RE`` 同一个范围），不再每处跑一次正则。
+    """
+    if not internal_switches.is_enabled(internal_switches.DOCUMENT_TERMS_FAST):
+        return _free_edges_reference(term, texts, where)
+    left: dict[str, int] = {}
+    right: dict[str, int] = {}
+    left_free = right_free = 0
+    size = len(term)
+    total = 0
+    for index in where:
+        text = texts[index]
+        end_limit = len(text) - size
+        start = text.find(term)
+        while start >= 0:
+            total += 1
+            if start > 0:
+                before = text[start - 1]
+                if "㐀" <= before <= "鿿" or "豈" <= before <= "﫿":
+                    left[before] = left.get(before, 0) + 1
+                else:
+                    left_free += 1
+            else:
+                left_free += 1
+            if start < end_limit:
+                after = text[start + size]
+                if "㐀" <= after <= "鿿" or "豈" <= after <= "﫿":
+                    right[after] = right.get(after, 0) + 1
+                else:
+                    right_free += 1
+            else:
+                right_free += 1
+            start = text.find(term, start + 1)
+    if len(left) + left_free < 2 or len(right) + right_free < 2:
+        return False
+    limit = total * _EDGE_DOMINANCE
+    left_max = max(max(left.values(), default=0), 1 if left_free else 0)
+    right_max = max(max(right.values(), default=0), 1 if right_free else 0)
+    return left_max <= limit and right_max <= limit
+
+
+def _free_edges_reference(term: str, texts: Sequence[str], where: Sequence[int]) -> bool:
+    """:func:`_free_edges` 原来的写法，留作对照（测试逐项比对两种写法的结果）和开关关掉时用。
+
+    词的两头在文中是活的：左边、右边都接过不同的字（标点、段首段尾每次都算一种新的），
     而且没有哪一个字占了八成以上。「坑开挖」左边永远是「基」，「下一道工」右边几乎总是
     「序」，「合格后方可进行下一道」两头永远是同样的字（同一句话反复出现），都只是
     更长片段的一截。"""

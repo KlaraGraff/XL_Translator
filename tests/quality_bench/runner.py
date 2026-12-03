@@ -69,6 +69,27 @@ def _task_record(app_data: Path) -> dict:
     return history[0] if isinstance(history, list) and history else {}
 
 
+def review_of(result: dict) -> tuple[int, list[dict]]:
+    """需复核几处、前 50 条（位置、片段、问题）。
+
+    Word / Excel / 扩展格式填 ``review``（或每个文件的 ``review_count``）；CAD 不填，需复核的
+    放在 ``issues`` 里（severity=needs_review）。以前只读前两样，CAD 一律读成 0：一批请求失败、
+    10 格原文留在图纸里，尺子却显示「需复核 0」（51-on）。
+    """
+    review = result.get("review") or {}
+    issues = [item for item in result.get("issues") or [] if item.get("severity") == "needs_review"]
+    count = int(review.get("total_count") or 0) or sum(
+        int(f.get("review_count") or 0) for f in result.get("file_results") or []
+    ) or sum(int(item.get("count") or 1) for item in issues)
+    items = [
+        {k: item.get(k) for k in ("location", "snippet", "problem")} for item in review.get("items") or []
+    ] or [
+        {"location": item.get("file"), "snippet": item.get("source"), "problem": item.get("problem")}
+        for item in issues
+    ]
+    return count, items[:50]
+
+
 def run_job(doc, target: str, *, model: str, cleaner: str, base_url: str, api_key: str,
             judge_key: str = "", concurrency: int = 0, timeout: int = 3600) -> dict:
     started = time.monotonic()
@@ -100,13 +121,7 @@ def run_job(doc, target: str, *, model: str, cleaner: str, base_url: str, api_ke
             sheet_names: dict[str, str] = {}
             for f in result.get("file_results") or []:
                 sheet_names.update(f.get("sheet_name_changes") or {})
-            review = result.get("review") or {}
-            job["needs_review"] = int(review.get("total_count") or 0) or sum(
-                int(f.get("review_count") or 0) for f in result.get("file_results") or []
-            )
-            job["review_items"] = [
-                {k: item.get(k) for k in ("location", "snippet", "problem")} for item in review.get("items") or []
-            ][:50]
+            job["needs_review"], job["review_items"] = review_of(result)
             job["api_call_count"] = result.get("api_call_count")
             # 账本汇总（工作包 0b）：调用次数、作废几次为什么、缺条（2b）、用量和用时。
             ledger = result.get("ledger") or {}

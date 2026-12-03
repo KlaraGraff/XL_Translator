@@ -1,0 +1,377 @@
+"""统一翻译核心的主流程：取文字 → 通用流程 → 写回（细则 10.1、10.3，工作包 5.1）。
+
+**主流程只有这一份**，从上到下读就是一个文件翻译的全过程。格式插件（``AdapterHost``）只管
+取文字和写回；规则只由这里调用，每到一个位置就把本次工序单里登记在那里的规则按顺序跑一遍
+（``registry.REGISTRY``）。没有登记成规则的几步是骨架（工序清单里的 S 编号），写在流程里：
+
+    取文字(S2) → ①每条翻不翻 → ②每条遮住 → 去重(S4) → 识别原文语言(S5) → 文档说明(S6)
+    → ①专门通道分流 → 记忆库整段套用(S7) → ③上下文 → ④提示词 → 分批送模型(S9)
+    → ⑤收下前检查 → 专门通道翻译 → 停止时没翻的(S15) → ⑥修复 → ⑦全文级 → ⑤定稿后检查
+    → ⑨记忆库 → ②每条换回、记账 → ②补段内格式标记 → ⑧写回前核对 → 写回(S12) → 文件属性(S13)
+    → ⑤写出以后的检查
+
+和旧流程（``core/adapter_runner.py`` 里 ``AdapterTaskRunner`` 自己的那一份）只差一处，而且只在
+「残留修复阶梯」这个内部开关关着时才有：确定性的残留体检排到了定稿后检查之前（旧流程排在存
+记忆库会话之后），和开关开着时同一个位置——检查看的永远是改完的最终译文。默认开关下新旧两条
+流程输出逐字节相同（``tests/test_translation_core.py``）。
+
+去重的范围做成了参数（:class:`DedupScope`）。细则 10.3 和清单差异 1：Word、Excel 是整个任务
+去重，扩展格式按每个文件；这三种格式先照旧按每个文件跑，要不要改成整个任务量过再问 maple。
+"""
+
+from __future__ import annotations
+
+from dataclasses import dataclass
+from enum import Enum
+from pathlib import Path
+from typing import Any
+
+from loguru import logger
+
+from core.nothing_translated import NothingTranslatedError
+from core.output_metadata import write_translation_metadata
+from core.request_log import BatchRequestLog
+from core.translation_core.hooks import Position
+from core.translation_core.job import FileJob, TaskShell
+from core.translation_core.registry import StepSheet, TaskFacts, step_sheet
+from core.translation_core.rules_text import translate_mixed
+from core.translation_core.rules_units import unit_label
+from core.translation_core.wording import (
+    EXTRACT_SHARE,
+    REASON_CHECK_FAILED,
+    REASON_REVIEW_DRAFT,
+    REASON_UNTRANSLATED,
+    STAGE_READ,
+    STAGE_TRANSLATE,
+    STAGE_WRITE,
+    TRANSLATE_SHARE,
+)
+from core.document_profile import append_profile
+from core.format_adapter import AdapterError
+from core.language_preflight import AUTO_SOURCE_LANG, preflight_file_source_languages
+from core.language_registry import get_source_lang_display
+from core.unit_ledger import STATE_CLEAN, STATE_NEEDS_REVIEW, STATE_SKIPPED, UnitLedger
+from engines.base_engine import engine_supports_chat
+from translator_adapter import (
+    STATUS_LOCKED,
+    STATUS_MEMORY,
+    STATUS_NEEDS_REVIEW,
+    STATUS_TRANSLATED,
+    STATUS_UNTRANSLATED,
+    TranslatedUnit,
+)
+
+
+class DedupScope(str, Enum):
+    """「同一句话只翻一次」的范围。"""
+
+    #: 每个文件里去重（扩展格式、PPT 现在的做法）。
+    FILE = "file"
+    #: 整个任务去重（Word、Excel 现在的做法）。5.2 接 Excel 时实现。
+    TASK = "task"
+
+
+class Failure(Exception):
+    """一个文件失败了：执行器按 ``fallback`` 给用户一句话。"""
+
+    def __init__(self, cause: BaseException, fallback: str) -> None:
+        super().__init__(str(cause))
+        self.cause = cause
+        self.fallback = fallback
+
+
+class Stopped(Exception):
+    """一处译文都没拿到就停了：不写一份和原文一样的文件。"""
+
+
+@dataclass
+class FileOutcome:
+    job: FileJob
+    ledger: UnitLedger
+    #: 这个文件进需复核清单的条数（含格式自己报的、成品体检的）。
+    review_count: int
+
+
+class CoreFlow:
+    """一个任务的统一核心。执行器（``TaskShell``）管文件循环和结束消息，这里管一个文件。"""
+
+    def __init__(self, shell: TaskShell, *, dedup_scope: DedupScope = DedupScope.FILE) -> None:
+        if dedup_scope is not DedupScope.FILE:
+            raise NotImplementedError("整个任务去重要等 Excel 接入（工作包 5.2）时再做")
+        self.shell = shell
+        self.dedup_scope = dedup_scope
+
+    def sheet_for(self, job: FileJob) -> StepSheet:
+        """本次工序单：看完这个文件的全部翻译单元，列出条件满足的规则。"""
+        shell = self.shell
+        facts = TaskFacts.of(
+            job.units,
+            target_lang=shell.target_lang,
+            source_lang=shell.source_lang,
+            mode=shell.mode,
+            smart=bool(getattr(shell.service, "smart_mode", False)),
+        )
+        sheet = step_sheet(facts)
+        # 过程记录只进日志文件；任务报告里给用户看的那一行，文案等 maple 定。
+        logger.info(f"[{shell.label or '扩展'}] {job.name} 本次工序单（{len(sheet.rules)} 道）：{'、'.join(sheet.ids())}")
+        return sheet
+
+    @staticmethod
+    def _run(sheet: StepSheet, position: Position, job: FileJob) -> None:
+        for rule in sheet.at(position):
+            rule.run(job)
+
+    def process_file(self, index: int, item: Any, out_path: Path) -> FileOutcome:
+        """一个文件走完主流程，写出成品。失败抛 :class:`Failure`，一处译文都没拿到就停了抛 :class:`Stopped`。"""
+        shell = self.shell
+        path = Path(item.path)
+        name = path.name
+        shell.file_progress(path, "active", "extract")
+        shell.progress(index, 0.0, STAGE_READ, "正在读取")
+        try:
+            units = shell.host.extract(path, shell.options)
+        except AdapterError as exc:
+            raise Failure(exc, "无法读取此文件。") from exc
+        job = FileJob(shell=shell, index=index, item=item, path=path, units=units)
+        sheet = self.sheet_for(job)
+
+        # ①② 每条单元：翻不翻、遮住什么
+        select, mask = sheet.at(Position.UNIT_SELECT), sheet.at(Position.UNIT_MASK)
+        for unit in units:
+            if any(rule.run(job, unit) for rule in select):
+                continue
+            job.sent[unit.id] = unit.text
+            for rule in mask:
+                rule.run(job, unit)
+        literals = sum(1 for reason in job.skipped.values() if reason == "literal")
+        shell.log("INFO", f"{name}：共 {len(units)} 段，需要翻译 {len(job.sent)} 段")
+        if literals:
+            shell.log("INFO", f"{name}：{literals} 段只是型号代码、标准号或网址路径，原样保留")
+        shell.progress(index, EXTRACT_SHARE, STAGE_READ, "读取完成")
+
+        try:
+            self._translate(job, sheet)
+        except NothingTranslatedError as exc:
+            raise Failure(exc, str(exc)) from exc
+
+        ledger = self._assemble(job, sheet)
+        self._run(sheet, Position.UNIT_MARKS, job)
+
+        if shell.stop_event.is_set() and not any(unit.changed for unit in job.written):
+            shell.forget_review(path)
+            raise Stopped()
+
+        self._run(sheet, Position.BEFORE_WRITE, job)
+        shell.file_progress(path, "active", "generate")
+        shell.progress(index, EXTRACT_SHARE + TRANSLATE_SHARE, STAGE_WRITE, "正在写出")
+        try:
+            out_path.parent.mkdir(parents=True, exist_ok=True)
+            job.output = shell.host.write(path, job.written, shell.mode, out_path, shell.options)
+            if not write_translation_metadata(job.output.path, shell.translation_metadata(path)):
+                logger.debug("扩展输出不支持写入 XL_Translator 文件属性：%s", job.output.path)
+        except (AdapterError, OSError) as exc:
+            shell.forget_review(path)
+            raise Failure(exc, "无法写出此文件。") from exc
+        self._run(sheet, Position.AFTER_WRITE, job)
+        return FileOutcome(job, ledger, job.extra_review_count)
+
+    def _translate(self, job: FileJob, sheet: StepSheet) -> None:
+        """记忆库 + 模型翻译 + 修复 + 检查，结果按送去翻译的文字记在 ``job`` 上。"""
+        shell = self.shell
+        service = shell.service
+        stop = shell.stop_event
+        index, path = job.index, job.path
+        job.texts = texts = list(dict.fromkeys(job.sent.values()))
+        if not texts:
+            return
+        job.lang_pairs = self._lang_pairs(job)
+
+        if service.smart_mode and not stop.is_set():
+            shell.progress(index, EXTRACT_SHARE, STAGE_TRANSLATE, "正在通读文档，概括文档说明")
+            job.profile = str(service.document_profile(texts, log=shell.log) or "").strip()
+            shell.add_api_calls(1)
+
+        self._run(sheet, Position.TEXT_ROUTE, job)
+        mixed_set = set(job.mixed)
+        normal_texts = [text for text in texts if text not in mixed_set]
+
+        shell.file_progress(path, "active", "translate", completed=0, total=len(texts))
+        translations, origins, reasons = job.translations, job.origins, job.reasons
+        if shell.term_memory is not None:
+            job.session = shell.term_memory.open(
+                normal_texts,
+                profile=job.profile,
+                file_path=path,
+                location=path.name,
+                lang_pairs=job.lang_pairs,
+                log=shell.log,
+            )
+            for text, value in job.session.hits.items():
+                if value and text in normal_texts:
+                    translations[text] = value
+                    origins[text] = "memory"
+        if translations:
+            shell.add_tm_hits(len(translations))
+            shell.log("INFO", f"{path.name}：记忆库已有译文 {len(translations)} 段")
+
+        job.remaining = remaining = [text for text in normal_texts if text not in translations]
+        already = len(translations)
+
+        def report_from(offset: int):
+            def report(done: int, total: int) -> None:
+                completed = min(len(texts), already + offset + done)
+                shell.file_progress(path, "active", "translate", completed=completed, total=len(texts))
+                fraction = completed / max(1, len(texts))
+                shell.progress(index, EXTRACT_SHARE + TRANSLATE_SHARE * fraction, STAGE_TRANSLATE, "正在翻译")
+                # 批次回调跑在提交批次的线程里：在这里等着就不会再发出新的一批请求。
+                shell.wait_if_paused()
+
+            return report
+
+        def on_error(message: str) -> None:
+            shell.log("ERROR" if "未能翻译" in message else "WARN", f"{path.name}：{message}")
+
+        job.prompt = service.system_prompt()
+        self._run(sheet, Position.CONTEXT, job)
+        self._run(sheet, Position.PROMPT, job)
+        request_log = BatchRequestLog(shell.log, unit="段", subject="内容", thread_name="adapter-translate-wait-log")
+
+        def on_request(event: Any) -> None:
+            request_log.on_event(event)
+            shell.count_request(event)
+
+        def model_translate(batch: list[str], offset: int, *, fail_if_nothing_translated: bool = False) -> Any:
+            return service.translate(
+                batch,
+                prompt=job.prompt,
+                context=job.profile,
+                term_session=job.session,
+                progress=report_from(offset),
+                should_stop=stop.is_set,
+                error_callback=on_error,
+                request_callback=on_request,
+                engine=job.mark_engine,
+                fail_if_nothing_translated=fail_if_nothing_translated,
+                review_contexts=job.review_contexts,
+            )
+
+        with request_log:
+            if remaining and not stop.is_set():
+                # 记忆库没命中、也没有走专门通道的：这一轮就是这个文件唯一的翻译请求，
+                # 每一条都因为请求失败没拿到译文时这个文件算失败（core/nothing_translated）。
+                model = model_translate(remaining, 0, fail_if_nothing_translated=not translations and not job.mixed)
+                job.accepted = accepted = dict(getattr(model, "review_accepted", {}) or {})
+                for text, why in (getattr(model, "rejected", {}) or {}).items():
+                    # 以前退回的译文按「译文 = 原文」交回，这里误报成「模型原样返回」。
+                    reasons[text] = f"{REASON_CHECK_FAILED}：{why}" if why else REASON_CHECK_FAILED
+                drafts = dict(getattr(model, "drafts", {}) or {})
+                for text, why in drafts.items():
+                    # 写入最后一版译文、计入需复核，意见带着修改建议进报告；不存记忆库
+                    reasons[text] = f"{REASON_REVIEW_DRAFT}：{why}" if why else REASON_REVIEW_DRAFT
+                job.review_drafts.update(drafts)
+                if accepted:
+                    job.review_accepted.update(accepted)
+                    shell.log("INFO", f"{path.name}：{len(accepted)} 段未通过自动检查，经复查意思一致，已采用")
+                for text in remaining:
+                    value = str(model.get(text) or "").strip()
+                    if value:
+                        job.received[text] = value
+                self._run(sheet, Position.RECEIVE, job)
+                for text, value in job.received.items():
+                    translations[text] = value
+                    origins[text] = "model"
+                job.received = {}
+            if job.mixed and not stop.is_set():
+                translate_mixed(
+                    job,
+                    prompt=append_profile(job.prompt, job.profile),
+                    progress=report_from(len(remaining)),
+                    on_error=on_error,
+                    retranslate=lambda batch: model_translate(batch, len(remaining)),
+                )
+        if stop.is_set():
+            job.unfinished = {
+                text
+                for text in [*remaining, *job.mixed]
+                if text not in translations and text not in job.echoed and text not in reasons
+            }
+
+        self._run(sheet, Position.FIX, job)
+        self._run(sheet, Position.WHOLE, job)
+        self._run(sheet, Position.FINAL_CHECK, job)
+        self._run(sheet, Position.MEMORY, job)
+
+
+    def _lang_pairs(self, job: FileJob) -> list[str] | None:
+        """S5 源语言为自动识别时：这个文件一次语言预检，返回记忆库要查的语言对。"""
+        shell = self.shell
+        if shell.source_lang != AUTO_SOURCE_LANG or not job.texts:
+            return None
+        engine = shell.service.engine()
+        if not engine_supports_chat(engine):
+            return None
+        path = job.path
+        shell.file_progress(path, "active", "detect")
+        shell.progress(job.index, EXTRACT_SHARE, STAGE_TRANSLATE, "正在识别原文语言")
+        result = preflight_file_source_languages(
+            job.texts, target_lang=shell.target_lang, request=lambda system, user: engine.chat(system, user)
+        )
+        if result.requested:
+            shell.add_api_calls(1)
+        if result.source_langs:
+            shell.languages[path.name] = list(result.source_langs)
+            shell.log(
+                "INFO",
+                f"{path.name}：已识别原文语言：" + "、".join(get_source_lang_display(code) for code in result.source_langs),
+            )
+            pairs = list(result.tm_lang_pairs(shell.target_lang))
+            return pairs or None
+        if result.error:
+            shell.log("WARN", f"{path.name}：未能识别原文语言，记忆库按常见原文语言查找")
+        return None
+
+
+    def _assemble(self, job: FileJob, sheet: StepSheet) -> UnitLedger:
+        """②每条换回、记账：每处出现的单元拿到最终译文和状态，需复核的进清单。"""
+        shell = self.shell
+        restore = sheet.at(Position.UNIT_RESTORE)
+        translations, reasons, unfinished = job.translations, job.reasons, job.unfinished
+        ledger = UnitLedger()
+        written = job.written
+        review_count = 0
+        for unit in job.units:
+            ledger.register(unit.id, source_text=unit.text, source_anchor=unit.context or unit.id)
+            sent = job.sent.get(unit.id)
+            if sent is None:
+                ledger.set_state(unit.id, STATE_SKIPPED, skip_reason=job.skipped.get(unit.id, "no_text"))
+                written.append(TranslatedUnit(unit.id, unit.text, unit.text, STATUS_LOCKED))
+                continue
+            value = translations.get(sent)
+            for rule in restore:
+                value = rule.run(job, unit, sent, value)
+            if value is None:
+                if sent in unfinished:
+                    ledger.set_state(unit.id, STATE_SKIPPED, skip_reason="stopped")
+                    written.append(TranslatedUnit(unit.id, unit.text, unit.text, STATUS_UNTRANSLATED))
+                    continue
+                reason = reasons.get(sent) or REASON_UNTRANSLATED
+                ledger.set_state(unit.id, STATE_NEEDS_REVIEW, evidence=reason)
+                written.append(TranslatedUnit(unit.id, unit.text, unit.text, STATUS_UNTRANSLATED))
+                shell.add_review(job.path, unit_label(unit), unit.text, reason, kept_source=True)
+                review_count += 1
+                continue
+            reason = reasons.get(sent)
+            if reason:
+                ledger.set_state(unit.id, STATE_NEEDS_REVIEW, evidence=reason)
+                written.append(TranslatedUnit(unit.id, unit.text, value, STATUS_NEEDS_REVIEW))
+                shell.add_review(job.path, unit_label(unit), unit.text, reason, kept_source=False)
+                review_count += 1
+                continue
+            if sent in job.review_accepted:
+                shell.add_review_accepted(job.path, unit_label(unit), unit.text, job.review_accepted[sent])
+            ledger.set_state(unit.id, STATE_CLEAN, evidence=job.origins.get(sent, ""))
+            status = STATUS_MEMORY if job.origins.get(sent) == "memory" else STATUS_TRANSLATED
+            written.append(TranslatedUnit(unit.id, unit.text, value, status))
+        assert not ledger.unresolved(), "every unit must have a final state"
+        job.extra_review_count = review_count
+        return ledger

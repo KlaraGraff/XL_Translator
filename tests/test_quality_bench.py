@@ -467,3 +467,24 @@ def test_loading_a_run_keeps_the_scores_of_ppt_text_and_cad_samples():
     doc = next(d for d in format_docs() if d.fmt == "dxf")
     run = {"jobs": {f"{doc.id}@{t}": {"ok": True, "units": {}} for t in doc.targets}}
     assert any(v["doc"] == doc.id for v in rescore(run)["checks"].values())
+
+
+def test_review_of_reads_cad_issues():
+    """CAD 的需复核在 issues 里；以前读成 0（51-on：一批失败、10 格原文留在图纸里）。"""
+    from tests.quality_bench.runner import review_of
+
+    cad = {
+        "file_results": [{"name": "a.dxf", "status": "needs_review"}],
+        "issues": [
+            {"file": "a.dxf", "severity": "needs_review", "reason": "未获得译文", "problem": "未获得译文，图纸中保留原文"},
+            {"file": "a.dxf", "severity": "needs_review", "reason": "未获得译文", "problem": "未获得译文，图纸中保留原文"},
+            {"file": "a.dxf", "severity": "needs_review", "reason": "layout_overflow", "count": 3, "problem": "x"},
+            {"file": "a.dxf", "severity": "info", "problem": "y"},
+        ],
+    }
+    count, items = review_of(cad)
+    assert count == 5
+    assert items[0] == {"location": "a.dxf", "snippet": None, "problem": "未获得译文，图纸中保留原文"}
+    word = {"review": {"total_count": 2, "items": [{"location": "p1", "snippet": "s", "problem": "q"}]}}
+    assert review_of(word) == (2, [{"location": "p1", "snippet": "s", "problem": "q"}])
+    assert review_of({}) == (0, [])

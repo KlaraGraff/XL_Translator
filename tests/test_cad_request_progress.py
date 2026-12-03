@@ -204,3 +204,22 @@ def test_cad_translator_does_not_count_failed_batches_as_translations(tmp_path, 
 
     assert result == {"Door": "Door-译"}
     assert errors, "失败原因要进运行日志"
+
+
+def test_a_failed_batch_is_reported_as_not_translated(tmp_path):
+    """质量尺子 51-on：一批请求失败、服务摘掉了它们。以前原因写成「译文为空」，
+    原样留着的原文还被另算成「译文中仍有原文」，同一处报两次。"""
+    words = ["应急照明灯", "明装", "常开", "常闭"]
+    source = tmp_path / "plan.dxf"
+    source.write_text(_dxf(words), encoding="utf-8")
+
+    def translate(texts, glossary, progress=None, should_stop=None, error_callback=None):
+        return {text: f"lamp {index}" for index, text in enumerate(texts) if text not in {"明装", "常闭"}}
+
+    result = CadTranslationPipeline(converter=None, translator=translate).translate_file(
+        source, tmp_path / "plan_en.dxf", options=CadPipelineOptions(target_lang="en", source_lang="zh")
+    )
+    reasons = {entry["source"]: entry["reason"] for entry in result.unresolved}
+    assert reasons == {"明装": "未获得译文", "常闭": "未获得译文"}
+    assert result.stats.untranslated == 2
+    assert result.stats.residual_foreign_text_count == 0

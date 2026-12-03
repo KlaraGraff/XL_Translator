@@ -767,16 +767,57 @@ class TransientTransportRetryTests(unittest.TestCase):
         self.assertEqual(result, {text: f"ok:{text}" for text in ("alpha", "beta", "gamma")})
         self.assertEqual(stats.untranslated_count, 0)
 
-    def test_a_refused_request_is_not_resent(self) -> None:
-        engine = _TransportFailingEngine(failures=[_transport_http_error(422)])
-        errors: list[str] = []
+    def test_a_settled_refusal_is_not_resent(self) -> None:
+        # 404（模型 / 地址不存在）、限流以外的定死了的拒绝：再发也一样。
+        for status in (404, 405, 410):
+            engine = _TransportFailingEngine(failures=[_transport_http_error(status)])
+            errors: list[str] = []
+            translate_texts(
+                ["alpha"], engine, "fr", "system prompt",
+                batch_size=20, concurrency=1, error_callback=errors.append, source_lang="en",
+            )
+            self.assertEqual(len(engine.calls), 1, status)
+            self.assertEqual(len(errors), 1)
+            self.assertIn("一批翻译请求未成功", errors[0])
+
+    def test_an_unclear_refusal_is_resent_once(self) -> None:
+        # 质量尺子 51-on：中转站对一批回了说不清的错，以前整批不重发、原文写进图纸。
+        # 400 / 422、200 正文坏了：同一批原样再发一次；再失败就保留原文、计入未翻译。
+        from core.text_transport import TextTransportError
+
+        for make in (
+            lambda: _transport_http_error(422),
+            lambda: _transport_http_error(400),
+            lambda: TextTransportError("Chat Completions 返回格式异常"),
+        ):
+            engine = _TransportFailingEngine(failures=[make()])
+            stats = TranslationBatchRunStats()
+            result = translate_texts(
+                ["alpha", "beta"], engine, "fr", "system prompt",
+                batch_size=20, concurrency=1, source_lang="en", stats=stats,
+            )
+            self.assertEqual(engine.calls, [["alpha", "beta"]] * 2)
+            self.assertEqual(result, {"alpha": "ok:alpha", "beta": "ok:beta"})
+            self.assertEqual(stats.untranslated_count, 0)
+
+            engine = _TransportFailingEngine(failures=[make() for _ in range(5)])
+            stats = TranslationBatchRunStats()
+            errors: list[str] = []
+            result = translate_texts(
+                ["alpha", "beta"], engine, "fr", "system prompt",
+                batch_size=20, concurrency=1, error_callback=errors.append, source_lang="en", stats=stats,
+            )
+            self.assertEqual(engine.calls, [["alpha", "beta"]] * 2)
+            self.assertEqual(stats.untranslated_sources, {"alpha", "beta"})
+            self.assertIn("重试 1 次后仍失败", errors[-1])
+
+    def test_an_unclear_refusal_is_not_resent_when_retries_are_off(self) -> None:
+        engine = _TransportFailingEngine(failures=[_transport_http_error(400)])
         translate_texts(
             ["alpha"], engine, "fr", "system prompt",
-            batch_size=20, concurrency=1, error_callback=errors.append, source_lang="en",
+            batch_size=20, concurrency=1, source_lang="en", transient_retries=0,
         )
         self.assertEqual(len(engine.calls), 1)
-        self.assertEqual(len(errors), 1)
-        self.assertIn("一批翻译请求未成功", errors[0])
 
     def test_the_sources_path_resends_too(self) -> None:
         engine = _TransportFailingEngine(failures=[_transport_http_error(502)])

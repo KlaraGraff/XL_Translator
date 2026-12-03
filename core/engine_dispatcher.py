@@ -1771,11 +1771,30 @@ def _should_retry_transient(exc: BaseException, transient_round: int, limit: int
     # marks every failure no_replay, and the failover engine marks the one
     # that ended a whole connection chain.  Engines with their own retry loop
     # (Claude, Ollama) raise unmarked errors and keep their old path.
-    return (
-        transient_round < limit
-        and bool(getattr(exc, "no_replay", False))
-        and _is_transient_request_error(exc)
-    )
+    if transient_round >= limit or not getattr(exc, "no_replay", False):
+        return False
+    if _is_transient_request_error(exc):
+        return True
+    # 说不清是不是暂时的（中转站回 400、200 正文坏了、协议候选试完了……）：同一批原样再发
+    # 一次。以前直接放弃，一次偶发报错就让整批原文写进文件（质量尺子 51-on，CAD 一批 10 条）。
+    return transient_round == 0 and _worth_one_resend(exc)
+
+
+# 换谁发、什么时候发都一样的失败：不值得再发一次。
+_SETTLED_FAILURE_KINDS = frozenset({
+    "cancelled", "credential", "model", "route", "parameter", TRUNCATED_ANSWER,
+})
+_SETTLED_FAILURE_STATUS = frozenset({401, 402, 403, 404, 405, 410, 429})
+
+
+def _worth_one_resend(exc: BaseException) -> bool:
+    """不像暂时故障、也不是密钥 / 额度 / 模型 / 权限这种定死了的拒绝。"""
+    if getattr(exc, "kind", "") in _SETTLED_FAILURE_KINDS:
+        return False
+    if _status_of(exc) in _SETTLED_FAILURE_STATUS:
+        return False
+    message = str(exc or "").casefold()
+    return not any(marker in message for marker in _PERMANENT_MARKERS)
 
 
 def _wait_before_transient_retry(
@@ -1832,33 +1851,36 @@ def _is_permanent_request_error(exc: BaseException) -> bool:
     """Return True when shrinking a batch cannot change the upstream outcome."""
     if getattr(exc, "no_replay", False):
         return True
+    if _status_of(exc) in {400, 401, 402, 403, 404, 405, 410, 422}:
+        return True
+    message = str(exc or "").casefold()
+    return any(marker in message for marker in _PERMANENT_MARKERS)
+
+
+_PERMANENT_MARKERS = (
+    "invalid api key",
+    "incorrect api key",
+    "unauthorized",
+    "forbidden",
+    "insufficient_quota",
+    "billing hard limit",
+    "model not found",
+    "does not exist",
+    "余额不足",
+    "额度不足",
+    "未授权",
+    "模型不存在",
+)
+
+
+def _status_of(exc: BaseException) -> int:
     status_code = getattr(exc, "status_code", None)
     if status_code is None:
-        response = getattr(exc, "response", None)
-        status_code = getattr(response, "status_code", None)
+        status_code = getattr(getattr(exc, "response", None), "status_code", None)
     try:
-        status = int(status_code)
+        return int(status_code)
     except (TypeError, ValueError):
-        status = 0
-    if status in {400, 401, 402, 403, 404, 405, 410, 422}:
-        return True
-
-    message = str(exc or "").casefold()
-    permanent_markers = (
-        "invalid api key",
-        "incorrect api key",
-        "unauthorized",
-        "forbidden",
-        "insufficient_quota",
-        "billing hard limit",
-        "model not found",
-        "does not exist",
-        "余额不足",
-        "额度不足",
-        "未授权",
-        "模型不存在",
-    )
-    return any(marker in message for marker in permanent_markers)
+        return 0
 
 
 def _validate_batch_integrity(batch: list[str], results: dict[str, str]) -> None:

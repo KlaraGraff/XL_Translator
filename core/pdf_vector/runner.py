@@ -198,6 +198,8 @@ def translate_page_inplace(
     fallback_lang: str = "fr",
     ocr_reader: Callable[..., list[dict]] | None = None,
     overflow_policy: str = "write_translation",
+    paint_raster: bool = False,
+    ocr_rotations: tuple[int, ...] = (0, 90, 270),
 ) -> InplaceResult:
     """Translate one page in place; the result PDF holds that single page.
 
@@ -207,7 +209,10 @@ def translate_page_inplace(
     tell (the rest of the document's language).  ``ocr_reader`` reads outline
     lettering of any script the component knows (Chinese, Japanese, Latin) and is
     used instead of ``tesseract``; with it an automatic source language is decided
-    from what the page says, text layer and lettering together."""
+    from what the page says, text layer and lettering together.  ``paint_raster``: the
+    page is one picture (a screenshot, core/pdf_screenshot.py); the lines read from it
+    are covered with the colour around them before the translation is written.
+    ``ocr_rotations``: the turns Tesseract reads the page at (a screenshot only needs 0)."""
     def say(level: str, message: str) -> None:
         if log:
             log(level, message)
@@ -256,7 +261,7 @@ def translate_page_inplace(
         langs = ocr_languages(source_lang, tesseract_languages)
     exe = tesseract if langs else None
     started = time.monotonic()
-    info = extract.run(page_pdf, work_dir / "extract", 200, langs or "eng", (0, 90, 270),
+    info = extract.run(page_pdf, work_dir / "extract", 200, langs or "eng", ocr_rotations,
                        max(2, (os.cpu_count() or 4) - 2), exe,
                        progress=lambda done, total: tell("ocr", done, total),
                        reader=reader)
@@ -285,7 +290,7 @@ def translate_page_inplace(
     tell("write", 0, 2)
     rep = writeback.run(
         page_pdf, manifest, out_pdf, work_dir / "preview.png", report_path,
-        fonts=fonts, fit=fit, overflow_policy=overflow_policy,
+        fonts=fonts, fit=fit, overflow_policy=overflow_policy, paint_raster=paint_raster,
     )
     tell("write", 1, 2)
     check = qa.run(page_pdf, out_pdf, manifest, report_path, work_dir / "qa.json", work_dir / "ledger.csv")
@@ -299,7 +304,7 @@ def translate_page_inplace(
         write_json(manifest, {**info, "rows": rows, "summary": summary})
         rep = writeback.run(
             page_pdf, manifest, out_pdf, work_dir / "preview.png", report_path,
-            fonts=fonts, fit=fit, overflow_policy=overflow_policy,
+            fonts=fonts, fit=fit, overflow_policy=overflow_policy, paint_raster=paint_raster,
         )
         check = qa.run(page_pdf, out_pdf, manifest, report_path, work_dir / "qa.json", work_dir / "ledger.csv")
     tell("write", 2, 2)
