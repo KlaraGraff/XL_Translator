@@ -420,8 +420,11 @@ def _reason(exc: BaseException) -> str:
     debug log there.
     """
     from core.engine_dispatcher import user_facing_batch_reason
+    from core.raw_error_digest import with_raw_digest
 
-    return user_facing_batch_reason(exc)
+    # 这些句子只进运行日志（「原位替换：…」）和这一页的 manifest，括号里带上接口的原话
+    # （HTTP 状态码 + 正文开头，已脱敏），反馈 #39 那样的 503 才看得出中转站说了什么。
+    return with_raw_digest(user_facing_batch_reason(exc), exc)
 
 
 def _translate_with_retry(texts: list[str], prompt: str, translate: TranslateFn, errors: list[str],

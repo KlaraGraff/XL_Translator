@@ -1431,7 +1431,14 @@ def user_facing_batch_reason(value: object, *, fallback: str = "模型服务返�
 
 
 def _batch_failure_reason(exc: BaseException) -> str:
-    return user_facing_batch_reason(exc)
+    """运行日志里那一行：人话 + 括号里接口的原话（HTTP 状态码 + 正文开头，已脱敏）。
+
+    只用在运行日志（error_callback）里；给界面、报告的那句仍用 user_facing_batch_reason。
+    反馈 #39：中转站每次都回 503，日志里只有「服务暂时不可用」，看不出它到底说了什么。
+    """
+    from core.raw_error_digest import with_raw_digest
+
+    return with_raw_digest(user_facing_batch_reason(exc), exc)
 
 
 @cancellable_text_operation
