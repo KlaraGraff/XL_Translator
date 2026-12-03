@@ -31,7 +31,8 @@ from core.internal_switches import (
 from core.translation_core import rules_text as T
 from core.translation_core import rules_units as U
 from core.translation_core import rules_task as K
-from core.translation_core.hooks import POSITION_HOOK, POSITION_ORDER, TASK_POSITION_ORDER, DedupScope, Hook, Position
+from core.translation_core import rules_page as P
+from core.translation_core.hooks import POSITION_HOOK, SCOPE_POSITION_ORDER, DedupScope, Hook, Position
 from core.typography_rules import pack_for
 from translator_adapter import MODE_TRANSLATION_ONLY, TextUnit
 from translator_adapter.labels import HEADER_FOOTER, TABLE_CELL, normalize_label
@@ -376,6 +377,52 @@ REGISTRY: tuple[Rule, ...] = (
         Position.UNIT_MARKS, K.place_marks, When(formats=_EXCEL),
         origin="2026-10-13 #70", tests=("test_xlsx_rich_text", "test_task_core_excel"), scope=DedupScope.TASK,
     ),
+    # ════ 每页去重的走法（page_flow.PageCoreFlow；5.4 起 PDF 原位替换） ════
+    # 实现原样从 core/pdf_vector/classify.py 搬过来（rules_page），顺序和旧流程一字不差。取字后逐行的取舍
+    # （OCR 分数、编号代码、固定术语）和写回在格式那边（细则 10.7）。同编号的工序和上面两份是各自的写法。
+    # ── ④ 附加要求 ──
+    Rule(
+        "P4.1", "literal_rules", "字面值（人名地名、示例数据、日期、代码）不许改，和段落重排同一条规矩",
+        Position.PROMPT, P.literal_rules,
+        origin="2026-11 ICAO 样本（core/babeldoc_component.py LITERAL_RULES）", tests=("test_pdf_inplace_graphics_nearby", "test_page_core_pdf"),
+        scope=DedupScope.PAGE,
+    ),
+    # ── ③ 上下文 ──
+    Rule(
+        "P3.1", "page_neighbours", "短文字附上它在页面上和相邻文字连起来的样子，只供理解",
+        Position.CONTEXT, P.neighbours,
+        origin="2026-11「Xtra」被译成「额外」（core/pdf_vector/neighbours.py）", tests=("test_pdf_vector", "test_page_core_pdf"),
+        scope=DedupScope.PAGE,
+    ),
+    # ── ⑤ 收下、核对 ──
+    Rule(
+        "R5.8", "page_receive", "逐行收下：没拿到译文、复查没确认的列复核；模型原样还回的保留原文；复查采用、最后一版写回",
+        Position.RECEIVE, P.receive,
+        origin="2026-10 原位替换；复查结果 2026-12-01", tests=("test_pdf_inplace_languages", "test_page_core_pdf"),
+        scope=DedupScope.PAGE,
+    ),
+    Rule(
+        "R5.9", "page_numbers", "数字、比较符号（< > ≤ ≥ = ±）和原文对不上：保留原文、列复核",
+        Position.RECEIVE, P.numbers_and_operators,
+        origin="2026-10 原位替换", tests=("test_pdf_inplace", "test_page_core_pdf"), scope=DedupScope.PAGE,
+    ),
+    Rule(
+        "R5.11", "terms_not_applied", "「始终采用」的词条重译后仍没采用：照样写回、列复核",
+        Position.RECEIVE, P.terms_not_applied,
+        origin="2026-10-13 #67", tests=("test_term_memory_paths", "test_page_core_pdf"), scope=DedupScope.PAGE,
+    ),
+    # ── ⑥ 修复 ──
+    Rule(
+        "Q7", "typography", "按目标语言把标点和空格归一，只动这次模型译的，不调模型",
+        Position.FIX, P.typography, When(switch=TYPOGRAPHY_RULES, target=_has_typography_pack),
+        origin="细则第十一节 Q7（PR #443）", tests=("test_typography_step", "test_page_core_pdf"), scope=DedupScope.PAGE,
+    ),
+    # ── ⑨ 进不进记忆库 ──
+    Rule(
+        "R9.5", "short_words", "这一页学到的短词存进记忆库（OCR 认出来的、复查采用的、最后一版的不存）",
+        Position.MEMORY, P.short_words,
+        origin="2026-10 记忆库场景词条", tests=("test_term_memory_paths", "test_page_core_pdf"), scope=DedupScope.PAGE,
+    ),
 )
 
 #: 条件里写了文件类型名字的规则 → 为什么只对那种格式成立。这张表变长就是在走回头路（细则 10.6）。
@@ -419,7 +466,11 @@ def check_registry(registry: Iterable[Rule] = REGISTRY) -> list[str]:
         if (rule.scope, rule.id) in seen:
             problems.append(f"{rule.id}：编号重复")
         seen.add((rule.scope, rule.id))
-        order = TASK_POSITION_ORDER.index(rule.position) if rule.scope is DedupScope.TASK else POSITION_ORDER.index(rule.position)
+        positions = SCOPE_POSITION_ORDER[rule.scope]
+        if rule.position not in positions:
+            problems.append(f"{rule.id}：这种走法里没有「{rule.position.value}」这个位置")
+            continue
+        order = positions.index(rule.position)
         if order < last.get(rule.scope, -1):
             problems.append(f"{rule.id}：位置排在了主流程更后面的规则之后，登记表要按主流程的先后写")
         last[rule.scope] = max(last.get(rule.scope, -1), order)
