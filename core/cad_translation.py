@@ -77,10 +77,12 @@ from core.internal_switches import (
     ALIGN_REVIEW_CONTEXT,
     ALIGN_STORE_SENTENCES,
     GRID_CONTEXT,
+    UNIFIED_CORE_CAD,
     is_enabled,
 )
 from core.grid_context import grid_context_block
 from core import typography_step
+from core.translation_core.drawing_job import DrawingJob
 from core.key_info_check import REVIEW_PROBLEM as KEY_INFO_PROBLEM
 from core.key_info_check import check_key_info, review_detail
 from core.review_context import neighbour_contexts
@@ -2174,212 +2176,28 @@ class CadTranslationPipeline:
                 for text in ([run.text for run in unit.runs] or [unit.plain_text])
                 if classify_text_language(text, options.target_lang) == _LANG_UNSURE
             }
-            kept_texts: set[str] = set()
-            memory_hits: dict[str, str] = {}
-            self._check_stop()
-            self.document_profile = ""
-            if self.profile_requester is not None and texts:
-                self._emit("match", 0, 1, "正在通读图纸，概括图纸说明")
-                self.document_profile = str(
-                    self.profile_requester(
-                        [unit.plain_text for unit in units],
-                        lambda level, message: self._emit("match", 0, 1, message, level=level),
-                        neighbor_rows=_profile_rows(records),
-                    )
-                    or ""
-                ).strip()
-                self._check_stop()
-            self._grid_context = self._short_text_grid(records, texts)
-            self._term_session = None
-            self._term_stage = "match"
-            if self.term_memory is not None and texts:
-                self._term_session = self.term_memory.open(
-                    texts,
-                    profile=self.document_profile,
-                    file_path=source,
-                    location=source.name,
-                    log=self._term_log,
-                    should_stop=self.stop_requested,
-                )
-                memory_hits = {key: value for key, value in self._term_session.hits.items() if value}
-            elif self.memory_lookup and texts:
-                memory_hits = {key: value for key, value in self.memory_lookup(texts).items() if value}
-            glossary = dict(glossary or {})
-            translations: dict[str, str] = dict(memory_hits)
-            invalid_reasons: dict[str, str] = {}
-            # 规则没过、模型复查判意思一致而采用的 → 模型的理由（报告列一行，不存记忆库）。
-            review_accepted: dict[str, str] = {}
-            # 复查几轮仍没通过、写入最后一版译文的 → 复查意见（标需复核，不存记忆库）。
-            review_drafts: dict[str, str] = {}
-            for key, value in list(translations.items()):
-                valid, reason = _valid_translation(key, value)
-                if not valid:
-                    invalid_reasons[key] = reason
-                    translations.pop(key, None)
-            stats.memory_hits = len(memory_hits)
-            self._emit("match", len(memory_hits), max(1, len(texts)), f"{len(memory_hits)} 条文字在记忆库中已有译文")
-            remaining = [text for text in texts if text not in translations]
-            glossary_hits: dict[str, str] = {}
-            for text in remaining:
-                if text not in glossary:
-                    continue
-                valid, reason = _valid_translation(text, glossary[text])
-                if valid:
-                    glossary_hits[text] = str(glossary[text]).strip()
-                else:
-                    invalid_reasons[text] = reason
-            translations.update(glossary_hits)
-            stats.glossary_hits = len(glossary_hits)
-            timings["match"] = round(time.perf_counter() - started_at - timings["scan"], 4)
-            self._emit("match", len(memory_hits) + len(glossary_hits), max(1, len(texts)), f"{len(glossary_hits)} 条文字匹配到术语表")
-            remaining = [text for text in remaining if text not in translations]
-            self._check_stop()
-            # 复查时带前后各 3 条文字（R3.2）：按图纸里文字实体的先后取，与 Word 同一个取法。
-            self._review_contexts = neighbour_contexts(texts) if is_enabled(ALIGN_REVIEW_CONTEXT) else {}
-            checked = [text for text in remaining if text in uncertain_texts] if self.language_translator else []
-            checked_set = set(checked)
-            plain = [text for text in remaining if text not in checked_set]
-            sent = 0
-            translate_seconds = 0.0
-            if plain and self.translator is not None:
-                raw_results = self._call_with_some_translated(
-                    translations, plain, glossary, already=len(translations), total=len(texts)
-                )
-                ai_results = dict(raw_results)
-                # 规则没过的已在翻译服务里交给模型复查（core/translation_review）：判意思一致的
-                # 不再用这里的规则否决，复查也没确认的带着原因交回。
-                accepted = dict(getattr(raw_results, "review_accepted", {}) or {})
-                rejected = dict(getattr(raw_results, "rejected", {}) or {})
-                drafts = dict(getattr(raw_results, "drafts", {}) or {})
-                sent += len(plain)
-                translate_seconds += self.last_translate_seconds
-                for text in plain:
-                    value = str(ai_results.get(text, "") or "").strip()
-                    if not value and text in rejected:
-                        invalid_reasons[text] = rejected[text] or "译文未通过自动检查"
-                        continue
-                    if text not in ai_results:
-                        # 接口放弃的批次（重发后仍失败）：服务已把它们摘掉。记「未获得译文」，
-                        # 不是「译文为空」——模型没交回空译文，是请求没成功。
-                        invalid_reasons[text] = "未获得译文"
-                        continue
-                    # 复查看过的（采用的、写最后一版的）只查硬伤，不再拿规则否决
-                    valid, _reason = self._check_translation(
-                        text, value, check_rules=text not in accepted and text not in drafts
-                    )
-                    if valid:
-                        translations[text] = value
-                        if text in accepted:
-                            review_accepted[text] = accepted[text]
-                        elif text in drafts:
-                            review_drafts[text] = drafts[text]
-                    else:
-                        invalid_reasons[text] = _reason
-            if checked:
-                self._check_stop()
-                stats.language_checked = len(checked)
-                checked_results = dict(
-                    self._call_with_some_translated(
-                        translations,
-                        checked,
-                        glossary,
-                        already=len(translations),
-                        total=len(texts),
-                        translator=self.language_translator,
-                    )
-                )
-                sent += len(checked)
-                translate_seconds += self.last_translate_seconds
-                target_code = _base_lang(options.target_lang)
-                for text in checked:
-                    value, source_code = _language_result(checked_results.get(text))
-                    if value is None:
-                        invalid_reasons[text] = "未获得译文"
-                        continue
-                    if source_code == target_code:
-                        # 模型确认原文已是目标语言：保留原文，不算翻译，也不用复核。
-                        kept_texts.add(text)
-                        continue
-                    valid, _reason = self._check_translation(text, value)
-                    if valid:
-                        translations[text] = value
-                    else:
-                        invalid_reasons[text] = _reason
-                stats.kept_target_language = len(kept_texts)
-                self._emit(
-                    "translate",
-                    len(translations),
-                    max(1, len(texts)),
-                    f"已请模型确认 {len(checked)} 条文字的语种，其中 {len(kept_texts)} 条已是目标语言，保留原文",
-                )
-            stats.ai_translated = sum(1 for text in remaining if text in translations)
-            if sent:
-                missing = sent - stats.ai_translated - len(kept_texts)
-                seconds = f"{translate_seconds:.1f}"
-                # 翻译这一步已经结束：进度条补满这一段（未获得译文的也已经有了结果），
-                # 计数仍是真正拿到译文的条数。
-                if missing:
-                    self._emit(
-                        "translate", len(translations), max(1, len(texts)),
-                        f"模型翻译结束：{stats.ai_translated} 条获得译文，{missing} 条未获得译文，用时 {seconds} 秒",
-                        fraction=1.0,
-                        level="WARN",
-                    )
-                else:
-                    self._emit(
-                        "translate", len(translations), max(1, len(texts)),
-                        f"模型翻译完成：{stats.ai_translated} 条获得译文，用时 {seconds} 秒",
-                        fraction=1.0,
-                        level="OK",
-                    )
-            else:
-                self._emit("translate", len(translations), max(1, len(texts)), "无需调用模型，翻译完成", fraction=1.0)
-            stats.untranslated = sum(1 for text in texts if text not in translations and text not in kept_texts)
-            # 补齐的质量工序（R6.2 残留补译、R5.12 关键信息核对）：只标需复核，不丢译文。
-            quality_review = self._quality_checks(
-                source,
-                translations,
-                model_texts=[text for text in remaining if text in translations and text not in review_drafts],
-                checked_texts=[text for text in texts if text in translations and text not in glossary_hits],
-                options=options,
+            # 翻译这一段（文档说明 → 记忆库 → 术语表 → 送模型 → 收下 → 修复 → 定稿检查 → 进记忆库）：
+            # 内部开关 unified_core_cad 开着由统一核心「每张图纸去重」的走法驱动
+            # （core.translation_core.drawing_flow），关着走旧的 _translate_drawing。两边调用同一批方法、
+            # 先后一字不差，假模型下写出的图纸和译文对照表逐字节相同（tests/test_drawing_core_cad.py）。
+            job = DrawingJob(
+                shell=self, source=source, options=options, records=records, units=units,
+                candidates=candidates, texts=texts, uncertain_texts=uncertain_texts,
+                glossary=dict(glossary or {}), stats=stats, timings=timings, started_at=started_at,
             )
-            # 记忆库：未采用「始终采用」词条设定译法的（已重译仍不符），译文照常写进图纸，
-            # 在译文对照表里标记需复核；模型新译的短词在「自动识别场景」下自动保存。
-            term_review: dict[str, str] = {}
-            if self._term_session is not None:
-                for text in sorted(self._term_session.not_applied_texts()):
-                    if text in translations:
-                        term_review[text] = self._term_session.not_applied_detail(text)
-                stats.term_not_applied = len(term_review)
-                self._term_stage = "translate"
-                occurrences: dict[str, int] = {}
-                for unit in candidates:
-                    for run in unit.runs or (CadTextRun(0, len(unit.plain_text), unit.plain_text),):
-                        occurrences[run.text] = occurrences.get(run.text, 0) + 1
-                self.term_memory.close(
-                    self._term_session,
-                    {
-                        text: translations[text]
-                        for text in remaining
-                        if text in translations and text not in review_accepted and text not in review_drafts
-                    },
-                    counts=occurrences,
-                )
-                # 整句最终译文存进记忆库（R9.1、R9.2），下次翻同一张图直接复用。
-                self._store_sentences(
-                    {
-                        text: translations[text]
-                        for text in remaining
-                        if text in translations
-                        and text not in review_accepted
-                        and text not in review_drafts
-                        and text not in term_review
-                        and text not in quality_review
-                        and text not in kept_texts
-                    },
-                    options=options,
-                )
-            timings["translate"] = round(time.perf_counter() - started_at - timings["scan"] - timings["match"], 4)
+            if is_enabled(UNIFIED_CORE_CAD):
+                from core.translation_core.drawing_flow import DrawingCoreFlow
+
+                DrawingCoreFlow().translate(job)
+            else:
+                self._translate_drawing(job)
+            translations = job.translations
+            invalid_reasons = job.invalid_reasons
+            kept_texts = job.kept_texts
+            review_accepted = job.review_accepted
+            review_drafts = job.review_drafts
+            quality_review = job.quality_review
+            term_review = job.term_review
             self._check_stop()
             # 写进图纸的译文：用兼容的 SHX 字体时，弯引号、长破折号、œ 这类字体里可能没有的
             # 字符换成同义写法（报告里仍是模型给的原样）。
@@ -2767,80 +2585,369 @@ class CadTranslationPipeline:
                 ],
             )
 
-    # ── 补齐的质量工序（docs/UNIFIED_CORE_STEP_INVENTORY_2026-12-02.md） ──────────
+    # ── 翻译这一段（工作包 5.5：旧流程和统一核心共用下面这些方法，先后一字不差） ──────────
+    #
+    # 下面每个 ``_drawing_*`` 方法是一道工序。旧流程 ``_translate_drawing`` 按原来的先后直接调用；
+    # 内部开关 unified_core_cad 开着时，骨架（S 编号）由 core.translation_core.drawing_flow 调用，
+    # 登记成规则的那几道由登记表（core.translation_core.registry，「每张图纸去重」那一段）按位置调用。
 
-    def _quality_checks(
-        self,
-        source: Path,
-        translations: dict[str, str],
-        *,
-        model_texts: list[str],
-        checked_texts: list[str],
-        options: CadPipelineOptions,
-    ) -> dict[str, tuple[str, str]]:
-        """残留补译（R6.2）和关键信息核对（R5.12），返回要标需复核的 ``{原文: (kind, 原因)}``。
+    def _translate_drawing(self, job: DrawingJob) -> None:
+        """旧流程：文档说明 → 记忆库 → 术语表 → 上下文 → 送模型 → 收下 → 修复 → 定稿检查 → 进记忆库。"""
+        self._drawing_profile(job)
+        self._drawing_memory(job)
+        self._drawing_glossary(job)
+        self._check_stop()
+        self._review_contexts = {}
+        if is_enabled(ALIGN_REVIEW_CONTEXT):
+            self._drawing_review_contexts(job)
+        self._drawing_route(job)
+        if job.plain and self.translator is not None:
+            self._drawing_send(job)
+            self._drawing_receive(job)
+        self._drawing_confirm_language(job)
+        self._drawing_translated(job)
+        self._drawing_quality_scope(job)
+        self._drawing_repair_residuals(job)
+        self._drawing_typography(job)
+        self._drawing_key_info(job)
+        self._drawing_terms_not_applied(job)
+        self._drawing_close_memory(job)
+        self._drawing_store_sentences(job)
+        self._drawing_done(job)
 
-        补译改好的直接更新 ``translations``（只收这张图纸自己的数字规则也过得了的）。
-        """
-        found: dict[str, tuple[str, str]] = {}
-        if self.quality_steps is not None and model_texts and is_enabled(ALIGN_RESIDUAL_REPAIR):
+    def _drawing_profile(self, job: DrawingJob) -> None:
+        """S6：「自动识别场景」时先让模型通读这张图的文字，写一段图纸说明。"""
+        self._check_stop()
+        self.document_profile = ""
+        if self.profile_requester is not None and job.texts:
+            self._emit("match", 0, 1, "正在通读图纸，概括图纸说明")
+            self.document_profile = str(
+                self.profile_requester(
+                    [unit.plain_text for unit in job.units],
+                    lambda level, message: self._emit("match", 0, 1, message, level=level),
+                    neighbor_rows=_profile_rows(job.records),
+                )
+                or ""
+            ).strip()
             self._check_stop()
-            repaired = self.quality_steps.repair_residuals(
-                [(text, translations[text]) for text in model_texts],
-                target_lang=options.target_lang,
-                document_note=self.document_profile,
+        # 表格里短文字的行、列邻居（core.grid_context）：随每批翻译请求附上。
+        self._grid_context = self._short_text_grid(job.records, job.texts)
+
+    def _drawing_memory(self, job: DrawingJob) -> None:
+        """S7：记忆库整段套用。套用的译文也要过这张图纸的数字检查，没过的不用。"""
+        texts = job.texts
+        memory_hits: dict[str, str] = {}
+        self._term_session = None
+        self._term_stage = "match"
+        if self.term_memory is not None and texts:
+            self._term_session = self.term_memory.open(
+                texts,
+                profile=self.document_profile,
+                file_path=job.source,
+                location=job.source.name,
+                log=self._term_log,
                 should_stop=self.stop_requested,
-                log=lambda level, message: self._emit("translate", 1, 1, message, fraction=1.0, level=level),
-                label=source.name,
             )
-            for text, value in repaired.fixes.items():
-                valid, _reason = self._check_translation(text, value)
-                if valid:
-                    translations[text] = value
-                elif text not in repaired.remaining:
-                    found[text] = ("residual", f"{_RESIDUAL_PROBLEM}：补译后的译文没有通过图纸的数字检查")
-            for text, spans in repaired.remaining.items():
-                found[text] = ("residual", residual_reason(spans, _RESIDUAL_PROBLEM))
-            for item in repaired.released:
-                found.setdefault(item.source_text, ("residual", _RESIDUAL_PROBLEM))
-        # 排印规则（Q7，内部开关 typography_rules）：残留修复之后、关键信息核对之前，只动这次模型译的。
-        # 图纸的 SHX 字体里常没有不换行空格，加进来的空格一律用普通空格。
-        own = {text: translations[text] for text in model_texts if text in translations}
-        changed = typography_step.apply(own, options.target_lang, plain_spaces=True)
+            memory_hits = {key: value for key, value in self._term_session.hits.items() if value}
+        elif self.memory_lookup and texts:
+            memory_hits = {key: value for key, value in self.memory_lookup(texts).items() if value}
+        job.memory_hits = memory_hits
+        job.translations = dict(memory_hits)
+        for key, value in list(job.translations.items()):
+            valid, reason = _valid_translation(key, value)
+            if not valid:
+                job.invalid_reasons[key] = reason
+                job.translations.pop(key, None)
+        job.stats.memory_hits = len(memory_hits)
+        self._emit("match", len(memory_hits), max(1, len(texts)), f"{len(memory_hits)} 条文字在记忆库中已有译文")
+
+    def _drawing_glossary(self, job: DrawingJob) -> None:
+        """S8：术语表整段套用（只有 CAD 有术语表文件），同样要过数字检查。"""
+        texts, translations, glossary = job.texts, job.translations, job.glossary
+        remaining = [text for text in texts if text not in translations]
+        glossary_hits: dict[str, str] = {}
+        for text in remaining:
+            if text not in glossary:
+                continue
+            valid, reason = _valid_translation(text, glossary[text])
+            if valid:
+                glossary_hits[text] = str(glossary[text]).strip()
+            else:
+                job.invalid_reasons[text] = reason
+        translations.update(glossary_hits)
+        job.glossary_hits = glossary_hits
+        job.stats.glossary_hits = len(glossary_hits)
+        job.timings["match"] = round(time.perf_counter() - job.started_at - job.timings["scan"], 4)
+        self._emit(
+            "match", len(job.memory_hits) + len(glossary_hits), max(1, len(texts)),
+            f"{len(glossary_hits)} 条文字匹配到术语表",
+        )
+        job.remaining = [text for text in remaining if text not in translations]
+
+    def _drawing_review_contexts(self, job: DrawingJob) -> None:
+        """R3.2：复查时带前后各 3 条文字，按图纸里文字实体的先后取，与 Word 同一个取法。"""
+        self._review_contexts = neighbour_contexts(job.texts)
+
+    def _drawing_route(self, job: DrawingJob) -> None:
+        """S5：程序拿不准语种的，交给会回报语种的翻译器；其余走普通翻译。"""
+        job.checked = (
+            [text for text in job.remaining if text in job.uncertain_texts] if self.language_translator else []
+        )
+        checked_set = set(job.checked)
+        job.plain = [text for text in job.remaining if text not in checked_set]
+
+    def _drawing_send(self, job: DrawingJob) -> None:
+        """S9：分批送模型（规则没过的已在翻译服务里交给模型复查）。"""
+        job.raw_results = self._call_with_some_translated(
+            job.translations, job.plain, job.glossary, already=len(job.translations), total=len(job.texts)
+        )
+        job.sent += len(job.plain)
+        job.translate_seconds += self.last_translate_seconds
+
+    def _drawing_receive(self, job: DrawingJob) -> None:
+        """R5.9：逐条收下。复查没确认的、接口放弃的记原因；数字对不上、有乱码的不用；复查看过的只查硬伤。"""
+        raw_results = job.raw_results
+        if raw_results is None:
+            return
+        ai_results = dict(raw_results)
+        # 规则没过的已在翻译服务里交给模型复查（core/translation_review）：判意思一致的
+        # 不再用这里的规则否决，复查也没确认的带着原因交回。
+        accepted = dict(getattr(raw_results, "review_accepted", {}) or {})
+        rejected = dict(getattr(raw_results, "rejected", {}) or {})
+        drafts = dict(getattr(raw_results, "drafts", {}) or {})
+        for text in job.plain:
+            value = str(ai_results.get(text, "") or "").strip()
+            if not value and text in rejected:
+                job.invalid_reasons[text] = rejected[text] or "译文未通过自动检查"
+                continue
+            if text not in ai_results:
+                # 接口放弃的批次（重发后仍失败）：服务已把它们摘掉。记「未获得译文」，
+                # 不是「译文为空」——模型没交回空译文，是请求没成功。
+                job.invalid_reasons[text] = "未获得译文"
+                continue
+            # 复查看过的（采用的、写最后一版的）只查硬伤，不再拿规则否决
+            valid, _reason = self._check_translation(
+                text, value, check_rules=text not in accepted and text not in drafts
+            )
+            if valid:
+                job.translations[text] = value
+                if text in accepted:
+                    job.review_accepted[text] = accepted[text]
+                elif text in drafts:
+                    job.review_drafts[text] = drafts[text]
+            else:
+                job.invalid_reasons[text] = _reason
+
+    def _drawing_confirm_language(self, job: DrawingJob) -> None:
+        """R5.6：拿不准语种的请模型翻译并回报语种；回报的就是目标语言时保留原文，不算翻译、不标复核。"""
+        checked = job.checked
+        if not checked:
+            return
+        translations, stats = job.translations, job.stats
+        self._check_stop()
+        stats.language_checked = len(checked)
+        checked_results = dict(
+            self._call_with_some_translated(
+                translations,
+                checked,
+                job.glossary,
+                already=len(translations),
+                total=len(job.texts),
+                translator=self.language_translator,
+            )
+        )
+        job.sent += len(checked)
+        job.translate_seconds += self.last_translate_seconds
+        target_code = _base_lang(job.options.target_lang)
+        for text in checked:
+            value, source_code = _language_result(checked_results.get(text))
+            if value is None:
+                job.invalid_reasons[text] = "未获得译文"
+                continue
+            if source_code == target_code:
+                # 模型确认原文已是目标语言：保留原文，不算翻译，也不用复核。
+                job.kept_texts.add(text)
+                continue
+            valid, _reason = self._check_translation(text, value)
+            if valid:
+                translations[text] = value
+            else:
+                job.invalid_reasons[text] = _reason
+        stats.kept_target_language = len(job.kept_texts)
+        self._emit(
+            "translate",
+            len(translations),
+            max(1, len(job.texts)),
+            f"已请模型确认 {len(checked)} 条文字的语种，其中 {len(job.kept_texts)} 条已是目标语言，保留原文",
+        )
+
+    def _drawing_translated(self, job: DrawingJob) -> None:
+        """S9 收尾：数一下拿到了几条、写一行运行日志，进度条补满这一段。"""
+        texts, translations, kept_texts, stats = job.texts, job.translations, job.kept_texts, job.stats
+        stats.ai_translated = sum(1 for text in job.remaining if text in translations)
+        if job.sent:
+            missing = job.sent - stats.ai_translated - len(kept_texts)
+            seconds = f"{job.translate_seconds:.1f}"
+            # 翻译这一步已经结束：进度条补满这一段（未获得译文的也已经有了结果），
+            # 计数仍是真正拿到译文的条数。
+            if missing:
+                self._emit(
+                    "translate", len(translations), max(1, len(texts)),
+                    f"模型翻译结束：{stats.ai_translated} 条获得译文，{missing} 条未获得译文，用时 {seconds} 秒",
+                    fraction=1.0,
+                    level="WARN",
+                )
+            else:
+                self._emit(
+                    "translate", len(translations), max(1, len(texts)),
+                    f"模型翻译完成：{stats.ai_translated} 条获得译文，用时 {seconds} 秒",
+                    fraction=1.0,
+                    level="OK",
+                )
+        else:
+            self._emit("translate", len(translations), max(1, len(texts)), "无需调用模型，翻译完成", fraction=1.0)
+        stats.untranslated = sum(1 for text in texts if text not in translations and text not in kept_texts)
+
+    def _drawing_quality_scope(self, job: DrawingJob) -> None:
+        """修复和定稿检查的范围在修复之前定下，几道工序用同一份。"""
+        translations = job.translations
+        job.model_texts = [
+            text for text in job.remaining if text in translations and text not in job.review_drafts
+        ]
+        job.checked_texts = [
+            text for text in job.texts if text in translations and text not in job.glossary_hits
+        ]
+
+    # 补齐的质量工序（docs/UNIFIED_CORE_STEP_INVENTORY_2026-12-02.md）：只标需复核，不丢译文。
+
+    def _drawing_repair_residuals(self, job: DrawingJob) -> None:
+        """R6.2：译文里还夹着原文的，带着残留片段请模型补译。
+
+        补译改好的直接更新译文（只收这张图纸自己的数字规则也过得了的）。
+        """
+        translations, found, source = job.translations, job.quality_review, job.source
+        model_texts = job.model_texts
+        if self.quality_steps is None or not model_texts or not is_enabled(ALIGN_RESIDUAL_REPAIR):
+            return
+        self._check_stop()
+        repaired = self.quality_steps.repair_residuals(
+            [(text, translations[text]) for text in model_texts],
+            target_lang=job.options.target_lang,
+            document_note=self.document_profile,
+            should_stop=self.stop_requested,
+            log=lambda level, message: self._emit("translate", 1, 1, message, fraction=1.0, level=level),
+            label=source.name,
+        )
+        for text, value in repaired.fixes.items():
+            valid, _reason = self._check_translation(text, value)
+            if valid:
+                translations[text] = value
+            elif text not in repaired.remaining:
+                found[text] = ("residual", f"{_RESIDUAL_PROBLEM}：补译后的译文没有通过图纸的数字检查")
+        for text, spans in repaired.remaining.items():
+            found[text] = ("residual", residual_reason(spans, _RESIDUAL_PROBLEM))
+        for item in repaired.released:
+            found.setdefault(item.source_text, ("residual", _RESIDUAL_PROBLEM))
+
+    def _drawing_typography(self, job: DrawingJob) -> None:
+        """Q7 排印规则（内部开关 typography_rules）：残留修复之后、关键信息核对之前，只动这次模型译的。
+
+        图纸的 SHX 字体里常没有不换行空格，加进来的空格一律用普通空格。
+        """
+        translations = job.translations
+        own = {text: translations[text] for text in job.model_texts if text in translations}
+        changed = typography_step.apply(own, job.options.target_lang, plain_spaces=True)
         if changed:
             for text in changed:
                 translations[text] = own[text]
             self._emit(
-                "translate", 1, 1, f"{source.name}：{typography_step.log_line(len(changed))}",
+                "translate", 1, 1, f"{job.source.name}：{typography_step.log_line(len(changed))}",
                 fraction=1.0,
             )
-        if is_enabled(ALIGN_CAD_KEY_INFO) and not self.trust_translations:
-            final = {text: translations[text] for text in checked_texts if text in translations and text not in found}
-            if self._term_session is not None:
-                # 记忆库里设定过译法的人名以用户的写法为准（与 Excel、Word 相同）。
-                issues = self._term_session.check_key_info(final, source_lang=options.source_lang)
-                details = {text: self._term_session.key_info_detail(text) for text in issues}
-            else:
-                details = {}
-                for text, value in final.items():
-                    try:
-                        items = check_key_info(
-                            text, value, source_lang=options.source_lang, target_lang=options.target_lang
-                        )
-                    except Exception as exc:  # noqa: BLE001 - a check never fails a drawing
-                        logger.warning(f"关键信息核对出错，跳过这一条：{exc!r}")
-                        continue
-                    if items:
-                        details[text] = review_detail(items)
-                if details:
-                    self._emit(
-                        "translate", 1, 1,
-                        f"有 {len(details)} 处译文中的证件号、日期或人名与原文对不上，已在译文对照表中标记需复核",
-                        fraction=1.0, level="WARN",
+
+    def _drawing_key_info(self, job: DrawingJob) -> None:
+        """R5.12：证件号、日期、人名与原文对不上的标需复核（内部开关 align_cad_key_info）。"""
+        if not is_enabled(ALIGN_CAD_KEY_INFO) or self.trust_translations:
+            return
+        translations, found, options = job.translations, job.quality_review, job.options
+        final = {text: translations[text] for text in job.checked_texts if text in translations and text not in found}
+        if self._term_session is not None:
+            # 记忆库里设定过译法的人名以用户的写法为准（与 Excel、Word 相同）。
+            issues = self._term_session.check_key_info(final, source_lang=options.source_lang)
+            details = {text: self._term_session.key_info_detail(text) for text in issues}
+        else:
+            details = {}
+            for text, value in final.items():
+                try:
+                    items = check_key_info(
+                        text, value, source_lang=options.source_lang, target_lang=options.target_lang
                     )
-            for text, detail in details.items():
-                found[text] = ("key_info", f"{KEY_INFO_PROBLEM}：{detail}")
-        return found
+                except Exception as exc:  # noqa: BLE001 - a check never fails a drawing
+                    logger.warning(f"关键信息核对出错，跳过这一条：{exc!r}")
+                    continue
+                if items:
+                    details[text] = review_detail(items)
+            if details:
+                self._emit(
+                    "translate", 1, 1,
+                    f"有 {len(details)} 处译文中的证件号、日期或人名与原文对不上，已在译文对照表中标记需复核",
+                    fraction=1.0, level="WARN",
+                )
+        for text, detail in details.items():
+            found[text] = ("key_info", f"{KEY_INFO_PROBLEM}：{detail}")
+
+    def _drawing_terms_not_applied(self, job: DrawingJob) -> None:
+        """R5.11：没采用「始终采用」词条设定译法的（已重译仍不符），译文照常写进图纸，在对照表里标需复核。"""
+        if self._term_session is None:
+            return
+        for text in sorted(self._term_session.not_applied_texts()):
+            if text in job.translations:
+                job.term_review[text] = self._term_session.not_applied_detail(text)
+        job.stats.term_not_applied = len(job.term_review)
+
+    def _drawing_close_memory(self, job: DrawingJob) -> None:
+        """R9.3：收尾记忆库会话，模型新译的短词在「自动识别场景」下自动保存（R9.5）；
+        复查后采用、写最后一版的不当标准译法。"""
+        if self._term_session is None:
+            return
+        translations = job.translations
+        self._term_stage = "translate"
+        occurrences: dict[str, int] = {}
+        for unit in job.candidates:
+            for run in unit.runs or (CadTextRun(0, len(unit.plain_text), unit.plain_text),):
+                occurrences[run.text] = occurrences.get(run.text, 0) + 1
+        self.term_memory.close(
+            self._term_session,
+            {
+                text: translations[text]
+                for text in job.remaining
+                if text in translations and text not in job.review_accepted and text not in job.review_drafts
+            },
+            counts=occurrences,
+        )
+
+    def _drawing_store_sentences(self, job: DrawingJob) -> None:
+        """R9.1：整句最终译文存进记忆库（R9.2 入库口照样拦），下次翻同一张图直接复用。"""
+        if self._term_session is None:
+            return
+        translations = job.translations
+        self._store_sentences(
+            {
+                text: translations[text]
+                for text in job.remaining
+                if text in translations
+                and text not in job.review_accepted
+                and text not in job.review_drafts
+                and text not in job.term_review
+                and text not in job.quality_review
+                and text not in job.kept_texts
+            },
+            options=job.options,
+        )
+
+    def _drawing_done(self, job: DrawingJob) -> None:
+        timings = job.timings
+        timings["translate"] = round(time.perf_counter() - job.started_at - timings["scan"] - timings["match"], 4)
 
     def _store_sentences(self, pairs: Mapping[str, str], *, options: CadPipelineOptions) -> None:
         """整句最终译文存进记忆库（R9.1、R9.2）。调用方已排除需复核、复查后才采用的。"""

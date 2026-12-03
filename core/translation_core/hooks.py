@@ -33,6 +33,10 @@ class DedupScope(str, Enum):
     #: 每页去重：一页取字、翻译、写回走完再下一页（PDF 原位替换，5.4 起）。取字、写回和逐行的取舍
     #: （OCR 认得准不准、编号代码留不留）在格式那边，核心只管这一页去重后要送模型的那些文字。
     PAGE = "page"
+    #: 每张图纸去重：一张图纸取字、翻译、写回走完再下一张（CAD，5.5 起）。去重范围和按文件走一样是一个
+    #: 文件，但走法是图纸自己的：取字、逐条定翻不翻、写回和缩字在格式那边，记忆库和术语表先套、
+    #: 程序拿不准语种的另走一路请模型确认。核心只管这张图纸去重后要送模型的那些文字。
+    DRAWING = "drawing"
 
 
 class Position(str, Enum):
@@ -118,11 +122,22 @@ PAGE_POSITION_ORDER: tuple[Position, ...] = (
     Position.MEMORY,
 )
 
-#: 两种另起的走法各自的位置先后；按文件走的用 ``POSITION_ORDER``。
+#: 每张图纸去重的走法访问位置的先后（``drawing_flow.DrawingCoreFlow``，CAD）。文档说明、记忆库、术语表是骨架，
+#: 先走；然后附前后文、送模型、收下（含请模型确认语种的那一路）、修复、定稿检查、进记忆库。
+DRAWING_POSITION_ORDER: tuple[Position, ...] = (
+    Position.CONTEXT,
+    Position.RECEIVE,
+    Position.FIX,
+    Position.FINAL_CHECK,
+    Position.MEMORY,
+)
+
+#: 几种另起的走法各自的位置先后；按文件走的用 ``POSITION_ORDER``。
 SCOPE_POSITION_ORDER: dict[DedupScope, tuple[Position, ...]] = {
     DedupScope.FILE: POSITION_ORDER,
     DedupScope.TASK: TASK_POSITION_ORDER,
     DedupScope.PAGE: PAGE_POSITION_ORDER,
+    DedupScope.DRAWING: DRAWING_POSITION_ORDER,
 }
 
 #: 按「每处出现」跑的位置（一条翻译单元一次）；其余按去重后的原文或整个文件跑。
