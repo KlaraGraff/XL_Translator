@@ -15,6 +15,7 @@ import dataclasses
 from typing import TYPE_CHECKING
 
 from core.pdf_models import SOURCE_TYPE_PDF
+from core.raw_error_digest import with_raw_digest
 
 if TYPE_CHECKING:
     from core.pdf_image_translation import (  # noqa: F401
@@ -150,10 +151,19 @@ class PdfImageGenerationMixin:
                     fallback="图像翻译模型本次未返回可用结果，请稍后重试，或在设置中更换连接。",
                 )
                 self._record_page_retrying(page_record)
+                # 括号里是接口的原话（状态码 + 正文开头，已脱敏）：只看人话分不清是中转站没
+                # 渠道、模型选错还是别的（反馈 #39、#40）。
                 self._log(
                     "WARN",
-                    f"{self._page_log_prefix(page_record)}第 {attempt}/{max_attempts} 次生成失败：{last_error}",
+                    f"{self._page_log_prefix(page_record)}第 {attempt}/{max_attempts} 次生成失败："
+                    f"{with_raw_digest(last_error, exc)}",
                 )
+                if _pit.image_model_refused_page(exc):
+                    # 接口通了却给不出图，多半是填了文字模型。以前这句只在连续两页都这样时才说，
+                    # 只有一页的文件（反馈 #40）一直说不到；现在这一页的报错和最终的失败原因里
+                    # 都带上，运行日志里说一次。
+                    last_error = f"{last_error}{_pit.IMAGE_MODEL_ADVICE}"
+                    self._note_wrong_image_model_once()
                 page_record.attempts = attempt
                 if self._image_output_guard.failed(exc, key=self._page_status_key(page_record)):
                     # 还没成功过一页，又连续两页都是「这个模型生成不了图」：不再一页页地试。
@@ -759,6 +769,17 @@ class PdfImageGenerationMixin:
         """页面工作线程记一次审核调用（并发自增必须上锁）。"""
         with self._counter_lock:
             self._review_api_call_count += 1
+
+    def _note_wrong_image_model_once(self: PdfImageTranslationRunner) -> None:
+        """「多半是填了文字模型」在运行日志里只说一次（每页每次重试都说太吵）。"""
+        with self._counter_lock:
+            if getattr(self, "_wrong_image_model_noted", False):
+                return
+            self._wrong_image_model_noted = True
+        self._log(
+            "WARN",
+            f"图像翻译模型有回应，但给不出图片，多半是填了文字模型。{_pit.IMAGE_MODEL_ADVICE}",
+        )
 
     def _reject_image_model(self: PdfImageTranslationRunner, model_config) -> None:
         """图像翻译模型连续两页生成不了图：不再往它发页面。

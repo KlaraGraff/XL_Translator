@@ -1,0 +1,286 @@
+"""规则登记表：统一核心里每一道规则的户口（细则 10.1、10.2、10.6）。
+
+一张从上到下明写的表，顺序一眼看得见，不做运行时找文件、动态加载。每条写明：
+
+- 编号（对应 ``docs/UNIFIED_CORE_STEP_INVENTORY_2026-12-02.md`` 的工序编号）、名字、一句话说明；
+- 接在主流程的哪个位置（位置属于哪个接入点见 ``hooks.POSITION_HOOK``），同一位置按表里的先后跑；
+- 适用条件：只用文字身上的约束和标签、语言方向、输出方式、场景、内部开关来写，**不写文件类型的名字**。
+  确实只对某一种格式成立的，写进 :data:`FORMAT_EXCEPTIONS` 并写明原因（契约测试盯着）；
+- 来历、默认开还是关（看内部开关）、覆盖它的测试。
+
+开工时核心看完这个文件的全部翻译单元，把条件满足的规则按登记的顺序列出来，就是「本次工序单」
+（:func:`step_sheet`）。条件不满足的规则在这次任务里不存在。
+"""
+
+from __future__ import annotations
+
+from collections.abc import Callable, Iterable
+from dataclasses import dataclass, field
+from typing import Any
+
+from core.internal_switches import (
+    ALIGN_POST_WRITE_CHECK,
+    ALIGN_RESIDUAL_REPAIR,
+    ALIGN_REVIEW_CONTEXT,
+    ALIGN_SKIP_LITERALS,
+    ALIGN_STORE_SENTENCES,
+    is_enabled,
+)
+from core.translation_core import rules_text as T
+from core.translation_core import rules_units as U
+from core.translation_core.hooks import POSITION_HOOK, POSITION_ORDER, Hook, Position
+from core.typography_rules import pack_for
+from translator_adapter import MODE_TRANSLATION_ONLY, TextUnit
+from translator_adapter.labels import normalize_label
+
+#: 内部开关「排印规则」（细则 13.1，Q7）：默认关，尺子量过不变差再开。没写进
+#: ``core.internal_switches._DEFAULTS`` 的开关默认就是关的。
+TYPOGRAPHY_RULES = "typography_rules"
+
+#: 约束的名字（细则 10.7：约束由格式声明、由核心执行）。
+CONSTRAINT_LOCKED = "locked"
+CONSTRAINT_PROTECTED = "protected"
+CONSTRAINT_MARKED = "marked"
+
+
+@dataclass(frozen=True)
+class TaskFacts:
+    """核心看完一个文件的翻译单元后知道的事：条件只能用这些写。"""
+
+    target_lang: str
+    source_lang: str
+    mode: str
+    smart: bool
+    labels: frozenset[str] = frozenset()
+    constraints: frozenset[str] = frozenset()
+
+    @classmethod
+    def of(cls, units: Iterable[TextUnit], *, target_lang: str, source_lang: str, mode: str, smart: bool) -> TaskFacts:
+        labels: set[str] = set()
+        constraints: set[str] = set()
+        for unit in units:
+            labels.add(normalize_label(unit.kind))
+            if unit.locked:
+                constraints.add(CONSTRAINT_LOCKED)
+            if unit.protected:
+                constraints.add(CONSTRAINT_PROTECTED)
+            if unit.marked:
+                constraints.add(CONSTRAINT_MARKED)
+        return cls(target_lang, source_lang, mode, smart, frozenset(labels), frozenset(constraints))
+
+
+@dataclass(frozen=True)
+class When:
+    """适用条件。空着的项不限制；几项都写了要同时满足。"""
+
+    #: 内部开关开着才用。
+    switch: str | None = None
+    #: 这个内部开关关着才用（另一条规则的退路）。
+    switch_off: str | None = None
+    #: 只在这几种输出方式下用。
+    modes: frozenset[str] | None = None
+    #: 文件里有带这几种约束之一的单元才用。
+    constraints: frozenset[str] = frozenset()
+    #: 文件里有这几种标签之一的单元才用。
+    labels: frozenset[str] = frozenset()
+    #: 语言方向：目标语言满足这一条才用。
+    target: Callable[[str], bool] | None = None
+    #: 只对这几种格式用。只许登记在 FORMAT_EXCEPTIONS 里的规则写。
+    formats: frozenset[str] = frozenset()
+
+    def holds(self, facts: TaskFacts) -> bool:
+        if self.switch and not is_enabled(self.switch):
+            return False
+        if self.switch_off and is_enabled(self.switch_off):
+            return False
+        if self.modes is not None and facts.mode not in self.modes:
+            return False
+        if self.constraints and not (self.constraints & facts.constraints):
+            return False
+        if self.labels and not (self.labels & facts.labels):
+            return False
+        if self.target is not None and not self.target(facts.target_lang):
+            return False
+        return True
+
+
+@dataclass(frozen=True)
+class Rule:
+    id: str
+    name: str
+    summary: str
+    position: Position
+    run: Callable[..., Any]
+    when: When = field(default_factory=When)
+    origin: str = ""
+    tests: tuple[str, ...] = ()
+
+    @property
+    def hook(self) -> Hook:
+        return POSITION_HOOK[self.position]
+
+
+def _has_typography_pack(target_lang: str) -> bool:
+    return pack_for(target_lang) is not None
+
+
+_ALWAYS = When()
+
+#: 登记表。同一位置内按这里的先后跑；位置之间按主流程（``hooks.POSITION_ORDER``）。
+REGISTRY: tuple[Rule, ...] = (
+    # ── ① 每条单元：翻不翻 ──
+    Rule(
+        "R1.14", "locked_or_empty", "格式标为锁定的、没有文字的，原样写回",
+        Position.UNIT_SELECT, U.skip_locked_or_empty,
+        origin="2026-08-13 扩展格式起就有（代码块、HTML、链接定义、表格分隔行）",
+        tests=("test_adapter_runner",),
+    ),
+    Rule(
+        "R1.1", "skip_literals", "单独成段的型号代码、标准号、网址路径原样写回，不送翻译",
+        Position.UNIT_SELECT, T.skip_literal, When(switch=ALIGN_SKIP_LITERALS),
+        origin="反馈 #28、FB-20261013-UVW95F；扩展格式 2026-12-02 拉齐（PR #423）",
+        tests=("test_aligned_quality_steps",),
+    ),
+    # ── ② 每条单元：送出前 ──
+    Rule(
+        "R2.3", "mask_protected", "受保护片段（行内代码、链接地址、字幕标签）换成 ⟦n⟧ 再发出",
+        Position.UNIT_MASK, U.mask_unit,
+        origin="2026-10-14 #115", tests=("test_adapter_runner",),
+    ),
+    Rule(
+        "R2.1", "inline_marks", "段内格式（加粗、链接等）用 <gN> 标记随原文发出",
+        Position.UNIT_MASK, U.mark_unit, When(constraints=frozenset({CONSTRAINT_MARKED})),
+        origin="2026-10-13 #70；反馈 #19", tests=("test_adapter_runner_marks",),
+    ),
+    # ── ① 去重后的原文：走不走专门通道 ──
+    Rule(
+        "R1.4", "mixed_language", "仅译文时，原文中文里已夹着外文的内容单独翻、不用记忆库（含 R6.6、R6.7）",
+        Position.TEXT_ROUTE, T.route_mixed, When(modes=frozenset({MODE_TRANSLATION_ONLY})),
+        origin="2026-05-31；FB-20261013-UVW95F", tests=("test_translation_only_mixed", "test_adapter_runner_marks"),
+    ),
+    # ── ③ 上下文 ──
+    Rule(
+        "R3.2", "review_neighbours", "复查时带前后各 3 条原文",
+        Position.CONTEXT, T.review_neighbours, When(switch=ALIGN_REVIEW_CONTEXT),
+        origin="反馈 #28；扩展格式 2026-12-02 拉齐（PR #423）", tests=("test_aligned_quality_steps",),
+    ),
+    # ── ④ 提示词 ──
+    Rule(
+        "R4.5", "marks_engine", "有段内格式时，换成带标记发出、收回的引擎（标记摆放要求随它附上）",
+        Position.PROMPT, U.wrap_marks_engine, When(constraints=frozenset({CONSTRAINT_MARKED})),
+        origin="2026-10-13 #70", tests=("test_adapter_runner_marks",),
+    ),
+    Rule(
+        "R4.4", "protect_hint", "受保护标记 ⟦n⟧ 要原样保留的说明",
+        Position.PROMPT, U.protect_hint, When(constraints=frozenset({CONSTRAINT_PROTECTED})),
+        origin="2026-10-14 #115", tests=("test_adapter_runner",),
+    ),
+    # ── ⑤ 收下模型译文前 ──
+    Rule(
+        "R5.8", "reject_echoes", "模型原样还回要翻的原文：不算译文、保留原文、需复核",
+        Position.RECEIVE, T.reject_echoes,
+        origin="2026-10-14 #127", tests=("test_adapter_runner",),
+    ),
+    # ── ⑥ 修复（改写译文的都在这里） ──
+    Rule(
+        "R6.2", "residual_repair", "残留体检和修复阶梯：序号前缀直接改，其余带着残留片段请模型补译",
+        Position.FIX, T.repair_residuals, When(switch=ALIGN_RESIDUAL_REPAIR),
+        origin="2026-08-14；扩展格式 2026-12-02 拉齐（PR #423）",
+        tests=("test_aligned_quality_steps", "test_residual_repair"),
+    ),
+    Rule(
+        "R6.1", "residual_pass", "残留修复阶梯关着时：只做残留体检和序号前缀的确定性修复",
+        Position.FIX, T.residual_pass, When(switch_off=ALIGN_RESIDUAL_REPAIR),
+        origin="2026-08-14", tests=("test_adapter_runner",),
+    ),
+    Rule(
+        "Q7", "typography", "按目标语言把标点和空格归一（法文问号前的空格、中文里的半角标点……），不调模型",
+        Position.FIX, T.typography, When(switch=TYPOGRAPHY_RULES, target=_has_typography_pack),
+        origin="细则第十一节 Q7（PR #431），2026-12-03 登记成核心里第一条语言方向规则；默认关，尺子量过再开",
+        tests=("test_typography_rules", "test_translation_core"),
+    ),
+    # ── ⑤ 定稿后的检查（必须在所有改写之后） ──
+    Rule(
+        "R5.11", "terms_not_applied", "「始终采用」的词条重译后仍没采用：保留译文、需复核",
+        Position.FINAL_CHECK, T.terms_not_applied,
+        origin="2026-10-13 #67", tests=("test_adapter_runner",),
+    ),
+    Rule(
+        "R5.12", "key_info", "证件号、日期、人名与原文对不上：保留译文、需复核",
+        Position.FINAL_CHECK, T.key_info,
+        origin="2026-10-18 #172", tests=("test_key_info_check",),
+    ),
+    # ── ⑨ 进不进记忆库 ──
+    Rule(
+        "R9.3", "close_memory_session", "收尾记忆库会话：自动存短词（R9.5），复查后采用、写最后一版的不当标准译法",
+        Position.MEMORY, T.close_memory_session,
+        origin="2026-10-13 #67", tests=("test_adapter_runner",),
+    ),
+    Rule(
+        "R9.1", "store_sentences", "整句最终译文存进记忆库（入库口照样拦带残留的，R9.2）",
+        Position.MEMORY, T.store_sentences, When(switch=ALIGN_STORE_SENTENCES),
+        origin="扩展格式 2026-12-02 拉齐（PR #423）", tests=("test_aligned_quality_steps",),
+    ),
+    # ── ② 每条单元：换回 ──
+    Rule(
+        "R2.3/R5.10", "restore_protected", "⟦n⟧ 换回原片段；没原样回来的保留原文、需复核",
+        Position.UNIT_RESTORE, U.restore_protected,
+        origin="2026-10-14 #115", tests=("test_adapter_runner",),
+    ),
+    Rule(
+        "R2.2", "place_marks", "段内格式标记没跟着回来的，让模型只补标记",
+        Position.UNIT_MARKS, U.attach_marks, When(constraints=frozenset({CONSTRAINT_MARKED})),
+        origin="2026-10-13 #70", tests=("test_adapter_runner_marks",),
+    ),
+    # ── ⑤ 写出以后 ──
+    Rule(
+        "R5.16", "adapter_review", "格式写回时自己报的需复核（放不下等）进需复核清单",
+        Position.AFTER_WRITE, U.adapter_review,
+        origin="2026-10-18 #158", tests=("test_adapter_runner",),
+    ),
+    Rule(
+        "R5.15", "post_write_check", "写完后重新读成品：拿到了译文却在文件里找不到的计入需复核",
+        Position.AFTER_WRITE, U.post_write_check, When(switch=ALIGN_POST_WRITE_CHECK),
+        origin="扩展格式 2026-12-02 拉齐（PR #423）", tests=("test_aligned_quality_steps",),
+    ),
+)
+
+#: 条件里写了文件类型名字的规则 → 为什么只对那种格式成立。这张表变长就是在走回头路（细则 10.6）。
+FORMAT_EXCEPTIONS: dict[str, str] = {}
+
+
+@dataclass(frozen=True)
+class StepSheet:
+    """本次工序单：这个文件条件满足的规则，按登记顺序。"""
+
+    rules: tuple[Rule, ...]
+
+    def at(self, position: Position) -> tuple[Rule, ...]:
+        return tuple(rule for rule in self.rules if rule.position == position)
+
+    def ids(self) -> list[str]:
+        return [rule.id for rule in self.rules]
+
+
+def step_sheet(facts: TaskFacts, registry: Iterable[Rule] = REGISTRY) -> StepSheet:
+    return StepSheet(tuple(rule for rule in registry if rule.when.holds(facts)))
+
+
+def check_registry(registry: Iterable[Rule] = REGISTRY) -> list[str]:
+    """登记表自己的规矩，返回违反的地方（契约测试用）。"""
+    problems: list[str] = []
+    seen: set[str] = set()
+    last = -1
+    for rule in registry:
+        if rule.id in seen:
+            problems.append(f"{rule.id}：编号重复")
+        seen.add(rule.id)
+        order = POSITION_ORDER.index(rule.position)
+        if order < last:
+            problems.append(f"{rule.id}：位置排在了主流程更后面的规则之后，登记表要按主流程的先后写")
+        last = max(last, order)
+        if rule.when.formats and rule.id not in FORMAT_EXCEPTIONS:
+            problems.append(f"{rule.id}：条件写了文件类型，却没在例外清单里写明原因")
+        if not rule.summary or not rule.origin:
+            problems.append(f"{rule.id}：缺一句话说明或来历")
+    return problems

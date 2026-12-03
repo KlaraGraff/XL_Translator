@@ -51,6 +51,13 @@ def is_blank(ch: str) -> bool:
     return ch.isspace() or _CONTROL.fullmatch(ch) is not None
 
 
+def clean_text(s: str) -> str:
+    """Text as written on the page: control characters and runs of spaces tidied, nothing
+    else changed (full-width Chinese punctuation 「，：（）」 stays full width)."""
+    s = _CONTROL.sub(" ", str(s or ""))
+    return re.sub(r"\s+", " ", s).strip()
+
+
 def norm_text(s: str) -> str:
     s = unicodedata.normalize("NFKC", str(s or "")).replace("’", "'")
     s = _CONTROL.sub(" ", s)

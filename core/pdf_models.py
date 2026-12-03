@@ -194,6 +194,11 @@ class PageQualityResult:
     content_scale: float | None = None
 
 
+# 截图按文字识别 + 原位替换译好的图片（core/pdf_screenshot.py）：route_note 以它开头。这是首选方式
+# 成功，不是改用了保底方式，文件结果里不能算成「改用图像翻译」。
+SCREENSHOT_INPLACE_NOTE = "截图：文字识别后原位替换"
+
+
 @dataclass
 class PdfPageRecord:
     page_number: int

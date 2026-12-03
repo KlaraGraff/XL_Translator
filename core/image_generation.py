@@ -41,6 +41,7 @@ from core.model_roles import (
     unsupported_capability_message,
     resolve_effective_model_config,
 )
+from core.raw_error_digest import ImageResponseWithoutImage, summarize_payload
 from core.user_facing_errors import humanize_error
 from settings import AppSettings
 
@@ -258,7 +259,10 @@ class OpenAICompatibleImageGenerationClient:
 
         image_bytes = _extract_image_bytes(response_payload)
         if not image_bytes:
-            raise ValueError("图像生成接口已响应，但没有返回可用图片。")
+            raise ImageResponseWithoutImage(
+                "图像生成接口已响应，但没有返回可用图片。",
+                summary=summarize_payload(response_payload),
+            )
         return image_bytes
 
 
@@ -332,7 +336,10 @@ def _generate_page_with_images_edit(
 
     image_bytes = _extract_image_bytes(response_payload)
     if not image_bytes:
-        raise ValueError("图像编辑接口已响应，但没有返回可用图片。")
+        raise ImageResponseWithoutImage(
+            "图像编辑接口已响应，但没有返回可用图片。",
+            summary=summarize_payload(response_payload),
+        )
     logger.debug(
         f"[图像生成] 第 {succeeded_index}/{len(request_variants)} 档参数成功，"
         f"参数键：{sorted(request_variants[succeeded_index - 1].keys())}；"
@@ -385,7 +392,10 @@ def _generate_page_with_siliconflow(
             raise ImageModelUnavailableError(str(exc)) from exc
         raise
     if not image_bytes:
-        raise ValueError("图像生成接口已响应，但没有返回可用图片。")
+        raise ImageResponseWithoutImage(
+            "图像生成接口已响应，但没有返回可用图片。",
+            summary=summarize_payload(response_payload),
+        )
     return image_bytes
 
 
