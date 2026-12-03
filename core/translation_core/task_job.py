@@ -35,6 +35,8 @@ class TaskScopeShell(Protocol):
     settings: Any
     #: 界面上的标签（日志里写「Excel」）。
     label: str
+    #: 格式的名字（``"excel"``、``"word"``）。只有登记在例外清单里的规则能按它挑（细则 10.6）。
+    fmt: str
 
     def log(self, level: str, message: str) -> None: ...
 
@@ -45,6 +47,10 @@ class TaskScopeShell(Protocol):
         """一条原文要在输出文件里标需复核（同一条多种原因时取最要紧的）。"""
 
     # ── 格式才知道的事 ──
+    def labels(self, job: TaskJob) -> frozenset[str]:
+        """这个任务的文字身上有哪些类型标签（``translator_adapter.labels``），本次工序单按它挑规则。"""
+        ...
+
     def build_order(self, job: TaskJob) -> None:
         """S2 之后：原文的先后和分块（有序组批的先后表、上下文包的位置和表头）写到 ``job`` 上。"""
 
@@ -85,6 +91,19 @@ class TaskScopeShell(Protocol):
 
     def place_marks(self, job: TaskJob) -> None:
         """R2.2：段内格式标记没对上的，让模型只补标记。"""
+
+    # ── Word 先有的几步（5.3 搬进来，实现还在执行器里；别的格式拉齐时要单独开关、尺子量过）──
+    def unify_short_terms(self, job: TaskJob) -> None:
+        """R7.2：同一句短文字在别的段落里译法不一的，按同一译法重译那几段。"""
+
+    def review_title_terms(self, job: TaskJob) -> None:
+        """R7.3：标题、页眉页脚里含同一个词的几句，请模型复查译法是否一致。"""
+
+    def unify_page_numbers(self, job: TaskJob) -> None:
+        """R7.4：页眉页脚里只差页码的几行，按第一页的写法统一。"""
+
+    def realign_cell_lines(self, job: TaskJob) -> None:
+        """R6.8：仅译文时，表格一格的译文行数和原文段数对不上的，单独重译、要求逐行对应。"""
 
 
 @dataclass

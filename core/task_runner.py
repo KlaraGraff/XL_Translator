@@ -4751,6 +4751,7 @@ class _ExcelCoreShell:
     """
 
     label = "Excel"
+    fmt = "excel"
 
     def __init__(
         self,
@@ -4807,6 +4808,10 @@ class _ExcelCoreShell:
         _set_excel_review_mark(self.job.marks, source, kind)
 
     # ── 格式才知道的事 ──
+    def labels(self, job: TaskJob) -> frozenset[str]:
+        # Excel 取文字时还没给每格贴类型标签（表头、格子……），按标签挑的规则这里都不用。
+        return frozenset()
+
     def build_order(self, job: TaskJob) -> None:
         runner = self.runner
         # 有序组批（工作包 2a，内部开关 ordered_batching）：待译文字按原文先后排，
@@ -4991,3 +4996,19 @@ class _ExcelCoreShell:
 
     def place_marks(self, job: TaskJob) -> None:
         self.runner._place_missing_inline_marks(self.engine, job.translations)
+
+    # ── Word 先有的几步：Excel 没有（登记表按例外清单和类型标签挑，不会走到这里）──
+    def _not_excel(self, step: str) -> None:
+        raise AssertionError(f"{step} 现在只有 Word 有，Excel 的工序单里不该有它")
+
+    def unify_short_terms(self, job: TaskJob) -> None:
+        self._not_excel("R7.2")
+
+    def review_title_terms(self, job: TaskJob) -> None:
+        self._not_excel("R7.3")
+
+    def unify_page_numbers(self, job: TaskJob) -> None:
+        self._not_excel("R7.4")
+
+    def realign_cell_lines(self, job: TaskJob) -> None:
+        self._not_excel("R6.8")

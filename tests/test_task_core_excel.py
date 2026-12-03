@@ -31,7 +31,7 @@ from core.file_scanner import FileItem
 from core.internal_switches import FULL_REVIEW, UNIFIED_CORE_EXCEL, env_name
 from core.task_runner import DoneMsg, LogMsg, TaskRunner
 from core.translation_core.hooks import TASK_POSITION_ORDER, DedupScope, Hook
-from core.translation_core.registry import REGISTRY, TaskFacts, check_registry, step_sheet
+from core.translation_core.registry import FORMAT_EXCEPTIONS, REGISTRY, TaskFacts, check_registry, step_sheet
 from settings import AppSettings, EngineSettings
 from tests.app_data_isolation import IsolatedAppDataTestCase
 from tests.rate_pins import pinned_surface_rate
@@ -303,11 +303,20 @@ def test_task_rows_keep_the_registry_rules() -> None:
     rules = _task_rules()
     assert rules, "Excel 这一段的工序要登记在表里"
     assert all(rule.position in TASK_POSITION_ORDER for rule in rules)
-    assert all(not rule.when.formats for rule in rules)
+    # 写了文件类型的只有例外清单里那几条（Excel、Word 各有一套写法的工序，见 test_translation_core）。
+    assert all(rule.id in FORMAT_EXCEPTIONS for rule in rules if rule.when.formats)
+
+
+def _excel_sheet_ids(**facts: Any) -> list[str]:
+    """Excel 的本次工序单（Excel 不报类型标签）：全文审校开着，把登记表里 Excel 用得上的都列出来。"""
+    base = dict(target_lang="fr", source_lang="zh", mode="translation_only", smart=True, fmt="excel")
+    base.update(facts)
+    with patch.dict("os.environ", {env_name(FULL_REVIEW): "1"}):
+        return step_sheet(TaskFacts(**base), scope=DedupScope.TASK).ids()
 
 
 def test_task_rows_follow_the_old_excel_order() -> None:
-    ids = [rule.id for rule in _task_rules()]
+    ids = _excel_sheet_ids()
     # 旧流程的先后：分流 → 记忆库 → 上下文/提示词 → 统一译法 → 送模型 → 未采用词条、原样还回
     # → 残留修复 → 全文审校 → 标题归一 → 排印 → 关键信息 → 存记忆库 → 补标记。
     expected = ["R1.4", "R3.5", "R4.9", "R4.10", "R7.1", "R5.11", "R5.8", "R6.2", "R7.7", "R7.5", "Q7", "R5.12", "R9.1", "R9.5", "R2.2"]
