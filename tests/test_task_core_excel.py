@@ -28,7 +28,7 @@ from openpyxl.cell.text import InlineFont
 from core import tm_manager
 from core.api_config_check import ApiConfigCheckResult
 from core.file_scanner import FileItem
-from core.internal_switches import UNIFIED_CORE_EXCEL, env_name
+from core.internal_switches import FULL_REVIEW, UNIFIED_CORE_EXCEL, env_name
 from core.task_runner import DoneMsg, LogMsg, TaskRunner
 from core.translation_core.hooks import TASK_POSITION_ORDER, DedupScope, Hook
 from core.translation_core.registry import REGISTRY, TaskFacts, check_registry, step_sheet
@@ -114,6 +114,13 @@ class _Engine:
             payload = json.loads(user)
         except (TypeError, ValueError):
             payload = None
+        if isinstance(payload, dict) and "items" in payload and str(system).startswith("你是严谨的译审"):
+            # 全文审校：每个窗口改第一条能改的（加个后缀，能看出来改没改上）。
+            first = next((item for item in payload["items"] if not item.get("readonly")), None)
+            changes = [] if first is None else [
+                {"id": first["id"], "type": "用词不一", "reason": "前后不一", "translation": f"{first['translation']} (rev)"}
+            ]
+            return json.dumps({"changes": changes}, ensure_ascii=False)
         if isinstance(payload, dict) and "items" in payload:
             return json.dumps(
                 {"results": [{"id": item["id"], "verdict": "uncertain", "reason": "拿不准"} for item in payload["items"]]},
@@ -159,8 +166,10 @@ def _zip_members(path: Path) -> dict[str, bytes]:
 class OldAndNewExcelFlowTests(IsolatedAppDataTestCase):
     maxDiff = None
 
-    def _run(self, *, core: bool, bilingual: bool, smart: bool, auto: bool, rich: bool) -> dict[str, Any]:
-        tag = f"{'core' if core else 'old'}-{int(bilingual)}{int(smart)}{int(auto)}{int(rich)}"
+    def _run(
+        self, *, core: bool, bilingual: bool, smart: bool, auto: bool, rich: bool, review: bool = False
+    ) -> dict[str, Any]:
+        tag = f"{'core' if core else 'old'}-{int(bilingual)}{int(smart)}{int(auto)}{int(rich)}{int(review)}"
         root = self.app_data_dir.parent / tag / "docs"
         root.mkdir(parents=True)
         files = [
@@ -196,6 +205,10 @@ class OldAndNewExcelFlowTests(IsolatedAppDataTestCase):
             [FileItem(path=path, name=path.stem, size_kb=1.0) for path in files], settings, source_root=root
         )
         with ExitStack() as stack, _switch(core):
+            stack.enter_context(patch.dict("os.environ", {env_name(FULL_REVIEW): "1" if review else "0"}))
+            # 全文审校的小测验结果按模型存在应用数据里，新旧两遍共用会让请求次数不同；这里当它已通过。
+            stack.enter_context(patch("core.review_quiz.model_can_review", return_value=(True, {})))
+            stack.enter_context(patch("core.full_review.too_short", return_value=False))
             stack.enter_context(patch("core.task_runner.TaskLogger", return_value=MagicMock(task_id="core-excel")))
             stack.enter_context(
                 patch("core.task_runner.check_translation_api_config", return_value=ApiConfigCheckResult(ok=True))
@@ -262,6 +275,11 @@ class OldAndNewExcelFlowTests(IsolatedAppDataTestCase):
     def test_auto_source_smart_rich(self) -> None:
         self._compare(bilingual=True, smart=True, auto=True, rich=True)
 
+    def test_full_review(self) -> None:
+        new = self._compare(bilingual=True, smart=True, auto=False, rich=True, review=True)
+        # 全文审校真的走到了，而且改动写进了文件。
+        self.assertTrue(any("(rev)".encode() in data for files in new["outputs"].values() for data in files.values()))
+
     def test_translation_only_auto(self) -> None:
         self._compare(bilingual=False, smart=False, auto=True, rich=True)
 
@@ -284,8 +302,8 @@ def test_task_rows_keep_the_registry_rules() -> None:
 def test_task_rows_follow_the_old_excel_order() -> None:
     ids = [rule.id for rule in _task_rules()]
     # 旧流程的先后：分流 → 记忆库 → 上下文/提示词 → 统一译法 → 送模型 → 未采用词条、原样还回
-    # → 残留修复 → 标题归一 → 关键信息 → 存记忆库 → 补标记。
-    expected = ["R1.4", "R3.5", "R4.9", "R4.10", "R7.1", "R5.11", "R5.8", "R6.2", "R7.5", "R5.12", "R9.1", "R9.5", "R2.2"]
+    # → 残留修复 → 全文审校 → 标题归一 → 关键信息 → 存记忆库 → 补标记。
+    expected = ["R1.4", "R3.5", "R4.9", "R4.10", "R7.1", "R5.11", "R5.8", "R6.2", "R7.7", "R7.5", "R5.12", "R9.1", "R9.5", "R2.2"]
     assert ids == expected
     key_info = next(rule for rule in _task_rules() if rule.id == "R5.12")
     assert key_info.hook is Hook.CHECK
@@ -296,4 +314,9 @@ def test_task_sheet_only_lists_task_rows() -> None:
     task_ids = step_sheet(facts, scope=DedupScope.TASK).ids()
     file_ids = step_sheet(facts).ids()
     assert "R1.14" in file_ids and "R1.14" not in task_ids
-    assert task_ids == [rule.id for rule in _task_rules()]
+    assert task_ids == [rule.id for rule in _task_rules() if rule.when.holds(facts)]
+    # 全文审校跟着它自己的开关（测试里默认关，应用里默认开）。
+    with patch.dict("os.environ", {env_name(FULL_REVIEW): "1"}):
+        assert "R7.7" in step_sheet(facts, scope=DedupScope.TASK).ids()
+    with patch.dict("os.environ", {env_name(FULL_REVIEW): "0"}):
+        assert "R7.7" not in step_sheet(facts, scope=DedupScope.TASK).ids()

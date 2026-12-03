@@ -64,6 +64,9 @@ class TaskScopeShell(Protocol):
     def repair_residuals(self, job: TaskJob) -> Any:
         """R6.2：残留体检和修复阶梯，返回 ``ResidualPassResult``。"""
 
+    def full_review(self, job: TaskJob) -> None:
+        """R7.7：全文审校（工作包 4），采用的改动写回 ``job.translations``。"""
+
     def heading_style(self, job: TaskJob) -> str | None:
         """R7.5：标题写法归一，返回多数派写法。"""
 

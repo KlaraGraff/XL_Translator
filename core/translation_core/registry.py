@@ -24,6 +24,7 @@ from core.internal_switches import (
     ALIGN_REVIEW_CONTEXT,
     ALIGN_SKIP_LITERALS,
     ALIGN_STORE_SENTENCES,
+    FULL_REVIEW,
     is_enabled,
 )
 from core.translation_core import rules_text as T
@@ -301,6 +302,12 @@ REGISTRY: tuple[Rule, ...] = (
         scope=DedupScope.TASK,
     ),
     # ── ⑦ 全文级 ──
+    Rule(
+        "R7.7", "full_review", "全文审校：按窗口通读成句的译文，只改窗口里看得出的问题，改动过了把关才采用",
+        Position.WHOLE, K.full_review, When(switch=FULL_REVIEW),
+        origin="工作包 4（PR #441，2026-12-03）", tests=("test_full_review", "test_task_core_excel"),
+        scope=DedupScope.TASK,
+    ),
     Rule(
         "R7.5", "heading_style", "章节标题写法全篇按多数派归一（不调模型）",
         Position.WHOLE, K.heading_style,

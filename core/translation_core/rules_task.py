@@ -100,6 +100,13 @@ def repair_residuals(job: TaskJob) -> None:
     job.residual = job.shell.repair_residuals(job)
 
 
+def full_review(job: TaskJob) -> None:
+    """R7.7：全文审校（工作包 4）。按窗口通读成句的格子，只改窗口里看得出的问题；短标签不进窗口；
+    改动过了把关才采用。已标需复核的、记忆库命中的不改。限流时不做。"""
+    if not job.rate_limited:
+        job.shell.full_review(job)
+
+
 def heading_style(job: TaskJob) -> None:
     """R7.5：章节标题写法全篇按多数派归一。"""
     job.heading_majority = job.shell.heading_style(job)
