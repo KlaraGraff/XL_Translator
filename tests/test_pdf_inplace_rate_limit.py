@@ -89,3 +89,74 @@ class PdfInplaceRateLimitTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+try:
+    from core.pdf_vector import find_cjk_font as _find_cjk_font
+except Exception:  # noqa: BLE001 - PyMuPDF missing: the whole-page test below is skipped
+    def _find_cjk_font():
+        return None
+
+
+@unittest.skipUnless(_find_cjk_font(), "no CJK font on this machine")
+class PdfInplaceRateLimitOutputTests(unittest.TestCase):
+    """限流只改「怎么等、怎么重发」，不碰译文：中途被 429 几次的整页输出，和一次没被
+    限流的逐字节相同（假模型；PDF 的 /ID 和生成时间每次保存都不同，比较前去掉）。"""
+
+    def _output(self, failures: int) -> tuple[bytes, int]:
+        import re
+
+        from api.surfaces.pdf import _inplace_hooks
+        from core import tm_manager
+        from tests.test_pdf_inplace import A2, LABELS, InplaceTaskTests
+
+        state = {"left": failures, "calls": 0}
+
+        class Engine:
+            engine_name = "openai/fake"
+
+            def translate_batch(self, texts, target_lang, system_prompt, source_lang="zh"):
+                state["calls"] += 1
+                if state["left"] > 0:
+                    state["left"] -= 1
+                    raise _relay_429()
+                return {text: LABELS.get(text, text) for text in texts}
+
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        settings = AppSettings(target_lang="zh")
+        settings.pdf = PdfSettings.model_validate({"target_lang": "zh"})
+        settings.rate.pdf_text.batch_items = 10
+        settings.rate.pdf_text.concurrency = 2
+        patchers = [
+            patch("core.engine_dispatcher.build_role_engine", return_value=Engine()),
+            patch("core.engine_dispatcher._backoff_sleep", lambda *args, **kwargs: None),
+            patch("core.api_concurrency_control._interruptible_sleep", lambda *args, **kwargs: None),
+            patch("core.ocr_engine.resolve_tesseract", return_value=None),
+            patch.object(tm_manager, "DB_PATH", Path(tmp.name) / "tm.db"),
+            patch.object(tm_manager, "BACKUPS_DIR", Path(tmp.name) / "backups"),
+        ]
+        for patcher in patchers:
+            patcher.start()
+        try:
+            hooks = _inplace_hooks(settings, (), api_scheduler=WeightedApiScheduler(2))
+            hooks.source_lang = "fr"
+            _runner, record, _client = InplaceTaskTests._run(self, hooks=hooks, sizes=(A2,), text=(True,))
+            data = Path(record.translated_pdf_path).read_bytes()
+        finally:
+            for patcher in reversed(patchers):
+                patcher.stop()
+        page = record.pages[0]
+        self.assertEqual(page.inplace_status, "done")
+        self.assertEqual(page.inplace_untranslated, 0)
+        # 文件标识（/ID）和生成时间每次保存都不同，不算内容。
+        data = re.sub(rb"/ID\s*\[<[0-9A-Fa-f]+>\s*<[0-9A-Fa-f]+>\]", b"/ID[]", data)
+        data = re.sub(rb"/(CreationDate|ModDate)\s*\(D:[^)]*\)", rb"/\1()", data)
+        return data, state["calls"]
+
+    def test_a_page_rate_limited_on_the_way_comes_out_byte_identical(self) -> None:
+        clean, clean_calls = self._output(0)
+        limited, limited_calls = self._output(3)
+
+        self.assertEqual(limited_calls, clean_calls + 3)
+        self.assertEqual(clean, limited)
