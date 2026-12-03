@@ -35,6 +35,7 @@ import { ApiClient, ApiError, type LocalizedText, type SseEvent, type TaskStatus
 import { openCadReview } from "./cad-review";
 import { refreshTermsAdvancedMode, renderTermsSection, resetTermsEntryCache } from "./task-terms";
 import { createTaskFeedbackButton } from "../task-feedback";
+import { renderFullReviewSection } from "./tasks-full-review";
 import { invoke } from "@tauri-apps/api/core";
 import { fileProgressLabel, fileProgressTone, reduceFileProgress, type FileProgress } from "../file-progress";
 import { fmtNum, isChineseLocale, localeTag, t, tx, localized } from "../i18n";
@@ -2311,6 +2312,8 @@ function renderDetail(): void {
     note.textContent = t("本次未将复核标记写入输出文件，因此无法定位到单元格。如需定位，请在开始翻译前开启「标记需复核内容」。");
     detailRootEl.append(note);
   }
+
+  renderFullReviewSection(task, detailRootEl);
 
   const files = fileRows(task);
   if (files.length) {
