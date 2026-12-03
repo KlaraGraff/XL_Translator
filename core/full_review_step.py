@@ -87,7 +87,7 @@ def build_units(
                 translation=value,
                 block=tuple(place.block) if isinstance(place.block, tuple) else (place.block,),
                 parent=tuple(place.parent) if isinstance(place.parent, tuple) else (place.parent,),
-                kind=_FOLD_KIND.get(place.kind, place.kind),
+                kind=_FOLD_KIND.get(place.kind or "", place.kind or ""),
                 place=where,
                 header=header,
                 occurrences=max(1, int(occurrences(text) or 1)),
