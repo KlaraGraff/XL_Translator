@@ -743,8 +743,33 @@ async def _read_stream(response: httpx.Response, route: Route, budget: RequestBu
     budget.received = lambda: parser.partial
     lines = _stream_lines(response)
     got_content = False
-    last_progress = time.monotonic()
+    started = last_line = last_progress = time.monotonic()
     finished_at: float | None = None
+    # 只记形状不记内容（客户文件的译文不进日志）：给「流为什么没正常结束」留个底。
+    stats = {"lines": 0, "data": 0, "bytes": 0, "max_gap": 0.0, "last_keys": ""}
+    try:
+        return await _read_stream_body(
+            parser, lines, budget, stats, started=started, last_line=last_line,
+            last_progress=last_progress, got_content=got_content, finished_at=finished_at,
+        )
+    except TextTransportError as exc:
+        if exc.kind != "cancelled":
+            logger.warning(
+                f"[网络] 流式回答没有正常结束（{exc.kind}）：{route.mode}，"
+                f"{round(time.monotonic() - started, 1)} 秒，{stats['lines']} 行 / {stats['data']} 个事件 / "
+                f"{stats['bytes']} 字节，最长间隔 {round(stats['max_gap'], 1)} 秒，"
+                f"结束原因 {getattr(parser, 'finish_reason', None)!r}，[DONE] {getattr(parser, 'done', None)}，"
+                f"用量 {'有' if parser.usage else '无'}，最后一个事件的键 {stats['last_keys'] or '-'}，"
+                f"已收到 {len(parser.partial)} 字；{type(exc.__cause__).__name__ if exc.__cause__ else '-'}"
+            )
+        raise
+    finally:
+        await lines.aclose()
+
+
+async def _read_stream_body(parser, lines, budget: RequestBudget, stats: dict, *, started: float,
+                            last_line: float, last_progress: float, got_content: bool,
+                            finished_at: float | None) -> str:
     try:
         while True:
             left = budget.check()
@@ -767,6 +792,18 @@ async def _read_stream(response: httpx.Response, route: Route, budget: RequestBu
                 break
             except TimeoutError:
                 continue  # 回到开头：先看总时长，再看空闲时长
+            now = time.monotonic()
+            stats["lines"] += 1
+            stats["bytes"] += len(line.encode("utf-8")) + 1
+            stats["max_gap"] = max(stats["max_gap"], now - last_line)
+            last_line = now
+            if line.startswith("data:"):
+                stats["data"] += 1
+                try:
+                    shape = json.loads(line[5:].strip())
+                    stats["last_keys"] = ",".join(sorted(shape)) if isinstance(shape, dict) else type(shape).__name__
+                except ValueError:
+                    stats["last_keys"] = "[DONE]" if line[5:].strip() == "[DONE]" else "(不是 JSON)"
             parser.feed(line)
             if parser.progressed:
                 got_content = True
@@ -790,8 +827,6 @@ async def _read_stream(response: httpx.Response, route: Route, budget: RequestBu
         raise TextTransportError(
             "响应读取中断，已收到的完整条目先收下，其余重问。", kind="incomplete", partial_text=parser.partial
         ) from exc
-    finally:
-        await lines.aclose()
     text = parser.finish()
     record_usage(parser.usage)
     return text
