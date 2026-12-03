@@ -10,6 +10,7 @@ import { ariaKeyShortcut, shortcutLabel } from "./platform";
 import { version as PACKAGE_VERSION } from "../package.json";
 import { installWindowChrome } from "./window-chrome";
 import { FIT_CLIP } from "./text-fit";
+import brandMarkUrl from "./assets/brand-mark.svg";
 
 interface SideItemDef {
   id: ViewId;
@@ -228,7 +229,12 @@ export function mountShell(root: HTMLElement): ShellHandle {
   brand.className = "brand";
   const brandMark = document.createElement("span");
   brandMark.className = "brand-mark";
-  brandMark.textContent = "文A"; // i18n-ignore 品牌标记，不翻
+  // 和 Dock / 任务栏图标同一张画（scripts/app_icon/reflection_mark.py 生成的小尺寸版）。
+  const brandMarkImg = document.createElement("img");
+  brandMarkImg.src = brandMarkUrl;
+  brandMarkImg.alt = "";
+  brandMarkImg.draggable = false;
+  brandMark.append(brandMarkImg);
   const brandName = document.createElement("span");
   brandName.className = "brand-name";
   brandName.textContent = "Translator";
