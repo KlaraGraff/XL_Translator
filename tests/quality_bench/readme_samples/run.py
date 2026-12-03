@@ -1,0 +1,109 @@
+"""README「翻译效果」用的真实翻译：用中转站真模型把本目录的合成样本各翻一遍。
+
+在 macOS 运行器上跑（quality-bench.yml 的 command=readme）：PDF 的「段落重排组件」和
+「PDF 处理组件」只有 macOS / Windows 的一键安装包。输出放进 tests/quality_bench/results/readme/，
+由工作流推到 quality-bench-results/<run_id> 分支，再在云端渲染成 README 的对照图。
+
+样本都是合成的（paper.tex 自写的论文、make_boq.py 生成的清单、示例平面图），不含用户文件。
+"""
+from __future__ import annotations
+
+import json
+import os
+import shutil
+import subprocess
+import sys
+import tempfile
+import time
+from pathlib import Path
+
+HERE = Path(__file__).resolve().parent
+ROOT = HERE.parents[2]
+OUT = ROOT / "tests" / "quality_bench" / "results" / "readme"
+
+# (样本, 源语言, 目标语言, 额外选项)
+JOBS = [
+    ("paper.docx", "en", "zh", ()),
+    ("paper.pdf", "en", "zh", ()),
+    ("boq.xlsx", "zh", "fr", ()),
+    ("floor_plan.dxf", "zh", "fr", ("cad_display_mode=translation",)),
+]
+
+
+def run(cmd: list[str], env: dict[str, str], timeout: int = 3600) -> subprocess.CompletedProcess:
+    return subprocess.run(cmd, cwd=ROOT, env=env, capture_output=True, text=True, timeout=timeout, check=False)
+
+
+def main() -> int:
+    base_url = os.environ["RELAY_BASE_URL"]
+    model = os.environ.get("README_MODEL", "gpt-6-luna")
+    cleaner = os.environ.get("README_CLEANER", "gpt-6.2-sol")
+    OUT.mkdir(parents=True, exist_ok=True)
+    summary: list[dict] = []
+    with tempfile.TemporaryDirectory(prefix="readme-samples-") as tmp:
+        work = Path(tmp)
+        app_data = work / "app-data"
+        env = {**os.environ, "TRANSLATOR_APP_DATA_DIR": str(app_data)}
+        env.pop("TRANSLATOR_SIDECAR_PARENT_PID", None)
+        seeded = run([
+            sys.executable, "agent/testing/seed_test_model.py", "--target", str(app_data),
+            "--provider", "custom_openai", "--model", model, "--base-url", base_url,
+            "--key-env", "RELAY_LUNA_API_KEY", "--cleaner-model", cleaner, "--cleaner-key-env", "RELAY_SOL_API_KEY",
+        ], env, timeout=120)
+        if seeded.returncode != 0:
+            print(seeded.stderr[-1500:])
+            return 1
+        installer = (
+            "import sys\nfrom core import pdf_component_install as p, babeldoc_component_install as b\n"
+            "for name, mod in (('pdf', p), ('babeldoc', b)):\n"
+            "    try:\n        mod.install(); print(name, 'installed')\n"
+            "    except Exception as e:\n        print(name, 'FAILED', type(e).__name__, e)\n"
+        )
+        done = run([sys.executable, "-c", installer], env, timeout=1800)
+        print(done.stdout[-1500:], done.stderr[-800:] if done.returncode else "")
+        for name, src, dst, options in JOBS:
+            only = os.environ.get("README_ONLY", "").split()
+            if only and name not in only:
+                continue
+            job_dir = work / name.replace(".", "_")
+            job_dir.mkdir()
+            source = job_dir / name
+            shutil.copy2(HERE / name, source)
+            started = time.monotonic()
+            args = [sys.executable, "-m", "cli", "translate", str(source), "--from", src, "--to", dst,
+                    *[x for o in options for x in ("--option", o)], "--wait", "--yes", "--json"]
+            done = run(args, env)
+            item = {"sample": name, "from": src, "to": dst, "seconds": round(time.monotonic() - started, 1),
+                    "exit": done.returncode}
+            try:
+                body = json.loads(done.stdout)
+                files = (body.get("result") or {}).get("files") or []
+                outputs = []
+                for f in files:
+                    output = f.get("output")
+                    if output and Path(output).exists():
+                        target = OUT / f"{Path(name).stem}_{dst}{Path(output).suffix}"
+                        shutil.copy2(output, target)
+                        outputs.append(target.name)
+                item["outputs"] = outputs
+            except ValueError:
+                item["error"] = (done.stdout + done.stderr)[-1500:]
+            history = app_data / "task_history.json"
+            if history.exists():
+                record = json.loads(history.read_text(encoding="utf-8"))[0]
+                result = record.get("result") or {}
+                item["state"] = record.get("state")
+                item["detail"] = [f.get("detail") for f in result.get("file_results") or []]
+                item["review"] = (result.get("review") or {}).get("total_count")
+                item["api_calls"] = result.get("api_call_count")
+                report = result.get("report_path")
+                if report and Path(report).exists():
+                    shutil.copy2(report, OUT / f"{Path(name).stem}_{dst}_report.md")
+            print(json.dumps(item, ensure_ascii=False))
+            summary.append(item)
+    (OUT / "summary.json").write_text(json.dumps(summary, ensure_ascii=False, indent=2), encoding="utf-8")
+    return 0 if all(item.get("outputs") for item in summary) else 1
+
+
+if __name__ == "__main__":
+    sys.exit(main())

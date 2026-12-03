@@ -1,0 +1,145 @@
+\documentclass[10pt,twocolumn]{article}
+\usepackage[margin=0.75in]{geometry}
+\usepackage{amsmath,amssymb}
+\usepackage{graphicx}
+\usepackage{booktabs}
+\usepackage{times}
+\title{\bfseries Early-Age Thermal Cracking Risk in Mass Concrete Foundations:\\ A Semi-Analytical Model with Creep Relaxation}
+\author{Sample Author$^{1}$, Example Coauthor$^{2}$\\[2pt]
+\small $^{1}$Department of Civil Engineering, Example University\\
+\small $^{2}$Institute of Structural Materials, Sample Laboratory}
+\date{}
+\begin{document}
+\maketitle
+
+\begin{abstract}
+Thick concrete foundations develop large temperature gradients during the first weeks after casting, because the heat released by cement hydration cannot escape from the core as fast as from the surface. This paper presents a semi-analytical model that couples one-dimensional heat conduction with an age-dependent elastic modulus and a creep relaxation factor. The temperature field is obtained from a Fourier series solution, and the resulting restraint stress is compared with the tensile strength through a cracking index. Validation against field measurements from a 4.5~m raft shows that the predicted peak core temperature is within 2.1~$^\circ$C of the measured value. A parametric study indicates that the cracking index falls below the critical value of 1.0 when the placing temperature exceeds 28~$^\circ$C without surface insulation.
+\end{abstract}
+
+\section{Introduction}
+Mass concrete is defined by ACI 207 as any volume of concrete with dimensions large enough to require measures to cope with the generation of heat and the attendant volume change. In foundations thicker than about 1.5~m, the core temperature may rise by 30--50~$^\circ$C above the placing temperature, while the surface remains close to the ambient temperature. The resulting gradient produces tensile stresses at the surface during heating and in the core during cooling.
+
+Numerical models based on the finite element method are widely used to assess this risk, but they require detailed input that is rarely available at the design stage. A closed-form estimate that captures the main mechanisms is therefore useful for early decisions on mix design, lift thickness and curing.
+
+\section{Thermal Model}
+\subsection{Governing equation}
+Neglecting lateral heat flow, the temperature $T(z,t)$ across a slab of thickness $H$ satisfies
+\begin{equation}
+\rho c \, \frac{\partial T}{\partial t} = k \, \frac{\partial^2 T}{\partial z^2} + \dot{Q}(t), \qquad 0 < z < H,
+\label{eq:heat}
+\end{equation}
+where $\rho$ is the density, $c$ the specific heat, $k$ the thermal conductivity and $\dot{Q}$ the rate of heat generation per unit volume.
+
+The heat of hydration is described by the adiabatic temperature rise
+\begin{equation}
+T_{ad}(t) = T_{\infty}\left[1 - \exp\left(-\left(\frac{t}{\tau}\right)^{\beta}\right)\right],
+\label{eq:adiabatic}
+\end{equation}
+so that $\dot{Q}(t) = \rho c \, \mathrm{d}T_{ad}/\mathrm{d}t$. The parameters $T_\infty$, $\tau$ and $\beta$ are fitted to semi-adiabatic calorimeter tests.
+
+\subsection{Boundary conditions}
+At the top surface, heat is lost by convection to the air through an insulation layer of equivalent coefficient $h_{eq}$:
+\begin{equation}
+-k \left.\frac{\partial T}{\partial z}\right|_{z=H} = h_{eq}\,\big(T(H,t) - T_a(t)\big),
+\qquad \frac{1}{h_{eq}} = \frac{1}{h_c} + \sum_{i} \frac{d_i}{k_i}.
+\label{eq:bc}
+\end{equation}
+The bottom surface rests on soil and is treated as adiabatic, $\partial T/\partial z = 0$ at $z=0$.
+
+\subsection{Series solution}
+With the Biot number $\mathrm{Bi} = h_{eq} H / k$, the eigenvalues $\lambda_n$ satisfy $\lambda_n \tan \lambda_n = \mathrm{Bi}$. The solution of (\ref{eq:heat})--(\ref{eq:bc}) for a constant ambient temperature is
+\begin{equation}
+T(z,t) = T_a + \sum_{n=1}^{\infty} A_n \cos\!\left(\frac{\lambda_n z}{H}\right) \int_0^t \frac{\mathrm{d}T_{ad}}{\mathrm{d}s}\, e^{-\lambda_n^2 \alpha_d (t-s)/H^2}\,\mathrm{d}s,
+\label{eq:series}
+\end{equation}
+where $\alpha_d = k/(\rho c)$ is the thermal diffusivity and
+\begin{equation}
+A_n = \frac{2 \sin \lambda_n}{\lambda_n + \sin \lambda_n \cos \lambda_n}.
+\end{equation}
+In practice, five terms give an error below 0.5\% for $\mathrm{Bi} < 20$.
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=\columnwidth]{fig1.png}
+\caption{Predicted core temperature for three slab thicknesses $H$ with a placing temperature of 20~$^\circ$C.}
+\label{fig:core}
+\end{figure}
+
+\section{Stress Model}
+\subsection{Age-dependent stiffness}
+The elastic modulus develops with the equivalent age $t_e$ according to
+\begin{equation}
+E(t_e) = E_{28} \left[\frac{t_e}{a + b\,t_e}\right]^{1/2}, \qquad
+t_e = \int_0^t \exp\!\left[\frac{E_a}{R}\left(\frac{1}{T_r} - \frac{1}{T(s)}\right)\right]\mathrm{d}s,
+\label{eq:modulus}
+\end{equation}
+where $E_a$ is the apparent activation energy, $R = 8.314$~J/(mol$\cdot$K) and $T_r = 293$~K.
+
+\subsection{Restraint stress}
+The incremental stress at depth $z$ is
+\begin{equation}
+\Delta \sigma(z,t_i) = K_r \, E(t_i) \, \alpha_T \left[\Delta T(z,t_i) - \overline{\Delta T}(t_i)\right] \frac{1}{1-\nu},
+\label{eq:stress}
+\end{equation}
+where $\alpha_T$ is the coefficient of thermal expansion, $\nu$ the Poisson's ratio, $\overline{\Delta T}$ the mean temperature change over the section and $K_r \in [0,1]$ the external restraint factor. Creep is introduced through the relaxation coefficient $\psi$:
+\begin{equation}
+\sigma(z,t) = \sum_{i=1}^{N} \Delta\sigma(z,t_i)\, \psi(t,t_i), \qquad
+\psi(t,t_i) = \frac{1}{1 + \chi\,\varphi(t,t_i)}.
+\label{eq:creep}
+\end{equation}
+
+\subsection{Cracking index}
+The risk of cracking is expressed by the ratio of the splitting tensile strength $f_t$ to the maximum tensile stress:
+\begin{equation}
+I_{cr}(t) = \frac{f_t(t)}{\max_z \sigma(z,t)}, \qquad f_t(t) = 0.3\,f_c(t)^{2/3}.
+\label{eq:index}
+\end{equation}
+Cracking is considered likely when $I_{cr} < 1.0$, and a target of $I_{cr} \geq 1.4$ is recommended for water-retaining structures.
+
+\section{Validation}
+The model was applied to a 4.5~m thick raft cast in a single lift with a C35/45 concrete. Table~\ref{tab:params} lists the input parameters. Thermocouples were placed at the core, at mid-depth and 50~mm below the top surface.
+
+\begin{table}[h]
+\centering
+\caption{Input parameters for the validation case.}
+\label{tab:params}
+\small
+\begin{tabular}{@{}llr@{}}
+\toprule
+Parameter & Symbol & Value \\
+\midrule
+Cement content & $C$ & 380 kg/m$^3$ \\
+Ultimate adiabatic rise & $T_\infty$ & 46.0 $^\circ$C \\
+Time parameter & $\tau$ & 21.5 h \\
+Shape parameter & $\beta$ & 1.12 \\
+Thermal conductivity & $k$ & 2.6 W/(m$\cdot$K) \\
+Equivalent film coefficient & $h_{eq}$ & 3.8 W/(m$^2\cdot$K) \\
+Thermal expansion & $\alpha_T$ & $10 \times 10^{-6}$ /K \\
+Restraint factor & $K_r$ & 0.55 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+The measured peak core temperature was 71.4~$^\circ$C at an age of 3.2 days, while the model predicted 73.5~$^\circ$C at 3.0 days. The maximum surface-to-core difference reached 27~$^\circ$C, which exceeds the common limit of 25~$^\circ$C. Fig.~\ref{fig:core} shows that thicker slabs reach their peak later and cool much more slowly.
+
+\section{Parametric Study}
+The minimum cracking index decreases almost linearly with the placing temperature $T_p$. For the validation case, a least-squares fit gives
+\begin{equation}
+\min_t I_{cr} \approx 2.31 - 0.047\,T_p, \qquad R^2 = 0.98,
+\end{equation}
+so that $I_{cr}$ reaches 1.0 at $T_p \approx 28$~$^\circ$C. Adding 50~mm of mineral wool ($k_i = 0.04$~W/(m$\cdot$K)) raises the minimum index by 0.35 for all placing temperatures.
+
+\section{Conclusions}
+\begin{enumerate}
+\item A semi-analytical model combining the series solution (\ref{eq:series}) with creep relaxation predicts the core temperature of a 4.5~m raft within 2.1~$^\circ$C.
+\item The cracking index (\ref{eq:index}) is most sensitive to the placing temperature and the restraint factor $K_r$.
+\item Surface insulation is effective only if it remains in place until the core has cooled to within 20~$^\circ$C of the ambient temperature.
+\end{enumerate}
+
+\begin{thebibliography}{9}\small
+\bibitem{aci207} ACI Committee 207, \emph{Guide to Mass Concrete}, ACI PRC-207.1, American Concrete Institute, 2021.
+\bibitem{carslaw} H.~S. Carslaw and J.~C. Jaeger, \emph{Conduction of Heat in Solids}, 2nd ed., Oxford University Press, 1959.
+\bibitem{bazant} Z.~P. Ba\v{z}ant, ``Prediction of concrete creep effects using age-adjusted effective modulus method,'' \emph{ACI Journal}, vol.~69, pp.~212--217, 1972.
+\end{thebibliography}
+
+\end{document}
