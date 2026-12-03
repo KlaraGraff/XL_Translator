@@ -1,0 +1,66 @@
+[
+  {
+    "sample": "paper.docx",
+    "from": "en",
+    "to": "zh",
+    "seconds": 187.1,
+    "exit": 0,
+    "outputs": [
+      "paper_zh.docx"
+    ],
+    "state": "completed_with_issues",
+    "detail": [
+      null
+    ],
+    "review": 3,
+    "api_calls": 53
+  },
+  {
+    "sample": "paper.pdf",
+    "from": "en",
+    "to": "zh",
+    "seconds": 198.8,
+    "exit": 0,
+    "outputs": [
+      "paper_zh.pdf"
+    ],
+    "state": "done",
+    "detail": [
+      "1 页改用原位替换，原因见任务报告，1 页几种方式都没通过检查，用了问题最少的重新排版结果，原因见任务报告"
+    ],
+    "review": null,
+    "api_calls": 0
+  },
+  {
+    "sample": "boq.xlsx",
+    "from": "zh",
+    "to": "fr",
+    "seconds": 189.0,
+    "exit": 0,
+    "outputs": [
+      "boq_fr.xlsx"
+    ],
+    "state": "done",
+    "detail": [
+      null
+    ],
+    "review": 0,
+    "api_calls": 31
+  },
+  {
+    "sample": "floor_plan.dxf",
+    "from": "zh",
+    "to": "fr",
+    "seconds": 33.8,
+    "exit": 0,
+    "outputs": [
+      "floor_plan_fr.dxf"
+    ],
+    "state": "completed_with_issues",
+    "detail": [
+      null
+    ],
+    "review": null,
+    "api_calls": 45
+  }
+]
