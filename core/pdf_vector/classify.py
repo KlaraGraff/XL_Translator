@@ -44,7 +44,7 @@ from core.cad_language import (
     target_script_pattern,
 )
 
-from .common import norm_text, numbers
+from .common import clean_text, norm_text, numbers
 
 PROMPT = (
     "你在翻译工程图纸（建筑、结构、机电、消防）上的标注。把每条{src}原文逐条翻译成{dst}工程术语。"
@@ -572,7 +572,9 @@ def classify_and_translate(rows: list[dict], *, translate: TranslateFn | None, p
         res.update(from_memory)
     not_applied = session.not_applied_texts() if session is not None else set()
     for r in to_model:
+        # 比对、检查用规整过的（全角半角归一）；写到页上的是模型给的原样（中文标点保持全角）
         dst = norm_text(res.get(r["model_input"]) or "")
+        written = clean_text(res.get(r["model_input"]) or "") or dst
         r["model_output"] = dst or None
         problem = translation_problem(r["model_input"], dst, target_lang) if dst else ""
         if not dst and r["model_input"] in review_rejected:
@@ -584,11 +586,11 @@ def classify_and_translate(rows: list[dict], *, translate: TranslateFn | None, p
             r.update(decision="keep_source", decision_reason="retained_by_model", translation_source="retained_by_model")
         elif r["model_input"] in review_drafts:
             # 写回最后一版译文，列给用户复核（带复查意见和修改建议）；不存进记忆库
-            r.update(translation=dst, translation_source="model", decision="write",
+            r.update(translation=written, translation_source="model", decision="write",
                      decision_reason="model_review_draft", review_note=review_drafts[r["model_input"]])
         elif r["model_input"] in review_accepted:
             # 写回，不列复核；报告里记一行。这次可以用，但不存进记忆库。
-            r.update(translation=dst, translation_source="model", decision="write",
+            r.update(translation=written, translation_source="model", decision="write",
                      decision_reason="model_review_accepted", review_note=review_accepted[r["model_input"]])
         elif problem:
             r.update(decision="review", decision_reason=problem)
@@ -598,7 +600,7 @@ def classify_and_translate(rows: list[dict], *, translate: TranslateFn | None, p
             r.update(decision="review", decision_reason="operator_mismatch")
         else:
             reused = r["model_input"] in from_memory
-            r.update(translation=dst, translation_source="memory" if reused else "model", decision="write",
+            r.update(translation=written, translation_source="memory" if reused else "model", decision="write",
                      decision_reason="memory" if reused else "model_translation")
             if r["model_input"] in not_applied:
                 # written as translated (like Excel / Word), listed for review

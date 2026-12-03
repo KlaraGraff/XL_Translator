@@ -150,6 +150,7 @@ from core.pdf_routes import (
     page_route,
 )
 from core.pdf_models import (  # noqa: F401
+    SCREENSHOT_INPLACE_NOTE,
     PdfPageActionError,
     SOURCE_TYPE_PDF,
     SOURCE_TYPE_IMAGE,

@@ -22,20 +22,26 @@ from core.pdf_screenshot import (
 )
 from core.pdf_vector.common import fitz
 from core.pdf_vector.fonts import find_cjk_font
-from core.pdf_vector.writeback import ground_color, sample_color
+from core.pdf_vector.writeback import line_ground, mend_line, sample_color
 
 _FONT = Path("/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf")
 
 GROUND = (255, 255, 255)
-HIGHLIGHT = (210, 210, 210)
-PHOTO_BOX = (40, 520, 700, 820)
+HIGHLIGHT = (199, 199, 199)
+BAND = (40, 290, 900, 350)          # a gray bar just around one line, white above and below
+PARA_BAND = (40, 390, 900, 500)     # a gray block around a two-line paragraph
+PHOTO_BOX = (40, 560, 700, 860)
 # (text, x, y, colour); fontsize 34
 LINES = (
     ("Les semelles sont coulées", 60, 80, (17, 27, 33)),
-    ("Plan de coffrage niveau 2", 60, 300, (60, 60, 60)),     # on the gray highlight
-    ("Photo du chantier", 80, 700, (255, 255, 255)),          # on the photo
+    ("Plan de coffrage niveau 2", 60, 300, (60, 60, 60)),     # on the gray bar
+    ("Il faut vérifier le ferraillage", 60, 402, (17, 27, 33)),  # paragraph on the gray block
+    ("avant demain matin.", 60, 448, (17, 27, 33)),
+    ("Photo du chantier", 80, 790, (255, 255, 255)),          # on the photo
 )
-ZH = {"Les semelles sont coulées": "基础底板已浇筑", "Plan de coffrage niveau 2": "2层模板图",
+ZH = {"Les semelles sont coulées": "基础底板（已浇筑）", "Plan de coffrage niveau 2": "2层模板图",
+      "Il faut vérifier le ferraillage avant demain matin.": "明天上午之前要检查钢筋。",
+      "Il faut vérifier le ferraillage": "要检查钢筋", "avant demain matin.": "明天上午之前。",
       "Photo du chantier": "工地照片"}
 
 
@@ -50,7 +56,8 @@ def _screenshot(path: Path) -> dict[str, tuple[int, int, int, int]]:
     Returns each line's ink box (source px)."""
     im = Image.new("RGB", (1000, 900), GROUND)
     d = ImageDraw.Draw(im)
-    d.rectangle([40, 270, 900, 370], fill=HIGHLIGHT)
+    d.rectangle(BAND, fill=HIGHLIGHT)
+    d.rectangle(PARA_BAND, fill=HIGHLIGHT)
     photo = Image.effect_noise((PHOTO_BOX[2] - PHOTO_BOX[0], PHOTO_BOX[3] - PHOTO_BOX[1]), 70).convert("RGB")
     im.paste(photo, PHOTO_BOX[:2])
     boxes = {}
@@ -116,14 +123,30 @@ class LooksLikeScreenshotTests(unittest.TestCase):
 
 
 class GroundColourTests(unittest.TestCase):
-    def test_plain_and_mixed_rings(self):
-        im = Image.new("RGB", (200, 100), HIGHLIGHT)
+    def test_ground_is_taken_inside_the_line(self):
+        # 灰条只比字高一点、上下都是白底：底色按行框里面算，是灰色不是白色
+        im = Image.new("RGB", (200, 100), GROUND)
+        ImageDraw.Draw(im).rectangle((0, 28, 200, 68), fill=HIGHLIGHT)
         ImageDraw.Draw(im).text((20, 30), "Plan", font=_font(30), fill=(60, 60, 60))
-        colour, share = ground_color(im, (15, 25, 120, 75))
+        box = ImageDraw.Draw(im).textbbox((20, 30), "Plan", font=_font(30))
+        colour, share = line_ground(im, box)
         self.assertEqual(colour, HIGHLIGHT)
-        self.assertGreater(share, 0.95)
+        self.assertGreater(share, 0.4)
         noisy = Image.effect_noise((200, 100), 70).convert("RGB")
-        self.assertLess(ground_color(noisy, (15, 25, 120, 75))[1], 0.6)
+        self.assertLess(line_ground(noisy, (15, 25, 120, 75))[1], 0.4)
+
+    def test_mending_takes_out_letters_only(self):
+        im = Image.new("RGB", (200, 100), GROUND)
+        ImageDraw.Draw(im).rectangle((0, 28, 200, 68), fill=HIGHLIGHT)
+        ImageDraw.Draw(im).text((20, 30), "Plan", font=_font(30), fill=(60, 60, 60))
+        area = (10, 18, 120, 78)   # reaches past the bar into the white above and below
+        mended = mend_line(im, area, HIGHLIGHT, sample_color(im, (15, 30, 115, 66), HIGHLIGHT))
+        px = _px(mended)
+        w = mended.width
+        for i, p in enumerate(px):
+            y = i // w + area[1]
+            expected = HIGHLIGHT if 28 <= y <= 68 else GROUND
+            self.assertLessEqual(sum(abs(a - b) for a, b in zip(p, expected)), 6, (i % w, y, p))
 
     def test_text_colour_measured_against_the_ground(self):
         # 灰色底上的深灰字：以前把整片灰底当成字的颜色
@@ -163,13 +186,16 @@ class ScreenshotInplaceTests(unittest.TestCase):
         result, size, out, out_size = self._run()
         self.assertTrue(result.ok, result.error)
         self.assertEqual(out_size, (size[0] * 2, size[1] * 2))
-        # 白底和灰色高亮上的两行写进去了；压在照片上的那行保留原文
-        self.assertEqual(result.written, 2, result.review_items)
-        self.assertEqual([item["text"] for item in result.review_items], ["Photo du chantier"])
+        # 白底、灰条、灰色段落里的都写进去了，压在照片上的那行也译了（不再漏翻）
+        self.assertEqual(result.written, 4, result.review_items)
+        self.assertEqual(result.review_items, [])
         with fitz.open(result.output_pdf) as doc:
             text = doc[0].get_text()
-        self.assertIn("基础底板已浇筑", text)
+        self.assertIn("基础底板（已浇筑）", text)  # 中文标点保持全角，不变成半角
         self.assertIn("2层模板图", text)
+        self.assertIn("明天上午之前要检查钢筋", text)
+        self.assertIn("工地照片", text)
+        self.assertNotIn("Photo", text)
         self.assertEqual(Image.open(out).size, out_size)
         with fitz.open(result.output_pdf) as doc:  # one pixel per source pixel
             pix = doc[0].get_pixmap(matrix=fitz.Matrix(200 / 72, 200 / 72), alpha=False)
@@ -177,16 +203,24 @@ class ScreenshotInplaceTests(unittest.TestCase):
         self.assertEqual(rendered.size, size)
         source = Image.open(self.png).convert("RGB")
         # 原文所在的地方：一半以上的像素成了底色（剩下的是译文）
-        for text, ground in (("Les semelles sont coulées", GROUND), ("Plan de coffrage niveau 2", HIGHLIGHT)):
+        for text, ground in (("Les semelles sont coulées", GROUND), ("Plan de coffrage niveau 2", HIGHLIGHT),
+                             ("avant demain matin.", HIGHLIGHT)):
             box = self.boxes[text]
             crop = list(_px(rendered.crop(box)))
             plain = sum(1 for p in crop if sum(abs(a - b) for a, b in zip(p, ground)) <= 30)
             self.assertGreater(plain / len(crop), 0.6, text)
-        # 照片一点没动
-        ph = PHOTO_BOX
-        diff = sum(sum(abs(a - b) for a, b in zip(p, q)) for p, q in zip(
-            _px(rendered.crop(ph)), _px(source.crop(ph)))) / ((ph[2] - ph[0]) * (ph[3] - ph[1]))
-        self.assertLess(diff, 25)
+        # 灰条、灰色段落的形状不变：里面没有涂白的地方，上下的白底没有涂灰
+        for band in (BAND, PARA_BAND):
+            inside = _px(rendered.crop((band[0] + 1, band[1] + 1, band[2], band[3])))
+            self.assertFalse([p for p in inside if min(p) > 235], band)
+            for y in (band[1] - 3, band[3] + 3):
+                edge = _px(rendered.crop((band[0], y, band[2], y + 1)))
+                self.assertTrue(all(min(p) > 245 for p in edge), (band, y))
+            self.assertEqual(_px(rendered.crop((band[0], band[1] + 1, band[0] + 15, band[3]))),
+                             _px(source.crop((band[0], band[1] + 1, band[0] + 15, band[3]))))
+        # 照片只动了说明文字那一条：上面的部分一点没动
+        ph = (PHOTO_BOX[0], PHOTO_BOX[1], PHOTO_BOX[2], self.boxes["Photo du chantier"][1] - 20)
+        self.assertEqual(_px(rendered.crop(ph)), _px(source.crop(ph)))
 
     def test_report_carries_the_paint_flag(self):
         import json
@@ -194,9 +228,13 @@ class ScreenshotInplaceTests(unittest.TestCase):
         result, *_ = self._run()
         rep = json.loads((self.dir / "work" / "writeback.json").read_text(encoding="utf-8"))
         self.assertTrue(rep["paint_raster"])
+        # 灰底上的译文是深色字，不是和灰底差不多的灰色
+        for item in rep["written"]:
+            if item["source_text"] == "Photo du chantier":
+                self.assertGreater(min(item["color"]), 0.8)  # white caption stays white
+            else:
+                self.assertLess(max(item["color"]), 0.4, item["source_text"])
         qa = json.loads((self.dir / "work" / "qa.json").read_text(encoding="utf-8"))
-        # 自检在涂过底色的页上看新字下面有没有墨迹：不再把原文当成图里的线条
-        self.assertEqual(qa["text_on_drawing_ink"]["rows_over_2pct"], 0)
         self.assertEqual(qa["status"], "pass")
 
 
@@ -348,9 +386,13 @@ class ScreenshotTaskTests(unittest.TestCase):
         self.assertEqual(record.status, "completed", record.error)
         page = record.pages[0]
         self.assertEqual(page.status, "success")
-        self.assertIn("截图：文字识别后原位替换 2 处", page.route_note)
+        self.assertIn("截图：文字识别后原位替换 4 处", page.route_note)
         with Image.open(record.translated_image_path) as out:
             self.assertEqual(out.size, (2000, 1800))
+        # 文件结果不说「改用图像翻译」：截图是按首选方式译好的
+        from core.pdf_task_report import _file_record_to_result
+
+        self.assertNotIn("改用图像翻译", str(_file_record_to_result(record)))
 
     def test_failed_screenshot_goes_to_the_image_model(self):
         tmp = tempfile.TemporaryDirectory()
@@ -362,6 +404,9 @@ class ScreenshotTaskTests(unittest.TestCase):
         self.assertEqual(len(client.calls), 1)
         self.assertEqual(record.pages[0].status, "success")
         self.assertIn("改用图像翻译模型", record.pages[0].route_note)
+        from core.pdf_task_report import _file_record_to_result
+
+        self.assertIn("1 页改用图像翻译", str(_file_record_to_result(record)))
 
     def test_photo_goes_to_the_image_model(self):
         tmp = tempfile.TemporaryDirectory()

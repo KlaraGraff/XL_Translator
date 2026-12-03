@@ -231,7 +231,7 @@ class PdfScreenshotPagesMixin:
         page.inplace_term_review = int(getattr(result, "term_review", 0) or 0)
         page.inplace_answered = int(getattr(result, "answered", 0) or 0)
         page.inplace_review_items = result.review_items
-        page.route_note = f"截图：文字识别后原位替换 {result.written} 处"
+        page.route_note = f"{_pit.SCREENSHOT_INPLACE_NOTE} {result.written} 处"
         if page.inplace_review:
             page.route_note += f"，{page.inplace_review} 处认不准保留原文"
         self._log("OK", f"[{name}] {page.route_note}。")

@@ -15,6 +15,7 @@ from typing import Any
 from config import PDF_RENDER_DPI_DEFAULT
 from core.file_progress import file_progress_id
 from core.pdf_models import (
+    SCREENSHOT_INPLACE_NOTE,
     PDF_OUTPUT_STATE_COMPLETED,
     PDF_OUTPUT_STATE_FAILED,
     PDF_OUTPUT_STATE_NEEDS_REVIEW,
@@ -762,7 +763,8 @@ def _file_record_to_result(record: PdfFileRecord) -> dict[str, Any]:
     kept_pages = sum(1 for page in record.pages if getattr(page, "kept_reason", ""))
     if kept_pages:
         detail_parts.append(f"{kept_pages} 页没能按所选方式翻译，保留原样，原因见任务报告")
-    rerouted = [page for page in record.pages if getattr(page, "route_note", "")]
+    rerouted = [page for page in record.pages if getattr(page, "route_note", "")
+                and not str(getattr(page, "route_note", "")).startswith(SCREENSHOT_INPLACE_NOTE)]
     to_inplace = sum(1 for page in rerouted if getattr(page, "inplace_requested", False))
     # 段落重排没用上、改转 Word 的页（没装组件、没通过逐页检查）
     to_word = sum(1 for page in rerouted if getattr(page, "word_requested", False)
