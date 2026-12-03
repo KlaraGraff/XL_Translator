@@ -291,5 +291,87 @@ class RouteTests(unittest.TestCase):
         self.assertFalse(too_many_problems(SimpleNamespace(written=4, review=1, untranslated=1, not_written=0)))
 
 
+@unittest.skipUnless(find_cjk_font(), "no CJK font on this machine")
+class ScreenshotTaskTests(unittest.TestCase):
+    """整个 PDF/图片任务里走一遍：截图不送图像模型，照片照旧送。"""
+
+    def _run(self, image: Path, hooks):
+        from core.api_scheduler import WeightedApiScheduler
+        from core.model_roles import ROLE_IMAGE, SOURCE_INDEPENDENT, resolve_effective_model_config
+        from core.pdf_image_translation import (
+            PdfFileItem,
+            PdfImageTranslationRunner,
+            max_page_generation_attempts,
+        )
+        from settings import AppSettings, PdfSettings
+        from tests.test_pdf_image_translation import _png_bytes, _RecordingImageClient
+
+        root = image.parent
+        settings = AppSettings(target_lang="zh")
+        settings.pdf = PdfSettings.model_validate({"target_lang": "zh", "translation_route": "auto"})
+        settings.image_model_role.source_role = SOURCE_INDEPENDENT
+        settings.image_model_role.cloud_provider = "custom_openai"
+        settings.image_model_role.cloud_model = "image-model"
+        settings.image_model_role.cloud_base_url = "https://images.example/v1"
+        with Image.open(image) as im:
+            size = im.size
+        client = _RecordingImageClient(_png_bytes(*size))
+        runner = PdfImageTranslationRunner(
+            [PdfFileItem(path=image, name=image.name, size_kb=1.0, page_count=1, source_type="image")],
+            settings, source_root=root, image_client=client, task_logger_enabled=False, inplace_hooks=hooks,
+        )
+        with mock.patch("core.model_roles.get_key", return_value="secret"):
+            prepared = runner._prepare_pdf_files(output_dir=root / "out", app_managed=True)[0]
+            runner._total_page_count = 1
+            runner._process_prepared_pages(
+                [prepared], max_attempts=max_page_generation_attempts(0), scheduler=WeightedApiScheduler(1),
+                review_scheduler=WeightedApiScheduler(1),
+                model_config=resolve_effective_model_config(settings, ROLE_IMAGE),
+                review_model_config=None, concurrency=1, total_pages=1,
+            )
+            runner._finalize_file_record(prepared, should_assemble=True)
+        return runner, prepared.record, client
+
+    def _hooks(self, boxes, width, translate=_translate):
+        from core.pdf_vector import InplaceHooks
+
+        return InplaceHooks(translate=translate, profile=None, tesseract=None, tesseract_languages=None,
+                            ocr_reader=_reader(boxes, width), source_lang="fr", ocr_wanted=True)
+
+    def test_screenshot_is_translated_in_place_without_the_image_model(self):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        png = Path(tmp.name) / "chat.png"
+        boxes = _screenshot(png)
+        runner, record, client = self._run(png, self._hooks(boxes, 1000))
+        self.assertEqual(client.calls, [])
+        self.assertEqual(record.status, "completed", record.error)
+        page = record.pages[0]
+        self.assertEqual(page.status, "success")
+        self.assertIn("截图：文字识别后原位替换 2 处", page.route_note)
+        with Image.open(record.translated_image_path) as out:
+            self.assertEqual(out.size, (2000, 1800))
+
+    def test_failed_screenshot_goes_to_the_image_model(self):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        png = Path(tmp.name) / "chat.png"
+        boxes = _screenshot(png)
+        # 文本翻译一个字都没译出来：交给图像模型
+        runner, record, client = self._run(png, self._hooks(boxes, 1000, translate=lambda texts, _p, **_k: {}))
+        self.assertEqual(len(client.calls), 1)
+        self.assertEqual(record.pages[0].status, "success")
+        self.assertIn("改用图像翻译模型", record.pages[0].route_note)
+
+    def test_photo_goes_to_the_image_model(self):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        photo = Path(tmp.name) / "photo.png"
+        Image.effect_noise((600, 400), 60).convert("RGB").save(photo)
+        runner, record, client = self._run(photo, self._hooks({}, 600))
+        self.assertEqual(len(client.calls), 1)
+        self.assertEqual(record.pages[0].route_note, "")
+
+
 if __name__ == "__main__":
     unittest.main()
