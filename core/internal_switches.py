@@ -40,6 +40,10 @@ ADAPTIVE_BATCH = "adaptive_batch"
 # 翻译请求固定较低的采样温度（细则 Q6，实验 E5，core.sampling）。2026-12-03 量过 0.2 和 0：
 # gpt-6-luna 几遍之间没更一致、盲评变差，保持关（细则 7.7）。
 SAMPLING_TEMPERATURE = "sampling_temperature"
+# 流式接收和空闲超时（工作包 3c，细则第八节，core.text_transport）：chat 路线也流式接收，
+# 超时改成「多久没收到新内容」，总时长上限随批的大小放宽，中途断了完整的几条先收下。
+# 不改译文内容（假模型下输出逐字节相同），默认开。
+STREAMING_RECEIVE = "streaming_receive"
 
 # 拉齐扩展格式（PPT、文本、字幕）、CAD、Excel 缺的质量工序（工作包 5.0 之后，maple 2026-12-02
 # 选「现在开拉齐工作包」）。编号对应 docs/UNIFIED_CORE_STEP_INVENTORY_2026-12-02.md。
@@ -79,6 +83,7 @@ _DEFAULTS: dict[str, bool] = {
     CONTEXT_PACK: True,
     CONTEXT_NEIGHBOURS: True,
     SKELETON_FIRST: False,
+    STREAMING_RECEIVE: True,
 }
 
 _TRUE = {"1", "true", "on", "yes"}

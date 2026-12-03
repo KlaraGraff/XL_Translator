@@ -86,6 +86,9 @@ class _Handler(BaseHTTPRequestHandler):
         user = "\n".join(str(m.get("content") or "") for m in messages if m.get("role") == "user")
         text = _answer(system, user)
         self.server.calls += 1  # type: ignore[attr-defined]
+        if body.get("stream"):
+            self._send_stream(body, system, user, text)
+            return
         self._send(
             {
                 "id": "fake",
@@ -95,6 +98,33 @@ class _Handler(BaseHTTPRequestHandler):
                 "usage": {"prompt_tokens": len(system + user), "completion_tokens": len(text)},
             }
         )
+
+    def _send_stream(self, body: dict, system: str, user: str, text: str) -> None:
+        """流式回答（工作包 3c）：正文切成几个字一段；字节再切成小片写出，分片会切在一个字中间。
+
+        不写 ``[DONE]``、不写长度，以连接关闭作为结束（不少中转站就是这样）。
+        """
+        self.server.streams += 1  # type: ignore[attr-defined]
+        model = body.get("model") or "fake-model"
+        events = [{"choices": [{"index": 0, "delta": {"role": "assistant"}, "finish_reason": None}]}]
+        events += [
+            {"choices": [{"index": 0, "delta": {"content": text[i:i + 5]}, "finish_reason": None}]}
+            for i in range(0, len(text), 5)
+        ]
+        events.append({"choices": [{"index": 0, "delta": {}, "finish_reason": "stop"}]})
+        if (body.get("stream_options") or {}).get("include_usage"):
+            events.append({"choices": [], "usage": {"prompt_tokens": len(system + user), "completion_tokens": len(text)}})
+        data = b"".join(
+            b"data: " + json.dumps({"id": "fake", "object": "chat.completion.chunk", "model": model, **event},
+                                   ensure_ascii=False).encode("utf-8") + b"\n\n"
+            for event in events
+        )
+        self.send_response(200)
+        self.send_header("Content-Type", "text/event-stream")
+        self.end_headers()
+        for i in range(0, len(data), 7):
+            self.wfile.write(data[i:i + 7])
+            self.wfile.flush()
 
     def _send(self, payload: dict) -> None:
         data = json.dumps(payload, ensure_ascii=False).encode("utf-8")
@@ -111,11 +141,21 @@ class FakeModelServer:
     def __init__(self) -> None:
         self._server = ThreadingHTTPServer(("127.0.0.1", 0), _Handler)
         self._server.calls = 0  # type: ignore[attr-defined]
+        self._server.streams = 0  # type: ignore[attr-defined]
         self._thread = threading.Thread(target=self._server.serve_forever, daemon=True)
 
     @property
     def base_url(self) -> str:
         return f"http://127.0.0.1:{self._server.server_address[1]}/v1"
+
+    @property
+    def port(self) -> int:
+        return self._server.server_address[1]
+
+    @property
+    def streams(self) -> int:
+        """其中流式回答了几次。"""
+        return self._server.streams  # type: ignore[attr-defined]
 
     @property
     def calls(self) -> int:
