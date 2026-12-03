@@ -299,10 +299,21 @@ def _options(direction: str) -> dict[str, list[tuple[str, str]]]:
     return out
 
 
-def plant_all(direction: str, variants: int, *, rate: float = 0.15) -> list[tuple[list[ReviewUnit], list[Plant]]]:
-    """第 0 到 ``variants - 1`` 遍种错，同一处错在各遍里尽量轮着用。结果只取决于参数。"""
+def plant_all(
+    direction: str, variants: int, *, rate: float = 0.15, one_block: bool = False
+) -> list[tuple[list[ReviewUnit], list[Plant]]]:
+    """第 0 到 ``variants - 1`` 遍种错，同一处错在各遍里尽量轮着用。结果只取决于参数。
+
+    ``one_block``：整份文档当成一个很长的章节（六章连成一块），量不同窗口大小时用；
+    各章分开时一章九条，四种窗口切出来是一样的。种错的位置不变（仍按原来的章限两处）。"""
     used: dict[tuple, int] = {}
-    return [plant(direction, variant, rate=rate, used=used) for variant in range(variants)]
+    out = []
+    for variant in range(variants):
+        units, plants = plant(direction, variant, rate=rate, used=used)
+        if one_block:
+            units = [ReviewUnit(**{**unit.__dict__, "block": (direction,)}) for unit in units]
+        out.append((units, plants))
+    return out
 
 
 def plant(

@@ -79,7 +79,7 @@ def _positions(units, size) -> dict[str, str]:
     return out
 
 
-def one_cell(model: str, size_name: str, variants: int, conn: dict) -> dict:
+def one_cell(model: str, size_name: str, variants: int, conn: dict, one_block: bool = False) -> dict:
     """一个模型、一种窗口：两个方向 × ``variants`` 遍。"""
     from core.call_ledger import task_ledger
     from core.full_review import WindowSize, run_full_review
@@ -91,7 +91,7 @@ def one_cell(model: str, size_name: str, variants: int, conn: dict) -> dict:
     with task_ledger() as ledger:
         started = time.monotonic()
         for direction, (source_lang, target_lang, _chapters) in f_group.DOCS.items():
-            for units, plants in f_group.plant_all(direction, variants):
+            for units, plants in f_group.plant_all(direction, variants, one_block=one_block):
                 engine = (
                     FakeReviewer({p.wrong: p.correct for p in plants}) if conn["fake"] else _engine(model, conn)
                 )
@@ -102,7 +102,7 @@ def one_cell(model: str, size_name: str, variants: int, conn: dict) -> dict:
                     target_lang=target_lang,
                     size=size,
                     rule_problem=_rule_problem(source_lang, target_lang),
-                    concurrency=8,
+                    concurrency=4,
                     min_size=False,
                 )
                 positions = _positions(units, size)
@@ -208,7 +208,7 @@ def run_e4(args, conn: dict, out_dir: Path, judge_chat) -> dict:
 
     def work(job):
         model, size = job
-        cell = context.copy().run(one_cell, model, size, args.variants, conn)
+        cell = context.copy().run(one_cell, model, size, args.variants, conn, args.one_block)
         print(f"  {model} {size}: {json.dumps(stats(cell), ensure_ascii=False)}", flush=True)
         return cell
 
@@ -216,7 +216,7 @@ def run_e4(args, conn: dict, out_dir: Path, judge_chat) -> dict:
         cells = list(pool.map(work, jobs))
     for cell in cells:
         judge_cell(cell, judge_chat)
-    result = {"label": args.label, "variants": args.variants, "cells": cells}
+    result = {"label": args.label, "variants": args.variants, "one_block": args.one_block, "cells": cells}
     out_dir.mkdir(parents=True, exist_ok=True)
     (out_dir / f"{args.label}.json").write_text(json.dumps(result, ensure_ascii=False, indent=1), encoding="utf-8")
     result["summary"] = {f"{c['model']}|{c['size']}": stats(c) for c in cells}

@@ -297,6 +297,7 @@ def main(argv: list[str] | None = None) -> int:
                     choices=["10x3000", "20x6000", "40x12000", "whole"])
     e4.add_argument("--variants", type=int, default=11, help="planting rounds per direction")
     e4.add_argument("--workers", type=int, default=4, help="model x size cells at once")
+    e4.add_argument("--one-block", action="store_true", help="each document as one long chapter (window sizes differ)")
     e4.add_argument("--fake", action="store_true")
     s = sub.add_parser("summary")
     s.add_argument("label")

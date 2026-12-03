@@ -21,6 +21,7 @@ from __future__ import annotations
 import json
 import re
 import threading
+import time
 import unicodedata
 from collections import Counter
 from collections.abc import Callable, Mapping, Sequence
@@ -434,6 +435,11 @@ def parse_changes(raw: str, ids: Mapping[str, ReviewUnit]) -> list[tuple[str, st
     return out
 
 
+def _retryable(exc: BaseException) -> bool:
+    text = repr(exc)
+    return "429" in text or "Too Many Requests" in text or "timeout" in text.lower()
+
+
 def _is_local(engine) -> bool:
     return str(getattr(engine, "engine_name", "") or "").startswith(("ollama/", "local_openai/"))
 
@@ -485,6 +491,10 @@ def ask_window(
         except Exception as exc:  # noqa: BLE001 - a failed review leaves the translations as they are
             if isinstance(exc, ApiSchedulerAcquireCancelled) or (should_stop is not None and should_stop()):
                 return None
+            if api_scheduler is None and _attempt < 3 and _retryable(exc):
+                # 没有调度器（实验脚本直接调用）时，限流和超时自己退避重试；应用里由调度器管。
+                time.sleep(4 * (2**_attempt))
+                continue
             if api_scheduler is not None and not _is_local(engine):
                 decision = handle_api_concurrency_limit(
                     exc,
