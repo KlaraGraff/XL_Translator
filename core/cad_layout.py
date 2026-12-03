@@ -1398,6 +1398,42 @@ def short_text_rows(
     return ranked[:limit]
 
 
+def short_text_grid(
+    records: Sequence[Any],
+    plain_text: Callable[[str], str],
+    is_short: Callable[[str], bool],
+    *,
+    limit: int = 40,
+) -> list[str]:
+    """图纸表格里的短文字在同一行、同一列上的邻居（core.grid_context）。
+
+    :func:`short_text_rows` 只连「紧挨着」的文字（隔不到一个半字高）。设备表、开关柜状态表
+    一格宽几十个字高，断路器一列的「合」「分」左右上下一段紧挨着的都没有，模型只看到孤零零
+    一个字。这里按位置认行和列：同一行左右最近的文字、同一列往上连着的文字（最上面那段多半
+    是表头），每种短文字一行，随每批翻译请求附上（只供理解）。
+    """
+    from core.grid_context import TextBox, grid_lines
+
+    boxes: list[TextBox] = []
+    targets: list[TextBox] = []
+    for entity in _collect_entities(records, plain_text):
+        text = " ".join(entity.text.split())
+        if not text:
+            continue
+        box = _box(entity)
+        # CAD 的 y 向上：取负换成阅读方向（y 向下）。
+        item = TextBox(
+            key=entity.entity_no, text=text, left=box.left, top=-box.top, right=box.right, bottom=-box.bottom,
+            group=(entity.container, round(entity.rotation, 1)),
+        )
+        boxes.append(item)
+        if is_short(text):
+            targets.append(item)
+    if not targets:
+        return []
+    return grid_lines(boxes, targets, limit=limit)
+
+
 # ── 表格格子里的文字 ─────────────────────────────────────────
 #
 # ACAD_TABLE 显示的是一个匿名图块（*T…）：格线是 LINE，每格一段多行文字，宽度（组码 41）
