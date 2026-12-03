@@ -37,7 +37,8 @@ from core.document_terms import (
     MIN_DOCUMENT_CHARS,
     TermPicker,
     document_char_count,
-    find_recurring_terms,
+    find_recurring_term_rounds,
+    term_rounds,
 )
 from core.key_info_check import KeyInfoIssue, check_key_info, review_detail
 from core.term_engine import TermAwareEngine, TermRunStats
@@ -269,14 +270,21 @@ class TaskTermSession:
             targets = {whole_key(row.target): row.target for row in index.whole_rows(term)}
             return next(iter(targets.values())) if len(targets) == 1 else ""
 
-        candidates = find_recurring_terms(distinct, exclude=index.has_sentence_term, known=known)
-        if not candidates:
+        # 长文档每 3 万折算字多定一轮（细则第十一节 Q3）；不到 3 万字只有一轮，和以前一样。
+        rounds = find_recurring_term_rounds(
+            distinct, rounds=term_rounds(distinct), exclude=index.has_sentence_term, known=known
+        )
+        if not rounds:
             return 0
         if on_request is not None:
             on_request()
-        future = run_in_background(
-            lambda: picker(candidates, profile=self.profile, log=self._log), name="document-terms"
-        )
+
+        def job() -> list:
+            if len(rounds) == 1:
+                return picker(rounds[0], profile=self.profile, log=self._log)
+            return picker.pick_rounds(rounds, profile=self.profile, log=self._log, should_stop=should_stop)
+
+        future = run_in_background(job, name="document-terms")
         terms = wait_result(future, should_stop=should_stop, default=None)
         if not terms:
             return 0

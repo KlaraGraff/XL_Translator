@@ -54,6 +54,7 @@ SHEET_B = [
     ["名称", "单价"],
     ["门", "100元"],
     ["钢筋", "防火门"],
+    ["是否安装？", "注意：门"],
 ]
 
 
@@ -167,9 +168,10 @@ class OldAndNewExcelFlowTests(IsolatedAppDataTestCase):
     maxDiff = None
 
     def _run(
-        self, *, core: bool, bilingual: bool, smart: bool, auto: bool, rich: bool, review: bool = False
+        self, *, core: bool, bilingual: bool, smart: bool, auto: bool, rich: bool, review: bool = False,
+        target: str = "en",
     ) -> dict[str, Any]:
-        tag = f"{'core' if core else 'old'}-{int(bilingual)}{int(smart)}{int(auto)}{int(rich)}{int(review)}"
+        tag = f"{'core' if core else 'old'}-{int(bilingual)}{int(smart)}{int(auto)}{int(rich)}{int(review)}{target}"
         root = self.app_data_dir.parent / tag / "docs"
         root.mkdir(parents=True)
         files = [
@@ -186,7 +188,7 @@ class OldAndNewExcelFlowTests(IsolatedAppDataTestCase):
                 batch_size=4,
             ),
             source_lang="auto" if auto else "zh",
-            target_lang="en",
+            target_lang=target,
             excel_domain_preset="无",
             excel_smart_context=smart,
         )
@@ -280,6 +282,11 @@ class OldAndNewExcelFlowTests(IsolatedAppDataTestCase):
         # 全文审校真的走到了，而且改动写进了文件。
         self.assertTrue(any("(rev)".encode() in data for files in new["outputs"].values() for data in files.values()))
 
+    def test_french_typography(self) -> None:
+        new = self._compare(bilingual=True, smart=False, auto=False, rich=True, target="fr")
+        # 排印规则（Q7）真的走到了：法文冒号前换成不换行空格。
+        self.assertTrue(any("\xa0: ".encode() in data for files in new["outputs"].values() for data in files.values()))
+
     def test_translation_only_auto(self) -> None:
         self._compare(bilingual=False, smart=False, auto=True, rich=True)
 
@@ -302,8 +309,8 @@ def test_task_rows_keep_the_registry_rules() -> None:
 def test_task_rows_follow_the_old_excel_order() -> None:
     ids = [rule.id for rule in _task_rules()]
     # 旧流程的先后：分流 → 记忆库 → 上下文/提示词 → 统一译法 → 送模型 → 未采用词条、原样还回
-    # → 残留修复 → 全文审校 → 标题归一 → 关键信息 → 存记忆库 → 补标记。
-    expected = ["R1.4", "R3.5", "R4.9", "R4.10", "R7.1", "R5.11", "R5.8", "R6.2", "R7.7", "R7.5", "R5.12", "R9.1", "R9.5", "R2.2"]
+    # → 残留修复 → 全文审校 → 标题归一 → 排印 → 关键信息 → 存记忆库 → 补标记。
+    expected = ["R1.4", "R3.5", "R4.9", "R4.10", "R7.1", "R5.11", "R5.8", "R6.2", "R7.7", "R7.5", "Q7", "R5.12", "R9.1", "R9.5", "R2.2"]
     assert ids == expected
     key_info = next(rule for rule in _task_rules() if rule.id == "R5.12")
     assert key_info.hook is Hook.CHECK

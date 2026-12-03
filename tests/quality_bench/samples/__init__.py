@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from tests.quality_bench.samples import blind_e, en_a, en_c, fr_a, fr_c, fr_d, hard_h, long_l, wrap_r, zh_a, zh_c, zh_d
+from tests.quality_bench.samples import blind_e, en_a, en_c, fr_a, fr_c, fr_d, hard_h, long_l, wrap_r, xlong_x, zh_a, zh_c, zh_d
 
 
 def all_docs():
@@ -28,6 +28,17 @@ def NEW_DOCS():  # noqa: N802 - reads like the list it returns
         long_l.doc_l1(),
         hard_h.doc_zh(), hard_h.doc_fr(), hard_h.doc_en(),
     ]
+
+
+def xlong_docs():
+    """Samples long enough for Q3 (rounds of term fixing); ``--docs xlong`` or their id picks them.
+
+    Not part of a default run: ``zh-x1`` alone is three times every other sample put together.
+    """
+    docs = [xlong_x.doc_x1()]
+    for doc in docs:
+        doc.validate()
+    return docs
 
 
 def format_docs():

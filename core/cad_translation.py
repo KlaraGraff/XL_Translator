@@ -77,6 +77,7 @@ from core.internal_switches import (
     ALIGN_STORE_SENTENCES,
     is_enabled,
 )
+from core import typography_step
 from core.key_info_check import REVIEW_PROBLEM as KEY_INFO_PROBLEM
 from core.key_info_check import check_key_info, review_detail
 from core.review_context import neighbour_contexts
@@ -2767,6 +2768,17 @@ class CadTranslationPipeline:
                 found[text] = ("residual", residual_reason(spans, _RESIDUAL_PROBLEM))
             for item in repaired.released:
                 found.setdefault(item.source_text, ("residual", _RESIDUAL_PROBLEM))
+        # 排印规则（Q7，内部开关 typography_rules）：残留修复之后、关键信息核对之前，只动这次模型译的。
+        # 图纸的 SHX 字体里常没有不换行空格，加进来的空格一律用普通空格。
+        own = {text: translations[text] for text in model_texts if text in translations}
+        changed = typography_step.apply(own, options.target_lang, plain_spaces=True)
+        if changed:
+            for text in changed:
+                translations[text] = own[text]
+            self._emit(
+                "translate", 1, 1, f"{source.name}：{typography_step.log_line(len(changed))}",
+                fraction=1.0,
+            )
         if is_enabled(ALIGN_CAD_KEY_INFO) and not self.trust_translations:
             final = {text: translations[text] for text in checked_texts if text in translations and text not in found}
             if self._term_session is not None:

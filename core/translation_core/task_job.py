@@ -71,6 +71,9 @@ class TaskScopeShell(Protocol):
     def heading_style(self, job: TaskJob) -> str | None:
         """R7.5：标题写法归一，返回多数派写法。"""
 
+    def typography(self, job: TaskJob) -> None:
+        """Q7：排印规则（core.typography_step）。"""
+
     def key_info(self, job: TaskJob) -> None:
         """R5.12：关键信息核对。"""
 

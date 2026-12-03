@@ -112,6 +112,11 @@ def heading_style(job: TaskJob) -> None:
     job.heading_majority = job.shell.heading_style(job)
 
 
+def typography(job: TaskJob) -> None:
+    """Q7：按目标语言把标点和空格归一；记忆库命中的不碰，段内格式版本跟着改。"""
+    job.shell.typography(job)
+
+
 def key_info(job: TaskJob) -> None:
     """R5.12：放在所有改写之后、存记忆库之前；对不上的只标需复核，不改译文、不进记忆库。"""
     job.shell.key_info(job)

@@ -42,7 +42,7 @@ from core.translation_core.wording import (
 )
 from core.translation_coverage import looks_like_source_text
 from core.translation_filter import is_standalone_literal
-from core.typography_rules import normalize_typography
+from core import typography_step
 from engines.base_engine import engine_supports_chat
 from translator_adapter import MODE_TRANSLATION_ONLY, TextUnit
 
@@ -250,27 +250,21 @@ def residual_pass(job: FileJob) -> None:
 
 
 def typography(job: FileJob) -> None:
-    """Q7 排印规则（按目标语言，``core.typography_rules``）：定稿前把标点和空格归一，不调模型。
+    """Q7 排印规则（按目标语言，``core.typography_step``）：定稿前把标点和空格归一，不调模型。
 
-    排在残留修复之后、数字和关键信息核对之前。模型带回的段内格式版本同样归一，免得两边对不上
-    又去请模型补标记；归一后仍对不上的照旧补标记。
+    排在残留修复之后、数字和关键信息核对之前。记忆库里拿来的译文不碰。模型带回的段内格式版本
+    同样归一，免得两边对不上又去请模型补标记；归一后仍对不上的照旧补标记。
     """
     shell = job.shell
-    target = shell.target_lang
-    changed = 0
-    for text, value in list(job.translations.items()):
-        result = normalize_typography(value, target, source_text=text)
-        if result.changed:
-            job.translations[text] = result.text
-            changed += 1
     engine = job.mark_engine
-    if engine is not None and changed:
-        for sent, (marked_sent, marked_value) in list(engine.marked_translations.items()):
-            result = normalize_typography(marked_value, target, source_text=marked_sent)
-            if result.changed:
-                engine.marked_translations[sent] = (marked_sent, result.text)
+    changed = typography_step.apply(
+        job.translations,
+        shell.target_lang,
+        skip={text for text, origin in job.origins.items() if origin == "memory"},
+        marked=engine.marked_translations if engine is not None else None,
+    )
     if changed:
-        shell.log("INFO", f"{job.name}：{changed} 段译文按目标语言的标点和空格习惯做了归一")
+        shell.log("INFO", f"{job.name}：{typography_step.log_line(len(changed))}")
 
 
 # ── ⑤ 定稿后的检查 ─────────────────────────────────────────────────────────

@@ -101,6 +101,7 @@ from core.mixed_language import (
 )
 from core.model_roles import ROLE_TRANSLATION, resolve_effective_model_config
 from core.batch_tiers import remember as remember_batch_tier, task_sizer
+from core.strong_retry import strong_retry_for
 from core.surface_rate import engine_settings_for_rate, resolve_surface_rate
 from core.residual_classifier import (
     check_heading_consistency,
@@ -185,6 +186,7 @@ from core.nothing_translated import NothingTranslatedError, nothing_translated_m
 from core.unit_order import build_word_order as build_word_unit_order
 from core.unit_order import enabled as unit_order_enabled
 from core.unit_order import with_order_note
+from core import typography_step
 from core.context_pack import ContextPack, context_level, has_anaphora, skeleton_enabled, with_context_note
 from core import full_review_step
 from core.numbered_batch import numbered_enabled
@@ -820,6 +822,8 @@ class WordTaskRunner(TextRunnerSharedMixin, BaseTaskRunner):
             self._word_batch = self._rate.word_batch_settings()
             # 批大小按模型自适应（工作包 3b）：只管主翻译那一步，逐段恢复、改稿照旧第 1 档。
             batch_sizer = task_sizer(settings, "word", self._rate, model_config)
+            # 最后一轮重译换更强的模型（细则 Q4，core.strong_retry）：配了另一个清洗模型才换。
+            strong_retry = strong_retry_for(settings, log=self._log)
             engine = build_engine(engine_settings_for_rate(settings, self._rate))
             system_prompt = get_system_prompt(
                 settings,
@@ -1286,6 +1290,7 @@ class WordTaskRunner(TextRunnerSharedMixin, BaseTaskRunner):
                     defer_until_started=True,
                     # 复查时带上前后几段/几格原文：单独一格「pi」离开上下文说不准是什么（反馈 #28）
                     review_contexts=contexts_by_file(segment_locations),
+                    strong_retry=strong_retry,
                 )
                 main_drain_gate = _MainTranslationDrainGate(
                     queue_count=int(bool(misses)) + int(bool(mixed_texts)),
@@ -1888,6 +1893,10 @@ class WordTaskRunner(TextRunnerSharedMixin, BaseTaskRunner):
                 segment_locations=segment_locations,
                 target_lang=target_lang,
             )
+
+            # ── 排印规则（Q7，内部开关 typography_rules，0 API）：所有改写之后、关键信息核对之前，
+            # 按目标语言把标点和空格归一。记忆库命中的不碰。
+            self._apply_typography(global_translations, target_lang=target_lang, skip=set(hits))
 
             # ── 关键信息核对（0 API，与 Excel 同一份规则）：放在所有改写之后、
             # TM 写入之前；对不上的只标需复核，不改译文、不进记忆库。
@@ -3493,6 +3502,18 @@ class WordTaskRunner(TextRunnerSharedMixin, BaseTaskRunner):
                     severity="needs_review",
                 )
         term_session.log_not_applied()
+
+    def _apply_typography(self, global_translations: dict[str, str], *, target_lang: str, skip: set[str]) -> None:
+        """Q7 排印规则（core.typography_step）：段内格式版本跟着归一。"""
+        engine = self._inline_mark_engine
+        changed = typography_step.apply(
+            global_translations,
+            target_lang,
+            skip=skip,
+            marked=engine.marked_translations if engine is not None else None,
+        )
+        if changed:
+            self._log_relayed("INFO", typography_step.log_line(len(changed)))
 
     def _check_key_info(
         self,

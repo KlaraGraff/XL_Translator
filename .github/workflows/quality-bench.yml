@@ -11,15 +11,15 @@ on:
   workflow_dispatch:
     inputs:
       command:
-        description: "run = 跑一遍；e0 = 同一版本连跑三遍并量波动；e0-judge = 只重做已提交 e0 的盲评；compare = 对比两次已提交的结果；stress = 批大小压力测试（E1）；e1 = 批大小的质量对比（E1）；models = 列出中转站每把密钥能用的模型名；e4 = 全文审校的窗口和审校模型（E4）"
+        description: "run = 跑一遍；e0 = 同一版本连跑三遍并量波动；e0-judge = 只重做已提交 e0 的盲评；compare = 对比两次已提交的结果；stress = 批大小压力测试（E1）；e1 = 批大小的质量对比（E1）；models = 列出中转站每把密钥能用的模型名；e4 = 全文审校的窗口和审校模型（E4）；q4 = 最后一轮重译换强模型的定向实验（Q4）"
         type: choice
-        options: [run, e0, e0-judge, compare, stress, e1, models, e4]
+        options: [run, e0, e0-judge, compare, stress, e1, models, e4, q4]
         default: run
       label:
         description: "run / e0：这次结果的名字（例如 v10.5.5、2b-numbered）"
         required: false
       docs:
-        description: "run / e0：只跑这些样本或题组（空格分开，空 = 全部 Word/Excel 样本；new = 2026-12-03 新加的样本；formats = PPT、文本、CAD 图纸样本）"
+        description: "run / e0：只跑这些样本或题组（空格分开，空 = 全部 Word/Excel 样本；new = 2026-12-03 新加的样本；formats = PPT、文本、CAD 图纸样本；xlong = Q3 的长样本）"
         required: false
       old:
         description: "compare：旧结果名"
@@ -36,21 +36,23 @@ on:
         description: "同时翻几份文件"
         default: "4"
       switches:
-        description: "run / e0 / stress：打开或关掉内部开关（core/internal_switches.py），空格分开，例如 ordered_batching=1；batch_tier=3 把批钉在第 3 档（E1）；temperature=0.2 指定采样温度（E5）；model=模型名 换翻译模型（默认 gpt-6-luna，用 RELAY_LUNA_API_KEY）"
+        description: "run / e0 / stress：打开或关掉内部开关（core/internal_switches.py），空格分开，例如 ordered_batching=1；batch_tier=3 把批钉在第 3 档（E1）；temperature=0.2 指定采样温度（E5）；model=模型名 换翻译模型（默认 gpt-6-luna，用 RELAY_LUNA_API_KEY）；term_round_chars=5000 让统一用词每 5000 折算字一轮（Q3）"
         required: false
       app_ref:
         description: "run / e0：翻译用哪个版本的程序（标签或提交，例如 v10.5.5；空 = 本分支）。尺子本身（样本、打分）总是用本分支的"
         required: false
       extra_args:
-        description: "stress / e1 / e4 / compare：其余参数，例如 --tiers 1 3 5 --batches 40；compare 可填 --ranges 波动名"
+        description: "stress / e1 / e4 / q4 / compare：其余参数，例如 --tiers 1 3 5 --batches 40；compare 可填 --ranges 波动名"
         required: false
 
 permissions:
   contents: write  # 只用来把结果推到 quality-bench-results/<run_id> 分支
 
 concurrency:
-  # E4 不跑应用、只发审校请求（几百次短请求），自己排队，不占尺子唯一的排队位。
-  group: ${{ inputs.command == 'e4' && 'quality-bench-e4' || 'quality-bench' }}
+  # E4、Q4 定向实验不跑应用、只发几百次短请求，各自排队，不占尺子唯一的排队位。
+  # 只跑 Q3 长样本 zh-x1 的（docs 填 zh-x1）也自己排队：一次几十分钟，只占这一份样本。
+  # 只跑几份样本的小实验（switches 带 small=1）每次自己排队，也不占尺子排队位。
+  group: ${{ (inputs.command == 'e4' || inputs.command == 'q4') && format('quality-bench-{0}', inputs.command) || (inputs.docs == 'zh-x1' && 'quality-bench-xlong') || (contains(inputs.switches, 'small=1') && format('quality-bench-small-{0}', github.run_id)) || 'quality-bench' }}
   cancel-in-progress: false
 
 jobs:
@@ -106,6 +108,10 @@ jobs:
             if [[ "$name" == "temperature" && "$value" =~ ^[0-2](\.[0-9]+)?$ ]]; then
               export TRANSLATOR_TEMPERATURE="$value"; echo "翻译请求采样温度 $value"; continue
             fi
+            if [[ "$name" == "small" ]]; then continue; fi
+            if [[ "$name" == "term_round_chars" && "$value" =~ ^[1-9][0-9]*$ ]]; then
+              export TRANSLATOR_TERM_ROUND_CHARS="$value"; echo "统一用词每 $value 折算字一轮（Q3）"; continue
+            fi
             if [[ "$name" == "model" && "$value" =~ ^[A-Za-z0-9._:/-]+$ ]]; then
               export QUALITY_BENCH_MODEL="$value"; echo "翻译模型 $value"; continue
             fi
@@ -138,7 +144,7 @@ jobs:
               python -m tests.quality_bench "$COMMAND" "${args[@]}" ;;
             e0-judge)
               python -m tests.quality_bench e0-judge --label "$LABEL" ;;
-            stress|e1|e4)
+            stress|e1|e4|q4)
               python -m tests.quality_bench "$COMMAND" --label "$LABEL" "${extra[@]}" | tee -a "$GITHUB_STEP_SUMMARY" ;;
             compare)
               python -m tests.quality_bench compare "$OLD" "$NEW" --half "$HALF" "${extra[@]}" | tee -a "$GITHUB_STEP_SUMMARY" ;;

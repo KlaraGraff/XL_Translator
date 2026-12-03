@@ -101,6 +101,8 @@ class TextTranslationService:
         self._engine_built = False
         self._engine_lock = threading.Lock()
         self._system_prompt: str | None = None
+        self._strong_retry: Any = None
+        self._strong_retry_ready = False
 
     # ── 引擎与提示词 ──────────────────────────────────────────────────────
 
@@ -119,6 +121,16 @@ class TextTranslationService:
                 )
                 self._engine_built = True
             return self._engine
+
+    def strong_retry(self) -> Any:
+        """最后一轮重译换更强的模型（细则 Q4，core.strong_retry）；不换时为 ``None``。第一次用到时才定。"""
+        with self._engine_lock:
+            if not self._strong_retry_ready:
+                self._strong_retry_ready = True
+                from core.strong_retry import strong_retry_for
+
+                self._strong_retry = strong_retry_for(self.settings)
+            return self._strong_retry
 
     def system_prompt(self) -> str:
         """内置规则 + 这一页选的补充要求 + 目标语言说明（不含文档说明和固定术语）。"""
@@ -219,6 +231,7 @@ class TextTranslationService:
             # 复查理由用界面语言写（报告里给用户看）。
             reason_lang=str(getattr(self.settings, "ui_language", "zh") or "zh"),
             review_contexts=review_contexts,
+            strong_retry=self.strong_retry(),
         )
         if fail_if_nothing_translated:
             raise_if_nothing_translated(texts, stats, should_stop=should_stop)
