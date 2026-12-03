@@ -50,7 +50,8 @@ permissions:
 
 concurrency:
   # E4 不跑应用、只发审校请求（几百次短请求），自己排队，不占尺子唯一的排队位。
-  group: ${{ inputs.command == 'e4' && 'quality-bench-e4' || 'quality-bench' }}
+  # 只跑几份样本的小实验（docs 填了样本编号、带 small 开关）按分支自己排队，也不占尺子排队位。
+  group: ${{ inputs.command == 'e4' && 'quality-bench-e4' || (contains(inputs.switches, 'small=1') && format('quality-bench-small-{0}-{1}', github.ref_name, github.run_id)) || 'quality-bench' }}
   cancel-in-progress: false
 
 jobs:
@@ -106,6 +107,7 @@ jobs:
             if [[ "$name" == "temperature" && "$value" =~ ^[0-2](\.[0-9]+)?$ ]]; then
               export TRANSLATOR_TEMPERATURE="$value"; echo "翻译请求采样温度 $value"; continue
             fi
+            if [[ "$name" == "small" ]]; then continue; fi
             if [[ "$name" == "model" && "$value" =~ ^[A-Za-z0-9._:/-]+$ ]]; then
               export QUALITY_BENCH_MODEL="$value"; echo "翻译模型 $value"; continue
             fi
