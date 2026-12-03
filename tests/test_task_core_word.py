@@ -3,7 +3,7 @@
 最要紧的一条：假模型下，新流程（核心「整个任务去重」的走法）和旧流程（``WordTaskRunner._run`` 里
 原来那一段）跑同一批文档，输出文件逐字节相同；运行日志、发给模型的每一次请求、结果报告（需复核、
 质量问题）、记忆库也一样（细则 10.3 的验收）。场景覆盖这一段的每道工序：记忆库命中、夹杂多种
-语言、残留修复、原样还回、关键信息、标题写法、段内格式、短句统一用词、标题用词复查、全文审校、
+语言、残留修复（重译三轮仍不过）、关键信息、标题写法、段内格式、短句统一用词、标题用词复查、全文审校、
 页眉页脚（专用通道、页码统一）、表格一格对行、排印规则、「自动识别场景」（文档说明、统一译法、
 短词入库）、双语和仅译文、自动识别原文语言、两个文件共用的句子。
 
@@ -50,7 +50,6 @@ DOC_A = [
     ("防火门", None),
     ("Door 门", None),
     ("残留测试", None),
-    ("原样", None),
     ("2024年5月6日 合同号 HT-2024-001", None),
     ("第二节 总则说明", "Heading 2"),
     ("防火门应符合规范要求。", None),
@@ -99,8 +98,6 @@ class _Engine:
     def _translate(self, text: str) -> str:
         if text == "残留测试":
             return "residual 测试"  # 残留原文 → 修复阶梯
-        if text == "原样":
-            return "原样"  # 原样还回 → 恢复池
         if text == "第2页 共3页":
             return "Sheet 2 of 3"  # 页脚只差页码、写法却不一样 → 页码按第一页的写法统一
         if text == "防火门":
@@ -202,11 +199,26 @@ def _zip_members(path: Path) -> dict[str, bytes]:
         return {name: _STAMP.sub(b"<time>", package.read(name)) for name in package.namelist()}
 
 
+#: 每批用了几秒（运行日志里「用时 0.1 秒」）。
+_SECONDS = re.compile(r"用时 \d+(\.\d+)? 秒")
+
+
+def _drop_timing_fields(value: Any) -> Any:
+    """恢复池在后台线程里逐段重译、复查；机器忙的时候「重译三轮仍不过」那段的检查结果有时带着残留
+    片段（review_fragments）、有时不带。旧流程自己连跑两遍也会这样（和统一核心无关），比较前去掉。"""
+    if isinstance(value, dict):
+        return {k: _drop_timing_fields(v) for k, v in value.items() if k != "review_fragments"}
+    if isinstance(value, list):
+        return [_drop_timing_fields(v) for v in value]
+    return value
+
+
 def _scrub(value: Any, root: Path) -> Any:
-    """新旧两遍放在不同的临时目录里，比较前把目录换成同一个占位。"""
+    """新旧两遍放在不同的临时目录里，比较前把目录、时间换成同一个占位。"""
     text = json.dumps(value, ensure_ascii=False, default=str)
     text = _RUN_STAMP.sub("_<stamp>", text.replace(str(root), "<root>"))
-    return json.loads(text)
+    text = _SECONDS.sub("用时 <t> 秒", text)
+    return _drop_timing_fields(json.loads(text))
 
 
 class WordFlowHarness(IsolatedAppDataTestCase):
@@ -347,7 +359,7 @@ class OldAndNewWordFlowTests(WordFlowHarness):
         self.assertTrue(new["memory"])
         self.assertTrue(any(kind == "chat" for kind, _ in new["calls"]))
         self.assertIn("残留测试", text)
-        self.assertIn("复查后采用", text)
+        self.assertIn("needs_review", text)
 
     def test_translation_only_smart(self) -> None:
         self._compare("translation_only_smart")

@@ -5167,7 +5167,9 @@ class _WordCoreShell:
         self.runner._queue.put(StatusMsg(phase_desc=f"状态：[阶段 2/{self.phase_total}] {text}"))
 
     def mark(self, source: str, kind: str) -> None:
-        _set_review_mark(self.job.marks, source, kind)
+        # Word 的底色只有「译文没出来」「原文本身可疑」两种，由执行器自己那几步打（见
+        # tests/test_review_marking_policy.py）；登记表里会调到这里的两条（R5.11、R5.8）Word 不用。
+        raise AssertionError(f"Word 的需复核底色由执行器打，统一核心不直接标：{kind}")
 
     def _repair_concurrency(self) -> int:
         # 补译、重译按翻译的并发设置同时发；本地引擎的并发交给引擎自己。
