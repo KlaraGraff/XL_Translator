@@ -108,6 +108,8 @@ class _Line:
     scripts: list[bool] = field(default_factory=list)
     #: 上下标那几截的字（一截一项）
     script_texts: list[str] = field(default_factory=list)
+    #: 比这一行最大的字小一截的字，挨着的几截连成一项（不管基线错没错开）
+    small_runs: list[str] = field(default_factory=list)
 
 
 def _inside(bbox, regions) -> bool:
@@ -137,7 +139,8 @@ def _lines(page, skip=()) -> list[_Line]:
                 x1, y1 = max(float(span["bbox"][2]) for span in spans), max(float(span["bbox"][3]) for span in spans)
             scripts = _script_spans(spans)
             out.append(_Line(_ZERO_WIDTH.sub("", text), sizes, (x0, y0, x1, y1), scripts,
-                             [str(span.get("text") or "") for span, script in zip(spans, scripts) if script]))
+                             [str(span.get("text") or "") for span, script in zip(spans, scripts) if script],
+                             _small_runs(spans)))
     return out
 
 
@@ -152,6 +155,24 @@ def _script_spans(spans: list[dict]) -> list[bool]:
     return [float(span.get("size") or 0.0) < _SCRIPT_SIZE * size
             and abs(float((span.get("origin") or (0, 0))[1]) - baseline) > _SCRIPT_SHIFT * size
             for span in spans]
+
+
+def _small_runs(spans: list[dict]) -> list[str]:
+    """比这一行最大的字小到 0.85 以下的字，挨着的几截连成一段（段落重排挪过来的上标基线常和正文一样）。"""
+    from core.pdf_layout_loss import _SCRIPT_SIZE
+
+    largest = max(float(span.get("size") or 0.0) for span in spans)
+    runs: list[str] = []
+    previous_small = False
+    for span in spans:
+        small = float(span.get("size") or 0.0) < _SCRIPT_SIZE * largest
+        if small:
+            if previous_small:
+                runs[-1] += str(span.get("text") or "")
+            else:
+                runs.append(str(span.get("text") or ""))
+        previous_small = small
+    return runs
 
 
 def _letters(text: str) -> int:
@@ -222,15 +243,22 @@ def _untranslated(source_lines: list[_Line], output_text: str) -> tuple[int, int
     return kept, total, sample
 
 
-def _only_script_marks_glued(lost: list[str], source_lines: list[_Line], src_text: str, out_text: str) -> bool:
-    """少了的数都是原文上下标里单独的编号（作者右上角的 ¹ ²），译文一个数字字符也没少：两个挨着的
-    上标读出来粘成了一个数（README 样本论文第 1 页「Coauthor²」后面跟着挪上来的「¹」，读成「21」），
-    不是丢了数。正文里的数粘连（目录页码和下一节编号粘成「31.2」）照旧算少了。"""
+def _only_script_marks_glued(lost: list[str], source_lines: list[_Line], output_lines: list[_Line],
+                             src_text: str, out_text: str) -> bool:
+    """少了的数都是原文上下标里单独的编号（作者右上角的 ¹ ²），译文一个数字字符也没少，译文多出来的数
+    都排成了小字、正好由这几个编号拼成：两个挨着的上标读出来粘成了一个数（README 样本论文第 1 页
+    「Coauthor²」后面跟着挪上来的「¹」，读成「21」），不是丢了数。正文里的数粘连（目录页码和下一节编号
+    粘成「31.2」，正文字号）照旧算少了。"""
     if _digits(src_text) - _digits(out_text):
         return False
     marks = collections.Counter(number for line in source_lines for text in line.script_texts
                                 for number in _NUMBER.findall(text))
-    return not collections.Counter(lost) - marks
+    if collections.Counter(lost) - marks:
+        return False
+    new = _numbers(out_text) - _numbers(src_text)
+    small = collections.Counter(number for line in output_lines for text in line.small_runs
+                                for number in _NUMBER.findall(text))
+    return not new - small and collections.Counter("".join(new.elements())) == collections.Counter("".join(lost))
 
 
 def _main_size(line: _Line) -> float:
@@ -292,7 +320,8 @@ def check_pages(source_pdf: Path, output_pdf: Path, pages: list[int], *, target_
             out_text = output_texts[number]
             lost = sorted((_numbers(src_text) - _numbers(out_text)).elements())
             added = sum((_digits(out_text) - _digits(src_text)).values())
-            if lost and not added and _only_script_marks_glued(lost, source_lines[number], src_text, out_text):
+            if lost and not added and _only_script_marks_glued(lost, source_lines[number], output_lines[number], src_text,
+                                                                   out_text):
                 verdict.details.append(f"superscript marks read together: {lost[:12]}")
                 lost = []
             if lost or added >= _DIGITS_ADDED_LIMIT:

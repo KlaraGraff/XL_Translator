@@ -118,3 +118,4 @@ def test_a_formula_line_does_not_join_the_sentence_below():
     grouped = {r["source_text"]: r.get("formula") for r in group_paragraphs(rows, [], [])}
     assert grouped.get("∆σ(z, ti) = Kr E(ti) αT") is True, grouped
     assert any(text.startswith("where") and not formula for text, formula in grouped.items()), grouped
+

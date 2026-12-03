@@ -865,9 +865,12 @@ def group_paragraphs(rows, V, Hs):
                 same_centre = abs((si + li / 2) - (sj + lj / 2)) <= tol
                 if rows[i]["origin"] != rows[j]["origin"]:
                     continue
-                # 整行公式和下面「where α_T is …」那段话不是一段（公式照原样留着，话要翻）
+                # 单独排的公式（比旁边那行话窄得多）和下面「where α_T is …」那段话不是一段（公式照原样留着，
+                # 话要翻）；排满一行的行内公式还是这段话的一行
                 if bool(rows[i].get("formula")) != bool(rows[j].get("formula")):
-                    continue
+                    formula_len, text_len = (li, lj) if rows[i].get("formula") else (lj, li)
+                    if formula_len < 0.9 * text_len:
+                        continue
                 aligned = same_start or same_centre
                 # 悬挂缩进：段的第一行顶格，折下来的几行缩进（参考文献、编号列表）
                 hang_like = not same_start and i not in joined_below and hanging(si, sj, ti)

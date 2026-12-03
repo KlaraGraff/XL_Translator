@@ -116,21 +116,43 @@ def _previous_marker(marker: str) -> str:
 
 
 def _markers(lines: list[tuple[str, tuple]]) -> tuple[collections.Counter, collections.Counter]:
-    """（在一行最左边开头的标记数, 出现在行中间的标记数）。同一高度左边还有别的字的，算行中间。"""
+    """（在一行最左边开头的标记数, 出现在行中间的标记数）。同一高度左边还有别的字的，算行中间。
+
+    单独一截、右边没有字的「(3)」是公式编号，不算（清单的「(1)」右边接着这一条的字）。行首的参考文献
+    标记 [n] 只在 [n-1] 或 [n+1] 也从同一处（左右差 3 磅以内）开头时算：正文里折到行首的引用
+    「[2] and [3] showed…」不是参考文献表的一条。"""
+
+    def same_row(rect, other) -> bool:
+        return abs((other[1] + other[3]) / 2 - (rect[1] + rect[3]) / 2) <= _SAME_ROW
+
+    kept = [(text, rect) for text, rect in lines
+            if not (_EQUATION_NUMBER.fullmatch(text.strip())
+                    and not any(other[0] >= rect[2] - 1 and same_row(rect, other)
+                                for other_text, other in lines if other is not rect and other_text.strip()))]
+    at_start: dict[str, list[float]] = collections.defaultdict(list)
+    for text, rect in kept:
+        for found in _MARKER.finditer(text):
+            if not text[:found.start()].strip():
+                at_start[found.group(0)].append(rect[0])
+
+    def lined_up(marker: str, x: float) -> bool:
+        if not marker.startswith("["):
+            return True
+        number = int(marker[1:-1])
+        return any(abs(other - x) <= 3 for near in (f"[{number - 1}]", f"[{number + 1}]")
+                   for other in at_start.get(near, ()))
+
     starts: collections.Counter = collections.Counter()
     inside: collections.Counter = collections.Counter()
-    for text, rect in lines:
-        if _EQUATION_NUMBER.fullmatch(text.strip()):
-            continue
-        middle = (rect[1] + rect[3]) / 2
-        leftmost = not any(rect[0] - _SAME_LINE_GAP <= other[2] <= rect[0] + 1
-                           and abs((other[1] + other[3]) / 2 - middle) <= _SAME_ROW
+    for text, rect in kept:
+        leftmost = not any(rect[0] - _SAME_LINE_GAP <= other[2] <= rect[0] + 1 and same_row(rect, other)
                            for other_text, other in lines if other is not rect and other_text.strip())
         for found in _MARKER.finditer(text):
-            if leftmost and not text[:found.start()].strip():
-                starts[found.group(0)] += 1
+            marker = found.group(0)
+            if leftmost and not text[:found.start()].strip() and lined_up(marker, rect[0]):
+                starts[marker] += 1
             else:
-                inside[found.group(0)] += 1
+                inside[marker] += 1
     return starts, inside
 
 

@@ -60,8 +60,9 @@ LITERAL_RULES = (
 GLUED_WORDS_RULES = (
     "The source text was read out of a PDF, so the space between two words is sometimes missing "
     "(modelpredicted, 3.2days, at3.0): read them as separate words and translate them normally. "
-    "Unit words such as days, hours or years and figure or table labels such as Fig. 1 or Table 2 are translated "
-    "like any other words; only unit symbols (mm, °C, kg/m3) stay as written."
+    "As an exception to the copying rule above, unit words such as days, hours or years and figure or table "
+    "labels such as Fig. 1 or Table 2 are translated like any other words; numbers, codes, identifiers and unit "
+    "symbols (mm, °C, kg/m3) are still copied exactly."
 )
 
 

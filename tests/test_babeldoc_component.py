@@ -551,6 +551,12 @@ def test_superscript_marks_read_together_are_not_lost_numbers(tmp_path):
     plain = _html_pdf(tmp_path / "plain.pdf", '<p>1.1 The maximum-matching problem 3</p><p>1.2 A naive approach 5</p>')
     glued = _html_pdf(tmp_path / "glued.pdf", '<p>1.1 最大匹配问题 .31.2 朴素方法 .5</p>')
     assert REASON_NUMBERS in check_pages(plain, glued, [1], target_lang="zh")[1].reasons
+    # 页上有上标 ¹ ² ³，正文的数粘成「31.2」（正文字号）：不能借上标放过
+    sups = '<p>See notes<sup>1</sup>, <sup>2</sup> and <sup>3</sup>.</p>'
+    cited = _html_pdf(tmp_path / "cited.pdf", sups + '<p>1.2 The maximum-matching problem</p><p>Page 3</p>')
+    cited_glued = _html_pdf(tmp_path / "cited_glued.pdf", '<p>见注<sup>1</sup>、<sup>2</sup> 和 <sup>3</sup>。</p>'
+                            '<p>最大匹配问题 第 31.2</p>')
+    assert REASON_NUMBERS in check_pages(cited, cited_glued, [1], target_lang="zh")[1].reasons
 
 
 def test_a_formula_placeholder_with_a_broken_bracket_is_markup(tmp_path):
@@ -641,6 +647,29 @@ def test_a_list_in_the_right_column_merged_into_one_paragraph_fails(tmp_path):
                             "[1] ACI 207 委员会，大体积混凝土指南。", "[2] H. S. Carslaw，固体中的热传导。",
                             "[3] Z. P. Bazant，徐变预测。"])
     assert REASON_LIST not in check_pages(src, kept, [1], target_lang="zh")[1].reasons
+
+
+def test_a_citation_wrapped_to_a_line_start_is_not_a_reference_entry():
+    # 正文里折到行首的引用「[2] and [3] showed…」，译文排到行中间：不是参考文献表并了段
+    from core.pdf_layout_loss import joined_list_items
+
+    source = [("Earlier work", (54, 100, 300, 110)), ("[2] and [3] showed the same trend.", (54, 112, 300, 122)),
+              ("[1] ACI Committee 207, Guide.", (312, 500, 558, 510)), ("[2] H. S. Carslaw, Heat.", (312, 530, 558, 540)),
+              ("[3] Z. P. Bazant, Creep.", (312, 560, 558, 570))]
+    output = [("早先的研究 [2] 和 [3] 显示了同样的趋势。", (54, 100, 300, 110)),
+              ("[1] ACI 207 委员会，指南。", (312, 500, 558, 510)), ("[2] H. S. Carslaw，传热。", (312, 530, 558, 540)),
+              ("[3] Z. P. Bazant，徐变。", (312, 560, 558, 570))]
+    assert joined_list_items(source, output) == []
+
+
+def test_a_list_marker_in_its_own_span_still_counts():
+    # Word 转出的 PDF：「(1)」单独一截，右边隔一个 Tab 是这一条的字；第 (2) 条并进上一行要拦
+    from core.pdf_layout_loss import joined_list_items
+
+    source = [("(1)", (60, 100, 72, 110)), ("Check the passport.", (90, 100, 300, 110)),
+              ("(2)", (60, 112, 72, 122)), ("Check the visa.", (90, 112, 300, 122))]
+    output = [("(1)", (60, 100, 72, 110)), ("核对护照。(2) 核对签证。", (90, 100, 300, 110))]
+    assert joined_list_items(source, output) == ["(2)"]
 
 
 def test_equation_numbers_are_not_list_markers():
