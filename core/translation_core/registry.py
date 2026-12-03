@@ -24,6 +24,7 @@ from core.internal_switches import (
     ALIGN_REVIEW_CONTEXT,
     ALIGN_SKIP_LITERALS,
     ALIGN_STORE_SENTENCES,
+    TYPOGRAPHY_RULES,  # 「排印规则」（细则 13.1，Q7）：各格式共用这一个开关
     is_enabled,
 )
 from core.translation_core import rules_text as T
@@ -32,10 +33,6 @@ from core.translation_core.hooks import POSITION_HOOK, POSITION_ORDER, Hook, Pos
 from core.typography_rules import pack_for
 from translator_adapter import MODE_TRANSLATION_ONLY, TextUnit
 from translator_adapter.labels import normalize_label
-
-#: 内部开关「排印规则」（细则 13.1，Q7）：默认关，尺子量过不变差再开。没写进
-#: ``core.internal_switches._DEFAULTS`` 的开关默认就是关的。
-TYPOGRAPHY_RULES = "typography_rules"
 
 #: 约束的名字（细则 10.7：约束由格式声明、由核心执行）。
 CONSTRAINT_LOCKED = "locked"
@@ -196,7 +193,7 @@ REGISTRY: tuple[Rule, ...] = (
     Rule(
         "Q7", "typography", "按目标语言把标点和空格归一（法文问号前的空格、中文里的半角标点……），不调模型",
         Position.FIX, T.typography, When(switch=TYPOGRAPHY_RULES, target=_has_typography_pack),
-        origin="细则第十一节 Q7（PR #431），2026-12-03 登记成核心里第一条语言方向规则；默认关，尺子量过再开",
+        origin="细则第十一节 Q7（PR #431），2026-12-03 登记成核心里第一条语言方向规则；同日尺子量过，默认开",
         tests=("test_typography_rules", "test_translation_core"),
     ),
     # ── ⑤ 定稿后的检查（必须在所有改写之后） ──

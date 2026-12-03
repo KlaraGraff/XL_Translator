@@ -88,7 +88,9 @@ from core.translation_filter import (
 from core.unit_order import build_excel_order as build_excel_unit_order
 from core.unit_order import enabled as unit_order_enabled
 from core.unit_order import with_order_note
+from core import typography_step
 from core.context_pack import ContextPack, context_level, has_anaphora, skeleton_enabled, with_context_note
+from core import full_review_step
 from core.engine_dispatcher import (
     TranslationBatchRunStats,
     build_engine,
@@ -1157,6 +1159,27 @@ class TaskRunner(TextRunnerSharedMixin, BaseTaskRunner):
                 api_scheduler=shared_scheduler,
             )
 
+            # ── 全文审校（工作包 4，内部开关 full_review）：按窗口通读成句的格子，只改窗口里
+            # 看得出的问题；短标签不进窗口。改动过了把关才采用。限流时不做。
+            if not rate_limited:
+                self._full_review(
+                    engine=engine,
+                    global_translations=global_translations,
+                    unit_order=unit_order,
+                    context_pack=context_pack,
+                    readonly=set(hits),
+                    skip=set(excel_review_marks),
+                    term_session=term_session,
+                    document_note=document_profile,
+                    system_prompt=system_prompt,
+                    target_lang=target_lang,
+                    source_lang=source_lang,
+                    api_scheduler=shared_scheduler,
+                    concurrency=concurrency if not settings_runs_locally(settings) else 1,
+                    reason_lang=str(getattr(settings, "ui_language", "zh") or "zh"),
+                    quality_issues=quality_issues,
+                )
+
             # ── 文档级标题写法巡检（0 API）：逐段各自都对，全篇混两套写法
             # 只有聚在一起才看得出来。多数派可确定性改写时直接改词典。
             heading_majority = self._normalize_heading_style(
@@ -1164,6 +1187,10 @@ class TaskRunner(TextRunnerSharedMixin, BaseTaskRunner):
                 target_lang=target_lang,
                 quality_issues=quality_issues,
             )
+
+            # ── 排印规则（Q7，内部开关 typography_rules，0 API）：所有改写之后、关键信息核对之前，
+            # 按目标语言把标点和空格归一。记忆库命中的不碰。
+            self._apply_typography(global_translations, target_lang=target_lang, skip=set(hits))
 
             # ── 关键信息核对（0 API）：放在所有改写之后、TM 写入之前，核对的是
             # 交付文件里的最终译文；对不上的只标需复核，不改译文、不进记忆库。
@@ -3445,6 +3472,63 @@ class TaskRunner(TextRunnerSharedMixin, BaseTaskRunner):
                 )
         return heading_majority
 
+    def _full_review(
+        self,
+        *,
+        engine,
+        global_translations: dict[str, str],
+        unit_order,
+        context_pack,
+        readonly: set[str],
+        skip: set[str],
+        term_session,
+        document_note: str,
+        system_prompt: str,
+        target_lang: str,
+        source_lang: str,
+        api_scheduler,
+        concurrency: int,
+        reason_lang: str,
+        quality_issues: list[dict],
+    ) -> None:
+        """全文审校（core.full_review_step）。采用的改动写回词典，报告里列一条，附每处改动。"""
+        if self._stop_event.is_set():
+            return
+
+        def occurrences(text: str) -> int:
+            facts = context_pack.facts(text) if context_pack is not None else None
+            return facts.count if facts is not None and facts.count else 1
+
+        try:
+            result = full_review_step.run_step(
+                engine=engine,
+                translations=global_translations,
+                unit_order=unit_order,
+                context_pack=context_pack,
+                occurrences=occurrences,
+                readonly=readonly,
+                skip=skip,
+                term_session=term_session,
+                source_lang=source_lang,
+                target_lang=target_lang,
+                document_note=document_note,
+                retry_prompt=system_prompt,
+                api_scheduler=api_scheduler,
+                should_stop=self._stop_event.is_set,
+                concurrency=concurrency,
+                reason_lang=reason_lang,
+                log=self._log,
+            )
+        except ApiKeyTemporarilyUnavailableError:
+            raise
+        except Exception as exc:  # noqa: BLE001 - review is optional; the translations stay as they are
+            logger.warning(f"Excel 全文审校出错（保持原译文）：{exc!r}")
+            self._log("WARN", "全文审校没有完成，保持原译文。")
+            return
+        self._full_review_report = full_review_step.report(result)
+        if result is not None and result.too_many_changes:
+            self._log("WARN", "全文审校改动偏多，建议抽查报告里列出的改动。")
+
     def _check_key_info(
         self,
         term_session: TaskTermSession,
@@ -3469,6 +3553,18 @@ class TaskRunner(TextRunnerSharedMixin, BaseTaskRunner):
                 "sources": [_build_excel_source_excerpt(source) for source in found],
             }
         )
+
+    def _apply_typography(self, global_translations: dict[str, str], *, target_lang: str, skip: set[str]) -> None:
+        """Q7 排印规则（core.typography_step）：段内格式版本跟着归一。"""
+        engine = self._inline_mark_engine
+        changed = typography_step.apply(
+            global_translations,
+            target_lang,
+            skip=skip,
+            marked=engine.marked_translations if engine is not None else None,
+        )
+        if changed:
+            self._log("INFO", typography_step.log_line(len(changed)))
 
     def _store_final_translations_in_tm(
         self,
@@ -4305,6 +4401,8 @@ class TaskRunner(TextRunnerSharedMixin, BaseTaskRunner):
                 "total_count": sum(review_counts.values()),
                 "items": review_items,
             },
+            # 全文审校改了哪些译文（工作包 4）：单独一节，不算需复核。
+            **({"full_review": self._full_review_report} if getattr(self, "_full_review_report", None) else {}),
             # Which connection actually did the work. A run that failed over
             # halfway was attributed entirely to the connection frozen at start,
             # so a user comparing two runs' quality had no way to see that the

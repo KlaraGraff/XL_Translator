@@ -266,5 +266,19 @@
   "全部完成": {"en": "All completed", "fr": "Toutes terminées"},
   "{0} 个需复核": {"en": "{0} to review", "fr": "{0} à vérifier"},
   "{0} 个失败": {"en": "{0} failed", "fr": "{0} en échec"},
-  "原样保留页": {"en": "Kept as is", "fr": "Conservées telles quelles"}
+  "原样保留页": {"en": "Kept as is", "fr": "Conservées telles quelles"},
+  "全文审校改动": {"en": "Full-text review changes", "fr": "Modifications de la relecture complète"},
+  "通读全文后改了 {0} 处译文，已写进文件": {"en": "Changed {0} {0|translation|translations} after reading the whole text; saved in the file", "fr": "{0} {0|traduction modifiée|traductions modifiées} après relecture complète ; enregistrées dans le fichier"},
+  "审校改动偏多，建议抽查下面的改动。": {"en": "The review changed a lot; please spot-check the changes below.", "fr": "La relecture a beaucoup modifié ; vérifiez quelques modifications ci-dessous."},
+  "改前": {"en": "Before", "fr": "Avant"},
+  "改后": {"en": "After", "fr": "Après"},
+  "理由": {"en": "Reason", "fr": "Motif"},
+  "指代": {"en": "Reference", "fr": "Référence"},
+  "连贯": {"en": "Coherence", "fr": "Cohérence"},
+  "用词不一": {"en": "Inconsistent wording", "fr": "Terminologie incohérente"},
+  "漏译": {"en": "Omission", "fr": "Omission"},
+  "多译": {"en": "Addition", "fr": "Ajout"},
+  "标题与正文": {"en": "Heading vs. text", "fr": "Titre et texte"},
+  "否定": {"en": "Negation", "fr": "Négation"},
+  "错字重复": {"en": "Typo or repetition", "fr": "Faute ou répétition"}
 }

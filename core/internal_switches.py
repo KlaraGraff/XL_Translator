@@ -40,6 +40,9 @@ ADAPTIVE_BATCH = "adaptive_batch"
 # 翻译请求固定较低的采样温度（细则 Q6，实验 E5，core.sampling）。2026-12-03 量过 0.2 和 0：
 # gpt-6-luna 几遍之间没更一致、盲评变差，保持关（细则 7.7）。
 SAMPLING_TEMPERATURE = "sampling_temperature"
+# 全文审校（工作包 4，core.full_review）：翻译和各道检查都做完后，按窗口通读译文、只改窗口里看得出的问题。
+# maple 2026-12-02 定为默认开（细则 0.3 第 4 条）。
+FULL_REVIEW = "full_review"
 # 流式接收和空闲超时（工作包 3c，细则第八节，core.text_transport）：chat 路线也流式接收，
 # 超时改成「多久没收到新内容」，总时长上限随批的大小放宽，中途断了完整的几条先收下。
 # 不改译文内容（假模型下输出逐字节相同），默认开。
@@ -79,6 +82,12 @@ UNIFIED_CORE_TEXT = "unified_core_text"
 UNIFIED_CORE_SUBTITLE = "unified_core_subtitle"
 UNIFIED_CORE_EXTENSIONS = "unified_core_extensions"
 
+# 排印规则（细则第十一节 Q7，core.typography_rules / core.typography_step）：定稿前按目标语言把标点和空格
+# 归一（法文问号前的不换行空格、中文里的半角标点……），不调模型。统一核心、Excel、Word、PDF 原位替换、
+# CAD 共用这一个开关。2026-12-03 尺子量过（tests/quality_bench/results/runs/q7-on、q7-on-formats，
+# 另把规则套到 main-1203r2 三遍和 51-on 存下的译文上重新计分：检查点、术语 0 变化），默认开。
+TYPOGRAPHY_RULES = "typography_rules"
+
 # 最后一轮重译换更强的模型（细则第十一节 Q4，core.strong_retry）：规则没过、重译到最后一轮的条目，
 # 用户配了另一个清洗模型时交给它。2026-12-03 量过（尺子 q4-on、定向实验 results/q4/q4-r1）：
 # 尺子上一次都没走到最后一轮、译文和没这个功能时一样，定向实验 luna 第一轮就全改对；不变差，默认开（细则 Q4 执行记录）。
@@ -110,6 +119,8 @@ _DEFAULTS: dict[str, bool] = {
     UNIFIED_CORE_EXTENSIONS: True,
     DOCX_FAST_TEXT: True,
     DOCUMENT_TERMS_FAST: True,
+    TYPOGRAPHY_RULES: True,
+    FULL_REVIEW: True,
     STRONG_LAST_RETRY: True,
 }
 

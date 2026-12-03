@@ -71,6 +71,8 @@ PURPOSE_LABELS: dict[str, str] = {
     "retranslate": "重译",
     "short_terms": "短句用词统一",
     "heading_review": "标题审校",
+    "full_review": "全文审校",
+    "review_quiz": "审校小测验",
     "coverage_review": "补译复核",
     "repair": "补译",
     "mixed": "混合语言",
