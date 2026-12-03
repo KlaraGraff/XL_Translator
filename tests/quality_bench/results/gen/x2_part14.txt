@@ -1,0 +1,37 @@
+# 第十四章 管廊消防
+## 14.1 施工准备与进场检验
+管廊消防施工应符合《建筑防火通用规范》GB 55037和《消防设施通用规范》GB 55036。施工单位应在开工前逐项核对施工图与现场条件。 ([mohurd.gov.cn](https://www.mohurd.gov.cn/gongkai/zc/wjk/art/2024/art_17339_770016.html?utm_source=openai))
+施工单位应按经审查的施工图放样，逐段复测防火分区边界、门洞和穿墙孔口的位置。发现里程、标高或净空不符时，应报监理单位，由设计单位确认处理方案。 ([mohurd.gov.cn](https://www.mohurd.gov.cn/gongkai/zc/wjk/art/2024/art_3383d6cebf26480cb76d49204a5fad44.html))
+施工单位应逐台核对超细干粉灭火装置的型号、灭火剂充装量、启动方式和出厂编号。铭牌与供货文件不一致、封签破损或壳体变形的设备不得安装。 ([std.samr.gov.cn](https://std.samr.gov.cn/hb/search/stdHBDetailedCNF?id=BDDBA08EC6836C70E05397BE0A0A640D&utm_source=openai))
+防火门进场时，施工单位应逐樘核对使用场所类别、耐火性能、开启方向及配套五金，并对照门表、产品标识和检验资料报监理单位验收。 ([openstd.samr.gov.cn](https://openstd.samr.gov.cn/bzgk/std/newGbInfo?hcno=2D63E6831761ADEE94E652D433B2C606&utm_source=openai))
+施工单位应按批核对防火封堵材料的批号、有效期和适用构造，查验检验报告覆盖的贯穿物及孔口尺寸范围；不得以单一材料的性能代替组件耐火性能。 ([ebook.chinabuilding.com.cn](https://ebook.chinabuilding.com.cn/zbooklib/book/detail/show?SiteID=1&bookID=126493&utm_source=openai))
+施工单位应逐盘记录感温光纤的盘号、标称长度和外护套状态，敷设前按产品要求测试光路通断及损耗，并保存测试曲线作为敷设后复测的基准。 ([js.119.gov.cn](https://js.119.gov.cn/202509/fe45189e7ac74137983ba8a111eea40c_c_8859ba0487b44152baa3.html?utm_source=openai))
+## 14.2 防火分隔与防火封堵
+防火分区的隔墙应按施工图连续做到顶板和侧墙，墙端及墙顶不得留通缝。施工单位应逐段检查交接部位，监理单位应在饰面覆盖前验收。 ([mohurd.gov.cn](https://www.mohurd.gov.cn/gongkai/zc/wjk/art/2024/art_3383d6cebf26480cb76d49204a5fad44.html))
+施工单位应逐处量测防火分区穿越孔口的净尺寸及贯穿物周边间隙，实测值超出所选防火封堵构造适用范围时，应取得设计确认后方可施工。 ([gf.cabr-fire.com](https://gf.cabr-fire.com/m/article-33691.htm?utm_source=openai))
+防火封堵施工前，施工单位应清除孔壁浮浆、油污和松散物，按确认的构造安装背衬及承托件；封面前用深度尺复核填塞深度，不得小于节点详图规定值。 ([ebook.chinabuilding.com.cn](https://ebook.chinabuilding.com.cn/zbooklib/book/detail/show?SiteID=1&bookID=126493&utm_source=openai))
+电缆束穿越防火分区时，施工单位应按节点详图对电缆间隙及束体周边分别实施防火封堵。监理单位应在表面封闭前检查填塞连续性，不得留有贯通缝隙。 ([gf.cabr-fire.com](https://gf.cabr-fire.com/m/article-33691.htm?utm_source=openai))
+对有位移要求的管道贯穿口，施工单位应按设计采用适应位移的防火封堵构造，逐处尺量预留间隙；不得以刚性砂浆替代设计规定的柔性材料。 ([ebook.chinabuilding.com.cn](https://ebook.chinabuilding.com.cn/zbooklib/book/detail/show?SiteID=1&bookID=126493&utm_source=openai))
+施工单位应对防火封堵逐处编号；隐蔽前至少留存一张带尺近照和一张定位全景照片，记录孔口尺寸、材料批次及安装厚度，由监理单位签认后方可覆盖。
+## 14.3 防火门安装
+施工单位应逐樘复测门洞宽度、高度及两条对角线，核对门框所需安装缝隙。洞口尺寸超出门框安装要求时，应先整改洞口，不得切削门框强行就位。 ([mem.gov.cn](https://www.mem.gov.cn/gk/zfxxgkpt/fdzdgknr/202104/W020210401574129369164.pdf?utm_source=openai#page=5))
+防火门应按设计节点固定门框，并按规定构造填实框墙间隙。施工单位应在封边前核对锚固件数量、间距和填实情况，由监理单位检查后方可收口。 ([mem.gov.cn](https://www.mem.gov.cn/gk/zfxxgkpt/fdzdgknr/202104/W020210401574129369164.pdf?utm_source=openai#page=5))
+防火门安装完成后，施工单位应逐樘用塞尺检查门扇与上框的活动间隙，实测值不得大于3毫米；调整后应复测，严禁通过切削门扇扩大间隙。 ([mem.gov.cn](https://www.mem.gov.cn/gk/zfxxgkpt/fdzdgknr/202104/W020210401574129369164.pdf?utm_source=openai#page=5))
+施工单位应在两侧地坪完成后逐樘复核防火门开启方向和通行净宽，净宽不得小于设计值；门扇全行程不得与桥架、管线、门槛或地坪相碰。 ([mohurd.gov.cn](https://www.mohurd.gov.cn/gongkai/zc/wjk/art/2024/art_17339_770016.html?utm_source=openai))
+施工单位应对每樘常闭防火门连续进行不少于3次启闭试验，检查门扇能否自行关严；双扇门还应核对关闭顺序，出现停滞、反弹或闭合不到位时应调整复验。 ([mem.gov.cn](https://www.mem.gov.cn/gk/zfxxgkpt/fdzdgknr/202104/W020210401574129369164.pdf?utm_source=openai#page=5))
+## 14.4 感温光纤敷设与探测调试
+施工单位应按施工图敷设感温光纤，使有效探测段覆盖设计保护对象；引入段与有效探测段应分别标识，并在竣工图上记录探测段起止里程。 ([js.119.gov.cn](https://js.119.gov.cn/202509/fe45189e7ac74137983ba8a111eea40c_c_8859ba0487b44152baa3.html?utm_source=openai))
+感温光纤应采用配套夹具固定，夹具间距不得大于设计值，转弯半径不得小于产品规定值。施工单位应逐段用卷尺和弯曲半径样板检查。 ([js.119.gov.cn](https://js.119.gov.cn/202509/fe45189e7ac74137983ba8a111eea40c_c_8859ba0487b44152baa3.html?utm_source=openai))
+感温光纤接续点应设在设计指定且可检修的位置，不得埋入防火封堵层。施工单位应逐点检查接续盒固定和密封状况，并记录接续损耗。 ([js.119.gov.cn](https://js.119.gov.cn/202509/fe45189e7ac74137983ba8a111eea40c_c_8859ba0487b44152baa3.html?utm_source=openai))
+施工单位应在感温光纤敷设完成后逐回路复测光路损耗，与进场测试曲线对照；总损耗不得超过设备规定值，异常损耗点应定位处理后复测。 ([js.119.gov.cn](https://js.119.gov.cn/202509/fe45189e7ac74137983ba8a111eea40c_c_8859ba0487b44152baa3.html?utm_source=openai))
+调试单位应在每个设计探测分段至少选取2处位置，使用配套加热装置测试感温光纤。监理单位应核对报警位置误差及响应时间是否符合设计要求。 ([js.119.gov.cn](https://js.119.gov.cn/202509/fe45189e7ac74137983ba8a111eea40c_c_8859ba0487b44152baa3.html?utm_source=openai))
+调试单位应在安全隔离后逐回路模拟感温光纤断纤，核对控制器故障类型、回路编号和恢复状态；监理单位应见证故障信息与现场测试点逐一对应。 ([js.119.gov.cn](https://js.119.gov.cn/202509/fe45189e7ac74137983ba8a111eea40c_c_8859ba0487b44152baa3.html?utm_source=openai))
+## 14.5 灭火装置安装、联动与验收
+施工单位应按设计节点固定超细干粉灭火装置，不得借用电缆桥架或其他专业管线支架承重；应逐台核对锚固位置、紧固扭矩及检修净距。 ([zjj.sz.gov.cn](https://zjj.sz.gov.cn/attachment/1/1397/1397351/11069638.pdf?utm_source=openai#page=33))
+超细干粉灭火装置安装后，施工单位应逐台尺量安装高度和相邻装置间距，核对喷口朝向及喷射范围内有无遮挡；需移位时，应取得设计单位确认。 ([zjj.sz.gov.cn](https://zjj.sz.gov.cn/attachment/1/1397/1397351/11069638.pdf?utm_source=openai#page=33))
+施工单位应逐台设置超细干粉灭火装置编号，标明所属灭火防护区。调试单位应按接线图逐点校线，确认现场编号、控制模块地址和控制器显示一致。 ([zjj.sz.gov.cn](https://zjj.sz.gov.cn/attachment/1/1397/1397351/11069638.pdf?utm_source=openai#page=33))
+采用全淹没方式时，施工单位应逐个量测喷放时不能关闭的开口，确认其均位于地面以上，且总面积不超过防护区总内表面积的15％，由监理单位复核。 ([ghzrzyw.beijing.gov.cn](https://ghzrzyw.beijing.gov.cn/biaozhunguanli/bzzl/202209/P020220929592779805981.pdf?utm_source=openai#page=22))
+模拟联动前，调试单位应按经批准的方案隔离超细干粉灭火装置的实际喷放回路，接入匹配的试验负载；监理单位应确认隔离有效后方可发出测试指令。 ([js.119.gov.cn](https://js.119.gov.cn/202509/fe45189e7ac74137983ba8a111eea40c_c_8859ba0487b44152baa3.html?utm_source=openai))
+调试单位应按联动矩阵逐个防火分区触发测试，核对声光警报、通风设备动作及设有联动功能的防火门状态；实测动作顺序和时限应符合设计要求。 ([js.119.gov.cn](https://js.119.gov.cn/202509/fe45189e7ac74137983ba8a111eea40c_c_8859ba0487b44152baa3.html?utm_source=openai))
+调试单位应逐个灭火防护区验证启动输出及反馈信号，核实超细干粉灭火装置仅在联动矩阵规定的范围内动作，并记录非预期输出和复验结果。 ([js.119.gov.cn](https://js.119.gov.cn/202509/fe45189e7ac74137983ba8a111eea40c_c_8859ba0487b44152baa3.html?utm_source=openai))
+建设单位应组织交付查验，逐项核对隐蔽记录、实测数据、联动记录及竣工图。施工单位应撤除全部试验负载并恢复回路，监理单位应确认系统处于正常监视状态。 ([js.119.gov.cn](https://js.119.gov.cn/202509/fe45189e7ac74137983ba8a111eea40c_c_8859ba0487b44152baa3.html?utm_source=openai))
