@@ -46,7 +46,8 @@ permissions:
   contents: write  # 只用来把结果推到 quality-bench-results/<run_id> 分支
 
 concurrency:
-  group: quality-bench
+  # E4 不跑应用、只发审校请求（几百次短请求），自己排队，不占尺子唯一的排队位。
+  group: ${{ inputs.command == 'e4' && 'quality-bench-e4' || 'quality-bench' }}
   cancel-in-progress: false
 
 jobs:
