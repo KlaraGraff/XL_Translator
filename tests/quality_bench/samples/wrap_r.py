@@ -120,7 +120,7 @@ def doc_fr() -> Doc:
                 "té avant tout remblaiement contre les parois.",
                 ck("fr-r1-04", "R", "« étanchéi- / té » 被拆在两行：是闭水（水密性）试验",
                    span=1,
-                   zh=E(("闭水", "满水", "水密", "密封", "防渗", "渗漏", "不透水", "密闭", "防水", "抗渗"))),
+                   zh=E(("闭水", "满水", "水密", "密封", "防渗", "渗漏", "不透水", "密闭", "防水", "抗渗", "严密"))),
             ),
             H(1, "Article 2 – Équipements"),
             P("Le titulaire remet au maître"),
@@ -171,7 +171,7 @@ def doc_en() -> Doc:
                 "tightness before any backfill is placed against the walls.",
                 ck("en-r1-01", "R", "「water- / tightness」被拆在两行：是水密性（闭水）试验",
                    span=1,
-                   zh=E(("水密", "密封", "渗漏", "闭水", "满水", "防渗", "不透水", "密闭", "防水"))),
+                   zh=E(("水密", "密封", "渗漏", "闭水", "满水", "防渗", "不透水", "密闭", "防水", "抗渗", "严密"))),
             ),
             P("Laps in the main reinforce-"),
             P(
