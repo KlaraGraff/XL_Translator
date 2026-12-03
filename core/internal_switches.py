@@ -82,7 +82,8 @@ UNIFIED_CORE_TEXT = "unified_core_text"
 UNIFIED_CORE_SUBTITLE = "unified_core_subtitle"
 UNIFIED_CORE_EXTENSIONS = "unified_core_extensions"
 # 工作包 5.2：Excel 的翻译阶段（原来的「阶段 2」）由核心「整个任务去重」的走法驱动
-# （core/translation_core/task_flow.py）。假模型下新旧输出逐字节相同（tests/test_task_core_excel.py）。
+# （core/translation_core/task_flow.py）。假模型下新旧输出逐字节相同（tests/test_task_core_excel.py）；
+# 2026-12-03 尺子 52-off / 52-on（gpt-6-luna，271 题）：留出的一半各方向都「没变差」，默认开。
 UNIFIED_CORE_EXCEL = "unified_core_excel"
 
 _DEFAULTS: dict[str, bool] = {
@@ -109,6 +110,7 @@ _DEFAULTS: dict[str, bool] = {
     UNIFIED_CORE_TEXT: True,
     UNIFIED_CORE_SUBTITLE: True,
     UNIFIED_CORE_EXTENSIONS: True,
+    UNIFIED_CORE_EXCEL: True,
     DOCX_FAST_TEXT: True,
     DOCUMENT_TERMS_FAST: True,
     FULL_REVIEW: True,
