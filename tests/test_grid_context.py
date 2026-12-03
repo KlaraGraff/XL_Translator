@@ -139,6 +139,12 @@ class CadGridTests(unittest.TestCase):
         self.assertNotIn("「离心泵」", block)  # 不是短词，不带
         with patch.dict(os.environ, {env_name(GRID_CONTEXT): "0"}):
             self.assertEqual(ct.CadTranslationPipeline._short_text_grid(records, texts), "")
+        # 写图纸说明的那次请求也看得到表头（说明里对短词的解释在翻译提示词里优先）
+        with patch.dict(os.environ, {env_name(GRID_CONTEXT): "1"}):
+            rows = ct._profile_rows(records)
+        self.assertIn("「合」：同一行左边「1#进线」；同一列往上最上面「断路器」", rows)
+        with patch.dict(os.environ, {env_name(GRID_CONTEXT): "0"}):
+            self.assertFalse(any(row.startswith("「合」") for row in ct._profile_rows(records)))
 
     def test_service_puts_the_block_after_the_profile(self) -> None:
         from core.text_translation_service import TextTranslationService

@@ -1780,7 +1780,12 @@ def _profile_rows(records: Sequence[Any]) -> list[str]:
     「合格」，翻译批里再附表头也压不过来，所以写说明时也要看到表头。"""
     rows = short_text_rows(records, _plain_text, is_context_sensitive)
     if is_enabled(GRID_CONTEXT):
-        rows = rows + short_text_grid(records, _plain_text, is_context_sensitive)
+        # 已经连读成一行的短词（门号「FM 甲 1021」）不再重复列它的行、列邻居
+        joined = {word for row in rows for word in row.split()}
+        rows = rows + [
+            line for line in short_text_grid(records, _plain_text, is_context_sensitive)
+            if line.partition("」")[0].lstrip("「") not in joined
+        ]
     return rows
 
 
