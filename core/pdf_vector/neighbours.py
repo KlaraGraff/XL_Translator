@@ -80,6 +80,7 @@ def neighbour_lines(rows: list[dict], labels: list[dict]) -> list[str]:
     then (switch ``grid_context``) the text on the same table row and up the same column."""
     units = [u for u in _units(rows) if any(c.isalpha() for c in u[3])]
     grid = None
+    unit_key: dict[int, tuple[str, int]] = {}
     if is_enabled(GRID_CONTEXT):
         grid = GridIndex(_box(("unit", i), rot, box, text) for i, (_o, rot, box, text) in enumerate(units))
         unit_key = {id(o): ("unit", i) for i, (o, _r, _b, _t) in enumerate(units) if not o.get("line_boxes")}
