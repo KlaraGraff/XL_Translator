@@ -67,6 +67,7 @@ PURPOSE_LABELS: dict[str, str] = {
     "scene_note": "场景备注",
     "review": "复查",
     "revise": "改稿",
+    "strong_retry": "强模型重译",
     "retranslate": "重译",
     "short_terms": "短句用词统一",
     "heading_review": "标题审校",

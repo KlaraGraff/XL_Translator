@@ -4,7 +4,8 @@
 * A3 图纸不改用图像翻译，会保留原样 → 开始前拦下，说「会保留原样」；
 * A4 文字页能改用图像翻译 → 也拦下，说「改用整页图像翻译」；
 * 扫描页、整页图像翻译方式、装了组件 → 不拦；
-* 「仍然开始」（allow_missing_pdf_component）→ 不拦。
+* 以前的「仍然开始」（allow_missing_pdf_component）不再放行；出路是装组件，或这次全部用图像
+  翻译（pdf_image_route_once），没设图像模型时去设置（maple 2026-12-03，反馈 #40）。
 """
 from __future__ import annotations
 
@@ -17,7 +18,12 @@ from unittest.mock import patch
 import pytest
 
 import api.surfaces.pdf as pdf_surface
-from api.task_contracts import REASON_PDF_COMPONENT_MISSING, TaskInputError, TaskOptions
+from api.task_contracts import (
+    REASON_PDF_COMPONENT_MISSING,
+    REASON_PDF_COMPONENT_MISSING_NO_IMAGE,
+    TaskInputError,
+    TaskOptions,
+)
 from core.pdf_component_needs import pdf_component_need
 from core.pdf_image_translation import PdfFileItem
 from settings import AppSettings
@@ -114,40 +120,48 @@ class PreflightTests(unittest.TestCase):
             files=items, settings=settings or _settings(), options=TaskOptions(**options)
         )
 
-    def test_a3_drawing_without_component_is_stopped_with_a_way_out(self) -> None:
+    def test_with_an_image_model_the_way_out_is_image_translation_this_time(self) -> None:
         item = _pdf(self.root / "plan.pdf", [lambda d: _drawing_page(d, A3)])
         with self.assertRaises(TaskInputError) as caught:
             self._preflight([item])
         self.assertEqual(caught.exception.reason, REASON_PDF_COMPONENT_MISSING)
-        self.assertEqual(caught.exception.accept, {"allow_missing_pdf_component": True})
+        self.assertEqual(caught.exception.accept, {"pdf_image_route_once": True})
         self.assertEqual(
             str(caught.exception),
-            "所选文件中有 1 页要用「PDF 处理组件」，本机还没有安装。这些页没有别的方式可以翻译，会保留原样。",
+            "所选文件中有 1 页要用「PDF 处理组件」，本机还没有安装。"
+            "可以先安装组件；也可以这次全部用图像翻译，排版和清晰度不如原位替换和重新排版。",
         )
 
-    def test_message_says_which_pages_fall_back(self) -> None:
-        item = _pdf(self.root / "mix.pdf", [_text_page, lambda d: _drawing_page(d, A3)])
-        with self.assertRaises(TaskInputError) as caught:
-            self._preflight([item])
-        self.assertIn("其中 1 页会保留原样，其余改用图像翻译。", str(caught.exception))
-        a4 = _pdf(self.root / "a4.pdf", [_text_page])
-        with self.assertRaises(TaskInputError) as caught:
-            self._preflight([a4])
-        self.assertIn("这些页会改用图像翻译", str(caught.exception))
+    def test_image_route_once_switches_only_this_task(self) -> None:
+        # 反馈 #40：一页文字 PDF。「用图像翻译继续」：这次任务的设置副本改成全部用图像翻译。
+        item = _pdf(self.root / "a4.pdf", [_text_page])
+        settings = _settings()
+        self._preflight([item], settings=settings, pdf_image_route_once=True)
+        self.assertEqual(settings.pdf.translation_route, "image")
 
-    def test_continue_anyway_installed_or_image_route_passes(self) -> None:
-        item = _pdf(self.root / "plan.pdf", [lambda d: _drawing_page(d, A3)])
-        self._preflight([item], allow_missing_pdf_component=True)
-        self._preflight([item], settings=_settings("image"))
-        self.component = True
-        self._preflight([item])
-
-    def test_without_image_model_text_pages_are_kept_too(self) -> None:
+    def test_without_an_image_model_it_points_to_the_model_settings(self) -> None:
         self.image_ok = False
         item = _pdf(self.root / "a4.pdf", [_text_page])
         with self.assertRaises(TaskInputError) as caught:
             self._preflight([item])
-        self.assertIn("会保留原样", str(caught.exception))
+        self.assertEqual(caught.exception.reason, REASON_PDF_COMPONENT_MISSING_NO_IMAGE)
+        self.assertFalse(caught.exception.accept)
+        self.assertIn("或者先设置图像翻译模型", str(caught.exception))
+        # 没有图像模型时「这次全部用图像翻译」也走不通：报的是缺图像模型。
+        with self.assertRaises(TaskInputError) as caught:
+            self._preflight([item], pdf_image_route_once=True)
+        self.assertEqual(caught.exception.reason, "image_model_missing")
+
+    def test_the_old_continue_anyway_flag_no_longer_lets_it_through(self) -> None:
+        item = _pdf(self.root / "a4.pdf", [_text_page])
+        with self.assertRaises(TaskInputError):
+            self._preflight([item], allow_missing_pdf_component=True)
+
+    def test_installed_or_image_route_passes(self) -> None:
+        item = _pdf(self.root / "plan.pdf", [lambda d: _drawing_page(d, A3)])
+        self._preflight([item], settings=_settings("image"))
+        self.component = True
+        self._preflight([item])
 
 
 if __name__ == "__main__":

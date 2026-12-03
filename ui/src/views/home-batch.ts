@@ -110,7 +110,7 @@ function confirmShared(view: BatchView, labels: string[], repaint: () => void): 
 
 function showFailed(failed: NonNullable<BatchStartResponse["failed"]>): void {
   const needsModel = failed.some((item) => MODEL_MISSING.has(item.reason ?? ""));
-  const needsPdfComponent = failed.some((item) => item.reason === "pdf_component_missing");
+  const needsPdfComponent = failed.some((item) => item.reason?.startsWith("pdf_component_missing"));
   openModal({
     tone: "warn",
     icon: "warn",

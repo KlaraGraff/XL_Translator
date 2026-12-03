@@ -70,6 +70,8 @@ REASON_PDF_REVIEW_NO_IMAGE_INPUT = "pdf_review_no_image_input"
 REASON_PDF_REVIEW_IMAGE_UNSEEN = "pdf_review_image_unseen"
 # 按页自动选择里有页要用「PDF 处理组件」（原位替换、转 Word），本机没装。界面认它开带「去安装」的弹窗。
 REASON_PDF_COMPONENT_MISSING = "pdf_component_missing"
+# 同上，但图像翻译模型也没设置：出路是去装组件，或去设置图像模型后这次全部用图像翻译。
+REASON_PDF_COMPONENT_MISSING_NO_IMAGE = "pdf_component_missing_no_image"
 
 
 @dataclass(frozen=True)
@@ -88,8 +90,12 @@ class TaskOptions:
     allow_known_review_failure: bool = False
     # 「本次不审核，直接开始」：这一次任务关掉逐页审核，设置里的开关不动。
     allow_skip_pdf_review: bool = False
-    # 缺「PDF 处理组件」时「仍然开始」：要用组件的页照旧改用保底方式。
+    # 旧的「仍然开始」：要用组件的页改用保底方式。不再放行（maple 2026-12-03）；字段留着，
+    # 旧界面传来也不报错。
     allow_missing_pdf_component: bool = False
+    # 缺「PDF 处理组件」时「用图像翻译继续」：这一次任务的翻译方式改成全部用图像翻译，
+    # 设置里的翻译方式不动（maple 2026-12-03）。
+    pdf_image_route_once: bool = False
     lang_pair: str | None = None
     # 「接着上次继续」时上一次任务的输出目录；runner 只读它，不往里写。
     resume_output_dir: str | None = None

@@ -147,6 +147,10 @@
     "en": "For Traditional Chinese targets, Simplified characters are converted to Traditional",
     "fr": "Pour le chinois traditionnel, les caractères simplifiés sont convertis en traditionnels"
   },
+  "按目标语言整理标点和空格，例如法文问号、冒号前的空格": {
+    "en": "Punctuation and spacing are tidied to suit the target language, such as the space before ? and : in French",
+    "fr": "La ponctuation et les espaces suivent l’usage de la langue cible, par exemple l’espace avant « ? » et « : » en français"
+  },
   "全文统一": {
     "en": "Make the whole document consistent",
     "fr": "Harmonisation du document"
