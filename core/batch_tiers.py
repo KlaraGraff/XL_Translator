@@ -70,7 +70,9 @@ class ModelCeiling:
 
 
 # 随版本更新。没有列在这里的模型：上限第 1 档，带编号返回。
-TESTED_MODELS: tuple[ModelCeiling, ...] = ()
+# gpt-6-luna（2026-12-02，E1 两轮）：第 3 档两轮都不比第 1 档差、格式失败 1/240；第 4 档第一轮法译中
+# 检查点变差（照抄缩写），第 5 档第二轮法译中盲评变差，所以上限取第 3 档。
+TESTED_MODELS: tuple[ModelCeiling, ...] = (ModelCeiling("gpt-6-luna", max_tier=3),)
 
 
 def tested_model(model: str) -> ModelCeiling | None:

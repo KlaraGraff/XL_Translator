@@ -12,6 +12,7 @@ from __future__ import annotations
 
 import json
 import random
+from dataclasses import replace
 from datetime import UTC, datetime, timedelta
 from unittest.mock import patch
 
@@ -284,7 +285,7 @@ def test_untested_models_and_the_switch_off_keep_the_old_fixed_batch(monkeypatch
     sizer = task_sizer(settings, "excel", rate, MODEL)
     assert not sizer.adaptive and sizer.tier == 1  # 开关关着
     monkeypatch.setenv(env_name(ADAPTIVE_BATCH), "1")
-    assert not task_sizer(settings, "excel", rate, MODEL).adaptive  # 没测过的模型
+    assert not task_sizer(settings, "excel", rate, replace(MODEL, model="some-new-model")).adaptive  # 没测过的模型
     monkeypatch.setattr(batch_tiers, "TESTED_MODELS", (ModelCeiling("gpt-6-luna", max_tier=1),))
     assert not task_sizer(settings, "excel", rate, MODEL).adaptive  # 上限第 1 档
 
