@@ -39,7 +39,13 @@ from typing import Any
 from loguru import logger
 
 from core.call_ledger import folded_length
-from core.internal_switches import CONTEXT_NEIGHBOURS, CONTEXT_PACK, SKELETON_FIRST, is_enabled
+from core.internal_switches import (
+    CONTEXT_COLUMN_STRICT,
+    CONTEXT_NEIGHBOURS,
+    CONTEXT_PACK,
+    SKELETON_FIRST,
+    is_enabled,
+)
 from translator_adapter import labels
 
 LEVEL_NONE = 0
@@ -482,7 +488,9 @@ class ContextPack:
         headers = {item.header for _source, item in headed}
         # 「本批所在的列」只在整批都在这一列时说；有的条没有表头（旁边另一张小表、表外的字）时
         # 逐条说，免得模型把「合」也当成「备注」列里的字（2026-12-03 尺子：合 → Conforme）。
-        if headed and len(headers) == 1 and len(headed) == len(sources):
+        # 内部开关 context_column_strict（先默认关，等全样本尺子）。
+        whole = len(headed) == len(sources) or not is_enabled(CONTEXT_COLUMN_STRICT)
+        if headed and len(headers) == 1 and whole:
             only = next(iter(headers))
             lines.append(f"本批所在的列：{clip_head(only, 60)}{self._with_known(only or '')}")
         elif headed:

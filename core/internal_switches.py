@@ -112,6 +112,9 @@ STRONG_LAST_RETRY = "strong_last_retry"
 # 图纸短格子认行和列（core.grid_context）：PDF 原位替换、CAD 给「合」「分」这类短文字附上同一行左右、
 # 同一列往上（表头）的文字。以前只看紧挨着的文字，表格一格宽、一行高，常常什么都找不到。
 GRID_CONTEXT = "grid_context"
+# 上下文包：整批都在同一列才说「本批所在的列」，否则逐条说（core.context_pack）。会改 Excel/Word 的
+# 提示词，按攒批验证规则先默认关，跟下一批全样本尺子一起量。
+CONTEXT_COLUMN_STRICT = "context_column_strict"
 
 _DEFAULTS: dict[str, bool] = {
     CONCURRENCY_RECOVERY: True,
@@ -147,6 +150,7 @@ _DEFAULTS: dict[str, bool] = {
     STRONG_LAST_RETRY: True,
     DOCUMENT_TERMS_ROUNDS: False,
     GRID_CONTEXT: True,
+    CONTEXT_COLUMN_STRICT: False,
 }
 
 _TRUE = {"1", "true", "on", "yes"}

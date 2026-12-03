@@ -42,7 +42,7 @@ from core.context_pack import (
 )
 from core.batch_tiers import BatchFeed, FixedSizer, WaveFeed
 from core.call_ledger import folded_length
-from core.internal_switches import CONTEXT_NEIGHBOURS, CONTEXT_PACK, ORDERED_BATCHING, SKELETON_FIRST, env_name
+from core.internal_switches import CONTEXT_COLUMN_STRICT, CONTEXT_NEIGHBOURS, CONTEXT_PACK, ORDERED_BATCHING, SKELETON_FIRST, env_name
 from core.numbered_batch import NumberedParseError
 from core.prompt_cache import split_system
 from core.unit_order import build_excel_order, build_word_order
@@ -139,9 +139,13 @@ class ExcelTableContextTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp:
             pack = _excel_pack(Path(tmp))
         self.assertIsNone(pack.facts("泵类设备一览").header)
-        block = pack.block(["已更换密封", "泵类设备一览"])
+        with patch.dict(os.environ, {env_name(CONTEXT_COLUMN_STRICT): "1"}):
+            block = pack.block(["已更换密封", "泵类设备一览"])
         self.assertNotIn("本批所在的列", block)
         self.assertIn("各条所在的列：「已更换密封」 → 备注", block)
+        # 开关关着（默认）：和以前一样
+        with patch.dict(os.environ, {env_name(CONTEXT_COLUMN_STRICT): "0"}):
+            self.assertIn("本批所在的列：备注", pack.block(["已更换密封", "泵类设备一览"]))
 
     def test_repeated_text_keeps_the_shared_header_but_no_row(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
