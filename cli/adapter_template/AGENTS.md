@@ -2,7 +2,7 @@
 
 这个仓库是 Translator 的一个扩展（格式适配器），让 Translator 能翻译一种新的文件格式。要改的只有 `adapter.json`、`adapter.py` 和 `samples/`。完整的作者说明见 [README.md](README.md)。
 
-## 协议（adapter_api_version 1）
+## 协议（adapter_api_version 2）
 
 `adapter.json` 字段：
 
@@ -10,7 +10,7 @@
 | --- | --- | --- |
 | `id` | 是 | 小写字母、数字、`-`、`_`，最长 40 个字符；发布后不改 |
 | `version` | 是 | 版本号，如 `0.1.0`；发布标签是 `v<version>` |
-| `adapter_api_version` | 是 | 写 `1` |
+| `adapter_api_version` | 是 | 写 `2`（写 `1` 的老扩展照常能用，只是没有 `block`、`parent`） |
 | `label` | 是 | 类型名称，`{"zh", "en", "fr"}` 三种语言都要有 |
 | `file_noun` | 是 | 文件的叫法，三种语言 |
 | `extensions` | 是 | 扩展名列表，不带点，如 `["myfmt"]` |
@@ -33,7 +33,10 @@ def write(path: str, units: list[TranslatedUnit], mode: str, out_path: str, opti
 def scan(path: str) -> ScanItem: ...  # 可省，省略时按 extract 计数
 ```
 
-- `TextUnit(id, text, context="", kind="paragraph", locked=False, protected=[])`
+- `TextUnit(id, text, context="", kind="paragraph", locked=False, protected=[], marked="", block="", parent="")`
+- `kind` 用 `translator_adapter.labels` 里的类型：`title`、`heading`、`paragraph`、`list_item`、`table_header`、`table_cell`、`form_label`、`header_footer`、`footnote`、`textbox`、`comment`、`caption`、`notes`、`subtitle`、`code`、`other` 等。Translator 按类型挑规则（例如页眉页脚、表格格子各有专门的处理），不按文件类型。词表里没有的概念用 `other`，不要自造名字
+- `block`（第 2 版）：这段属于文件的哪一部分（一页幻灯片、一节、一张表），同一部分的段落填同一个字符串。模型复查一段时附带的前后文只从同一块里取；不填就是整个文件一块
+- `parent`（第 2 版）：这一块属于哪个更大的块（表所在的那页、小节所在的章），先记下，不填不影响
 - `TranslatedUnit(id, text, translation, status)`，`unit.changed` 表示译文与原文不同
 - `ScanItem(unit_count, warnings=[])`，`OutputFile(path, review_count=0)`
 - `mode` 是 `"translation_only"` 或 `"bilingual"`（常量 `MODE_TRANSLATION_ONLY`、`MODE_BILINGUAL`）

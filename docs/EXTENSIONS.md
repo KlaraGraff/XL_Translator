@@ -23,7 +23,7 @@
 | --- | --- | --- |
 | `id` | 是 | 小写字母、数字、`-`、`_`，最长 40 个字符；页面键为 `ext:<id>`；发布后不要再改 |
 | `version` | 是 | 版本号，如 `0.1.0`；发布标签是 `v<version>` |
-| `adapter_api_version` | 是 | 目前是 `1` |
+| `adapter_api_version` | 是 | 目前是 `2`。写 `1` 的扩展照常能用（第 2 版只加了可选的 `block`、`parent`，见下面 `extract`） |
 | `label`、`file_noun` | 是 | 类型名称、文件的叫法（复数，如 presentations），`{"zh", "en", "fr"}` 三种语言 |
 | `file_noun_one` | 否 | 一个文件时的叫法（英文、法文单数，如 `{"en": "presentation", "fr": "présentation"}`）；省略时数量为 1 处显示「1 file」 |
 | `extensions` | 是 | 处理的扩展名，不带点 |
@@ -46,7 +46,10 @@ def write(path: str, units: list[TranslatedUnit], mode: str, out_path: str, opti
 def scan(path: str, options: dict | None = None) -> ScanItem: ...  # 可省，省略时按 extract 计数
 ```
 
-- `extract` 按阅读顺序返回 `TextUnit(id, text, context, kind, locked, protected, marked)`。`id` 在文件内唯一，同一个文件每次取出的 `id` 相同；`context` 是给人看的位置（如「第 12 行」），写进需复核清单。整段不该翻译的设 `locked=True`；段内必须原样保留的片段（占位符、行内代码、链接地址）放进 `protected`。
+- `extract` 按阅读顺序返回 `TextUnit(id, text, context, kind, locked, protected, marked, block, parent)`。`id` 在文件内唯一，同一个文件每次取出的 `id` 相同；`context` 是给人看的位置（如「第 12 行」），写进需复核清单。整段不该翻译的设 `locked=True`；段内必须原样保留的片段（占位符、行内代码、链接地址）放进 `protected`。
+- `kind` 是这段文字是什么，用 `translator_adapter.labels` 里那一张类型词表：`title`、`heading`、`paragraph`、`list_item`、`table_header`、`table_cell`、`form_label`、`header_footer`、`footnote`、`textbox`、`comment`、`caption`、`notes`、`subtitle`，锁定内容用 `code`、`front_matter`、`html`、`reference`、`table_separator`，都不是用 `other`。Translator 按类型挑规则（页眉页脚、表格格子各有专门的处理），不按文件类型，所以 Word、Excel 和扩展的同一种文字叫同一个名字。旧叫法（`cell`、`label`、`header`、`footer`、`endnote`、`text`）照认。词表里没有的概念请提议加进词表，不要自造名字。
+- 约束三样：`locked`（整段不翻）、`protected`（段内片段原样保留）、`marked`（段内格式标记，见下）。由扩展声明，由 Translator 执行。
+- 块（第 2 版）：`block` 是这段属于文件的哪一部分（一页幻灯片、一节、一张表、图框里的标题栏），同一部分的段落填同一个字符串；`parent` 是这一块所属的更大的块（表所在的那页、小节所在的章），顶层的块留空。现在 Translator 用 `block` 限定模型复查一段时附带的前后文，只从同一块里取（别的幻灯片上的字不当前后文）；`parent` 先记下，以后分批、带上下文时用。两样都不填时整个文件算一块，和第 1 版一样。
 - `write` 只读 `path`，写到 `out_path`。`units` 是 `TranslatedUnit(id, text, translation, status, marked_translation)`，没译成的和锁定的 `translation` 就是原文。`mode` 是 `translation_only` 或 `bilingual`，`options` 是本次任务的选项值（开关为 `true`/`false`，多选一为选中项的 `value`），另带 `target_lang`（目标语言代码，如 `fr`），写回时改语言属性、断行规则可以用它。文字以外的内容（结构、编码、换行符）尽量逐字节保留。
 - `scan`、`extract` 的第二个参数 `options` 可省：写了的，拿到与 `write` 相同的选项值和 `target_lang`（例如开关关掉的内容在取字时就设 `locked=True`，不送去翻译）；只收 `path` 的照旧调用。
 - 写回时发现需要人看的地方（放不下、竖排里放了西文），放进 `OutputFile.review_items`：每项 `ReviewItem(reason, id, context)`（或同样键的 dict），`reason` 是给人看的原因，`id` 是相关单元（需复核清单里显示它的原文），`context` 是位置（省略时用该单元的 `context`）。这些条目逐条进需复核清单；只给 `review_count` 的照旧只计数，两样都给时取大的。
