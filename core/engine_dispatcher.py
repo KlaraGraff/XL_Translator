@@ -58,8 +58,9 @@ from core.call_ledger import REASON_RULE_FAILED, ledger_purpose, ledger_scope, n
 from core.prompt_cache import carry_meter
 from core.length_anomaly import length_anomaly
 from core.numbered_batch import PartialBatchError, numbered_enabled
+from core.batch_tiers import FixedSizer, report_error, report_ok, text_feed
 from core.unit_order import UnitOrder, plan_batches
-from core.context_pack import ContextPack, WaveGate, split_skeleton
+from core.context_pack import ContextPack
 from core.surface_settings import is_extension_key, surface_setting
 from core.translation_protocol import should_apply_quality_filter
 from core.user_facing_errors import humanize_error
@@ -615,6 +616,7 @@ def translate_texts(
     reason_lang: str = "zh",
     review_contexts: Mapping[str, str] | None = None,
     unit_order: UnitOrder | None = None,
+    sizer: FixedSizer | None = None,
     context_pack: ContextPack | None = None,
 ) -> dict[str, str]:
     """
@@ -643,6 +645,8 @@ def translate_texts(
       每批发出时 sent、返回时 done（在执行该批的线程里调用，需自行线程安全）。
     - unit_order（可选，工作包 2a）：texts 已按原文先后排好，分批不跨文件、尽量不跨块
       （core.unit_order.plan_batches）。不给时照旧按 texts 的先后切。
+    - sizer（可选，工作包 3b）：每批的条数、字数按档位走（core.batch_tiers），自适应时跟着
+      格式失败率升降。不给时就是 batch_size / max_chars，和以前一样。
     - context_pack（可选，工作包 3a）：每批请求附上本批的前后文（core.context_pack）；
       开了「先翻骨架」时，标题、表头先翻成第一波，全部回来后再发正文。
     """
@@ -662,24 +666,25 @@ def translate_texts(
         chunk = max(1, min(maximum, int(batch_size)))
 
     char_budget = _batch_char_budget(max_chars, is_local)
-    batches, first_wave = _plan_text_batches(
-        texts, max_items=chunk, max_chars=char_budget, unit_order=unit_order, context_pack=context_pack
+    feed = text_feed(
+        texts, sizer=sizer or FixedSizer(chunk, char_budget), unit_order=unit_order, context_pack=context_pack
     )
     total = len(texts)
     run_stats = stats or TranslationBatchRunStats()
     run_stats.original_count = total
-    run_stats.batch_count = len(batches)
+    run_stats.batch_count = feed.total
 
     # Ollama 走原有串行路径，不引入线程池（内部已有 asyncio 并发）
     if is_local:
         notify_batch_event(
             request_callback,
-            BatchRequestEvent(BATCH_EVENT_PLAN, batch_total=len(batches), items=total, concurrency=1),
+            BatchRequestEvent(BATCH_EVENT_PLAN, batch_total=feed.total, items=total, concurrency=1),
         )
-        note_plan(items=total, batches=len(batches), batch_items=chunk, batch_chars=char_budget, concurrency=1)
+        note_plan(items=total, batches=feed.total, batch_items=feed.start_items, batch_chars=feed.start_chars,
+                  concurrency=1)
         results: dict[str, str] = {}
         done = 0
-        for batch_index, batch in enumerate(batches, start=1):
+        for batch_index, batch, _tier in feed:
             if should_stop and should_stop():
                 logger.info("翻译任务收到停止信号，停止提交后续本地批次。")
                 break
@@ -704,16 +709,17 @@ def translate_texts(
                 ),
                 batch,
                 index=batch_index,
-                batch_total=len(batches),
+                batch_total=feed.total,
                 callback=request_callback,
                 stats=run_stats,
             )
             results.update(partial)
-            if context_pack is not None and batch_index <= first_wave:
+            if context_pack is not None and feed.in_first_wave(batch_index):
                 context_pack.learn(partial)
             done += len(batch)
             if progress_callback:
                 progress_callback(done, total)
+        run_stats.batch_count = feed.total
         _apply_quality_filter(
             results, target_lang, source_lang=source_lang, stats=run_stats,
             review=_ReviewContext(
@@ -735,9 +741,9 @@ def translate_texts(
     scheduler = api_scheduler or WeightedApiScheduler(max_workers)
     run_stats.weighted_scheduler_used = True
 
-    def _submit_batch(batch_index: int, batch: list[str]) -> tuple[list[str], dict[str, str]]:
+    def _submit_batch(batch_index: int, batch: list[str], tier: int) -> tuple[list[str], dict[str, str]]:
         """单批次执行，返回 (原始词条列表, 翻译结果)。失败时会缩小批次重试。"""
-        return batch, _run_batch_with_events(
+        return batch, feed.run(tier, lambda: _run_batch_with_events(
             lambda current: _with_unchanged_resend(
                 lambda items: _translate_batch_with_fallback(
                     items,
@@ -758,35 +764,34 @@ def translate_texts(
             ),
             batch,
             index=batch_index,
-            batch_total=len(batches),
+            batch_total=feed.total,
             callback=request_callback,
             stats=run_stats,
-        )
+        ))
 
     notify_batch_event(
         request_callback,
         BatchRequestEvent(
             BATCH_EVENT_PLAN,
-            batch_total=len(batches),
+            batch_total=feed.total,
             items=total,
-            concurrency=min(max_workers, len(batches)),
+            concurrency=min(max_workers, feed.total),
         ),
     )
-    note_plan(items=total, batches=len(batches), batch_items=chunk, batch_chars=char_budget,
-              concurrency=min(max_workers, len(batches)))
+    note_plan(items=total, batches=feed.total, batch_items=feed.start_items, batch_chars=feed.start_chars,
+              concurrency=min(max_workers, feed.total))
     with ThreadPoolExecutor(max_workers=max_workers) as executor:
         future_map: dict = {}
-        # 先翻骨架时，第一波（标题、表头）全部回来之前不发正文批（core.context_pack.WaveGate）。
-        gate = WaveGate(batches, first_wave)
+        # 先翻骨架时，第一波（标题、表头）全部回来之前不发正文批（core.batch_tiers.WaveFeed）。
 
         def _submit_next() -> bool:
             if should_stop and should_stop():
                 return False
-            taken = gate.take()
-            if taken is None:
+            entry = feed.take()
+            if entry is None:
                 return False
-            batch_index, batch = taken
-            future = executor.submit(carry_meter(_submit_batch), batch_index, batch)
+            batch_index, batch, tier = entry
+            future = executor.submit(carry_meter(_submit_batch), batch_index, batch, tier)
             future_map[future] = batch_index
             return True
 
@@ -805,7 +810,7 @@ def translate_texts(
             done_futures, _ = wait(tuple(future_map.keys()), return_when=FIRST_COMPLETED)
             for future in done_futures:
                 batch_index = future_map.pop(future, 0)
-                gate.finish(batch_index)
+                feed.finish(batch_index)
                 try:
                     batch, partial = future.result()
                 except ApiKeyTemporarilyUnavailableError as exc:
@@ -816,11 +821,12 @@ def translate_texts(
                     done_count += len(batch)
                     if progress_callback:
                         progress_callback(min(done_count, total), total)
-                if context_pack is not None and gate.in_first_wave(batch_index):
+                if context_pack is not None and feed.in_first_wave(batch_index):
                     context_pack.learn(partial)
             if fatal is None and not (should_stop and should_stop()):
                 _fill()
 
+    run_stats.batch_count = feed.total
     try:
         _apply_quality_filter(
             results, target_lang, source_lang=source_lang, stats=run_stats,
@@ -892,6 +898,7 @@ def translate_texts_with_sources(
     item_retries: int = 0,
     context_label: str = "Excel",
     unit_order: UnitOrder | None = None,
+    sizer: FixedSizer | None = None,
     context_pack: ContextPack | None = None,
 ) -> dict[str, TranslationLanguageResult]:
     """Translate bounded batches while retaining model-reported source codes.
@@ -913,18 +920,18 @@ def translate_texts_with_sources(
         else max(1, min(2**31 - 1 if throughput_unlocked else CHUNK_CLOUD_MAX, batch_size))
     )
     char_budget = _batch_char_budget(max_chars, is_local)
-    batches, first_wave = _plan_text_batches(
-        texts, max_items=item_limit, max_chars=char_budget, unit_order=unit_order, context_pack=context_pack
+    feed = text_feed(
+        texts, sizer=sizer or FixedSizer(item_limit, char_budget), unit_order=unit_order, context_pack=context_pack
     )
     run_stats = stats or TranslationBatchRunStats()
     run_stats.original_count = len(texts)
-    run_stats.batch_count = len(batches)
+    run_stats.batch_count = feed.total
     scheduler = None if is_local else (api_scheduler or WeightedApiScheduler(max(1, concurrency)))
     results: dict[str, TranslationLanguageResult] = {}
     done = 0
 
-    def _run_batch(batch_index: int, batch: list[str]) -> dict[str, TranslationLanguageResult]:
-        return _run_batch_with_events(
+    def _run_batch(batch_index: int, batch: list[str], tier: int) -> dict[str, TranslationLanguageResult]:
+        return feed.run(tier, lambda: _run_batch_with_events(
             lambda current: _translate_batch_with_sources_fallback(
                 current,
                 engine=engine,
@@ -941,15 +948,15 @@ def translate_texts_with_sources(
             ),
             batch,
             index=batch_index,
-            batch_total=len(batches),
+            batch_total=feed.total,
             callback=request_callback,
             stats=run_stats,
-        )
+        ))
 
     def _record(batch_index: int, batch: list[str], partial: dict[str, TranslationLanguageResult]) -> None:
         nonlocal done
         results.update(partial)
-        if context_pack is not None and batch_index <= first_wave:
+        if context_pack is not None and feed.in_first_wave(batch_index):
             context_pack.learn(partial)
         done += len(batch)
         if progress_callback:
@@ -958,16 +965,16 @@ def translate_texts_with_sources(
     if is_local:
         notify_batch_event(
             request_callback,
-            BatchRequestEvent(BATCH_EVENT_PLAN, batch_total=len(batches), items=len(texts), concurrency=1),
+            BatchRequestEvent(BATCH_EVENT_PLAN, batch_total=feed.total, items=len(texts), concurrency=1),
         )
-        note_plan(items=len(texts), batches=len(batches), batch_items=item_limit, batch_chars=char_budget,
-                  concurrency=1)
+        note_plan(items=len(texts), batches=feed.total, batch_items=feed.start_items,
+                  batch_chars=feed.start_chars, concurrency=1)
         # 本地引擎同 translate_texts：串行提交，并发交给引擎自己。
-        for batch_index, batch in enumerate(batches, start=1):
+        for batch_index, batch, tier in feed:
             if should_stop and should_stop():
                 break
             try:
-                partial = _run_batch(batch_index, batch)
+                partial = _run_batch(batch_index, batch, tier)
             except ApiKeyTemporarilyUnavailableError as exc:
                 # 同 translate_texts：前面已付费的批次随异常带出去（审计 高-6）。
                 _attach_partial_results(exc, results)
@@ -983,26 +990,25 @@ def translate_texts_with_sources(
         request_callback,
         BatchRequestEvent(
             BATCH_EVENT_PLAN,
-            batch_total=len(batches),
+            batch_total=feed.total,
             items=len(texts),
-            concurrency=min(max_workers, len(batches)),
+            concurrency=min(max_workers, feed.total),
         ),
     )
-    note_plan(items=len(texts), batches=len(batches), batch_items=item_limit, batch_chars=char_budget,
-              concurrency=min(max_workers, len(batches)))
+    note_plan(items=len(texts), batches=feed.total, batch_items=feed.start_items, batch_chars=feed.start_chars,
+              concurrency=min(max_workers, feed.total))
     fatal: ApiKeyTemporarilyUnavailableError | None = None
     with ThreadPoolExecutor(max_workers=max_workers) as executor:
         future_map: dict = {}
-        gate = WaveGate(batches, first_wave)
 
         def _submit_next() -> bool:
             if should_stop and should_stop():
                 return False
-            taken = gate.take()
-            if taken is None:
+            entry = feed.take()
+            if entry is None:
                 return False
-            batch_index, batch = taken
-            future_map[executor.submit(carry_meter(_run_batch), batch_index, batch)] = (batch_index, batch)
+            batch_index, batch, tier = entry
+            future_map[executor.submit(carry_meter(_run_batch), batch_index, batch, tier)] = (batch_index, batch)
             return True
 
         def _fill() -> None:
@@ -1014,7 +1020,7 @@ def translate_texts_with_sources(
             done_futures, _ = wait(tuple(future_map.keys()), return_when=FIRST_COMPLETED)
             for future in done_futures:
                 batch_index, batch = future_map.pop(future)
-                gate.finish(batch_index)
+                feed.finish(batch_index)
                 try:
                     partial = future.result()
                 except ApiKeyTemporarilyUnavailableError as exc:
@@ -1039,23 +1045,6 @@ def _batch_char_budget(max_chars: int | None, is_local: bool) -> int:
     return _EXCEL_LOCAL_BATCH_CHAR_BUDGET if is_local else _EXCEL_CLOUD_BATCH_CHAR_BUDGET
 
 
-def _plan_text_batches(
-    texts: list[str],
-    *,
-    max_items: int,
-    max_chars: int,
-    unit_order: UnitOrder | None,
-    context_pack: ContextPack | None,
-) -> tuple[list[list[str]], int]:
-    """(各批, 第一波几批)。开了「先翻骨架」时标题、表头单独成第一波（细则 6.4），否则第一波为 0。"""
-    skeleton, rest = split_skeleton(texts, context_pack)
-    if not skeleton:
-        return _build_text_batches(texts, max_items=max_items, max_chars=max_chars, unit_order=unit_order), 0
-    first = _build_text_batches(skeleton, max_items=max_items, max_chars=max_chars, unit_order=unit_order)
-    second = _build_text_batches(rest, max_items=max_items, max_chars=max_chars, unit_order=unit_order)
-    return first + second, len(first)
-
-
 def _build_text_batches(
     texts: list[str],
     *,
@@ -1063,45 +1052,15 @@ def _build_text_batches(
     max_chars: int,
     unit_order: UnitOrder | None = None,
 ) -> list[list[str]]:
-    if unit_order is not None:
-        return plan_batches(
-            texts,
-            place_of=unit_order.place,
-            size_of=lambda text: len(str(text or "")),
-            max_items=max_items,
-            max_chars=max_chars,
-            single_threshold=max(1, int(max_chars or 1)),
-        )
-    batches: list[list[str]] = []
-    current: list[str] = []
-    current_chars = 0
-    item_limit = max(1, int(max_items or 1))
-    char_limit = max(1, int(max_chars or 1))
-
-    def flush() -> None:
-        nonlocal current, current_chars
-        if current:
-            batches.append(current)
-        current = []
-        current_chars = 0
-
-    for text in texts:
-        text_chars = len(str(text or ""))
-        if text_chars >= char_limit:
-            flush()
-            batches.append([text])
-            continue
-
-        would_exceed_items = len(current) >= item_limit
-        would_exceed_chars = current and (current_chars + text_chars > char_limit)
-        if would_exceed_items or would_exceed_chars:
-            flush()
-
-        current.append(text)
-        current_chars += text_chars
-
-    flush()
-    return batches
+    """一次切完（测试和核对用；翻译时走 core.batch_tiers.text_feed，切法相同）。"""
+    return plan_batches(
+        texts,
+        place_of=unit_order.place if unit_order is not None else (lambda _text: None),
+        size_of=lambda text: len(str(text or "")),
+        max_items=max_items,
+        max_chars=max_chars,
+        single_threshold=max(1, int(max_chars or 1)),
+    )
 
 
 @cancellable_text_operation
@@ -1152,8 +1111,12 @@ def _translate_batch_with_fallback(
                         batch, target_lang, system_prompt, source_lang=source_lang
                     )
             _validate_batch_integrity(batch, partial)
+        if split_depth == 0:
+            report_ok()
         return partial
     except Exception as exc:  # noqa: BLE001 - fallback decides the safest degradation
+        if split_depth == 0:
+            report_error(exc)
         if isinstance(exc, ApiSchedulerAcquireCancelled):
             stats.record_stopped(batch)
             return {text: text for text in batch}
@@ -1527,8 +1490,12 @@ def _translate_batch_with_sources_fallback(
                     )
             if len(items) != len(batch):
                 raise ValueError(f"返回条数不足：输入 {len(batch)}，返回 {len(items)}")
+        if split_depth == 0:
+            report_ok()
         return {item.source_text: item for item in items}
     except Exception as exc:  # noqa: BLE001 - retain a safe non-TM fallback
+        if split_depth == 0:
+            report_error(exc)
         if isinstance(exc, ApiSchedulerAcquireCancelled):
             stats.record_stopped(batch)
             return {

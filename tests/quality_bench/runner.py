@@ -142,6 +142,12 @@ def run_bench(docs, *, label: str, model: str, cleaner: str, base_url: str, api_
     with ThreadPoolExecutor(max_workers=max(1, workers)) as pool:
         for key, job in pool.map(one, jobs_todo):
             jobs[key] = job
+    return assemble_run(docs, jobs, label=label, model=model, cleaner=cleaner, concurrency=concurrency, fake=fake)
+
+
+def assemble_run(docs, jobs: dict[str, dict], *, label: str, model: str, cleaner: str, concurrency: int,
+                 fake: bool) -> dict:
+    """Score the jobs' translations and wrap them as a stored run."""
     translations = {key: job.get("units") or {} for key, job in jobs.items() if job["ok"]}
     checks = score_checks(docs, translations)
     terms = score_terms(docs, translations)

@@ -22,7 +22,7 @@
 
 **先翻骨架**（细则 6.4，开关 ``skeleton_first``）：标题、表头、表名先单独翻一轮，翻完再翻
 正文，正文批里的位置和表头就是「原文加已定译文」。分批层按 :func:`split_skeleton` 分两波，
-第一波全部回来之前不发第二波（:class:`WaveGate`）。
+第一波全部回来之前不发第二波（``core.batch_tiers.WaveFeed``）。
 
 这里只读结构、拼文字，不调模型。拼出来的文字只进请求，不进日志。
 """
@@ -719,34 +719,3 @@ def split_skeleton(
         return [], list(items)
     rest = [item for item in items if not pack.is_skeleton(source_of(item))]
     return skeleton, rest
-
-
-class WaveGate:
-    """按先后发批；前 ``first_wave`` 批（骨架）全部回来之前，后面的批先不发。``first_wave`` 为 0 时不拦。"""
-
-    def __init__(self, batches: Sequence[Any], first_wave: int = 0) -> None:
-        self._items = list(enumerate(batches, start=1))
-        self._pos = 0
-        self.first_wave = max(0, int(first_wave or 0))
-        self._waiting_first = self.first_wave
-
-    @property
-    def exhausted(self) -> bool:
-        return self._pos >= len(self._items)
-
-    def take(self):
-        """下一批 ``(序号, 批)``；发完了或者还在等第一波时返回 None。"""
-        if self.exhausted:
-            return None
-        index, batch = self._items[self._pos]
-        if index > self.first_wave and self._waiting_first > 0:
-            return None
-        self._pos += 1
-        return index, batch
-
-    def finish(self, index: int) -> None:
-        if index <= self.first_wave:
-            self._waiting_first -= 1
-
-    def in_first_wave(self, index: int) -> bool:
-        return index <= self.first_wave

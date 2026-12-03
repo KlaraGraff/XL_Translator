@@ -35,12 +35,12 @@ from core.context_pack import (
     TOTAL_LIMIT,
     ContextEngine,
     ContextPack,
-    WaveGate,
     clip_head,
     clip_tail,
     has_anaphora,
     split_skeleton,
 )
+from core.batch_tiers import BatchFeed, FixedSizer, WaveFeed
 from core.call_ledger import folded_length
 from core.internal_switches import CONTEXT_NEIGHBOURS, CONTEXT_PACK, ORDERED_BATCHING, SKELETON_FIRST, env_name
 from core.numbered_batch import NumberedParseError
@@ -319,17 +319,25 @@ class EngineAndWaveTests(unittest.TestCase):
                 engine.translate_batch(["一"], "en", "p")
         self.assertEqual(pack.level, LEVEL_PLACE)
 
-    def test_wave_gate_holds_the_body_until_the_skeleton_is_back(self) -> None:
-        gate = WaveGate(["h1", "h2", "b1", "b2"], first_wave=2)
-        self.assertEqual(gate.take(), (1, "h1"))
-        self.assertEqual(gate.take(), (2, "h2"))
+    def test_wave_feed_holds_the_body_until_the_skeleton_is_back(self) -> None:
+        def make(part):
+            return BatchFeed(part, sizer=FixedSizer(1, 1000), size_of=len)
+
+        gate = WaveFeed([make(["h1", "h2"]), make(["b1", "b2"])])
+        self.assertEqual(gate.total, 4)
+        self.assertEqual(gate.take(), (1, ["h1"], 1))
+        self.assertEqual(gate.take(), (2, ["h2"], 1))
         self.assertIsNone(gate.take())
         gate.finish(1)
         self.assertIsNone(gate.take())
         gate.finish(2)
-        self.assertEqual(gate.take(), (3, "b1"))
-        self.assertEqual(gate.take(), (4, "b2"))
+        self.assertEqual(gate.take(), (3, ["b1"], 1))
+        self.assertEqual(gate.take(), (4, ["b2"], 1))
         self.assertTrue(gate.exhausted)
+        self.assertTrue(gate.in_first_wave(2) and not gate.in_first_wave(3))
+        # 单线程按顺序跑：每批回来后才取下一批，不会卡在第一波。
+        in_order = WaveFeed([make(["h1"]), make(["b1", "b2"])])
+        self.assertEqual([index for index, _batch, _tier in in_order], [1, 2, 3])
 
     def test_split_skeleton_needs_both_kinds(self) -> None:
         pack = ContextPack(LEVEL_FULL, skeleton_first=True)

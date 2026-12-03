@@ -33,6 +33,13 @@ CONTEXT_NEIGHBOURS = "context_neighbours"
 SKELETON_FIRST = "skeleton_first"
 # 带编号返回时，兼容 OpenAI 的接口加「只返回 JSON」参数（细则 5.4）。E1 量过没有帮助，保持关。
 JSON_OUTPUT = "json_output"
+# 批的大小按模型自适应（工作包 3b，core.batch_tiers）。2026-12-02 尺子 E1 量过两轮
+# （tests/quality_bench/results，e1raw / e1raw-r2）：gpt-6-luna 到第 3 档不变差，默认开；
+# 没量过的模型照旧第 1 档。
+ADAPTIVE_BATCH = "adaptive_batch"
+# 翻译请求固定较低的采样温度（细则 Q6，实验 E5，core.sampling）。2026-12-03 量过 0.2 和 0：
+# gpt-6-luna 几遍之间没更一致、盲评变差，保持关（细则 7.7）。
+SAMPLING_TEMPERATURE = "sampling_temperature"
 
 # 拉齐扩展格式（PPT、文本、字幕）、CAD、Excel 缺的质量工序（工作包 5.0 之后，maple 2026-12-02
 # 选「现在开拉齐工作包」）。编号对应 docs/UNIFIED_CORE_STEP_INVENTORY_2026-12-02.md。
@@ -67,6 +74,8 @@ _DEFAULTS: dict[str, bool] = {
     ALIGN_POST_WRITE_CHECK: True,
     NUMBERED_RETURN: True,
     JSON_OUTPUT: False,
+    ADAPTIVE_BATCH: True,
+    SAMPLING_TEMPERATURE: False,
     CONTEXT_PACK: True,
     CONTEXT_NEIGHBOURS: True,
     SKELETON_FIRST: False,

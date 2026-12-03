@@ -1346,6 +1346,11 @@ class ModelThroughputSettings(BaseModel):
     batch_size: int | None = None
     concurrency: int | None = None
     output_translation_only: bool = False
+    # 模型档案（工作包 3b，core.batch_tiers）：上次稳住的批档位、在那一档连续没出格式问题的批数、
+    # 记下的时间（ISO）。纯新增，旧设置读进来为空，按第 1 档起步。
+    batch_tier: int | None = None
+    batch_streak: int | None = None
+    batch_tier_at: str = ""
 
     @model_validator(mode="before")
     @classmethod

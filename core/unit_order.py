@@ -22,7 +22,7 @@ from collections import Counter
 from collections.abc import Callable, Iterable, Sequence
 from dataclasses import dataclass, field
 from pathlib import Path
-from typing import TYPE_CHECKING, Any, TypeVar
+from typing import TYPE_CHECKING, Any, Generic, TypeVar
 
 from loguru import logger
 
@@ -172,69 +172,103 @@ def plan_batches(
     - 换到相干的块（同一上级下的下一个小块）时，这个块剩下的部分整块放得进这一批才合，
       放不进就另起一批，免得一个块被无谓地劈在两批里。
     """
-    item_limit = max(1, int(max_items or 1))
-    char_limit = max(1, int(max_chars or 1))
-    single = max(1, int(single_threshold or 1))
-
-    places = [place_of(item) for item in items]
-    sizes = [max(0, int(size_of(item))) for item in items]
-
-    # 每个位置起、同一个块连续还剩几条、多少字（块的这一段）。
-    run_items = [0] * len(items)
-    run_chars = [0] * len(items)
-    for index in range(len(items) - 1, -1, -1):
-        run_items[index] = 1
-        run_chars[index] = sizes[index]
-        if index + 1 < len(items):
-            here, after = places[index], places[index + 1]
-            same_run = (
-                here is not None
-                and after is not None
-                and here.file == after.file
-                and here.block == after.block
-            )
-            if same_run:
-                run_items[index] += run_items[index + 1]
-                run_chars[index] += run_chars[index + 1]
-
+    cursor = BatchCursor(items, place_of=place_of, size_of=size_of)
     batches: list[list[T]] = []
-    current: list[T] = []
-    current_chars = 0
-    current_place: UnitPlace | None = None
-
-    def flush() -> None:
-        nonlocal current, current_chars, current_place
-        if current:
-            batches.append(current)
-        current = []
-        current_chars = 0
-        current_place = None
-
-    for index, item in enumerate(items):
-        place = places[index]
-        size = sizes[index]
-        if size >= single:
-            flush()
-            batches.append([item])
-            continue
-        if current and place is not None and current_place is not None and place.block != current_place.block:
-            if not _related(current_place, place):
-                flush()
-            else:
-                room_items = item_limit - len(current)
-                room_chars = char_limit - current_chars
-                if run_items[index] > room_items or run_chars[index] > room_chars:
-                    flush()
-        elif current and (place is None) != (current_place is None):
-            flush()
-        if current and (len(current) >= item_limit or current_chars + size > char_limit):
-            flush()
-        current.append(item)
-        current_chars += size
-        if place is not None:
-            current_place = place
-    flush()
+    while not cursor.done:
+        batches.append(cursor.take(max_items, max_chars, single_threshold))
     return batches
+
+
+class BatchCursor(Generic[T]):
+    """一批一批地切（``plan_batches`` 的逐批版）。
+
+    每次 ``take`` 按当时给的上限切下一批，所以上限可以中途变（批大小自适应，工作包 3b）。
+    上限不变时，切出来的批和 ``plan_batches`` 一模一样。不是线程安全的，调用方自己加锁。
+    """
+
+    def __init__(
+        self,
+        items: Sequence[T],
+        *,
+        place_of: Callable[[T], UnitPlace | None],
+        size_of: Callable[[T], int],
+    ) -> None:
+        self._items = list(items)
+        self._places = [place_of(item) for item in self._items]
+        self._sizes = [max(0, int(size_of(item))) for item in self._items]
+        count = len(self._items)
+        # 每个位置起、同一个块连续还剩几条、多少字（块的这一段）。
+        self._run_items = [0] * count
+        self._run_chars = [0] * count
+        for index in range(count - 1, -1, -1):
+            self._run_items[index] = 1
+            self._run_chars[index] = self._sizes[index]
+            if index + 1 < count:
+                here, after = self._places[index], self._places[index + 1]
+                same_run = (
+                    here is not None
+                    and after is not None
+                    and here.file == after.file
+                    and here.block == after.block
+                )
+                if same_run:
+                    self._run_items[index] += self._run_items[index + 1]
+                    self._run_chars[index] += self._run_chars[index + 1]
+        self.position = 0
+
+    def __len__(self) -> int:
+        return len(self._items)
+
+    @property
+    def done(self) -> bool:
+        return self.position >= len(self._items)
+
+    def take(self, max_items: int, max_chars: int, single_threshold: int) -> list[T]:
+        """切下一批（已经切完时是空列表）。"""
+        end = self._next_end(self.position, max_items, max_chars, single_threshold)
+        batch = self._items[self.position:end]
+        self.position = end
+        return batch
+
+    def count_left(self, max_items: int, max_chars: int, single_threshold: int) -> int:
+        """按这组上限，剩下的还要切几批（不动当前位置）。"""
+        position, count = self.position, 0
+        while position < len(self._items):
+            position = self._next_end(position, max_items, max_chars, single_threshold)
+            count += 1
+        return count
+
+    def _next_end(self, start: int, max_items: int, max_chars: int, single_threshold: int) -> int:
+        item_limit = max(1, int(max_items or 1))
+        char_limit = max(1, int(max_chars or 1))
+        single = max(1, int(single_threshold or 1))
+        places, sizes = self._places, self._sizes
+        count = 0
+        current_chars = 0
+        current_place: UnitPlace | None = None
+        index = start
+        while index < len(self._items):
+            place = places[index]
+            size = sizes[index]
+            if size >= single:
+                return index if count else index + 1
+            if count and place is not None and current_place is not None and place.block != current_place.block:
+                if not _related(current_place, place):
+                    return index
+                room_items = item_limit - count
+                room_chars = char_limit - current_chars
+                if self._run_items[index] > room_items or self._run_chars[index] > room_chars:
+                    return index
+            elif count and (place is None) != (current_place is None):
+                return index
+            if count and (count >= item_limit or current_chars + size > char_limit):
+                return index
+            count += 1
+            current_chars += size
+            if place is not None:
+                current_place = place
+            index += 1
+        return index
 
 
 # ---------------------------------------------------------------------------
