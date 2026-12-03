@@ -25,7 +25,9 @@ import httpx
 from loguru import logger
 
 from core import http_pool, system_proxy
-from core.internal_switches import PERSISTENT_TRANSPORT, is_enabled
+from core.call_ledger import folded_length
+from core.internal_switches import PERSISTENT_TRANSPORT, STREAMING_RECEIVE, is_enabled
+from core.local_endpoint import is_this_computer_url
 from core.prompt_cache import (
     FAMILY_CLAUDE,
     FAMILY_GROK,
@@ -40,6 +42,17 @@ from core.prompt_cache import (
 CONNECT_TIMEOUT = 10.0
 READ_TIMEOUT = 120.0  # idle read, separately from the whole operation's deadline
 TOTAL_TIMEOUT = 180.0
+# 流式接收（工作包 3c，细则第八节，开关 streaming_receive）。
+# 超时的含义是「多久没收到新内容」：开始写正文（或思考过程）以后，这么久没有新内容就算超时【初始值】。
+IDLE_TIMEOUT = 60.0
+# 开着思考的模型很久才吐第一个字：第一段内容之前单独算，和原来的读超时一样长。
+FIRST_CONTENT_TIMEOUT = READ_TIMEOUT
+# 正文已经写完（chat 给了结束原因），再等这么久收用量；等不到就不等了，正文照收。
+AFTER_FINISH_WAIT = 5.0
+# 总时长上限随批的大小放宽：TOTAL_TIMEOUT 起，每多 1,000 折算字加 60 秒，最长 600 秒。
+TOTAL_TIMEOUT_STEP_CHARS = 1000
+TOTAL_TIMEOUT_STEP_SECONDS = 60.0
+MAX_TOTAL_TIMEOUT = 600.0
 MAX_SENDS = 6  # includes protocol negotiation and authorized connection failover
 # A failed leader's error is handed to identical requests for this long, so a
 # burst of parallel batches does not stampede a server that just failed.  A
@@ -61,6 +74,17 @@ ROUTE_TTL_SECONDS = 600.0
 TRUNCATED_ANSWER = "truncated"
 TRUNCATED_MESSAGE = "模型回答超出输出长度上限，被截断。"
 _TRUNCATED_RESPONSE_REASONS = frozenset({"max_output_tokens", "max_tokens", "length"})
+
+
+def streaming_enabled(url: str) -> bool:
+    """这个地址走流式接收和空闲超时。本地模型不改，沿用原来的做法（细则第八节）。"""
+    return is_enabled(STREAMING_RECEIVE) and not is_this_computer_url(url)
+
+
+def total_seconds_for(user: str) -> float:
+    """一次请求的总时长上限：按这次发出去的内容的折算字数放宽（细则第八节）。"""
+    steps = folded_length(user) // TOTAL_TIMEOUT_STEP_CHARS
+    return min(MAX_TOTAL_TIMEOUT, TOTAL_TIMEOUT + TOTAL_TIMEOUT_STEP_SECONDS * steps)
 
 
 class TextTransportError(ValueError):
@@ -92,6 +116,9 @@ class RequestBudget:
     remaining: int = MAX_SENDS
     should_stop: Callable[[], bool] | None = None
     seconds: float = TOTAL_TIMEOUT
+    # 正在流式接收的那次发送到目前收到的正文（工作包 3c）。超总时长时由外面的轮询先发现、
+    # 先取消，靠它把已收到的部分带出去。只给调用方解析用，不进报错文字、不进日志。
+    received: Callable[[], str] | None = None
 
     def check(self) -> float:
         if _APP_CLOSING.is_set() or (self.should_stop and self.should_stop()):
@@ -376,8 +403,20 @@ class ResponsesEvents:
         self.deltas: list[str] = []
         self.text: str | None = None
         self.usage: object = None
+        # 收到了新内容（正文或思考过程的增量）：流式接收按它算空闲超时。
+        self.progressed = False
+        self.error: object = None  # 流里的错误事件（服务端写的说明，不是译文）
+
+    @property
+    def partial(self) -> str:
+        return "".join(self.deltas)
+
+    @property
+    def done(self) -> bool:
+        return self.text is not None
 
     def feed(self, line: str):
+        self.progressed = False
         if not line.startswith("data:"):
             return
         raw = line[5:].strip()
@@ -393,8 +432,14 @@ class ResponsesEvents:
         if kind == "response.incomplete" and _responses_truncated(event.get("response")):
             partial = _responses_output_text(event.get("response")) or "".join(self.deltas)
             raise TextTransportError(TRUNCATED_MESSAGE, kind=TRUNCATED_ANSWER, partial_text=partial)
+        if kind == "error":
+            self.error = event.get("error") if isinstance(event.get("error"), dict) else event
+        elif kind == "response.failed" and isinstance(event.get("response"), dict):
+            self.error = event["response"].get("error") or {"type": "response.failed"}
         if kind in {"response.failed", "response.incomplete", "error"}:
             raise TextTransportError("Responses 返回失败或未完成事件", kind="incomplete")
+        if isinstance(kind, str) and kind.endswith(".delta") and event.get("delta"):
+            self.progressed = True
         if kind == "response.output_text.delta" and isinstance(event.get("delta"), str):
             self.deltas.append(event["delta"])
         if kind == "response.completed":
@@ -408,11 +453,108 @@ class ResponsesEvents:
         return self.text
 
 
+def _delta_text(value: object) -> str:
+    """chat 流里一段增量的正文：字符串，或部分网关用的分段数组。"""
+    if isinstance(value, str):
+        return value
+    if isinstance(value, list):
+        return "".join(
+            part["text"] for part in value
+            if isinstance(part, dict) and part.get("type") in {None, "text", "output_text"}
+            and isinstance(part.get("text"), str)
+        )
+    return ""
+
+
+class ChatEvents:
+    """chat 路线的流式回答（工作包 3c）。按行喂进来，最后 :meth:`finish` 拿正文。
+
+    正文完整只认两种标记：结束原因是 stop，或收到 ``[DONE]``。连接关了两样都没有，按中途断开算：
+    已收到的部分放进 ``partial_text``，由调用方收下完整的几条、重问剩下的。
+    """
+
+    def __init__(self):
+        self.parts: list[str] = []
+        self.finish_reason: str | None = None
+        self.done = False
+        self.usage: object = None
+        self.progressed = False
+        self.error: object = None  # 流里的错误事件（服务端写的说明，不是译文）
+
+    @property
+    def partial(self) -> str:
+        return "".join(self.parts)
+
+    @property
+    def finished(self) -> bool:
+        return self.finish_reason is not None
+
+    def feed(self, line: str):
+        self.progressed = False
+        if not line.startswith("data:"):
+            return
+        raw = line[5:].strip()
+        if not raw:
+            return
+        if raw == "[DONE]":
+            self.done = True
+            return
+        try:
+            event = json.loads(raw)
+        except (TypeError, json.JSONDecodeError) as exc:
+            raise TextTransportError(
+                "Chat 流事件不是有效 JSON", kind="incomplete", partial_text=self.partial
+            ) from exc
+        if not isinstance(event, dict):
+            raise TextTransportError("Chat 流事件格式异常", kind="incomplete", partial_text=self.partial)
+        if event.get("error"):
+            self.error = event["error"]
+            raise TextTransportError("Chat 流返回了错误事件", kind="incomplete", partial_text=self.partial)
+        if isinstance(event.get("usage"), dict):
+            self.usage = event["usage"]
+        choices = event.get("choices")
+        first = choices[0] if isinstance(choices, list) and choices else None
+        if not isinstance(first, dict):
+            return
+        delta = first.get("delta")
+        if isinstance(delta, dict):
+            text = _delta_text(delta.get("content"))
+            if text:
+                self.parts.append(text)
+                self.progressed = True
+            # 思考过程不进正文，但说明模型还在写，算新内容。
+            if any(isinstance(delta.get(k), str) and delta.get(k) for k in ("reasoning_content", "reasoning")):
+                self.progressed = True
+        reason = first.get("finish_reason")
+        if isinstance(reason, str) and reason:
+            self.finish_reason = reason
+
+    def finish(self) -> str:
+        if self.finish_reason in _TRUNCATED_RESPONSE_REASONS:
+            raise TextTransportError(TRUNCATED_MESSAGE, kind=TRUNCATED_ANSWER, partial_text=self.partial)
+        complete = self.finish_reason == "stop" or (self.finish_reason is None and self.done)
+        if not complete:
+            raise TextTransportError(
+                "Chat 流未正常完成；已收到的部分只收下完整的条目。", kind="incomplete", partial_text=self.partial
+            )
+        text = self.partial
+        if not text.strip():
+            raise TextTransportError("Chat Completions 流返回成功但未包含可用正文")
+        return text
+
+
 def extract_responses_events(lines) -> str:
     parser = ResponsesEvents()
     for line in lines:
         parser.feed(line.decode("utf-8") if isinstance(line, bytes) else str(line))
     return parser.finish()
+
+
+_STREAM_REFUSALS = (
+    "stream is not supported", "streaming is not supported", "stream not supported",
+    "streaming not supported", "does not support stream", "not support stream",
+    "unsupported parameter: stream", "unknown parameter: stream",
+)
 
 
 def classify_http_error(exc: httpx.HTTPStatusError) -> tuple[str, str]:
@@ -434,7 +576,7 @@ def classify_http_error(exc: httpx.HTTPStatusError) -> tuple[str, str]:
     # Only known optional parameters are removable; input and JSON contracts aren't.
     if status in {400, 422} and any(s in body for s in ("unsupported", "unknown parameter", "unrecognized", "not supported")):
         param = str(error.get("param") or "")
-        if param in {"store", "stream", "response_format", "temperature"}:
+        if param in {"store", "stream", "stream_options", "response_format", "temperature"}:
             return "parameter", param
         if param.startswith("text"):
             return "parameter", "text"
@@ -450,6 +592,12 @@ def classify_http_error(exc: httpx.HTTPStatusError) -> tuple[str, str]:
     # 这类模型去掉这一项按它自己的默认重发，不让整批翻译因为一个可选设置失败。
     if status in {400, 422} and "enable_thinking" in body:
         return "parameter", "enable_thinking"
+    # 流式接收（工作包 3c）：chat 路线要求流式、并在最后返回用量。不认就去掉重发并记住，
+    # 不认流式的退回原来的非流式。
+    if status in {400, 422} and "stream_options" in body:
+        return "parameter", "stream_options"
+    if status in {400, 422} and any(s in body for s in _STREAM_REFUSALS):
+        return "parameter", "stream"
     if status in {400, 404, 405, 410, 422}:
         if code in {"unsupported_protocol", "unsupported_endpoint", "route_not_found", "endpoint_not_found"}:
             return "route", ""
@@ -495,6 +643,10 @@ def _payload(route: Route, model: str, system: str, user: str, extra: dict | Non
         body.update(extra)
         if json_output:
             body["response_format"] = {"type": "json_object"}
+        if streaming_enabled(route.url) and "stream" not in route.omitted:
+            # 流式接收，最后带上用量给账本（细则第八节）。服务商不认就按参数协商去掉。
+            body["stream"] = True
+            body["stream_options"] = {"include_usage": True}
     else:
         body = {"model": model, "instructions": text, "input": [{"role": "user", "content": [{"type": "input_text", "text": user}]}], "store": False, "stream": True}
         if json_output:
@@ -551,6 +703,8 @@ async def _exchange(client, route: Route, headers: dict, payload: dict, budget: 
                 )
             response.raise_for_status()
         if "text/event-stream" in response.headers.get("content-type", "").lower():
+            if streaming_enabled(route.url):
+                return await _read_stream(response, route, budget)
             if route.mode != "responses":
                 raise TextTransportError("非流式 Chat 请求返回了未约定的事件流")
             parser = ResponsesEvents()
@@ -571,6 +725,159 @@ async def _exchange(client, route: Route, headers: dict, payload: dict, budget: 
         if isinstance(payload, dict):
             record_usage(payload.get("usage"))
         return text
+
+
+async def _stream_lines(response: httpx.Response):
+    """按字节攒到换行再解码：分片切在一个字中间也不会解坏（细则第八节）。"""
+    buffer = b""
+    async for chunk in response.aiter_bytes():
+        buffer += chunk
+        while (cut := buffer.find(b"\n")) >= 0:
+            line, buffer = buffer[:cut], buffer[cut + 1:]
+            yield line.rstrip(b"\r").decode("utf-8", errors="replace")
+    if buffer:
+        yield buffer.rstrip(b"\r").decode("utf-8", errors="replace")
+
+
+async def _read_stream(response: httpx.Response, route: Route, budget: RequestBudget) -> str:
+    """一边收一边解析流式回答（工作包 3c）。
+
+    超时按「多久没收到新内容」算：第一段内容前最多等 FIRST_CONTENT_TIMEOUT，之后每段之间
+    最多 IDLE_TIMEOUT；总时长仍归 ``budget`` 管。中途断开、超时、超总时长时，已收到的正文
+    放进错误的 ``partial_text``，由调用方收下完整的几条、只重问剩下的。用户按停止时不带。
+    """
+    parser = ChatEvents() if route.mode == "chat" else ResponsesEvents()
+    budget.received = lambda: parser.partial
+    lines = _stream_lines(response)
+    got_content = False
+    started = last_line = last_progress = time.monotonic()
+    finished_at: float | None = None
+    # 只记形状不记内容（客户文件的译文不进日志）：给「流为什么没正常结束」留个底。
+    stats = {"lines": 0, "data": 0, "bytes": 0, "max_gap": 0.0, "last_keys": ""}
+    try:
+        return await _read_stream_body(
+            parser, lines, budget, stats, started=started, last_line=last_line,
+            last_progress=last_progress, got_content=got_content, finished_at=finished_at,
+        )
+    except TextTransportError as exc:
+        error = getattr(parser, "error", None)
+        if error and not parser.partial:
+            # 还没写正文就在流里报错（中转站限流时回 200 加一个错误事件，不回 429）：
+            # 当成同样的 HTTP 错误处理，限流、密钥被拒、服务端出错各走原来的路。
+            status = _stream_error_status(error)
+            logger.debug(f"[网络] 流里报错，按 HTTP {status} 处理：{_error_summary(error)}")
+            body = httpx.Response(status, json={"error": error}, request=response.request)
+            raise httpx.HTTPStatusError(
+                f"流式回答报错（按 HTTP {status} 处理）", request=response.request, response=body,
+            ) from exc
+        if exc.kind != "cancelled":
+            logger.warning(
+                f"[网络] 流式回答没有正常结束（{exc.kind}）：{route.mode}，"
+                f"{round(time.monotonic() - started, 1)} 秒，{stats['lines']} 行 / {stats['data']} 个事件 / "
+                f"{stats['bytes']} 字节，最长间隔 {round(stats['max_gap'], 1)} 秒，"
+                f"结束原因 {getattr(parser, 'finish_reason', None)!r}，[DONE] {getattr(parser, 'done', None)}，"
+                f"用量 {'有' if parser.usage else '无'}，最后一个事件的键 {stats['last_keys'] or '-'}，"
+                f"已收到 {len(parser.partial)} 字；{type(exc.__cause__).__name__ if exc.__cause__ else '-'}"
+                + (f"；错误事件 {_error_summary(getattr(parser, 'error', None))}" if getattr(parser, "error", None) else "")
+            )
+        raise
+    finally:
+        await lines.aclose()
+
+
+def _stream_error_status(error: object) -> int:
+    """流里错误事件相当于哪个 HTTP 状态码：有就用它给的，没有按类型猜，猜不出算 502（服务端出错）。"""
+    if isinstance(error, dict):
+        for key in ("status", "status_code", "code"):
+            value = error.get(key)
+            if isinstance(value, int | str) and str(value).isdigit() and 400 <= int(value) <= 599:
+                return int(value)
+        text = " ".join(str(error.get(k) or "") for k in ("type", "code")).casefold()
+    else:
+        text = str(error or "").casefold()
+    if "insufficient_quota" in text or "billing" in text:
+        return 402
+    if "rate_limit" in text or "too_many" in text or "concurrency" in text:
+        return 429
+    if "invalid_api_key" in text or "authentication" in text or "unauthorized" in text:
+        return 401
+    if "permission" in text:
+        return 403
+    if "invalid_request" in text or "bad_request" in text or "context_length" in text:
+        return 400
+    return 502
+
+
+def _error_summary(error: object) -> str:
+    """流里错误事件的类型、代码和开头一段说明（服务端写的，截短）。"""
+    if not isinstance(error, dict):
+        return str(error)[:160]
+    return " / ".join(str(error.get(k))[:160] for k in ("type", "code", "status", "message") if error.get(k) is not None)
+
+
+async def _read_stream_body(parser, lines, budget: RequestBudget, stats: dict, *, started: float,
+                            last_line: float, last_progress: float, got_content: bool,
+                            finished_at: float | None) -> str:
+    try:
+        while True:
+            left = budget.check()
+            if finished_at is not None:
+                limit, since = AFTER_FINISH_WAIT, finished_at
+            else:
+                limit, since = (IDLE_TIMEOUT if got_content else FIRST_CONTENT_TIMEOUT), last_progress
+            wait = since + limit - time.monotonic()
+            if wait <= 0:
+                if finished_at is not None:
+                    break
+                raise TextTransportError(
+                    f"read_timeout：模型 {round(limit)} 秒没有返回新内容；已收到的完整条目先收下。",
+                    kind="read_timeout",
+                    partial_text=parser.partial,
+                )
+            try:
+                line = await asyncio.wait_for(lines.__anext__(), timeout=min(wait, left))
+            except StopAsyncIteration:
+                break
+            except TimeoutError:
+                continue  # 回到开头：先看总时长，再看空闲时长
+            now = time.monotonic()
+            stats["lines"] += 1
+            stats["bytes"] += len(line.encode("utf-8")) + 1
+            stats["max_gap"] = max(stats["max_gap"], now - last_line)
+            last_line = now
+            if line.startswith("data:"):
+                stats["data"] += 1
+                try:
+                    shape = json.loads(line[5:].strip())
+                    stats["last_keys"] = ",".join(sorted(shape)) if isinstance(shape, dict) else type(shape).__name__
+                except ValueError:
+                    stats["last_keys"] = "[DONE]" if line[5:].strip() == "[DONE]" else "(不是 JSON)"
+            parser.feed(line)
+            if parser.progressed:
+                got_content = True
+                last_progress = time.monotonic()
+            if isinstance(parser, ResponsesEvents) and parser.done:
+                break
+            if isinstance(parser, ChatEvents):
+                if parser.done:
+                    break
+                if parser.finished and finished_at is None:
+                    finished_at = time.monotonic()
+    except TextTransportError as exc:
+        if exc.kind == "cancelled" or exc.partial_text:
+            raise
+        raise TextTransportError(str(exc), kind=exc.kind, partial_text=parser.partial) from exc
+    except httpx.TimeoutException as exc:
+        raise TextTransportError(
+            "read_timeout：请求超时，已收到的完整条目先收下。", kind="read_timeout", partial_text=parser.partial
+        ) from exc
+    except (httpx.ReadError, httpx.RemoteProtocolError) as exc:
+        raise TextTransportError(
+            "响应读取中断，已收到的完整条目先收下，其余重问。", kind="incomplete", partial_text=parser.partial
+        ) from exc
+    text = parser.finish()
+    record_usage(parser.usage)
+    return text
 
 
 async def _send_async(route: Route, api_key: str, payload: dict, budget: RequestBudget) -> str:
@@ -622,6 +929,7 @@ async def _send_cancellable(route, api_key, payload, budget):
 
 def _send(route, api_key, payload, budget):
     budget.take()
+    budget.received = None
     try:
         if is_enabled(PERSISTENT_TRANSPORT):
             headers, body = _request_headers(payload, api_key)
@@ -639,6 +947,13 @@ def _send(route, api_key, payload, budget):
     except concurrent.futures.CancelledError as exc:
         # 常驻连接池被关掉（引擎退出）时在途的请求。
         raise TextTransportError("请求已取消。", kind="cancelled") from exc
+    except TextTransportError as exc:
+        # 超了总时长、由外面的轮询先发现：带上流式已收到的部分（用户按停止的不带）。
+        if exc.kind == "total_timeout" and not exc.partial_text and budget.received is not None:
+            raise TextTransportError(str(exc), kind=exc.kind, partial_text=budget.received()) from exc
+        raise
+    finally:
+        budget.received = None
 
 
 def _sleep_within(budget: RequestBudget, seconds: float) -> None:
@@ -649,13 +964,16 @@ def _sleep_within(budget: RequestBudget, seconds: float) -> None:
 
 
 def request_text(*, base_url: str, api_key: str, model: str, system: str, user: str,
-                 api_mode: str = "auto", connection_id: str = "", total_seconds=TOTAL_TIMEOUT,
+                 api_mode: str = "auto", connection_id: str = "", total_seconds=None,
                  should_stop=None, model_role: str = "translation",
                  chat_extra: dict | None = None) -> tuple[str, Route]:
     if connection_id:
         from core.model_auto_upgrade import effective_model_after_rollback
 
         model = effective_model_after_rollback(connection_id, model, base_url, model_role)
+    if total_seconds is None:
+        # 没指定就按这批的大小放宽（工作包 3c）；开关关着或本地模型照旧 TOTAL_TIMEOUT。
+        total_seconds = total_seconds_for(user) if streaming_enabled(base_url) else TOTAL_TIMEOUT
     mode = normalize_api_mode(api_mode)
     routes = candidate_routes(base_url, mode)
     identity = hashlib.sha256(json.dumps([connection_id, base_url, model, mode, hashlib.sha256(api_key.encode()).hexdigest(), chat_extra or {}], ensure_ascii=False, sort_keys=True).encode()).hexdigest()

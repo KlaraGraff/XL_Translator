@@ -276,6 +276,15 @@ def _is_truncated(exc: BaseException) -> bool:
     return getattr(exc, "kind", "") == "truncated"
 
 
+# 流式接收时回答中途断了、太久没新内容、超了总时长（工作包 3c）：已收到的部分里完整的几条收下，
+# 剩下的只补缺的。和截断不同，这不是回答太长，批大小自适应不把它算成格式失败。
+_INTERRUPTED_KINDS = frozenset({"incomplete", "read_timeout", "total_timeout"})
+
+
+def _is_interrupted(exc: BaseException) -> bool:
+    return getattr(exc, "kind", "") in _INTERRUPTED_KINDS
+
+
 def _length(value: Any) -> int:
     from core.call_ledger import folded_length
 
@@ -305,31 +314,39 @@ def translate_numbered(
     ids = [str(i + 1) for i in range(len(texts))]
     prefix = f"{label} " if label else ""
 
-    def request(indices: list[int]) -> tuple[dict[int, Any], bool]:
+    def request(indices: list[int]) -> tuple[dict[int, Any], BaseException | None]:
+        """返回 (收下的, 回答被截断或中途断了时的那个错误)。"""
         user = numbered_payload([texts[i] for i in indices], [ids[i] for i in indices])
         wanted = [ids[i] for i in indices]
         try:
             raw = ask(user)
         except Exception as exc:
             partial_text = getattr(exc, "partial_text", "")
-            if not (_is_truncated(exc) and partial_text):
+            if not ((_is_truncated(exc) or _is_interrupted(exc)) and partial_text):
                 raise
             got = salvage_numbered(partial_text, wanted, with_sources=with_sources)
             if not got:
                 raise
-            return {int(key) - 1: value for key, value in got.items()}, True
+            return {int(key) - 1: value for key, value in got.items()}, exc
         got = parse_numbered(raw, wanted, with_sources=with_sources)
-        return {int(key) - 1: value for key, value in got.items()}, False
+        return {int(key) - 1: value for key, value in got.items()}, None
 
     every = list(range(len(texts)))
     try:
-        found, truncated = request(every)
+        found, cut = request(every)
     except Exception as exc:
         report_error(exc)
         raise
+    truncated = cut is not None and _is_truncated(cut)
+    # 截断和中途断了一样：缺的是末尾一段，不是并条，只问缺的。
+    tail_missing = cut is not None
     missing = [i for i in every if i not in found]
     # 批大小自适应（工作包 3b）看的是第一次回答：截断、缺一半以上算格式失败。
-    report_answer(len(missing), len(texts), truncated=truncated)
+    # 中途断了、超时不是回答格式的问题，照原来的算法（这一批不算数）。
+    if cut is not None and not truncated:
+        report_error(cut)
+    else:
+        report_answer(len(missing), len(texts), truncated=truncated)
     if not missing:
         return found
     if not found:
@@ -340,7 +357,7 @@ def translate_numbered(
     # 缺的连同前后相邻的再问一次：模型并条时，吞了别人的那条就在缺的旁边。截断时缺的是末尾
     # 一段，不是并条，只问缺的。
     neighbours: set[int] = set()
-    if not truncated:
+    if not tail_missing:
         for i in missing:
             neighbours.update(j for j in (i - 1, i + 1) if j in found)
     again_indices = sorted(set(missing) | neighbours)

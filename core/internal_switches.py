@@ -43,6 +43,10 @@ SAMPLING_TEMPERATURE = "sampling_temperature"
 # 全文审校（工作包 4，core.full_review）：翻译和各道检查都做完后，按窗口通读译文、只改窗口里看得出的问题。
 # maple 2026-12-02 定为默认开（细则 0.3 第 4 条）。
 FULL_REVIEW = "full_review"
+# 流式接收和空闲超时（工作包 3c，细则第八节，core.text_transport）：chat 路线也流式接收，
+# 超时改成「多久没收到新内容」，总时长上限随批的大小放宽，中途断了完整的几条先收下。
+# 不改译文内容（假模型下输出逐字节相同），默认开。
+STREAMING_RECEIVE = "streaming_receive"
 
 # 本机提速（2026-12-03，maple 选第 1、2、4 项）：结果和原写法完全相同，只是快。默认开，出问题时关掉回到原写法。
 #: Word 读段落文字、往一段里写字换成一遍遍历的写法（core.docx_fast_text）。进程启动时读一次开关。
@@ -97,6 +101,7 @@ _DEFAULTS: dict[str, bool] = {
     CONTEXT_PACK: True,
     CONTEXT_NEIGHBOURS: True,
     SKELETON_FIRST: False,
+    STREAMING_RECEIVE: True,
     UNIFIED_CORE_PPTX: True,
     UNIFIED_CORE_TEXT: True,
     UNIFIED_CORE_SUBTITLE: True,
