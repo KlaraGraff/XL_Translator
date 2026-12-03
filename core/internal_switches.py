@@ -55,7 +55,8 @@ DOCX_FAST_TEXT = "docx_fast_text"
 DOCUMENT_TERMS_FAST = "document_terms_fast"
 
 # 长文档的统一用词按规模加量（细则第十一节 Q3，core.document_terms.term_rounds）：每 3 万折算字多定一轮词，
-# 最多 6 轮，后一轮带上前几轮已定的词。不到 3 万折算字的文档不受影响。尺子量过再定默认开不开。
+# 最多 6 轮，后一轮带上前几轮已定的词。不到 3 万折算字的文档不受影响。2026-12-03 用 7.2 万折算字的长样本 zh-x2
+# 量过（细则 Q3 执行记录）：术语前后不一三对都少了一截，盲评三对平均在波动内，默认开。
 DOCUMENT_TERMS_ROUNDS = "document_terms_rounds"
 
 # 拉齐扩展格式（PPT、文本、字幕）、CAD、Excel 缺的质量工序（工作包 5.0 之后，maple 2026-12-02
@@ -147,7 +148,7 @@ _DEFAULTS: dict[str, bool] = {
     TYPOGRAPHY_RULES: True,
     FULL_REVIEW: True,
     STRONG_LAST_RETRY: True,
-    DOCUMENT_TERMS_ROUNDS: False,
+    DOCUMENT_TERMS_ROUNDS: True,
 }
 
 _TRUE = {"1", "true", "on", "yes"}

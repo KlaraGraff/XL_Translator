@@ -25,6 +25,7 @@ from __future__ import annotations
 import json
 import sqlite3
 import threading
+import time
 from collections import Counter
 from collections.abc import Callable, Iterable, Mapping
 
@@ -284,8 +285,12 @@ class TaskTermSession:
                 return picker(rounds[0], profile=self.profile, log=self._log)
             return picker.pick_rounds(rounds, profile=self.profile, log=self._log, should_stop=should_stop)
 
+        started = time.monotonic()
         future = run_in_background(job, name="document-terms")
         terms = wait_result(future, should_stop=should_stop, default=None)
+        if len(rounds) > 1:
+            # 尺子看「开始翻译前等了多久」用（maple 12-03 问过能不能边翻边定，见细则第十一节 Q3）。
+            self._log("INFO", f"统一用词：{len(rounds)} 轮共用时 {time.monotonic() - started:.0f} 秒，之后开始翻译")
         if not terms:
             return 0
         added = index.add_document_terms(terms)

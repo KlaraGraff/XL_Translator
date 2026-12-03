@@ -35,7 +35,7 @@ def xlong_docs():
 
     Not part of a default run: ``zh-x1`` alone is three times every other sample put together.
     """
-    docs = [xlong_x.doc_x1()]
+    docs = [xlong_x.doc_x1(), xlong_x.doc_x2()]
     for doc in docs:
         doc.validate()
     return docs

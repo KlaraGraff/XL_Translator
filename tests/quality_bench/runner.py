@@ -90,9 +90,27 @@ def review_of(result: dict) -> tuple[int, list[dict]]:
     return count, items[:50]
 
 
+def _term_log(app_data: Path) -> list[str]:
+    """运行日志里「统一用词」「全文审校」那几行（几轮、各用了多久，审校做没做），最多 16 行。"""
+    lines: list[str] = []
+    for path in sorted(app_data.rglob("*")):
+        if not path.is_file() or path.suffix not in {".log", ".txt", ".jsonl", ".json"}:
+            continue
+        try:
+            text = path.read_text(encoding="utf-8", errors="replace")
+        except OSError:
+            continue
+        for line in text.splitlines():
+            if ("统一用词" in line or "全文审校" in line) and len(lines) < 16:
+                lines.append(line.strip()[:300])
+    return lines
+
+
 def run_job(doc, target: str, *, model: str, cleaner: str, base_url: str, api_key: str,
             judge_key: str = "", concurrency: int = 0, timeout: int = 3600) -> dict:
     started = time.monotonic()
+    # 长样本（zh-x2 一千多段）一份要翻半小时以上：每段多给 5 秒。
+    timeout = max(timeout, 5 * len(doc.units()))
     job = {"doc": doc.id, "target": target, "direction": direction(doc.source, target), "ok": False}
     with tempfile.TemporaryDirectory(prefix=f"qb-{doc.id}-{target}-") as tmp:
         tmp_path = Path(tmp)
@@ -132,6 +150,7 @@ def run_job(doc, target: str, *, model: str, cleaner: str, base_url: str, api_ke
                 if key in ledger
             }
             job["units"] = extract(doc, Path(files[0]["output"]), sheet_names)
+            job["term_log"] = _term_log(app_data)
             job["ok"] = True
         except Exception as error:  # noqa: BLE001 - one broken job must not sink the run
             job["error"] = f"{type(error).__name__}: {error}"[-600:]
