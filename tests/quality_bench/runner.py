@@ -93,6 +93,8 @@ def review_of(result: dict) -> tuple[int, list[dict]]:
 def run_job(doc, target: str, *, model: str, cleaner: str, base_url: str, api_key: str,
             judge_key: str = "", concurrency: int = 0, timeout: int = 3600) -> dict:
     started = time.monotonic()
+    # 长样本（zh-x2 一千多段）一份要翻半小时以上：每段多给 5 秒。
+    timeout = max(timeout, 5 * len(doc.units()))
     job = {"doc": doc.id, "target": target, "direction": direction(doc.source, target), "ok": False}
     with tempfile.TemporaryDirectory(prefix=f"qb-{doc.id}-{target}-") as tmp:
         tmp_path = Path(tmp)

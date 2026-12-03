@@ -50,8 +50,8 @@ permissions:
 
 concurrency:
   # E4、Q4 定向实验不跑应用、只发几百次短请求，各自排队，不占尺子唯一的排队位。
-  # 只跑 Q3 长样本 zh-x1 或 zh-x2 的（docs 只填其中一个）和 gen-long 也自己排队：一次几十分钟，只占这一份样本。
-  group: ${{ (inputs.command == 'e4' || inputs.command == 'q4') && format('quality-bench-{0}', inputs.command) || ((inputs.command == 'gen-long' || inputs.docs == 'zh-x1' || inputs.docs == 'zh-x2') && 'quality-bench-xlong') || 'quality-bench' }}
+  # 只跑 Q3 长样本 zh-x1 的（docs 只填 zh-x1）和 gen-long 也自己排队；zh-x2 一遍要一小时左右，每个结果名各排各的，几遍可以同时跑。
+  group: ${{ (inputs.command == 'e4' || inputs.command == 'q4') && format('quality-bench-{0}', inputs.command) || (inputs.docs == 'zh-x2' && format('quality-bench-xlong-{0}', inputs.label)) || ((inputs.command == 'gen-long' || inputs.docs == 'zh-x1') && 'quality-bench-xlong') || 'quality-bench' }}
   cancel-in-progress: false
 
 jobs:
