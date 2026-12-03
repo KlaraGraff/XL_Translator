@@ -19,6 +19,7 @@ from dataclasses import dataclass, field
 from typing import Any
 
 from core.internal_switches import (
+    ALIGN_CAD_KEY_INFO,
     ALIGN_POST_WRITE_CHECK,
     ALIGN_RESIDUAL_REPAIR,
     ALIGN_REVIEW_CONTEXT,
@@ -32,6 +33,7 @@ from core.translation_core import rules_text as T
 from core.translation_core import rules_units as U
 from core.translation_core import rules_task as K
 from core.translation_core import rules_page as P
+from core.translation_core import rules_drawing as D
 from core.translation_core.hooks import POSITION_HOOK, SCOPE_POSITION_ORDER, DedupScope, Hook, Position
 from core.typography_rules import pack_for
 from translator_adapter import MODE_TRANSLATION_ONLY, TextUnit
@@ -422,6 +424,65 @@ REGISTRY: tuple[Rule, ...] = (
         "R9.5", "short_words", "这一页学到的短词存进记忆库（OCR 认出来的、复查采用的、最后一版的不存）",
         Position.MEMORY, P.short_words,
         origin="2026-10 记忆库场景词条", tests=("test_term_memory_paths", "test_page_core_pdf"), scope=DedupScope.PAGE,
+    ),
+    # ════ 每张图纸去重的走法（drawing_flow.DrawingCoreFlow；5.5 起 CAD） ════
+    # 实现是图纸执行器（core/cad_translation.py CadTranslationPipeline）上原来那几段抽成的方法，旧流程调同一个
+    # 方法，先后一字不差。取字、逐条定翻不翻（编号轴号、已是目标语言、锁定的图块图层）、写回和缩字在格式那边。
+    # ── ③ 上下文 ──
+    Rule(
+        "R3.2", "review_neighbours", "复查时带前后各 3 条文字（按图纸里文字实体的先后）",
+        Position.CONTEXT, D.review_neighbours, When(switch=ALIGN_REVIEW_CONTEXT),
+        origin="反馈 #28；CAD 2026-12-02 拉齐（PR #423）", tests=("test_aligned_quality_steps", "test_drawing_core_cad"),
+        scope=DedupScope.DRAWING,
+    ),
+    # ── ⑤ 收下、核对 ──
+    Rule(
+        "R5.9", "drawing_receive", "逐条收下：数字对不上、有乱码的不用；复查没确认的、接口放弃的记原因；复查看过的只查硬伤",
+        Position.RECEIVE, D.receive,
+        origin="反馈 #23；复查 2026-10-31 #258；「未获得译文」2026-12-03 #440",
+        tests=("test_cad_translation", "test_drawing_core_cad"), scope=DedupScope.DRAWING,
+    ),
+    Rule(
+        "R5.6", "confirm_language", "程序拿不准语种的请模型翻并回报语种：已是目标语言的保留原文、不标复核",
+        Position.RECEIVE, D.confirm_language,
+        origin="2026-10-12 #28", tests=("test_cad_language", "test_drawing_core_cad"), scope=DedupScope.DRAWING,
+    ),
+    # ── ⑥ 修复 ──
+    Rule(
+        "R6.2", "residual_repair", "译文里还夹着原文的，带着残留片段请模型补译（补译后也要过图纸的数字检查）",
+        Position.FIX, D.repair_residuals, When(switch=ALIGN_RESIDUAL_REPAIR),
+        origin="CAD 2026-12-02 拉齐（PR #423）", tests=("test_aligned_quality_steps", "test_drawing_core_cad"),
+        scope=DedupScope.DRAWING,
+    ),
+    Rule(
+        "Q7", "typography", "按目标语言把标点和空格归一，只动这次模型译的；SHX 字体加普通空格，不调模型",
+        Position.FIX, D.typography, When(switch=TYPOGRAPHY_RULES, target=_has_typography_pack),
+        origin="细则第十一节 Q7（PR #443）", tests=("test_typography_step", "test_drawing_core_cad"),
+        scope=DedupScope.DRAWING,
+    ),
+    # ── ⑤ 定稿后的检查 ──
+    Rule(
+        "R5.12", "key_info", "证件号、日期、人名与原文对不上：照常写进图纸、标需复核",
+        Position.FINAL_CHECK, D.key_info, When(switch=ALIGN_CAD_KEY_INFO),
+        origin="CAD 2026-12-02 拉齐（PR #423）", tests=("test_aligned_quality_steps", "test_drawing_core_cad"),
+        scope=DedupScope.DRAWING,
+    ),
+    Rule(
+        "R5.11", "terms_not_applied", "「始终采用」的词条重译后仍没采用：照常写进图纸、标需复核",
+        Position.FINAL_CHECK, D.terms_not_applied,
+        origin="2026-10-13 #67", tests=("test_cad_translation", "test_drawing_core_cad"), scope=DedupScope.DRAWING,
+    ),
+    # ── ⑨ 进不进记忆库 ──
+    Rule(
+        "R9.3", "close_memory_session", "收尾记忆库会话：自动存短词（R9.5），复查后采用、写最后一版的不当标准译法",
+        Position.MEMORY, D.close_memory,
+        origin="2026-10-13 #67", tests=("test_cad_translation", "test_drawing_core_cad"), scope=DedupScope.DRAWING,
+    ),
+    Rule(
+        "R9.1", "store_sentences", "整句最终译文存进记忆库（需复核的、复查后才采用的、保留原文的不存）",
+        Position.MEMORY, D.store_sentences, When(switch=ALIGN_STORE_SENTENCES),
+        origin="CAD 2026-12-02 拉齐（PR #423）", tests=("test_aligned_quality_steps", "test_drawing_core_cad"),
+        scope=DedupScope.DRAWING,
     ),
 )
 
