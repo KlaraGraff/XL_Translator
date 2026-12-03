@@ -67,7 +67,10 @@ def test_a_formula_row_keeps_its_source():
 
 
 def test_a_column_paragraph_stays_in_its_column(tmp_path):
-    from core.pdf_vector import translate_page_inplace
+    from core.pdf_vector import find_cjk_font, translate_page_inplace
+
+    if not find_cjk_font():
+        pytest.skip("no CJK font on this machine: in place cannot write Chinese")
 
     doc = fitz.open()
     page = doc.new_page(width=595, height=842)
