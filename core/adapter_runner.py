@@ -62,11 +62,14 @@ from core.internal_switches import (
     ALIGN_REVIEW_CONTEXT,
     ALIGN_SKIP_LITERALS,
     ALIGN_STORE_SENTENCES,
+    UNIFIED_CORE_EXTENSIONS,
+    UNIFIED_CORE_PPTX,
+    UNIFIED_CORE_SUBTITLE,
+    UNIFIED_CORE_TEXT,
     is_enabled,
 )
 from core.file_progress import FileProgressReporter, file_progress_id
 from core.format_adapter import TARGET_LANG_OPTION_KEY, AdapterError, AdapterHost
-from core.key_info_check import REVIEW_PROBLEM as KEY_INFO_PROBLEM
 from core.language_preflight import AUTO_SOURCE_LANG, preflight_file_source_languages
 from core.language_registry import get_source_lang_display, get_target_lang_display
 from core.mixed_language import (
@@ -112,73 +115,42 @@ from translator_adapter import (
     TranslatedUnit,
 )
 
-#: 需复核清单的文件名（放在任务输出目录里）。
-REVIEW_LIST_NAME = "需复核清单.txt"
-#: How many review entries the task result carries; the list file has them all.
-REVIEW_ITEMS_IN_RESULT = 200
+from core.translation_core.wording import (  # noqa: E402 - 新旧两条流程同一份文字
+    EXTRACT_SHARE as _EXTRACT_SHARE,
+    PROGRESS_SCALE as _PROGRESS_SCALE,
+    PROTECT_HINT as _PROTECT_HINT,
+    REASON_CHECK_FAILED,
+    REASON_KEY_INFO,
+    REASON_MIXED_KEPT,
+    REASON_MIXED_LEFTOVER,
+    REASON_MIXED_NOISE,
+    REASON_MIXED_UNCERTAIN,
+    REASON_PROTECTED,
+    REASON_RESIDUAL,
+    REASON_REVIEW_DRAFT,
+    REASON_TERM,
+    REASON_UNTRANSLATED,
+    REVIEW_ACCEPTED_TYPE,
+    REVIEW_ITEMS_IN_RESULT,
+    REVIEW_LIST_NAME,
+    STAGE_READ as _STAGE_READ,
+    STAGE_TRANSLATE as _STAGE_TRANSLATE,
+    STAGE_WRITE as _STAGE_WRITE,
+    TRANSLATE_SHARE as _TRANSLATE_SHARE,
+)
+from core.translation_core.rules_units import mask_protected, unmask_protected  # noqa: E402
 
-#: 复核原因（写进需复核清单和台账证据链）。
-REASON_UNTRANSLATED = "未获得译文"
-#: 规则没过、模型复查也没确认（core/translation_review）：保留原文。
-#: 结果报告里「复查后采用」这一类的类型名（界面按它显示，见 ui/src/views/tasks.ts）。
-REVIEW_ACCEPTED_TYPE = "model_review_accepted"
-REASON_CHECK_FAILED = "译文未通过自动检查，复查也未确认，已保留原文"
-#: 重译几轮复查仍没通过，写入的是最后一版译文（后面接复查意见和修改建议）
-REASON_REVIEW_DRAFT = "复查未通过，已写入最后一版译文"
-REASON_RESIDUAL = "译文中仍有原文"
-REASON_PROTECTED = "译文未原样保留代码或链接等内容，已保留原文"
-REASON_TERM = "未采用设定译法"
-REASON_KEY_INFO = KEY_INFO_PROBLEM
-# 仅译文模式下夹杂多种语言的内容（与 Excel、Word 同一套判据，见模块说明）。
-REASON_MIXED_KEPT = "已含两种语言的内容未能翻成目标语言"
-REASON_MIXED_LEFTOVER = "译文中仍夹带未翻译的外文"
-REASON_MIXED_NOISE = "原文疑似夹杂错误外文"
-REASON_MIXED_UNCERTAIN = "夹杂多种语言的内容未能确认"
-
-#: 停止时还没送出的单元（不是失败，不进需复核清单，计入「部分翻译」）。
-_UNFINISHED = "停止时尚未翻译"
-
-_TOKEN_RE = re.compile(r"⟦\s*(\d+)\s*⟧")
-_PROTECT_HINT = "形如 ⟦1⟧ 的标记代表不需要翻译的内容，必须原样保留在译文中对应的位置。"
-
-# 一个文件内各步的占比（读取 / 翻译 / 写回），整批进度按文件累加，不随文件回退。
-_EXTRACT_SHARE = 0.1
-_TRANSLATE_SHARE = 0.8
-_PROGRESS_SCALE = 10000
-
-_STAGE_READ = "读取文件"
-_STAGE_TRANSLATE = "翻译"
-_STAGE_WRITE = "生成文件"
+#: 统一翻译核心（工作包 5.1）按格式的切换开关（细则 10.3：哪种格式的新流程出问题，就把哪种切回旧流程）。
+#: 内置的三种各一个，别人做的扩展格式共用一个。
+UNIFIED_CORE_SWITCHES = {
+    "pptx": UNIFIED_CORE_PPTX,
+    "text": UNIFIED_CORE_TEXT,
+    "subtitle": UNIFIED_CORE_SUBTITLE,
+}
 
 
-# ── 受保护片段 ──────────────────────────────────────────────────────────────
-
-
-def mask_protected(text: str, fragments: list[str]) -> tuple[str, list[str]]:
-    """把 ``fragments`` 在 ``text`` 里的每一处换成 ``⟦i⟧``，返回（换好的文字, 第 i 处的原片段）。
-
-    原文里本来就有 ``⟦`` ``⟧`` 时不做替换（标记会认错），由调用方事后核对片段是否保留。
-    """
-    if not fragments or "⟦" in text or "⟧" in text:
-        return text, []
-    pattern = re.compile("|".join(re.escape(item) for item in sorted(set(fragments), key=len, reverse=True)))
-    found: list[str] = []
-
-    def replace(match: re.Match[str]) -> str:
-        found.append(match.group(0))
-        return f"⟦{len(found)}⟧"
-
-    return pattern.sub(replace, text), found
-
-
-def unmask_protected(translation: str, found: list[str]) -> str | None:
-    """把 ``⟦i⟧`` 换回原片段；有标记丢失、重复或多出来时返回 None。"""
-    if not found:
-        return translation
-    seen = [int(match.group(1)) for match in _TOKEN_RE.finditer(translation)]
-    if sorted(seen) != list(range(1, len(found) + 1)):
-        return None
-    return _TOKEN_RE.sub(lambda match: found[int(match.group(1)) - 1], translation)
+def unified_core_switch(surface_key: str) -> str:
+    return UNIFIED_CORE_SWITCHES.get(str(surface_key or ""), UNIFIED_CORE_EXTENSIONS)
 
 
 # ── 执行器 ──────────────────────────────────────────────────────────────────
@@ -301,6 +273,7 @@ class AdapterTaskRunner(BaseTaskRunner):
         # 规则没过、复查判意思一致而采用的：不算需复核，结果报告里单列一行。
         self._review_accepted: list[_ReviewEntry] = []
         self._languages: dict[str, list[str]] = {}
+        self._core: Any = None
 
     # ── 暂停 ─────────────────────────────────────────────────────────────
 
@@ -464,6 +437,75 @@ class AdapterTaskRunner(BaseTaskRunner):
     # ── 一个文件 ─────────────────────────────────────────────────────────
 
     def _process_file(self, index: int, item: Any) -> dict[str, Any]:
+        if is_enabled(unified_core_switch(self._surface_key)):
+            return self._process_file_core(index, item)
+        return self._process_file_legacy(index, item)
+
+    def _process_file_core(self, index: int, item: Any) -> dict[str, Any]:
+        """统一翻译核心（``core.translation_core``）跑一个文件；这里只把结果交回任务。"""
+        from core.translation_core.pipeline import CoreFlow, Failure, Stopped
+
+        path = Path(item.path)
+        if self._core is None:
+            self._core = CoreFlow(_RunnerShell(self))
+        try:
+            outcome = self._core.process_file(index, item, self._output_path(path))
+        except Failure as failure:
+            return self._failed(item, failure.cause, fallback=failure.fallback)
+        except Stopped:
+            self._file_progress.emit(path, "stopped", "not_started", force=True)
+            return self._file_result(item, status="stopped", success=False)
+        job, ledger, review_count = outcome.job, outcome.ledger, outcome.review_count
+        return self._file_done(index, item, job.output, job.units, job.written, ledger, review_count)
+
+    def _file_done(
+        self,
+        index: int,
+        item: Any,
+        output: OutputFile,
+        units: list[TextUnit],
+        written: list[TranslatedUnit],
+        ledger: UnitLedger,
+        review_count: int,
+    ) -> dict[str, Any]:
+        path = Path(item.path)
+        name = path.name
+        unfinished_count = sum(1 for record in ledger.records() if record.skip_reason == "stopped")
+        result = self._file_result(
+            item,
+            status="needs_review" if review_count else "completed",
+            success=True,
+            output_path=str(output.path),
+            review_count=review_count,
+            unit_count=len(units),
+            translated_count=sum(1 for unit in written if unit.status == STATUS_TRANSLATED),
+            memory_count=sum(1 for unit in written if unit.status == STATUS_MEMORY),
+            unfinished_text_count=unfinished_count,
+            ledger=ledger.counts(),
+        )
+        self._file_progress.emit(path, "generated", "done", result=result)
+        self._progress(index, 1.0, _STAGE_WRITE, "已写出")
+        if review_count:
+            self._log("WARN", f"{name}：已写出，{review_count} 段需复核")
+        elif unfinished_count:
+            self._log("WARN", f"{name}：已写出已翻译的部分，{unfinished_count} 段停止时尚未翻译，保留原文")
+        else:
+            self._log("OK", f"{name}：已写出")
+        return result
+
+    def _translation_metadata(self, path: Path) -> dict[str, Any]:
+        return build_translation_metadata(
+            surface=self._surface_key,
+            source_path=path,
+            target_lang=self._target_lang,
+            source_lang=self._source_lang,
+            parameters=self._translation_parameters,
+            output_mode=self._output_mode,
+            fallback_used=self._fallback_used,
+        )
+
+    def _process_file_legacy(self, index: int, item: Any) -> dict[str, Any]:
+        """旧流程，统一核心的开关关着时用；某种格式在新流程上一个完整的内部周期没出问题后删（工作包 5.6）。"""
         path = Path(item.path)
         name = path.name
         self._file_progress.emit(path, "active", "extract")
@@ -555,16 +597,7 @@ class AdapterTaskRunner(BaseTaskRunner):
         try:
             out_path.parent.mkdir(parents=True, exist_ok=True)
             output = self._host.write(path, written, self._mode, out_path, self._options)
-            metadata = build_translation_metadata(
-                surface=self._surface_key,
-                source_path=path,
-                target_lang=self._target_lang,
-                source_lang=self._source_lang,
-                parameters=self._translation_parameters,
-                output_mode=self._output_mode,
-                fallback_used=self._fallback_used,
-            )
-            if not write_translation_metadata(output.path, metadata):
+            if not write_translation_metadata(output.path, self._translation_metadata(path)):
                 logger.debug("扩展输出不支持写入 XL_Translator 文件属性：%s", output.path)
         except (AdapterError, OSError) as exc:
             self._forget_review(path)
@@ -572,28 +605,7 @@ class AdapterTaskRunner(BaseTaskRunner):
         review_count += self._adapter_review(path, units, output)
         if is_enabled(ALIGN_POST_WRITE_CHECK):
             review_count += self._post_write_check(path, units, written, output)
-        unfinished_count = sum(1 for record in ledger.records() if record.skip_reason == "stopped")
-        result = self._file_result(
-            item,
-            status="needs_review" if review_count else "completed",
-            success=True,
-            output_path=str(output.path),
-            review_count=review_count,
-            unit_count=len(units),
-            translated_count=sum(1 for unit in written if unit.status == STATUS_TRANSLATED),
-            memory_count=sum(1 for unit in written if unit.status == STATUS_MEMORY),
-            unfinished_text_count=unfinished_count,
-            ledger=ledger.counts(),
-        )
-        self._file_progress.emit(path, "generated", "done", result=result)
-        self._progress(index, 1.0, _STAGE_WRITE, "已写出")
-        if review_count:
-            self._log("WARN", f"{name}：已写出，{review_count} 段需复核")
-        elif unfinished_count:
-            self._log("WARN", f"{name}：已写出已翻译的部分，{unfinished_count} 段停止时尚未翻译，保留原文")
-        else:
-            self._log("OK", f"{name}：已写出")
-        return result
+        return self._file_done(index, item, output, units, written, ledger, review_count)
 
     def _adapter_review(self, path: Path, units: list[TextUnit], output: OutputFile) -> int:
         """``write`` 自己报的需复核：逐条进需复核清单（写进去的是译文）；返回条数。
@@ -1209,6 +1221,64 @@ class AdapterTaskRunner(BaseTaskRunner):
             return None
         self._queue.put(LogMsg(level="INFO", message=f"需复核的 {len(self._review)} 处已列入「{REVIEW_LIST_NAME}」"))
         return path
+
+
+class _RunnerShell:
+    """统一核心眼里的执行器（``core.translation_core.job.TaskShell``）：任务级的设置、日志、进度、清单。"""
+
+    def __init__(self, runner: AdapterTaskRunner) -> None:
+        self._runner = runner
+        self.service = runner._service
+        self.host = runner._host
+        self.target_lang = runner._target_lang
+        self.source_lang = runner._source_lang
+        self.mode = runner._mode
+        self.options = runner._options
+        self.stop_event = runner._stop_event
+        self.label = runner._label
+        self.languages = runner._languages
+
+    @property
+    def term_memory(self) -> Any:
+        return self._runner._term_memory
+
+    def log(self, level: str, message: str) -> None:
+        self._runner._log(level, message)
+
+    def progress(self, index: int, fraction: float, stage: str, activity: str) -> None:
+        self._runner._progress(index, fraction, stage, activity)
+
+    def file_progress(self, path: Path, status: str, phase: str, **extra: Any) -> None:
+        self._runner._file_progress.emit(path, status, phase, **extra)
+
+    def wait_if_paused(self) -> None:
+        self._runner._wait_if_paused()
+
+    def add_api_calls(self, count: int) -> None:
+        with self._runner._api_calls_lock:
+            self._runner._api_calls += count
+
+    def count_request(self, event: Any) -> None:
+        self._runner._count_requests(event)
+
+    def add_tm_hits(self, count: int) -> None:
+        self._runner._tm_hits += count
+
+    def add_review(self, path: Path, where: str, source: str, reason: str, *, kept_source: bool) -> None:
+        runner = self._runner
+        runner._review.append(_ReviewEntry(str(runner._relative(path)), where, source, reason, kept_source=kept_source))
+
+    def add_review_accepted(self, path: Path, where: str, source: str, reason: str) -> None:
+        runner = self._runner
+        runner._review_accepted.append(
+            _ReviewEntry(str(runner._relative(path)), where, source, reason, kept_source=False)
+        )
+
+    def forget_review(self, path: Path) -> None:
+        self._runner._forget_review(path)
+
+    def translation_metadata(self, path: Path) -> dict[str, Any]:
+        return self._runner._translation_metadata(path)
 
 
 __all__ = [
