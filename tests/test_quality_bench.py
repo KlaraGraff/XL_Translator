@@ -86,9 +86,9 @@ def test_samples_are_valid_and_split_into_even_halves():
         halves = [e["half"] for e in everything[kind]]
         assert abs(halves.count("dev") - halves.count("holdout")) <= len({(e["doc"], e["target"]) for e in everything[kind]})
     directions = {e["direction"] for e in everything["checks"]}
-    assert directions == {"zh-en", "zh-fr", "fr-zh"}  # design 1.1: three directions
+    assert directions == {"zh-en", "zh-fr", "fr-zh", "en-zh"}  # design 1.1, plus English source (2026-12-03)
     groups = {e["group"] for e in everything["checks"]}
-    assert groups == {"A", "B", "D", "D2"}
+    assert groups == {"A", "B", "D", "D2", "L", "R"}
 
 
 def test_two_checks_on_identical_source_text_are_refused():
@@ -416,3 +416,45 @@ def test_a_sample_and_its_other_file_type_are_scored_separately():
     other = next(d for d in format_docs() if d.id == "zh-d1-dxf")
     keys = [e["key"] for e in items([base, other])["checks"]]
     assert len(keys) == len(set(keys)) == 2 * len(items([base])["checks"])
+
+
+# ── 尺子加固 2026-12-03 ──────────────────────────────────────────────────
+
+
+def test_a_broken_line_check_is_scored_on_both_lines_joined():
+    doc = Doc(id="w", group="R", source="zh", targets=("en",), title="w", body=[
+        P("池壁与底板之间设钢板止"),
+        P("水带，池顶覆土 0.8 m。", ck("w1", "R", "", span=1, en=E("waterstop*", no=("belt",)))),
+    ])
+    doc.validate()
+    assert items([doc])["checks"][0]["span"] == ["p0"]
+    good = score_checks([doc], {"w@en": {"p0": "A steel waterstop is placed", "p1": "and the roof has 0.8 m of soil."}})
+    bad = score_checks([doc], {"w@en": {"p0": "A steel water-stopping", "p1": "belt; 0.8 m of soil."}})
+    missing = score_checks([doc], {"w@en": {"p1": "waterstop"}})
+    assert (good["w1@en"]["pass"], bad["w1@en"]["pass"], missing["w1@en"]["pass"]) == (True, False, None)
+
+
+def test_new_samples_are_appended_and_cover_english_source():
+    docs = all_docs()
+    from tests.quality_bench.samples import NEW_DOCS
+
+    new = [d.id for d in NEW_DOCS()]
+    assert [d.id for d in docs[-len(new):]] == new  # old samples keep their order and halves
+    assert {"en-zh"} <= {e["direction"] for e in items(docs)["checks"]}
+    assert len(next(d for d in docs if d.id == "zh-l1").units()) > 100
+
+
+def test_ranges_are_measured_on_the_samples_both_runs_have():
+    a = _run({"p0": "their", "p1": "curing"})
+    b = _run({"p0": "its", "p1": "maintenance"})
+    assert cmp.restrict(a, {"d@en"})["checks"].keys() == a["checks"].keys()
+    assert cmp.restrict(b, {"other@en"})["checks"] == {}
+    assert cmp.fluctuation([cmp.restrict(a, set()), cmp.restrict(b, set())]) == {}
+    verdicts = {"d/p0@en": {"winner": "new"}, "x/p0@en": {"winner": "old"}}
+    assert cmp.restrict_judgments(verdicts, {"d@en"}) == {"d/p0@en": {"winner": "new"}}
+
+
+def test_compare_defaults_to_the_pinned_ranges_not_the_newest_file():
+    from tests.quality_bench.__main__ import DEFAULT_RANGES
+
+    assert DEFAULT_RANGES[-1] == "v10.5.5"

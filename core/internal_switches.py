@@ -41,6 +41,12 @@ ADAPTIVE_BATCH = "adaptive_batch"
 # gpt-6-luna 几遍之间没更一致、盲评变差，保持关（细则 7.7）。
 SAMPLING_TEMPERATURE = "sampling_temperature"
 
+# 本机提速（2026-12-03，maple 选第 1、2、4 项）：结果和原写法完全相同，只是快。默认开，出问题时关掉回到原写法。
+#: Word 读段落文字、往一段里写字换成一遍遍历的写法（core.docx_fast_text）。进程启动时读一次开关。
+DOCX_FAST_TEXT = "docx_fast_text"
+#: 找反复出现的词时判断词两头的字（core.document_terms._free_edges）。
+DOCUMENT_TERMS_FAST = "document_terms_fast"
+
 # 拉齐扩展格式（PPT、文本、字幕）、CAD、Excel 缺的质量工序（工作包 5.0 之后，maple 2026-12-02
 # 选「现在开拉齐工作包」）。编号对应 docs/UNIFIED_CORE_STEP_INVENTORY_2026-12-02.md。
 # 每项先关着做，尺子量过不变差再改成默认开：2026-12-02 量过（tests/quality_bench/results，align-off / align-on），
@@ -92,6 +98,8 @@ _DEFAULTS: dict[str, bool] = {
     UNIFIED_CORE_TEXT: True,
     UNIFIED_CORE_SUBTITLE: True,
     UNIFIED_CORE_EXTENSIONS: True,
+    DOCX_FAST_TEXT: True,
+    DOCUMENT_TERMS_FAST: True,
 }
 
 _TRUE = {"1", "true", "on", "yes"}

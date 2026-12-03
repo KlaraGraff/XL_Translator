@@ -13,6 +13,8 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING
 
+from core.raw_error_digest import with_raw_digest
+
 if TYPE_CHECKING:
     from core.pdf_image_translation import (  # noqa: F401
         PdfImageTranslationRunner,
@@ -122,7 +124,7 @@ class PdfInplacePagesMixin:
             _pit.logger.debug(f"[PDF] 原位替换失败：{exc!r}")
             page.inplace_status = "kept_original"
             page.inplace_message = "原位替换出错，这一页保留原样：" + _pit.user_facing_reason(exc, fallback="处理这一页时出错。")
-            self._log("WARN", f"[{record.name}] 第 {page.page_number} 页{page.inplace_message}")
+            self._log("WARN", f"[{record.name}] 第 {page.page_number} 页{with_raw_digest(page.inplace_message, exc)}")
             return
         page.inplace_written = result.written
         page.inplace_kept = result.kept
