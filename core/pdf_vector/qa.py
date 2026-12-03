@@ -18,7 +18,7 @@ from pathlib import Path
 from PIL import Image, ImageChops
 
 from .common import display_pt_to_page, fitz, numbers, px_to_display_pt, read_json, sha256, write_json  # noqa: F401
-from .writeback import _item_geom, _kept_native, apply_removal, ink_count, redaction_rect, render
+from .writeback import _item_geom, _kept_native, apply_removal, ink_count, paint_area, redaction_rect, render
 
 Image.MAX_IMAGE_PIXELS = None
 
@@ -155,13 +155,15 @@ def run(source: Path, output: Path, manifest: Path, report: Path, out: Path, led
     seen_diff = ImageChops.difference(sg, og)
     k = dpi / 72.0
     # 写译文的地方（擦掉的原文、写上的译文）本来就会变，各项检查只看这以外
+    painted = bool(rep.get("paint_raster"))  # a screenshot: letters cleaned a little below each line too
     mask = Image.new("L", sg.size, 0)
     from PIL import ImageDraw
     dr = ImageDraw.Draw(mask)
     for w in written:
         r = rows[w["id"]]
         for lb in r.get("line_boxes") or [r["display_box"]]:
-            b = redaction_rect(dict(r, display_box=lb), sp, dpi)[0]
+            b = (paint_area(r, lb, sp, dpi) if painted and r.get("origin") != "native"
+                 else redaction_rect(dict(r, display_box=lb), sp, dpi)[0])
             dr.rectangle([b[0] - 2, b[1] - 2, b[2] + 2, b[3] + 2], fill=255)
         for b in w["written_rects_px"]:
             dr.rectangle([b[0] - 2, b[1] - 2, b[2] + 2, b[3] + 2], fill=255)
@@ -262,7 +264,7 @@ def run(source: Path, output: Path, manifest: Path, report: Path, out: Path, led
     wid = {w["id"] for w in written}
     apply_removal(tmp[0], [rows[i] for i in wid], dpi,
                   [r["display_box"] for r in rows.values() if r["id"] not in wid and r.get("origin") == "ocr"],
-                  kept_text=_kept_native(rows.values(), wid))
+                  kept_text=_kept_native(rows.values(), wid), paint_raster=painted)
     rg = render(tmp[0], dpi).convert("L")
     tmp.close()
     hits = []
