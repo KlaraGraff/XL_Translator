@@ -133,6 +133,16 @@ class ExcelTableContextTests(unittest.TestCase):
         # 表格不带前后几格：表头比上一格有用。
         self.assertNotIn("前文", block)
 
+    def test_a_batch_only_partly_in_the_column_names_it_per_item(self) -> None:
+        # 一批里有的条不在这一列（表名、旁边另一张小表）：不能说「本批所在的列」，
+        # 不然模型会把那几条也当成这一列的字（尺子 2026-12-03：「合」被当成备注列 → Conforme）。
+        with tempfile.TemporaryDirectory() as tmp:
+            pack = _excel_pack(Path(tmp))
+        self.assertIsNone(pack.facts("泵类设备一览").header)
+        block = pack.block(["已更换密封", "泵类设备一览"])
+        self.assertNotIn("本批所在的列", block)
+        self.assertIn("各条所在的列：「已更换密封」 → 备注", block)
+
     def test_repeated_text_keeps_the_shared_header_but_no_row(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
             pack = _excel_pack(Path(tmp))

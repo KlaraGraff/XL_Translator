@@ -144,8 +144,14 @@ class TextTranslationService:
             )
         return self._system_prompt
 
-    def _prompt(self, prompt: str | None, glossary: dict[str, str] | None, context: str) -> str:
+    def _prompt(self, prompt: str | None, glossary: dict[str, str] | None, context: str,
+                layout_context: str = "") -> str:
         text = append_profile(self.system_prompt() if prompt is None else prompt, context)
+        if layout_context:
+            # 图纸表格里短文字的行、列邻居（core.grid_context）：每张图不同，和文档说明一样放在后面。
+            from core.prompt_cache import append_context_block
+
+            text = append_context_block(text, layout_context)
         if glossary:
             text += "\n固定术语（必须遵守）：\n" + "\n".join(f"{k} = {v}" for k, v in glossary.items())
         return text
@@ -177,6 +183,7 @@ class TextTranslationService:
         extra_check: Callable[[str, str], str] | None = None,
         fail_if_nothing_translated: bool = False,
         review_contexts: Mapping[str, str] | None = None,
+        layout_context: str = "",
     ) -> TranslationResults:
         """分批翻译，返回 ``{原文: 译文}``。
 
@@ -196,6 +203,9 @@ class TextTranslationService:
 
         ``review_contexts`` 是 ``{原文: 前后文}``（``core.review_context``）：规则没过、交给模型
         复查时随条目附上，复查员看得清单独一格「pi」是变量还是要翻的词（R3.2）。
+
+        ``layout_context`` 是图纸表格里短文字的行、列邻居（``core.grid_context``，CAD），接在
+        文档说明后面，只供理解。
         """
         # ``stats`` 给了就记在调用方的那份里（PDF 任务据此统计批次重试和降速次数）。
         stats = stats if stats is not None else engine_dispatcher.TranslationBatchRunStats()
@@ -203,7 +213,7 @@ class TextTranslationService:
             texts,
             self._engine_for(term_session, engine),
             self.target_lang,
-            self._prompt(prompt, glossary, context),
+            self._prompt(prompt, glossary, context, layout_context),
             self.rate.batch_items,
             self.rate.concurrency,
             # 调用方认出了原文语种（PDF 原位替换按页）时用它，否则用服务建时给的。

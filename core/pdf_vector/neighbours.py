@@ -4,8 +4,17 @@
 「the Firebeam」，就把产品名当普通英文译成「额外」。这里给每条短文字找出页面上紧挨着它的
 几行，按阅读顺序连起来（「the Firebeam / 「Xtra」」），附在这一页的翻译要求后面，只供理解，
 不另外翻译。和 CAD 给文档说明附「短词和相邻文字连起来的样子」是同一个意思。
+
+图纸里的表格一格宽、一行高，「紧挨着」的范围里常常一个字都没有：断路器那一列的「合」「分」
+离左边的「1#进线」十几个字高、离上面的表头三四个字高，以前什么上下文都没有，几次翻译在
+closed / ensemble / minute 之间乱跳。现在再按位置认行和列（core.grid_context）：同一行左右
+最近的文字、同一列往上连着的文字（最上面那段多半是表头），也写进这一行
+（内部开关 grid_context）。
 """
 from __future__ import annotations
+
+from core.grid_context import GridIndex, TextBox, describe
+from core.internal_switches import GRID_CONTEXT, is_enabled
 
 from .common import norm_text
 from .extract import _geo
@@ -13,11 +22,14 @@ from .extract import _geo
 SHORT_WORDS = 2
 SHORT_CHARS = 24
 MAX_LABELS = 40
+MAX_LABELS_GRID = 60  # 认行和列时多给一些：图纸表格里的短格子多
 MAX_NEIGHBOURS = 4
 NEIGHBOUR_CHARS = 40
 
 HEADING = ("本页上单独成条、离开上下文容易译错的短文字，和它在页面上紧挨着的文字连起来是这样"
            "（每行一条，「」里是要翻译的那条，「/」是换行；只用来理解意思，不要翻译这一段）：")
+GRID_NOTE = ("图纸里的表格：「；」后面是这条在同一行左右、同一列往上的文字，同一列最上面那段多半是表头，"
+             "一格只有一两个字或缩写时，按它所在列的表头和同一行的名称理解意思，同一列的同一个词译法保持一致。")
 
 
 def is_short(text: str) -> bool:
@@ -58,14 +70,30 @@ def _clip(text: str, limit: int = NEIGHBOUR_CHARS) -> str:
     return text if len(text) <= limit else text[:limit].rstrip() + "…"
 
 
+def _box(key, rot: int, box, text: str) -> TextBox:
+    s, c, t, length = _geo(box, rot)
+    return TextBox(key=key, text=norm_text(text), left=s, top=c, right=s + length, bottom=c + t, group=rot)
+
+
 def neighbour_lines(rows: list[dict], labels: list[dict]) -> list[str]:
-    """One line per distinct short label in ``labels``: it and its nearest lines, in reading order."""
+    """One line per distinct short label in ``labels``: it and its nearest lines, in reading order,
+    then (switch ``grid_context``) the text on the same table row and up the same column."""
     units = [u for u in _units(rows) if any(c.isalpha() for c in u[3])]
+    grid = None
+    if is_enabled(GRID_CONTEXT):
+        grid = GridIndex(_box(("unit", i), rot, box, text) for i, (_o, rot, box, text) in enumerate(units))
+        unit_key = {id(o): ("unit", i) for i, (o, _r, _b, _t) in enumerate(units) if not o.get("line_boxes")}
+    picked = [r for r in labels if r.get("display_box") and is_short(r["source_text"]) and not r.get("line_boxes")]
+    limit = MAX_LABELS
+    if grid is not None:
+        # 字少的最容易译错，先给；同样长的按页面上的先后
+        picked.sort(key=lambda r: len(norm_text(r["source_text"])))
+        limit = MAX_LABELS_GRID
     out: list[str] = []
     seen: set[str] = set()
-    for r in labels:
+    for r in picked:
         key = r.get("model_input") or norm_text(r["source_text"])
-        if key in seen or not r.get("display_box") or not is_short(r["source_text"]) or r.get("line_boxes"):
+        if key in seen:
             continue
         rot = r.get("display_rotation", 0)
         g = _geo(r["display_box"], rot)
@@ -77,11 +105,17 @@ def neighbour_lines(rows: list[dict], labels: list[dict]) -> list[str]:
             d = _near(g, go)
             if d is not None:
                 near.append((d, go, text))
-        if not near:
+        near.sort(key=lambda x: x[0])
+        near = near[:MAX_NEIGHBOURS]
+        table = ""
+        if grid is not None:
+            shown = {norm_text(text) for _d, _go, text in near}
+            me = _box(unit_key.get(id(r), ("label", id(r))), rot, r["display_box"], r["source_text"])
+            table = describe(grid.place(me), skip=lambda text: norm_text(text) in shown)
+        if not near and not table:
             continue
         seen.add(key)
-        near.sort(key=lambda x: x[0])
-        group = [(g, None)] + [(go, text) for _d, go, text in near[:MAX_NEIGHBOURS]]
+        group = [(g, None)] + [(go, text) for _d, go, text in near]
         t = g[2] or 1.0
         group.sort(key=lambda x: (round((x[0][1] + x[0][2] / 2) / t), x[0][0]))
         out_line, last = "", None
@@ -92,12 +126,17 @@ def neighbour_lines(rows: list[dict], labels: list[dict]) -> list[str]:
                 out_line += " / " if line != last else " "
             out_line += piece
             last = line
+        if table:
+            out_line += "；" + table
         out.append(out_line)
-        if len(out) >= MAX_LABELS:
+        if len(out) >= limit:
             break
     return out
 
 
 def neighbour_block(rows: list[dict], labels: list[dict]) -> str:
     lines = neighbour_lines(rows, labels)
-    return (HEADING + "\n" + "\n".join(lines)) if lines else ""
+    if not lines:
+        return ""
+    heading = HEADING + (GRID_NOTE if any("；同一" in line for line in lines) else "")
+    return heading + "\n" + "\n".join(lines)

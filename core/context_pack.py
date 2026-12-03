@@ -480,7 +480,9 @@ class ContextPack:
         pairs = [(source, item) for source, item in zip(sources, facts) if item is not None]
         headed = [(source, item) for source, item in pairs if item.header]
         headers = {item.header for _source, item in headed}
-        if headed and len(headers) == 1:
+        # 「本批所在的列」只在整批都在这一列时说；有的条没有表头（旁边另一张小表、表外的字）时
+        # 逐条说，免得模型把「合」也当成「备注」列里的字（2026-12-03 尺子：合 → Conforme）。
+        if headed and len(headers) == 1 and len(headed) == len(sources):
             only = next(iter(headers))
             lines.append(f"本批所在的列：{clip_head(only, 60)}{self._with_known(only or '')}")
         elif headed:
