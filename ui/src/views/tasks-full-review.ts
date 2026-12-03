@@ -25,6 +25,11 @@ function str(value: unknown): string {
   return typeof value === "string" ? value : "";
 }
 
+/** 全文审校因为审校前的小测验没跑完（模型服务繁忙）而没做：任务详情里要说一句，不能静默少一步。 */
+export function fullReviewSkippedBusy(task: TaskStatus): boolean {
+  return str(obj(obj(task.result).full_review).skipped_reason) === "quiz_unfinished";
+}
+
 export function fullReviewChanges(task: TaskStatus): { changes: FullReviewChange[]; tooMany: boolean } {
   const section = obj(obj(task.result).full_review);
   const raw = Array.isArray(section.changes) ? section.changes : [];
@@ -45,7 +50,15 @@ export function fullReviewChanges(task: TaskStatus): { changes: FullReviewChange
 /** 有改动时在 ``root`` 末尾加一节：小标题、一句说明、位置 / 改前 / 改后 / 理由的表。 */
 export function renderFullReviewSection(task: TaskStatus, root: HTMLElement): void {
   const { changes, tooMany } = fullReviewChanges(task);
-  if (!changes.length) return;
+  if (!changes.length) {
+    if (fullReviewSkippedBusy(task)) {
+      const note = document.createElement("p");
+      note.className = "tk-note";
+      note.textContent = t("全文审校这次没有做：模型服务繁忙，审校前的小测验没能完成。译文已照常完成其他检查。");
+      root.append(note);
+    }
+    return;
+  }
   const title = document.createElement("div");
   title.className = "sub-h";
   title.textContent = t("全文审校改动") + " ";
