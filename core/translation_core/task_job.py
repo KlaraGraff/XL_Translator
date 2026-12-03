@@ -50,6 +50,7 @@ class TaskScopeShell(Protocol):
 
     def memory_pairs(self, job: TaskJob) -> dict[str, set[str]]:
         """S7：每段原文按哪些语言对查记忆库（自动识别时按各文件的预检结果）。"""
+        ...
 
     def open_term_session(self, job: TaskJob) -> Any:
         """S7：建这个任务的记忆库会话（``core.term_session.TaskTermSession``）。"""
