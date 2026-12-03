@@ -102,6 +102,8 @@ class DoneMsg:
     kpi: dict[str, object] = field(default_factory=dict)
     recovery: dict[str, object] = field(default_factory=dict)
     review: dict[str, object] = field(default_factory=dict)
+    # 全文审校（工作包 4，core.full_review_step.report）：采用的改动，任务详情单独一节列出，不算需复核。
+    full_review: Any = field(default_factory=dict)
     # Runtime failover history: who took over mid-run, and why.
     connections: dict[str, object] = field(default_factory=dict)
     language: dict[str, object] = field(default_factory=dict)
@@ -131,6 +133,8 @@ class ErrorMsg:
     kpi: dict[str, object] = field(default_factory=dict)
     recovery: dict[str, object] = field(default_factory=dict)
     review: dict[str, object] = field(default_factory=dict)
+    # 全文审校（工作包 4，core.full_review_step.report）：采用的改动，任务详情单独一节列出，不算需复核。
+    full_review: Any = field(default_factory=dict)
     # Runtime failover history: who took over mid-run, and why.
     connections: dict[str, object] = field(default_factory=dict)
     language: dict[str, object] = field(default_factory=dict)
@@ -157,6 +161,8 @@ class StoppedMsg:
     kpi: dict[str, object] = field(default_factory=dict)
     recovery: dict[str, object] = field(default_factory=dict)
     review: dict[str, object] = field(default_factory=dict)
+    # 全文审校（工作包 4，core.full_review_step.report）：采用的改动，任务详情单独一节列出，不算需复核。
+    full_review: Any = field(default_factory=dict)
     # Runtime failover history: who took over mid-run, and why.
     connections: dict[str, object] = field(default_factory=dict)
     language: dict[str, object] = field(default_factory=dict)

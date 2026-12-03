@@ -868,6 +868,43 @@ class ExcelTaskRunnerContractTests(unittest.TestCase):
             )
             self.assertEqual(done.review["counts"], {MIXED_MARK_UNRESOLVED: 1})
 
+    def test_result_contract_carries_full_review_changes(self) -> None:
+        # 全文审校（工作包 4）开着时，采用的改动随任务结果送到界面。以前结果里多了 full_review 这一项、
+        # 收尾消息却没有这个字段，任务在收尾时报错（测试里审校默认关，没测到）。
+        report = {
+            "changes": [
+                {"location": "报价 C7", "source": "施工内容", "kind": "用词不一",
+                 "reason": "前文译作 works", "before": "Construction", "after": "Construction works"}
+            ],
+            "windows": 1,
+        }
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            source = root / "source.xlsx"
+            source.touch()
+            with ExitStack() as stack:
+                self._run_patches(
+                    stack,
+                    root=root,
+                    engine=_PreflightEngine(),
+                    texts_by_path={source: ["施工内容"]},
+                )
+                stack.enter_context(patch.dict("os.environ", {"TRANSLATOR_SWITCH_FULL_REVIEW": "1"}))
+                stack.enter_context(
+                    patch("core.task_runner.full_review_step.run_step", return_value=MagicMock(too_many_changes=False))
+                )
+                stack.enter_context(patch("core.task_runner.full_review_step.report", return_value=report))
+                runner = TaskRunner(
+                    [FileItem(path=source, name="source", size_kb=1.0)],
+                    _settings(),
+                    source_root=root,
+                )
+                runner._run()
+
+            done = _done_message(runner)
+            self.assertEqual(done.full_review, report)
+            self.assertEqual(StoppedMsg(message="").full_review, {})
+
     def test_result_contract_exposes_anchor_frozen_count(self) -> None:
         """写入器报上来的锚点冻结数要原样进到文件级结果里，供界面展示。"""
         with tempfile.TemporaryDirectory() as temporary:
