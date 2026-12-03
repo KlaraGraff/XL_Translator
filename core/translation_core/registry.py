@@ -24,6 +24,7 @@ from core.internal_switches import (
     ALIGN_REVIEW_CONTEXT,
     ALIGN_SKIP_LITERALS,
     ALIGN_STORE_SENTENCES,
+    TYPOGRAPHY_RULES,  # 「排印规则」（细则 13.1，Q7）：各格式共用这一个开关
     is_enabled,
 )
 from core.translation_core import rules_text as T
@@ -32,10 +33,6 @@ from core.translation_core.hooks import POSITION_HOOK, POSITION_ORDER, Hook, Pos
 from core.typography_rules import pack_for
 from translator_adapter import MODE_TRANSLATION_ONLY, TextUnit
 from translator_adapter.labels import normalize_label
-
-#: 内部开关「排印规则」（细则 13.1，Q7）：默认关，尺子量过不变差再开。没写进
-#: ``core.internal_switches._DEFAULTS`` 的开关默认就是关的。
-TYPOGRAPHY_RULES = "typography_rules"
 
 #: 约束的名字（细则 10.7：约束由格式声明、由核心执行）。
 CONSTRAINT_LOCKED = "locked"

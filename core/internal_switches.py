@@ -79,6 +79,11 @@ UNIFIED_CORE_TEXT = "unified_core_text"
 UNIFIED_CORE_SUBTITLE = "unified_core_subtitle"
 UNIFIED_CORE_EXTENSIONS = "unified_core_extensions"
 
+# 排印规则（细则第十一节 Q7，core.typography_rules / core.typography_step）：定稿前按目标语言把标点和空格
+# 归一（法文问号前的不换行空格、中文里的半角标点……），不调模型。统一核心、Excel、Word、PDF 原位替换、
+# CAD 共用这一个开关。尺子量过不变差再改成默认开。
+TYPOGRAPHY_RULES = "typography_rules"
+
 _DEFAULTS: dict[str, bool] = {
     CONCURRENCY_RECOVERY: True,
     PERSISTENT_TRANSPORT: True,
@@ -105,6 +110,7 @@ _DEFAULTS: dict[str, bool] = {
     UNIFIED_CORE_EXTENSIONS: True,
     DOCX_FAST_TEXT: True,
     DOCUMENT_TERMS_FAST: True,
+    TYPOGRAPHY_RULES: False,
 }
 
 _TRUE = {"1", "true", "on", "yes"}
