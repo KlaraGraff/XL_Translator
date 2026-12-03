@@ -19,7 +19,7 @@ on:
         description: "run / e0：这次结果的名字（例如 v10.5.5、2b-numbered）"
         required: false
       docs:
-        description: "run / e0：只跑这些样本或题组（空格分开，空 = 全部 Word/Excel 样本；new = 2026-12-03 新加的样本；formats = PPT、文本、CAD 图纸样本）"
+        description: "run / e0：只跑这些样本或题组（空格分开，空 = 全部 Word/Excel 样本；new = 2026-12-03 新加的样本；formats = PPT、文本、CAD 图纸样本；xlong = Q3 的长样本）"
         required: false
       old:
         description: "compare：旧结果名"
@@ -36,7 +36,7 @@ on:
         description: "同时翻几份文件"
         default: "4"
       switches:
-        description: "run / e0 / stress：打开或关掉内部开关（core/internal_switches.py），空格分开，例如 ordered_batching=1；batch_tier=3 把批钉在第 3 档（E1）；temperature=0.2 指定采样温度（E5）；model=模型名 换翻译模型（默认 gpt-6-luna，用 RELAY_LUNA_API_KEY）"
+        description: "run / e0 / stress：打开或关掉内部开关（core/internal_switches.py），空格分开，例如 ordered_batching=1；batch_tier=3 把批钉在第 3 档（E1）；temperature=0.2 指定采样温度（E5）；model=模型名 换翻译模型（默认 gpt-6-luna，用 RELAY_LUNA_API_KEY）；term_round_chars=5000 让统一用词每 5000 折算字一轮（Q3）"
         required: false
       app_ref:
         description: "run / e0：翻译用哪个版本的程序（标签或提交，例如 v10.5.5；空 = 本分支）。尺子本身（样本、打分）总是用本分支的"
@@ -104,6 +104,9 @@ jobs:
             fi
             if [[ "$name" == "temperature" && "$value" =~ ^[0-2](\.[0-9]+)?$ ]]; then
               export TRANSLATOR_TEMPERATURE="$value"; echo "翻译请求采样温度 $value"; continue
+            fi
+            if [[ "$name" == "term_round_chars" && "$value" =~ ^[1-9][0-9]*$ ]]; then
+              export TRANSLATOR_TERM_ROUND_CHARS="$value"; echo "统一用词每 $value 折算字一轮（Q3）"; continue
             fi
             if [[ "$name" == "model" && "$value" =~ ^[A-Za-z0-9._:/-]+$ ]]; then
               export QUALITY_BENCH_MODEL="$value"; echo "翻译模型 $value"; continue

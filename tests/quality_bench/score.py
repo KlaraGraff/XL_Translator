@@ -63,7 +63,11 @@ def items(docs) -> dict[str, list[dict]]:
                 )
             m = 0
             for unit in units:
-                if doc.blind_all or (unit.check is not None and unit.check.group in ("A", "B", "D", "D2", "L", "R")):
+                if (
+                    doc.blind_all
+                    or (unit.check is not None and unit.check.group in ("A", "B", "D", "D2", "L", "R"))
+                    or (doc.blind_terms and any(t.source in unit.text for t in doc.terms))
+                ):
                     out["blind"].append(
                         {
                             "key": f"{doc.id}/{unit.id}@{target}",
