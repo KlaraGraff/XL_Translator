@@ -21,6 +21,7 @@ model, reads keys or goes online.
 This package uses the standard library only and never imports the app.
 """
 
+from translator_adapter import labels
 from translator_adapter.protocol import (
     ADAPTER_API_VERSION,
     MODE_BILINGUAL,
@@ -41,6 +42,7 @@ from translator_adapter.protocol import (
 )
 
 __all__ = [
+    "labels",
     "ADAPTER_API_VERSION",
     "MODES",
     "MODE_BILINGUAL",

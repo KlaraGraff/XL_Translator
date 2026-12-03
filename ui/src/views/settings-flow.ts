@@ -61,7 +61,7 @@ const STAGES: FlowStage[] = localized(() => ([
     steps: [
       { name: t("规则检查：译文为空、与原文相同、数字对不上、出现乱码"), cells: [true, true, true, true] }, // R5.2 R5.9
       { name: t("规则未通过的交给模型复查，意思一致即采用"), cells: [true, true, true, true] }, // R5.3
-      { name: t("复查时附上前后文"), cells: [false, true, true, true] }, // R3.2
+      { name: t("复查时附上前后文"), cells: [true, true, true, true] }, // R3.2（Excel：工作包 3a）
       { name: t("核对证件号、日期、人名等关键信息"), cells: [true, true, true, true] }, // R5.12
       { name: t("「始终采用」的词条未被采用时重新翻译"), cells: [true, true, true, true] }, // R5.11
     ],

@@ -50,6 +50,7 @@ from typing import Any
 from lxml import etree
 
 from core.zh_hant import is_traditional_chinese
+from translator_adapter import labels
 from core.drawingml_marks import (
     A_END_PARA_RPR,
     A_P,
@@ -608,7 +609,7 @@ class _Walker:
         if not found:
             return
         info = _ph(shape)
-        kind = "heading" if info is not None and info[0] in _TITLE_TYPES else "paragraph"
+        kind = labels.HEADING if info is not None and info[0] in _TITLE_TYPES else labels.PARAGRAPH
         owner_context = self._owner_context(shape, scope)
         vertical = _vertical(shape, scope)
         mirrors = self._mirror_paragraphs(twin.find(P_TX_BODY) if twin is not None else None, found)
@@ -677,7 +678,7 @@ class _Walker:
                         _Slot(
                             unit_id=unit_id,
                             context=context,
-                            kind="cell",
+                            kind=labels.TABLE_CELL,
                             marks=marks,
                             body=body,
                             owner=frame,
@@ -712,7 +713,7 @@ class _Walker:
                     _Slot(
                         unit_id=unit_id,
                         context=context,
-                        kind="notes",
+                        kind=labels.NOTES,
                         marks=marks,
                         body=body,
                         owner=body,

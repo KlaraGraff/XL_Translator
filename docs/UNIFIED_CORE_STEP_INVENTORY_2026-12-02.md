@@ -28,7 +28,7 @@
 2. **整句译文存不存记忆库（R9.1）。** 只有 Word、Excel 把整句最终译文存进记忆库。PPT、扩展格式、CAD 只自动存短词和统一用词，整句不存，下次翻同一份文件还要再花一次调用。（**已拉齐** 2026-12-02，PR #423：扩展格式、CAD 都补上了，尺子量过不变差，默认开。）
 3. **分批和失败处理是两套（S9、S10、R5.1）。** Word 走 `word_batching`，其余三种走 `engine_dispatcher`。拆半、重发、截断、超时的规则大体相同，但写了两遍。2b「带编号返回」要改的正是这一层，两套都得改。
 4. **规则没过的交给模型复查，Word 另有一套（R5.2 到 R5.4、R5.14）。** Excel、扩展格式、CAD 用 `translation_review.review_and_repair`；Word 用恢复池（`word_recovery_pool`）里的语义仲裁，规则检查也用宽一档的口径。
-5. **复查时带前后文只有 Word（R3.2）。** 反馈 #28 加的「前后各 3 条原文」只接在 Word 恢复池上，Excel、扩展格式、CAD 的复查看不到前后文。3a 上下文包会补上。（**扩展格式、CAD 已拉齐** 2026-12-02，PR #423；Excel 留给 3a。）
+5. **复查时带前后文只有 Word（R3.2）。** 反馈 #28 加的「前后各 3 条原文」只接在 Word 恢复池上，Excel、扩展格式、CAD 的复查看不到前后文。3a 上下文包会补上。（**扩展格式、CAD 已拉齐** 2026-12-02，PR #423；**Excel 由 3a 补上** 2026-12-03，PR #429，跟内部开关 context_pack。）
 6. **翻不翻的判断有三套（R1.1、R1.2）。** Word、Excel 用 `should_translate`；CAD 自己写了一套；PPT 和扩展格式只看「有没有字母」，单独一段的型号代码、标准号照样送去翻（网址、邮箱、行内代码会先遮住，不会被改坏）。（**扩展格式已拉齐** 2026-12-02，PR #423：单独一段的型号代码、标准号不再送翻；CAD 仍是自己那一套。）
 7. **关键信息核对（证件号、日期、人名）CAD 没有（R5.12）。**（**已拉齐** 2026-12-02，PR #423。）
 8. **反复出现的词先定统一译法，扩展格式没接（R7.1）。** Word、Excel、CAD 都有。（**已拉齐** 2026-12-02，PR #423。）
@@ -119,7 +119,7 @@
 | 编号 | 工序 | Word | Excel | PPT·扩展 | CAD | 代码在哪 | 覆盖它的测试 | 来历 |
 |---|---|:-:|:-:|:-:|:-:|---|---|---|
 | R3.1 | 文档说明随批附带 | ● | ● | ● | ● | document_profile.append_profile | `test_adapter_runner`、`test_pptx_legacy` 等 25 个 | 首次 2026-10-12 |
-| R3.2 | 复查时带前后各 3 条原文 | ◐ | — | ● | ● | core/review_context.py contexts_by_file（Word 恢复池）；neighbour_contexts（扩展格式、CAD 复查） | `test_audit_word_stop_write`、`test_word_cell_line_realign` 等 20 个 | 反馈 #28（单独一格「pi」说不准）；已拉齐 2026-12-02（PR #423，内部开关 align_review_context）；首次 2026-11-27 #338 |
+| R3.2 | 复查时带前后各 3 条原文 | ◐ | ◐ | ● | ● | core/review_context.py contexts_by_file（Word 恢复池）；neighbour_contexts（扩展格式、CAD 复查）；ContextPack.review_contexts（Excel 复查，3a） | `test_audit_word_stop_write`、`test_word_cell_line_realign` 等 20 个 | 反馈 #28（单独一格「pi」说不准）；已拉齐 2026-12-02（PR #423，内部开关 align_review_context）；Excel 2026-12-03（PR #429，内部开关 context_pack）；首次 2026-11-27 #338 |
 | R3.3 | 通读时带相邻短文字（同一行的标签） | — | — | — | ◐ | cad_task_runner 通读 neighbor_rows / short_text_rows | `test_document_profile`、`test_concurrent_model_calls` 等 3 个 | 首次 2026-10-12 |
 | R3.4 | 位置说明（章节路径、单元格、第几行）只进报告，不给模型 | ◐ | ◐ | ◐ | ◐ | segment_locations / unit.context | `test_phase5_word_contracts`、`test_audit_word_stop_write` 等 23 个 | 现在翻译时模型看不到位置；3a 要用；首次 2026-05-13 |
 

@@ -184,6 +184,7 @@ from core.nothing_translated import NothingTranslatedError, nothing_translated_m
 from core.unit_order import build_word_order as build_word_unit_order
 from core.unit_order import enabled as unit_order_enabled
 from core.unit_order import with_order_note
+from core.context_pack import ContextPack, context_level, has_anaphora, skeleton_enabled, with_context_note
 from core.numbered_batch import numbered_enabled
 from core.word_batching import (
     WordBatchRunStats,
@@ -1107,17 +1108,30 @@ class WordTaskRunner(TextRunnerSharedMixin, BaseTaskRunner):
             t_phase2 = datetime.now()
             # 有序组批（工作包 2a，内部开关 ordered_batching）：待译段落按文档里的先后排，
             # 分批不跨文件、尽量不跨章节和表格。关着时照旧。
+            # 上下文包（工作包 3a，内部开关 context_pack / context_neighbours / skeleton_first）：
+            # 读章节时顺带记下标题路径和表头，每批请求附上。要有序组批的先后表才建。
+            context_pack = (
+                ContextPack()
+                if unit_order_enabled() and (context_level() > 0 or skeleton_enabled())
+                else None
+            )
+            self._context_pack = context_pack
             unit_order = (
                 self._build_unit_order(
                     process_paths=process_paths,
                     file_texts=file_texts,
                     segment_locations=segment_locations,
+                    context_pack=context_pack,
                 )
                 if unit_order_enabled()
                 else None
             )
             if unit_order is not None:
                 system_prompt = with_order_note(system_prompt)
+            if context_pack is not None:
+                if context_pack.level > 0:
+                    system_prompt = with_context_note(system_prompt)
+                logger.info(f"[上下文包] Word：{context_pack.summary()}")
             all_texts = (
                 unit_order.sort(global_unique_texts)
                 if unit_order is not None
@@ -1164,6 +1178,9 @@ class WordTaskRunner(TextRunnerSharedMixin, BaseTaskRunner):
             self._term_session = term_session
             hits = term_session.resolve(text_tm_pairs, profile=document_profile)
             misses = [text for text in normal_texts if text not in hits]
+            if context_pack is not None:
+                # 前后文里碰到记忆库已有的，附上它的既定译法（细则 6.2）。
+                context_pack.learn(hits)
 
             def term_pair_for_text(text: str) -> str | None:
                 pairs = text_tm_pairs.get(text) or set()
@@ -1416,6 +1433,7 @@ class WordTaskRunner(TextRunnerSharedMixin, BaseTaskRunner):
                         drained_callback=main_drain_gate.queue_drained,
                         request_callback=request_log.on_event,
                         unit_order=unit_order,
+                        context_pack=context_pack,
                     )
 
                 def _run_mixed_main_translation() -> dict[str, MixedLanguageResult]:
@@ -2619,14 +2637,23 @@ class WordTaskRunner(TextRunnerSharedMixin, BaseTaskRunner):
         if failed:
             _log_unplaced_marks(failed, {**mark_engine.outcomes, **split_origins}, reasons)
 
+    def _context_skips_tm(self, source: str) -> bool:
+        """带了前后文翻的、原文里有指代词的不自动存进记忆库（细则 6.2 最后一行）。"""
+        pack = getattr(self, "_context_pack", None)
+        return pack is not None and pack.level > 0 and has_anaphora(source)
+
     def _build_unit_order(
         self,
         *,
         process_paths: list[Path],
         file_texts: list,
         segment_locations: dict[str, list[dict]],
+        context_pack=None,
     ):
-        """有序组批（工作包 2a）：整个任务的先后表。读不出结构的文件按读出的先后，不影响翻译。"""
+        """有序组批（工作包 2a）：整个任务的先后表。读不出结构的文件按读出的先后，不影响翻译。
+
+        ``context_pack``（工作包 3a）：同一遍读结构时登记标题路径和表头。
+        """
         files = []
         for index, file_item in enumerate(self._files):
             texts = file_texts[index] if index < len(file_texts) else set()
@@ -2652,7 +2679,7 @@ class WordTaskRunner(TextRunnerSharedMixin, BaseTaskRunner):
             seen = set(ordered)
             ordered.extend(sorted(text for text in texts if text not in seen))
             files.append((path, ordered, locations))
-        return build_word_unit_order(files)
+        return build_word_unit_order(files, pack=context_pack)
 
     def _collect_file_texts(
         self,
@@ -3457,6 +3484,7 @@ class WordTaskRunner(TextRunnerSharedMixin, BaseTaskRunner):
                             or source in unresolved_review_sources
                             or not should_store_translation_in_tm(source, final_text)
                             or (getattr(self, "_smart_mode", False) and is_context_sensitive(source))
+                            or self._context_skips_tm(source)
                         ):
                             continue
                         pair = build_lang_pair(
@@ -3501,6 +3529,7 @@ class WordTaskRunner(TextRunnerSharedMixin, BaseTaskRunner):
                             and source not in recovery_review_sources
                             and source not in unresolved_review_sources
                             and not (getattr(self, "_smart_mode", False) and is_context_sensitive(source))
+                            and not self._context_skips_tm(source)
                             and should_store_translation_in_tm(
                                 source, _final_tm_text(source, translated)
                             )

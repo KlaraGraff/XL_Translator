@@ -15,33 +15,39 @@
 
 from __future__ import annotations
 
+import functools
 import re
 import time
 from collections import Counter
 from collections.abc import Callable, Iterable, Sequence
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from pathlib import Path
-from typing import Any, TypeVar
+from typing import TYPE_CHECKING, Any, TypeVar
 
 from loguru import logger
 
 from core.internal_switches import ORDERED_BATCHING, ORDERED_COLUMNS, is_enabled
+from translator_adapter import labels
+
+if TYPE_CHECKING:
+    from core.context_pack import ContextPack
 
 T = TypeVar("T")
 
-# 类型（细则 4.2）：标题、正文、清单项、表头、单元格、页眉页脚、脚注、文本框……
-KIND_TITLE = "title"
-KIND_HEADING = "heading"
-KIND_PARAGRAPH = "paragraph"
-KIND_LIST_ITEM = "list_item"
-KIND_HEADER = "header"  # 表头
-KIND_CELL = "cell"
-KIND_LABEL = "label"  # 表单里的标签格
-KIND_TEXT = "text"  # 成段的文字（Excel 里一列长文字）
-KIND_TABLE_CELL = "table_cell"  # Word 表格里的格子
-KIND_TEXTBOX = "textbox"
-KIND_COMMENT = "comment"
-KIND_OTHER = "other"
+# 类型（细则 4.2）用全应用一张的类型词表（translator_adapter.labels，细则 10.7）。
+# 这里的名字只是旧名的别名，留着给已有的调用和测试。
+KIND_TITLE = labels.TITLE
+KIND_HEADING = labels.HEADING
+KIND_PARAGRAPH = labels.PARAGRAPH
+KIND_LIST_ITEM = labels.LIST_ITEM
+KIND_HEADER = labels.TABLE_HEADER  # 表头
+KIND_CELL = labels.TABLE_CELL
+KIND_LABEL = labels.FORM_LABEL  # 表单里的标签格
+KIND_TEXT = labels.PARAGRAPH  # 成段的文字（Excel 里一列长文字）
+KIND_TABLE_CELL = labels.TABLE_CELL  # Word 表格里的格子
+KIND_TEXTBOX = labels.TEXTBOX
+KIND_COMMENT = labels.COMMENT
+KIND_OTHER = labels.OTHER
 
 # 没有标题、也没有编号条款的 Word 文档：每多少段算一块（细则 4.2）。
 PLAIN_BLOCK_PARAGRAPHS = 30
@@ -102,6 +108,10 @@ class UnitOrder:
 
     def place(self, text: str) -> UnitPlace | None:
         return self._places.get(text)
+
+    def entries(self) -> list[tuple[str, UnitPlace]]:
+        """(文字, 家)，按先后。"""
+        return sorted(self._places.items(), key=lambda pair: pair[1].seq)
 
     def sort(self, texts: Iterable[str]) -> list[str]:
         """按先后排好。没登记过的排在最后，按文字本身排，保证每次都一样。"""
@@ -309,15 +319,18 @@ def register_excel_file(
     batch_chars: int,
     sheet_names: Iterable[str] = (),
     embedded: Iterable[tuple[str, str, str]] = (),
+    pack: ContextPack | None = None,
 ) -> None:
     """登记一个 Excel 文件里待译的文字。
 
     ``texts`` 是这个文件要翻的文字。``embedded`` 是文本框和批注
     （(种类, 工作表, 文字)，按读出的先后）。找不到所在格子的文字排在这个文件最后。
+    ``pack``（工作包 3a）：顺带把每处文字的位置、表头登记进上下文包。
     """
     from core.sheet_regions import HIGH, KIND_CROSSTAB, KIND_TABLE, detect_regions, read_workbook_grids
 
     wanted = [text for text in dict.fromkeys(texts) if text]
+    wanted_set = set(wanted)
     pending = set(wanted)
     only_sheets = set(sheet_names)
     item_limit = max(1, int(batch_items or 1))
@@ -332,7 +345,7 @@ def register_excel_file(
     for sheet_number, (sheet_name, grid) in enumerate(grids):
         if only_sheets and sheet_name not in only_sheets:
             continue
-        if not pending:
+        if not pending and pack is None:
             break
         sheet_key = (file_index, "sheet", sheet_number)
         try:
@@ -346,6 +359,7 @@ def register_excel_file(
             return info.text if info is not None and info.kind == "text" else ""
 
         placed: set[tuple[int, int]] = set()
+        sheet_place = f"工作表「{sheet_name}」"
         if layout is not None:
             for region in _excel_region_order(list(layout.regions)):
                 block = (*sheet_key, "region", region.index)
@@ -360,9 +374,12 @@ def register_excel_file(
                     and region.kind in (KIND_TABLE, KIND_CROSSTAB)
                 ):
                     coords = _region_cells_columnwise(layout, region)
+                region_place = _excel_region_place(sheet_place, region, text_at)
                 for xy in coords:
                     placed.add(xy)
                     text = text_at(xy)
+                    if pack is not None and text in wanted_set:
+                        _note_excel_cell(pack, text, layout, xy, region, region_place, text_at)
                     if text not in pending:
                         continue
                     role = layout.context_for(*xy).role
@@ -379,11 +396,15 @@ def register_excel_file(
             if xy in placed:
                 continue
             text = text_at(xy)
+            if pack is not None and text in wanted_set:
+                pack.note(text, place=(sheet_place,), cross_blocks=False)
             if text in pending:
                 order.add(text, file=file_index, block=(*sheet_key, "other"), parent=sheet_key, kind=KIND_CELL)
                 pending.discard(text)
 
     for kind, sheet, text in embedded:
+        if pack is not None and text in wanted_set:
+            pack.note(text, place=(f"工作表「{sheet}」", "批注" if kind == "comment" else "文本框"), cross_blocks=False)
         if text in pending:
             order.add(
                 text,
@@ -399,13 +420,86 @@ def register_excel_file(
         order.add(text, file=file_index, block=(file_index, "rest"), parent=(file_index,), kind=KIND_OTHER)
 
 
+def _excel_region_place(sheet_place: str, region: Any, text_at: Callable[[tuple[int, int]], str]) -> tuple[str, ...]:
+    title = text_at(region.title_cell) if region.title_cell is not None else ""
+    return (sheet_place, f"表「{title}」") if title else (sheet_place,)
+
+
+def _note_excel_cell(
+    pack: ContextPack,
+    text: str,
+    layout: Any,
+    xy: tuple[int, int],
+    region: Any,
+    region_place: tuple[str, ...],
+    text_at: Callable[[tuple[int, int]], str],
+) -> None:
+    """一格登记进上下文包（细则 6.3）：把握高明说表头和行，中只说附近的格子，低只带位置。"""
+    from core.sheet_regions import (
+        HIGH,
+        KIND_CROSSTAB,
+        KIND_FORM,
+        KIND_TABLE,
+        KIND_TRANSPOSED,
+        MEDIUM,
+        ROLE_DATA,
+        ROLE_HEADER,
+        ROLE_TITLE,
+        ROLE_VALUE,
+    )
+
+    ctx = layout.context_for(*xy)
+    # 前后文不跨表格区：并排的另一张表不是这张表的上下文。
+    note = functools.partial(pack.note, cross_blocks=False)
+    if ctx.role == ROLE_TITLE:
+        note(text, place=region_place[:1], skeleton=True)
+        return
+    if ctx.role == ROLE_HEADER:
+        note(text, place=region_place, skeleton=True, neighbours=False)
+        return
+    tabular = region.kind in (KIND_TABLE, KIND_CROSSTAB, KIND_TRANSPOSED)
+    if ctx.role == ROLE_DATA and tabular and region.confidence == HIGH:
+        header = " > ".join(t for t in (text_at(a) for a in ctx.column_header) if t)
+        row_anchor = ctx.row_header if ctx.row_header is not None else ctx.row_title
+        note(
+            text,
+            place=region_place,
+            header=header or None,
+            row=text_at(row_anchor) if row_anchor is not None else None,
+            neighbours=False,
+        )
+        return
+    if ctx.role == ROLE_DATA and tabular and region.confidence == MEDIUM:
+        note(
+            text,
+            place=region_place,
+            near_top=text_at(ctx.column_top) if ctx.column_top is not None else None,
+            near_left=text_at(ctx.row_title) if ctx.row_title is not None else None,
+            neighbours=False,
+        )
+        return
+    if ctx.role == ROLE_VALUE and region.kind == KIND_FORM and region.confidence in (HIGH, MEDIUM):
+        note(
+            text,
+            place=region_place,
+            label=text_at(ctx.label) if ctx.label is not None else None,
+            neighbours=False,
+        )
+        return
+    note(text, place=region_place)
+
+
 def build_excel_order(
     files: Sequence[tuple[str | Path, Iterable[str], Iterable[str]]],
     *,
     batch_items: int,
     batch_chars: int,
+    pack: ContextPack | None = None,
 ) -> UnitOrder:
-    """整个 Excel 任务的先后表。``files``：(读格子用的路径, 待译文字, 只看哪些工作表)。"""
+    """整个 Excel 任务的先后表。``files``：(读格子用的路径, 待译文字, 只看哪些工作表)。
+
+    ``pack``（工作包 3a）：同一遍读结构时顺带登记位置和表头，最后按先后表建好前后文。
+    """
     from core.xlsx_embedded_text import collect_embedded_units
 
     started = time.monotonic()
@@ -431,7 +525,10 @@ def build_excel_order(
             batch_chars=batch_chars,
             sheet_names=sheet_names,
             embedded=embedded,
+            pack=pack,
         )
+    if pack is not None:
+        pack.attach_order(order)
     log_summary(order, "Excel", time.monotonic() - started)
     return order
 
@@ -462,9 +559,14 @@ class WordBodyLayout:
     table_pos: dict[int, int]
     table_block: dict[int, tuple]
     table_parent: dict[int, tuple]
+    # 上下文包（工作包 3a）用：标题路径、表格每格的表头、整份文件里每段文字出现几次。
+    paragraph_path: dict[int, tuple[str, ...]] = field(default_factory=dict)
+    table_path: dict[int, tuple[str, ...]] = field(default_factory=dict)
+    cell_facts: dict[tuple[int, int], dict] = field(default_factory=dict)
+    text_places: dict[str, list[tuple[str, ...]]] = field(default_factory=dict)
 
 
-def word_body_layout(path: str | Path, file_index: int) -> WordBodyLayout:
+def word_body_layout(path: str | Path, file_index: int, *, with_context: bool = False) -> WordBodyLayout:
     """按一到三级标题分章节；没有标题按编号条款；都没有就每 30 段一块。表是所在章节下的子块。"""
     from docx import Document
 
@@ -516,6 +618,18 @@ def word_body_layout(path: str | Path, file_index: int) -> WordBodyLayout:
         parent = (file_index, "body", ids[:-1]) if len(ids) > 1 else root
         return (file_index, "body", ids), parent
 
+    def heading_path(exclude: int | None = None) -> tuple[str, ...]:
+        if not with_context or mode == "plain":
+            return ()
+        out = []
+        for _level, heading in stack:
+            if heading == exclude:
+                continue
+            text = _heading_text(paragraphs[heading], numbering_labels).strip()
+            if text:
+                out.append(text)
+        return tuple(out)
+
     for position, (kind, index) in enumerate(_iter_body_block_items(doc)):
         if kind == "paragraph":
             level = levels.get(index)
@@ -524,6 +638,9 @@ def word_body_layout(path: str | Path, file_index: int) -> WordBodyLayout:
                     stack.pop()
                 stack.append((level, index))
             block, parent = current_block()
+            if with_context:
+                # 标题自己的位置是它的上级标题路径（细则 6.2「这批是标题」）。
+                layout.paragraph_path[index] = heading_path(exclude=index if level is not None else None)
             layout.paragraph_pos[index] = position
             layout.paragraph_block[index] = block
             layout.paragraph_parent[index] = parent
@@ -540,7 +657,130 @@ def word_body_layout(path: str | Path, file_index: int) -> WordBodyLayout:
             layout.table_pos[index] = position
             layout.table_block[index] = (file_index, "table", index)
             layout.table_parent[index] = chapter
+            if with_context:
+                layout.table_path[index] = heading_path()
+    if with_context:
+        _word_context_facts(doc, paragraphs, layout)
     return layout
+
+
+# Word 表格的表头（细则 6.3 最后一张表「Word 里的表」）【初始值】
+WORD_HEADER_TEXT_MAX = 20  # 表头格的文字上限（折算字数）
+WORD_HEADER_MIN_ROWS = 3  # 至少几行（含表头）才认第一行是表头
+
+
+def _word_context_facts(doc: Any, paragraphs: list, layout: WordBodyLayout) -> None:
+    """上下文包用：每段文字出现几次；每张顶层表格每一格的表头和行标题。
+
+    表头：标了「标题行重复」的行把握高；没标的，第一行全是短文字、表至少三行时认第一行，
+    第一行整行加粗或有底色算高，否则算中（只说「这一列最上面的文字」）。
+    """
+    from docx.oxml.ns import qn
+
+    from core.call_ledger import folded_length
+    from core.word_document import _cell_source_text, _paragraph_source_text
+
+    for index, paragraph in enumerate(paragraphs):
+        text = _paragraph_source_text(paragraph)
+        if text:
+            layout.text_places.setdefault(text, []).append(layout.paragraph_path.get(index, ()))
+
+    for table_index, table in enumerate(doc.tables):
+        try:
+            _word_table_facts(table_index, table, layout, qn, folded_length, _cell_source_text)
+        except Exception as exc:  # noqa: BLE001 - 读不出表头就不带，不影响翻译
+            logger.debug(f"[上下文包] 第 {table_index + 1} 张表读表头失败：{exc!r}")
+
+
+def _word_table_facts(table_index: int, table: Any, layout: WordBodyLayout, qn, folded_length, cell_text) -> None:
+    rows = list(table.rows)
+    grid: list[list[tuple[Any, str]]] = []
+    for row in rows:
+        grid.append([(cell, cell_text(cell)) for cell in row.cells])
+
+    def repeat_header(row) -> bool:
+        tr_pr = row._tr.trPr
+        return tr_pr is not None and tr_pr.find(qn("w:tblHeader")) is not None
+
+    # 标了「标题行重复」的行：从第一行起连着的几行（最多三行）。
+    header_rows: list[int] = []
+    for r, row in enumerate(rows[:3]):
+        if not repeat_header(row):
+            break
+        header_rows.append(r)
+    confidence = "high" if header_rows else ""
+    if not header_rows and len(rows) >= WORD_HEADER_MIN_ROWS and grid and len({id(c._tc) for c, _t in grid[0]}) >= 2:
+        first = [text for _cell, text in grid[0]]
+        if all(text and folded_length(text) <= WORD_HEADER_TEXT_MAX for text in first):
+            header_rows = [0]
+            confidence = "high" if _row_emphasised(rows[0], qn) else "medium"
+
+    def column_header(col: int) -> str:
+        parts: list[str] = []
+        for r in header_rows:
+            if col < len(grid[r]):
+                text = grid[r][col][1]
+                if text and (not parts or parts[-1] != text):
+                    parts.append(text)
+        return " > ".join(parts)
+
+    seen: set = set()
+    counter = 0
+    for r, row in enumerate(rows):
+        for c, (cell, text) in enumerate(grid[r]):
+            if cell._tc in seen:
+                continue
+            seen.add(cell._tc)
+            key = (table_index, counter)
+            counter += 1
+            if text:
+                layout.text_places.setdefault(text, []).append(layout.table_path.get(table_index, ()))
+            facts: dict = {}
+            if r in header_rows:
+                facts = {"skeleton": True, "neighbours": False}
+            elif confidence:
+                header = column_header(c)
+                row_title = next((t for _cell, t in grid[r][:c] if t and t != text), "")
+                if confidence == "high":
+                    facts = {"header": header or None, "row": row_title or None, "neighbours": False}
+                else:
+                    facts = {"near_top": header or None, "near_left": row_title or None, "neighbours": False}
+            layout.cell_facts[key] = facts
+            for nested in cell.tables:
+                counter = _skip_nested(nested, seen, counter, layout, cell_text, table_index)
+
+
+def _skip_nested(table: Any, seen: set, counter: int, layout: WordBodyLayout, cell_text, table_index: int) -> int:
+    """嵌套表格只计数（和 word_document._iter_unique_table_cells 编号一致），不认表头。"""
+    for row in table.rows:
+        for cell in row.cells:
+            if cell._tc in seen:
+                continue
+            seen.add(cell._tc)
+            text = cell_text(cell)
+            if text:
+                layout.text_places.setdefault(text, []).append(layout.table_path.get(table_index, ()))
+            counter += 1
+            for nested in cell.tables:
+                counter = _skip_nested(nested, seen, counter, layout, cell_text, table_index)
+    return counter
+
+
+def _row_emphasised(row: Any, qn) -> bool:
+    """第一行整行加粗，或每格都有底色。"""
+    cells = [cell for cell in row.cells]
+    if not cells:
+        return False
+    shaded = all(
+        cell._tc.tcPr is not None
+        and (shd := cell._tc.tcPr.find(qn("w:shd"))) is not None
+        and (shd.get(qn("w:fill")) or "auto").lower() not in ("auto", "ffffff")
+        for cell in cells
+    )
+    if shaded:
+        return True
+    runs = [run for cell in cells for paragraph in cell.paragraphs for run in paragraph.runs if run.text.strip()]
+    return bool(runs) and all(run.bold for run in runs)
 
 
 def register_word_file(
@@ -550,6 +790,7 @@ def register_word_file(
     path: str | Path,
     texts: Iterable[str],
     locations: dict[str, list[tuple[str, str]]],
+    pack: ContextPack | None = None,
 ) -> None:
     """登记一个 Word 文件里待译的文字。
 
@@ -557,12 +798,13 @@ def register_word_file(
     ``locations``：原文 → 这个文件里出现过的 (位置, 种类)（正文段落是
     ``body.paragraph[i]``，表格是 ``table[t]...``，其余是页眉页脚、脚注、文本框等）。
     正文和表格按文档里的真实先后排；其余排在正文之后，各自成块；找不到位置的最后。
+    ``pack``（工作包 3a）：顺带登记标题路径、表头和每段出现几次。
     """
     wanted = [text for text in dict.fromkeys(texts) if text]
     if not wanted:
         return
     try:
-        layout: WordBodyLayout | None = word_body_layout(path, file_index)
+        layout: WordBodyLayout | None = word_body_layout(path, file_index, with_context=pack is not None)
     except Exception as exc:  # noqa: BLE001 - 读不出结构就按读出的先后，不影响翻译
         logger.info(f"[有序组批] 读不了第 {file_index + 1} 个 Word 文件的章节，按读出的先后：{exc!r}")
         layout = None
@@ -582,6 +824,66 @@ def register_word_file(
     keyed.sort(key=lambda row: row[0])
     for _key, text, block, parent, kind in keyed:
         order.add(text, file=file_index, block=block, parent=parent, kind=kind)
+    if pack is not None:
+        for text in wanted:
+            _note_word_text(pack, text, locations.get(text) or [], layout)
+
+
+_STORY_PLACE = {
+    "header": "页眉",
+    "footer": "页脚",
+    "footnote": "脚注",
+    "endnote": "尾注",
+    "textbox": "文本框",
+    "comment": "批注",
+}
+
+
+def _note_word_text(
+    pack: ContextPack,
+    text: str,
+    entries: Sequence[tuple[str, str]],
+    layout: WordBodyLayout | None,
+) -> None:
+    """一段 Word 文字登记进上下文包。同一份文件里出现几次就登记几次（各处的标题路径），
+    只有第一处带表头；表头、行标题对其余各处说不准，按「各处一致才带」自然去掉。"""
+    facts: dict = {}
+    place: tuple[str, ...] = ()
+    found = False
+    for location, kind in entries:
+        location = str(location or "")
+        match = _PARAGRAPH_RE.match(location)
+        if match and layout is not None:
+            index = int(match.group(1))
+            place = layout.paragraph_path.get(index, ())
+            facts = {"skeleton": layout.paragraph_kind.get(index) == KIND_HEADING}
+            found = True
+            break
+        match = _TABLE_RE.match(location)
+        if match and layout is not None and match.group(2) is not None:
+            table, cell = int(match.group(1)), int(match.group(2))
+            place = layout.table_path.get(table, ())
+            facts = dict(layout.cell_facts.get((table, cell), {}))
+            found = True
+            break
+        story = _STORY_PLACE.get(str(kind or "").split(".")[0].split("_")[0])
+        if story:
+            place = (story,)
+            facts = {}
+            found = True
+            break
+    occurrences = list(layout.text_places.get(text, ())) if layout is not None else []
+    if found and place not in occurrences:
+        occurrences.insert(0, place)
+    elif found:
+        occurrences.remove(place)
+        occurrences.insert(0, place)
+    if not occurrences:
+        occurrences = [place]
+    pack.note(text, place=occurrences[0], **facts)
+    rest = {key: value for key, value in facts.items() if key in ("skeleton", "neighbours")}
+    for other in occurrences[1:]:
+        pack.note(text, place=other, **rest)
 
 
 def _word_place(
@@ -617,16 +919,38 @@ def _word_place(
     if not location:
         return None
     story = str(kind or "story")
-    return ((1, rank), (file_index, "story", story), (file_index, "story"), story)
+    return ((1, rank), (file_index, "story", story), (file_index, "story"), _story_label(story))
+
+
+# Word 正文以外各部分的叫法 → 类型词表。注意 Word 的「header」是页眉，不是表头。
+_STORY_LABEL = {
+    "header": labels.HEADER_FOOTER,
+    "footer": labels.HEADER_FOOTER,
+    "footnote": labels.FOOTNOTE,
+    "endnote": labels.FOOTNOTE,
+    "textbox": labels.TEXTBOX,
+    "comment": labels.COMMENT,
+}
+
+
+def _story_label(kind: str) -> str:
+    return _STORY_LABEL.get(kind, labels.OTHER)
 
 
 def build_word_order(
     files: Sequence[tuple[str | Path, Iterable[str], dict[str, list[tuple[str, str]]]]],
+    *,
+    pack: ContextPack | None = None,
 ) -> UnitOrder:
-    """整个 Word 任务的先后表。``files``：(读结构用的路径, 待译文字, 原文 → [(位置, 种类)])。"""
+    """整个 Word 任务的先后表。``files``：(读结构用的路径, 待译文字, 原文 → [(位置, 种类)])。
+
+    ``pack``（工作包 3a）：同一遍读结构时顺带登记标题路径和表头，最后按先后表建好前后文。
+    """
     started = time.monotonic()
     order = UnitOrder()
     for index, (path, texts, locations) in enumerate(files):
-        register_word_file(order, file_index=index, path=path, texts=texts, locations=locations)
+        register_word_file(order, file_index=index, path=path, texts=texts, locations=locations, pack=pack)
+    if pack is not None:
+        pack.attach_order(order)
     log_summary(order, "Word", time.monotonic() - started)
     return order

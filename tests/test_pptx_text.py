@@ -146,7 +146,7 @@ def test_inline_formats_fields_tables_and_groups() -> None:
     page = units["第 3 页"]
     assert page.marked == "第 <g1>3</g1> 页" and page.protected == ["3"]
     assert units["钢结构安装"].context == "第 3 页 · Table 2 · 第 3 行第 2 列"
-    assert units["钢结构安装"].kind == "cell"
+    assert units["钢结构安装"].kind == "table_cell"  # 类型词表（translator_adapter.labels），旧叫法 cell
     assert units["现场布置"].context == "第 4 页 · TextBox 3"  # inside a group
     assert units["兼容内容里的文字"].context == "第 7 页 · TextBox 2"  # mc:Choice, read once
 

@@ -47,6 +47,7 @@ from engines.base_engine import TranslationEngine
 from core.call_ledger import ledger_scope, note_plan
 from core.numbered_batch import PartialBatchError
 from core.unit_order import UnitOrder, plan_batches
+from core.context_pack import ContextPack, WaveGate, split_skeleton
 from settings import WordBatchSettings
 
 _CJK_RE = re.compile(r"[\u4e00-\u9fff]")
@@ -149,6 +150,7 @@ def translate_word_texts(
     request_callback: Callable[[BatchRequestEvent], None] | None = None,
     transient_retries: int = 0,
     unit_order: UnitOrder | None = None,
+    context_pack: ContextPack | None = None,
 ) -> dict[str, str]:
     """Translate Word paragraphs using character-budgeted batches with fallback retries.
 
@@ -163,9 +165,15 @@ def translate_word_texts(
     stay inside one file and, where they can, inside one chapter or table
     (``core.unit_order.plan_batches``).  The parts of a long paragraph stay
     next to each other.
+
+    ``context_pack`` (工作包 3a): every request carries this batch's context
+    (``core.context_pack``); with "skeleton first" on, headings and table
+    headers go out as a first wave and the body waits for them.
     """
     if not texts:
         return {}
+    if context_pack is not None:
+        engine = context_pack.wrap(engine)
 
     run_stats = stats or WordBatchRunStats()
     run_stats.original_count = len(texts)
@@ -173,8 +181,22 @@ def translate_word_texts(
     units = _build_translation_units(texts, batch_settings)
     run_stats.unit_count = len(units)
     run_stats.split_source_count = len({unit.source for unit in units if unit.is_split_part})
+    if context_pack is not None:
+        parts: dict[str, list[str]] = {}
+        for unit in units:
+            if unit.is_split_part:
+                parts.setdefault(unit.source, []).append(unit.text)
+        for source, texts_of_parts in parts.items():
+            context_pack.alias_parts(source, texts_of_parts)
 
-    batches = _build_word_batches(units, batch_settings, unit_order=unit_order)
+    skeleton_units, body_units = split_skeleton(units, context_pack, lambda unit: unit.source)
+    if skeleton_units:
+        first_batches = _build_word_batches(skeleton_units, batch_settings, unit_order=unit_order)
+        batches = first_batches + _build_word_batches(body_units, batch_settings, unit_order=unit_order)
+        first_wave = len(first_batches)
+    else:
+        batches = _build_word_batches(units, batch_settings, unit_order=unit_order)
+        first_wave = 0
     run_stats.batch_count = len(batches)
     total_units = max(len(units), 1)
     done_units = 0
@@ -235,6 +257,10 @@ def translate_word_texts(
                 ),
             )
         _record_progress(len(batch))
+        if context_pack is not None and index <= first_wave:
+            context_pack.learn(
+                {unit.source: partial[(unit.source, 0)] for unit in batch if not unit.is_split_part and (unit.source, 0) in partial}
+            )
         return partial
 
     max_workers = 1 if is_local_engine_name(engine.engine_name) else max(1, int(concurrency))
@@ -259,6 +285,7 @@ def translate_word_texts(
             notify_drained=_notify_drained,
             unit_results=unit_results,
             should_stop=should_stop,
+            first_wave=first_wave,
         )
     except ApiKeyTemporarilyUnavailableError as exc:
         # 接口持续限流整轮放弃时，把已经付费拿到、整段都翻完的译文随异常带给调用方，
@@ -283,6 +310,7 @@ def _run_batches(
     notify_drained: Callable[[], None],
     unit_results: dict[tuple[str, int], str],
     should_stop,
+    first_wave: int = 0,
 ) -> None:
     if max_workers <= 1:
         for index, batch in enumerate(batches, start=1):
@@ -294,31 +322,38 @@ def _run_batches(
     else:
         with ThreadPoolExecutor(max_workers=max_workers) as executor:
             future_map: dict = {}
-            batch_iter = iter(enumerate(batches, start=1))
+            # 先翻骨架时，第一波（标题、表头）全部回来之前不发正文批（core.context_pack.WaveGate）。
+            gate = WaveGate(batches, first_wave)
+            drained = False
 
             def _submit_next() -> bool:
+                nonlocal drained
                 if should_stop and should_stop():
                     return False
-                try:
-                    index, batch = next(batch_iter)
-                except StopIteration:
-                    notify_drained()
+                taken = gate.take()
+                if taken is None:
+                    if gate.exhausted and not drained:
+                        drained = True
+                        notify_drained()
                     return False
+                index, batch = taken
                 future = executor.submit(carry_meter(translate_one_batch), index, batch)
-                future_map[future] = batch
+                future_map[future] = index
                 return True
 
-            for _ in range(max_workers):
-                if not _submit_next():
-                    break
+            def _fill() -> None:
+                while len(future_map) < max_workers and _submit_next():
+                    pass
+
+            _fill()
 
             while future_map:
                 done_futures, _ = wait(tuple(future_map.keys()), return_when=FIRST_COMPLETED)
                 for future in done_futures:
-                    future_map.pop(future, None)
+                    gate.finish(future_map.pop(future, 0))
                     unit_results.update(future.result())
-                    if not (should_stop and should_stop()):
-                        _submit_next()
+                if not (should_stop and should_stop()):
+                    _fill()
 
 
 def _build_translation_units(

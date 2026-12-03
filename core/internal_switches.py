@@ -23,6 +23,14 @@ ORDERED_COLUMNS = "ordered_columns"
 # 带编号返回：请求每条带编号、返回编号到译文的对照，缺哪条只补哪条（工作包 2b，core.numbered_batch）。
 # 尺子留出的一半判定不变差后默认开（2026-12-02，细则 5.5 后的执行记录）。
 NUMBERED_RETURN = "numbered_return"
+# 上下文包（工作包 3a，core.context_pack）：每批附上位置和表头（档位 1）。
+# 尺子量过（档位 2，留出的一半判定不变差、调参的一半盲评变好）后默认开（2026-12-03，细则 6.5 后的执行记录）。
+CONTEXT_PACK = "context_pack"
+# 上下文包再加前后几条原文（档位 2，要 context_pack 也开着）。
+CONTEXT_NEIGHBOURS = "context_neighbours"
+# 先翻骨架（细则 6.4）：标题、表头、表名先翻一轮，正文批里附上它们的已定译文。
+# 实验 E6 没证明有用（表头离开了正文批，D 组反而掉分），保持关。
+SKELETON_FIRST = "skeleton_first"
 # 带编号返回时，兼容 OpenAI 的接口加「只返回 JSON」参数（细则 5.4）。E1 量过没有帮助，保持关。
 JSON_OUTPUT = "json_output"
 
@@ -59,6 +67,9 @@ _DEFAULTS: dict[str, bool] = {
     ALIGN_POST_WRITE_CHECK: True,
     NUMBERED_RETURN: True,
     JSON_OUTPUT: False,
+    CONTEXT_PACK: True,
+    CONTEXT_NEIGHBOURS: True,
+    SKELETON_FIRST: False,
 }
 
 _TRUE = {"1", "true", "on", "yes"}
