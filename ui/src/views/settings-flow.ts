@@ -73,6 +73,7 @@ const STAGES: FlowStage[] = localized(() => ([
       { name: t("带着复查意见重新翻译；多轮仍未通过的保留最后一版并标为需复核"), cells: [true, true, true, true] }, // R6.3 R6.4
       { name: t("译文中残留的原文自动补译"), cells: [true, true, true, true] }, // R6.2
       { name: t("目标为繁体中文时，把简体字改为繁体"), cells: [true, true, true, true] }, // R6.5
+      { name: t("按目标语言整理标点和空格，例如法文问号、冒号前的空格"), cells: [true, true, true, true] }, // Q7
     ],
   },
   {
