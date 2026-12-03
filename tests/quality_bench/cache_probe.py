@@ -97,8 +97,33 @@ def cached_of(usage: dict | None) -> tuple[int | None, int | None]:
     return total, cached
 
 
+def _burst_one(base, key, model, system, ck, i, results) -> None:
+    with httpx.Client() as client:
+        results.append(send(client, base, key, model, "chat-stream", system,
+                            f"Translate into Chinese: burst sentence {i} about valves.", ck))
+
+
+def _burst_primer(base, key, model, system, ck, first_token, results) -> None:
+    """预热：第一个请求单独发，收到第一段内容就放行其余（不等它答完）。"""
+    headers = {"Authorization": f"Bearer {key}", "Content-Type": "application/json"}
+    body = {"model": model, "stream": True, "stream_options": {"include_usage": True}, "prompt_cache_key": ck,
+            "messages": [{"role": "system", "content": system},
+                         {"role": "user", "content": "Translate into Chinese: primer sentence."}]}
+    lines = []
+    try:
+        with httpx.Client() as client, client.stream("POST", base + "/chat/completions", headers=headers,
+                                                      json=body, timeout=180) as response:
+            for line in response.iter_lines():
+                if line.startswith("data:") and '"content"' in line:
+                    first_token.set()
+                lines.append(line)
+    finally:
+        first_token.set()
+    results.append((_usage_from_sse(lines), "", 0.0))
+
+
 def burst(base: str, keys: dict, run_tag: str, size: int = 8) -> None:
-    """同时发 size 个同前缀请求（冷），对比「先发一个、等它出第一个字、再发其余」（预热）。"""
+    """同时发 size 个同前缀请求（冷），对比「先发一个、等它出第一段内容、再发其余」（预热）。"""
     import threading
 
     print("\n## 同时发：冷启动 vs 先预热一个\n")
@@ -110,45 +135,22 @@ def burst(base: str, keys: dict, run_tag: str, size: int = 8) -> None:
             ck = f"xlt-burst-{run_tag}-{model}-{primed}"
             results: list = []
             started = time.monotonic()
-
-            def one(i: int) -> None:
-                with httpx.Client() as client:
-                    results.append(send(client, base, key, model, "chat-stream", system,
-                                        f"Translate into Chinese: burst sentence {i} about valves.", ck))
-
-            threads = [threading.Thread(target=one, args=(i,)) for i in range(size)]
+            workers = [threading.Thread(target=_burst_one, args=(base, key, model, system, ck, i, results))
+                       for i in range(1 if primed else 0, size)]
             if primed:
                 first_token = threading.Event()
-                # 预热：第一个请求单独发，收到第一个字就放行其余（不等它答完）。
-                def primer() -> None:
-                    headers = {"Authorization": f"Bearer {key}", "Content-Type": "application/json"}
-                    body = {"model": model, "stream": True, "stream_options": {"include_usage": True},
-                            "prompt_cache_key": ck,
-                            "messages": [{"role": "system", "content": system},
-                                         {"role": "user", "content": "Translate into Chinese: primer sentence."}]}
-                    usage = None
-                    with httpx.Client() as client, client.stream("POST", base + "/chat/completions", headers=headers,
-                                                                  json=body, timeout=180) as response:
-                        lines = []
-                        for line in response.iter_lines():
-                            if line.startswith("data:") and '"content"' in line:
-                                first_token.set()
-                            lines.append(line)
-                        usage = _usage_from_sse(lines)
-                    first_token.set()
-                    results.append((usage, "", 0.0))
-                t0 = threading.Thread(target=primer)
-                t0.start()
+                primer = threading.Thread(target=_burst_primer,
+                                          args=(base, key, model, system, ck, first_token, results))
+                primer.start()
                 first_token.wait(60)
-                for t in threads[1:]:
+                workers.append(primer)
+                for t in workers[:-1]:
                     t.start()
-                for t in [t0, *threads[1:]]:
-                    t.join()
             else:
-                for t in threads:
+                for t in workers:
                     t.start()
-                for t in threads:
-                    t.join()
+            for t in workers:
+                t.join()
             total = sum((cached_of(u)[0] or 0) for u, _, _ in results)
             cached = sum((cached_of(u)[1] or 0) for u, _, _ in results)
             print(f"| {model} | {'预热' if primed else '冷'} | {len(results)} | {total} | {cached} | "

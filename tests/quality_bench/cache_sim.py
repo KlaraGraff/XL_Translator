@@ -81,7 +81,8 @@ def main(argv=None) -> int:
     parser = argparse.ArgumentParser()
     parser.add_argument("capture")
     args = parser.parse_args(argv)
-    rows = [json.loads(line) for line in open(args.capture, encoding="utf-8") if line.strip()]
+    with open(args.capture, encoding="utf-8") as stream:
+        rows = [json.loads(line) for line in stream if line.strip()]
     rows.sort(key=lambda r: r.get("at") or 0)
     stats = simulate(rows)
     total_in = sum(s["input"] for s in stats.values())
