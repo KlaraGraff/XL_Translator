@@ -90,7 +90,8 @@ UNIFIED_CORE_EXTENSIONS = "unified_core_extensions"
 # 2026-12-03 尺子 52-off / 52-on（gpt-6-luna，271 题）：留出的一半各方向都「没变差」，默认开。
 UNIFIED_CORE_EXCEL = "unified_core_excel"
 # 工作包 5.3：Word 的翻译阶段（原来的「阶段 2」）也由这条走法驱动，和 Excel 同一份主流程、同一张登记表。
-# 假模型下新旧输出逐字节相同（tests/test_task_core_word.py）；尺子量过不变差前默认关。
+# 假模型下新旧输出逐字节相同（tests/test_task_core_word.py）；2026-12-03 尺子 53-off / 53-on（同一分支同时段，
+# gpt-6-luna，271 题）：留出的一半和全部各方向都「没变差」，默认开。
 UNIFIED_CORE_WORD = "unified_core_word"
 
 # 排印规则（细则第十一节 Q7，core.typography_rules / core.typography_step）：定稿前按目标语言把标点和空格
@@ -129,6 +130,7 @@ _DEFAULTS: dict[str, bool] = {
     UNIFIED_CORE_SUBTITLE: True,
     UNIFIED_CORE_EXTENSIONS: True,
     UNIFIED_CORE_EXCEL: True,
+    UNIFIED_CORE_WORD: True,
     DOCX_FAST_TEXT: True,
     DOCUMENT_TERMS_FAST: True,
     TYPOGRAPHY_RULES: True,
