@@ -247,12 +247,10 @@ def _http_status_of(exc: BaseException) -> int:
         status_code = getattr(current, "status_code", None)
         if status_code is None:
             status_code = getattr(getattr(current, "response", None), "status_code", None)
-        try:
-            status = int(status_code)
-        except (TypeError, ValueError):
-            status = 0
-        if status:
-            return status
+        if isinstance(status_code, int) and status_code:
+            return status_code
+        if isinstance(status_code, str) and status_code.strip().isdigit():
+            return int(status_code)
         current = current.__cause__ or current.__context__
     return 0
 
