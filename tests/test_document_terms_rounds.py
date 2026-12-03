@@ -89,48 +89,32 @@ class RoundCountTests(unittest.TestCase):
                 self.assertEqual(term_rounds(["字" * 12_000]), 1)
 
 
-def _first_segment(texts: list[str], term: str, rounds: int) -> int:
-    distinct = [dt._clean(text) for text in dict.fromkeys(texts)]
-    segments = dt._segments(distinct, rounds)
-    return next(segments[i] for i, text in enumerate(distinct) if term in text)
-
-
-def _two_part_document() -> tuple[list[str], list[str], list[str]]:
-    """前半篇和后半篇各有一批只在自己那半出现的词。"""
-    texts, terms = _many_terms_document(120)
-    front, back = terms[:60], terms[60:]
-    first = [f"甲{n}：" + "，".join(front[(n * 7 + k) % 60] for k in range(6)) + "。" for n in range(60)]
-    second = [f"乙{n}：" + "，".join(back[(n * 7 + k) % 60] for k in range(6)) + "。" for n in range(60)]
-    return first + second, front, back
-
-
 class CandidateRoundTests(unittest.TestCase):
     def setUp(self) -> None:
         self.texts, self.terms = _many_terms_document()
 
-    def test_one_round_is_exactly_the_old_candidates(self) -> None:
+    def test_first_round_is_exactly_the_old_candidates(self) -> None:
         old = find_recurring_terms(self.texts)
-        self.assertEqual(find_recurring_term_rounds(self.texts, rounds=1), [old])
+        rounds = find_recurring_term_rounds(self.texts, rounds=3)
+        self.assertEqual(rounds[0], old)
         self.assertEqual(len(old), MAX_CANDIDATES)
 
-    def test_each_round_holds_the_words_first_seen_in_its_part(self) -> None:
-        texts, front, back = _two_part_document()
-        rounds = find_recurring_term_rounds(texts, rounds=2)
-        self.assertEqual(len(rounds), 2)
-        self.assertEqual({item.source for item in rounds[0]}, set(front))
-        self.assertEqual({item.source for item in rounds[1]}, set(back))
-
-    def test_rounds_are_disjoint_within_caps_and_follow_the_text(self) -> None:
+    def test_later_rounds_continue_down_the_list(self) -> None:
         rounds = find_recurring_term_rounds(self.texts, rounds=6)
+        self.assertGreaterEqual(len(rounds), 3)
         sources = [item.source for chunk in rounds for item in chunk]
         self.assertEqual(len(sources), len(set(sources)))
-        for number, chunk in enumerate(rounds):
+        for chunk in rounds:
             self.assertLessEqual(len(chunk), MAX_CANDIDATES)
             self.assertLessEqual(sum(1 for item in chunk if len(item.source) <= 2), MAX_TWO_CHAR_CANDIDATES)
-            for item in chunk:
-                self.assertEqual(_first_segment(self.texts, item.source, 6), number)
+        # 编出来的词全找到了，按出现段数从多到少排在各轮里。
+        self.assertEqual(set(self.terms) - set(sources), set())
+        first, last = rounds[0], rounds[-1]
+        self.assertGreaterEqual(min(item.texts for item in first), max(item.texts for item in last))
 
-    def test_empty_document_has_no_rounds(self) -> None:
+    def test_stops_when_nothing_is_left(self) -> None:
+        rounds = find_recurring_term_rounds(self.texts, rounds=6)
+        self.assertLess(len(rounds), 6)  # 420 个词分不满 6 轮
         self.assertEqual(find_recurring_term_rounds([], rounds=3), [])
 
     def test_excluded_terms_stay_out_of_every_round(self) -> None:
@@ -272,15 +256,9 @@ class _CountingPicker(TermPicker):
         self.calls.append(1)
         return [dt.DocumentTerm(source=candidates[0].source, target="first")]
 
-    def pick_rounds(self, rounds, *, profile, log=None, should_stop=lambda: False, on_round=None):
+    def pick_rounds(self, rounds, *, profile, log=None, should_stop=lambda: False):
         self.calls.append(len(rounds))
-        decided = []
-        for number, chunk in enumerate(rounds):
-            fresh = [dt.DocumentTerm(source=chunk[0].source, target=f"round {number + 1}")] if chunk else []
-            decided.extend(fresh)
-            if on_round is not None:
-                on_round(number, fresh)
-        return decided
+        return [dt.DocumentTerm(source=chunk[0].source, target=f"round {i}") for i, chunk in enumerate(rounds, 1)]
 
 
 class SessionRoundTests(unittest.TestCase):
@@ -297,17 +275,11 @@ class SessionRoundTests(unittest.TestCase):
         tm_manager.init_db()
         self.texts, _terms = _many_terms_document()
 
-    def _add(self, texts=None) -> tuple[int, _CountingPicker]:
-        added, picker, _session = self._session(texts)
-        return added, picker
-
-    def _session(self, texts=None, picker=None):
-        texts = self.texts if texts is None else texts
+    def _add(self) -> tuple[int, _CountingPicker]:
         session = TaskTermSession(TM_SETTINGS, target_lang="en", smart_mode=True)
-        session.resolve({text: {"zh-en"} for text in texts}, profile="说明")
-        picker = picker or _CountingPicker()
-        added = session.add_document_terms(texts, picker)
-        return added, picker, session
+        session.resolve({text: {"zh-en"} for text in self.texts}, profile="说明")
+        picker = _CountingPicker()
+        return session.add_document_terms(self.texts, picker), picker
 
     def test_short_document_or_switch_off_asks_once(self) -> None:
         with patch.dict("os.environ", {SWITCH: "1"}):
@@ -318,104 +290,10 @@ class SessionRoundTests(unittest.TestCase):
         self.assertEqual((added, picker.calls), (1, [1]))
 
     def test_long_document_asks_in_rounds(self) -> None:
-        texts, _front, _back = _two_part_document()
-        with patch.dict("os.environ", {SWITCH: "1"}), patch.object(dt, "ROUND_FOLDED_CHARS", 2500):
-            self.assertEqual(term_rounds(texts), 2)
-            _added, picker, session = self._session(texts)
-            session.wait_document_terms()
-        self.assertEqual(picker.calls, [2])
-        self.assertEqual(session.document_terms, 2)  # 两半各定一个词
-
-    def test_translation_starts_after_round_one_and_waits_only_where_needed(self) -> None:
-        """maple 12-03：第一轮定完就开始翻译；用到后几轮词的批次等那一轮，别的批次不等。"""
-        import threading
-
-        texts, front, back = _two_part_document()
-        hold = threading.Event()
-
-        class SlowSecondRound(_CountingPicker):
-            def pick_rounds(self, rounds, *, profile, log=None, should_stop=lambda: False, on_round=None):
-                self.calls.append(len(rounds))
-                on_round(0, [dt.DocumentTerm(source=item.source, target=f"F{i}") for i, item in enumerate(rounds[0])])
-                hold.wait(5)
-                on_round(1, [dt.DocumentTerm(source=item.source, target=f"B{i}") for i, item in enumerate(rounds[1])])
-                return []
-
-        class Inner(TranslationEngine):
-            engine_name = "inner"
-
-            def __init__(self) -> None:
-                self.prompts: list[str] = []
-
-            def translate_batch(self, batch, target_lang, system_prompt, source_lang="zh"):
-                self.prompts.append(system_prompt)
-                return {text: "x" for text in batch}
-
-        with patch.dict("os.environ", {SWITCH: "1"}), patch.object(dt, "ROUND_FOLDED_CHARS", 2500):
-            added, _picker, session = self._session(texts, SlowSecondRound())
-        self.assertEqual(added, len(front))
-        inner = Inner()
-        engine = session.wrap(inner)
-        # 前半篇的批次马上送出，带着第一轮的词。
-        engine.translate_batch(texts[:3], "en", "SYS")
-        self.assertIn("F", inner.prompts[-1])
-        # 后半篇的批次要等第二轮。
-        done = threading.Event()
-        worker = threading.Thread(target=lambda: (engine.translate_batch(texts[-3:], "en", "SYS"), done.set()))
-        worker.start()
-        self.assertFalse(done.wait(0.5))
-        hold.set()
-        self.assertTrue(done.wait(5))
-        worker.join()
-        self.assertIn("B", inner.prompts[-1])
-        session.wait_document_terms()
-        self.assertEqual(session.document_terms, len(front) + len(back))
-
-    def test_a_failed_later_round_lets_the_batches_go(self) -> None:
-        texts, _front, _back = _two_part_document()
-
-        class Broken(_CountingPicker):
-            def pick_rounds(self, rounds, *, profile, log=None, should_stop=lambda: False, on_round=None):
-                on_round(0, [dt.DocumentTerm(source=rounds[0][0].source, target="F")])
-                raise RuntimeError("down")
-
-        with patch.dict("os.environ", {SWITCH: "1"}), patch.object(dt, "ROUND_FOLDED_CHARS", 2500):
-            added, _picker, session = self._session(texts, Broken())
-        self.assertEqual(added, 1)
-        session.wait_document_terms()  # 不会卡住
-        session._wait_terms_for(texts[-3:])
-
-
-class TermIndexConcurrencyTests(unittest.TestCase):
-    def test_scanning_while_terms_are_added(self) -> None:
-        import threading
-
-        from core.tm_terms import TermIndex
-
-        index = TermIndex((), apply_in_sentences=True)
-        words = [a + b + c for a in "钢梁柱板墙" for b in "桩基槽缝泵" for c in "阀管罐池塔"]
-        text = "，".join(words)
-        errors: list[BaseException] = []
-        stop = threading.Event()
-
-        def scan() -> None:
-            while not stop.is_set():
-                try:
-                    index.scan(text)
-                except BaseException as exc:  # noqa: BLE001
-                    errors.append(exc)
-                    return
-
-        readers = [threading.Thread(target=scan) for _ in range(4)]
-        for reader in readers:
-            reader.start()
-        for word in words:
-            index.add_document_terms([dt.DocumentTerm(source=word, target="t")])
-        stop.set()
-        for reader in readers:
-            reader.join()
-        self.assertEqual(errors, [])
-        self.assertEqual(len(index.scan(text)), len(words))
+        with patch.dict("os.environ", {SWITCH: "1"}), patch.object(dt, "ROUND_FOLDED_CHARS", 3000):
+            added, picker = self._add()
+        self.assertEqual(picker.calls, [3])  # 420 个词：150 + 150 + 120
+        self.assertEqual(added, 3)
 
 
 if __name__ == "__main__":

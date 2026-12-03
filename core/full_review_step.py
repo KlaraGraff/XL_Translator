@@ -41,9 +41,6 @@ def _term_pairs(term_session: Any, text: str) -> tuple[tuple[str, str], ...]:
     index = getattr(term_session, "index", None)
     if index is None:
         return ()
-    wait = getattr(term_session, "wait_document_terms", None)
-    if callable(wait):
-        wait()  # 长文档后几轮的统一用词边翻边定：审校前都已定完（一般早就定完了）
     from core.tm_terms import USAGE_ALWAYS, USAGE_DOCUMENT
 
     try:

@@ -268,7 +268,6 @@ class TermIndex:
             if self._eligible_in_sentence(entry):
                 self._by_scan_key[scan_key(entry.source)].append(entry)
         self._document_keys: set[str] = set()
-        self._document_lock = threading.Lock()
         self._by_first: dict[str, list[str]] = defaultdict(list)
         self._index_first_chars()
         # 按需读取（细则 3.7）：只按整段用的普通自动词条不在这里，查到哪段原文再去库里取。
@@ -345,13 +344,11 @@ class TermIndex:
         return self._plain_exists
 
     def _index_first_chars(self) -> None:
-        # 先在新表里建好再换上：翻译批次可能正在别的线程里扫描（统一用词边翻边定）。
-        by_first: dict[str, list[str]] = defaultdict(list)
+        self._by_first = defaultdict(list)
         for key in self._by_scan_key:
-            by_first[key[0]].append(key)
-        for keys in by_first.values():
+            self._by_first[key[0]].append(key)
+        for keys in self._by_first.values():
             keys.sort(key=len, reverse=True)
-        self._by_first = by_first
 
     @classmethod
     def load(
@@ -421,23 +418,16 @@ class TermIndex:
         """加入本文档统一用词（``source`` / ``target`` / ``note``），返回实际加入的。
 
         已能在句中采用的记忆库词条优先，同一个词不再加入；不进整段查找。
-        长文档后几轮的词在翻译进行中加入：改的是副本，最后一起换上，正在扫描的批次不受影响。
         """
-        with self._document_lock:
-            return self._add_document_terms(terms)
-
-    def _add_document_terms(self, terms: Iterable[object]) -> list[TermEntry]:
         added: list[TermEntry] = []
-        by_scan_key: dict[str, list[TermEntry]] = defaultdict(list, self._by_scan_key)
-        document_keys = set(self._document_keys)
-        next_id = -1 - len(document_keys)
+        next_id = -1 - len(self._document_keys)
         for term in terms:
             source = str(getattr(term, "source", "") or "").strip()
             target = str(getattr(term, "target", "") or "").strip()
             key = scan_key(source)
             if not source or not target or not key or len(key) > MAX_IN_SENTENCE_SOURCE_CHARS:
                 continue
-            if key in by_scan_key:
+            if key in self._by_scan_key:
                 continue
             entry = TermEntry(
                 id=next_id,
@@ -449,14 +439,11 @@ class TermIndex:
                 origin=ORIGIN_DOCUMENT,
             )
             next_id -= 1
-            by_scan_key[key] = [entry]
-            document_keys.add(key)
+            self._by_scan_key[key].append(entry)
+            self._document_keys.add(key)
+            self.entries.append(entry)
             added.append(entry)
         if added:
-            # 先换词表、再换首字索引：扫描时从首字索引找到的词在词表里一定有。
-            self._by_scan_key = by_scan_key
-            self._document_keys = document_keys
-            self.entries = [*self.entries, *added]
             self._index_first_chars()
         return added
 
