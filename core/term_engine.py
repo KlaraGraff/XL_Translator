@@ -234,8 +234,11 @@ class TermAwareEngine(TranslationEngine):
         log: Callable[[str, str], None] | None = None,
         name_hints: bool = False,
         fixed_names: Sequence[str] = (),
+        wait_for_terms: Callable[[Sequence[str]], None] | None = None,
     ) -> None:
         self._engine = engine
+        # 长文档后几轮的统一用词边翻边定：扫描词条前先等这批文字要用的那几轮定完。
+        self._wait_for_terms = wait_for_terms
         self._index = index
         self._name_hints = name_hints
         self._fixed_names = tuple(fixed_names)
@@ -383,6 +386,8 @@ class TermAwareEngine(TranslationEngine):
     # ── 内部 ──────────────────────────────────────────────────────────────
 
     def _scan(self, texts: Sequence[str]) -> list[list[TermHit]]:
+        if self._wait_for_terms is not None:
+            self._wait_for_terms(texts)
         return [self._index.scan(text, include_scene=self._include_scene) for text in texts]
 
     def _with_name_hint(self, texts: Sequence[str], system_prompt: str) -> str:

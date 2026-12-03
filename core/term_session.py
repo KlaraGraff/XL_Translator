@@ -25,6 +25,7 @@ from __future__ import annotations
 import json
 import sqlite3
 import threading
+import time
 from collections import Counter
 from collections.abc import Callable, Iterable, Mapping
 
@@ -51,6 +52,7 @@ from core.tm_terms import (
     WholeSegmentResolution,
     chosen_candidate,
     on_demand_enabled,
+    scan_key,
     term_applied,
     whole_key,
 )
@@ -84,6 +86,60 @@ def _first_sentence(text: str) -> str:
     return value[:_NOTE_MAX_CHARS].strip()
 
 
+class _TermRoundGate:
+    """长文档分几轮定统一用词时，翻译批次在这里等自己要用的那几轮。
+
+    第 k 轮定完（或没答上、停止）就放行第 k 轮；一批文字里出现了哪几轮的候选词，
+    就等到其中最后那一轮。文字里没有后几轮候选词的批次不用等。
+    """
+
+    _POLL_SECONDS = 0.2
+
+    def __init__(self, rounds, should_stop: Callable[[], bool]) -> None:
+        self._events = [threading.Event() for _ in rounds]
+        self._should_stop = should_stop
+        # 第二轮起的候选词（句中扫描的形态）→ 第几轮；第一轮在开始翻译前已定完。
+        self._keys: list[tuple[str, int]] = [
+            (key, number)
+            for number, chunk in enumerate(rounds)
+            if number > 0
+            for key in dict.fromkeys(scan_key(item.source) for item in chunk)
+            if key
+        ]
+
+    def release(self, number: int) -> None:
+        if 0 <= number < len(self._events):
+            self._events[number].set()
+
+    def release_all(self) -> None:
+        for event in self._events:
+            event.set()
+
+    def _wait(self, event: threading.Event) -> None:
+        while not event.wait(self._POLL_SECONDS):
+            if self._should_stop():
+                return
+
+    def wait_round(self, number: int) -> None:
+        self._wait(self._events[number])
+
+    def wait_all(self) -> None:
+        self._wait(self._events[-1])
+
+    def needed_round(self, texts) -> int:
+        haystacks = [scan_key(text) for text in texts if text]
+        needed = 0
+        for key, number in self._keys:
+            if number > needed and any(key in haystack for haystack in haystacks):
+                needed = number
+        return needed
+
+    def wait_for(self, texts) -> None:
+        needed = self.needed_round(texts)
+        if needed:
+            self._wait(self._events[needed])
+
+
 class TaskTermSession:
     def __init__(
         self,
@@ -109,6 +165,8 @@ class TaskTermSession:
         self.document_terms = 0
         self._document_engine_name = ""
         self._document_saved = False
+        # 长文档后几轮的统一用词边翻边定：送批前按内容等它要用的那几轮（_TermRoundGate）。
+        self._term_gate: _TermRoundGate | None = None
         self._text_pairs: dict[str, set[str]] = {}
         # 过期的整段自动词条 {id: 旧译文}：重译结果入库前删掉（retire_stale_entries）。
         self._stale_entries: dict[int, str] = {}
@@ -279,25 +337,69 @@ class TaskTermSession:
         if on_request is not None:
             on_request()
 
-        def job() -> list:
-            if len(rounds) == 1:
-                return picker(rounds[0], profile=self.profile, log=self._log)
-            return picker.pick_rounds(rounds, profile=self.profile, log=self._log, should_stop=should_stop)
+        if len(rounds) == 1:
+            future = run_in_background(
+                lambda: picker(rounds[0], profile=self.profile, log=self._log), name="document-terms"
+            )
+            terms = wait_result(future, should_stop=should_stop, default=None)
+            if not terms:
+                return 0
+            added = index.add_document_terms(terms)
+            self.document_terms = len(added)
+            self._document_engine_name = picker.engine_name
+            return len(added)
 
-        future = run_in_background(job, name="document-terms")
-        terms = wait_result(future, should_stop=should_stop, default=None)
-        if not terms:
-            return 0
-        added = index.add_document_terms(terms)
-        self.document_terms = len(added)
-        self._document_engine_name = picker.engine_name
-        return len(added)
+        # 分几轮时：第 k 轮的词第一次出现在全文第 k 段，前面的批次用不上。第一轮定完就开始翻译，
+        # 后几轮在后台接着定；每批送出前只等它的文字里真出现了的那几轮（maple 12-03）。
+        gate = _TermRoundGate(rounds, should_stop)
+        self._term_gate = gate
+        started = time.monotonic()
+
+        def on_round(number: int, terms: list) -> None:
+            if terms:
+                added = index.add_document_terms(terms)
+                if added:
+                    self.document_terms += len(added)
+                    self._document_engine_name = picker.engine_name
+            gate.release(number)
+
+        def job() -> None:
+            try:
+                picker.pick_rounds(
+                    rounds, profile=self.profile, log=self._log, should_stop=should_stop, on_round=on_round
+                )
+            except Exception as exc:  # noqa: BLE001 - optional step, translation goes on
+                logger.warning(f"统一用词后几轮失败（不影响本次翻译）：{exc!r}")
+            finally:
+                gate.release_all()
+                self._log("INFO", f"统一用词：{len(rounds)} 轮全部定完，共用时 {time.monotonic() - started:.0f} 秒")
+
+        run_in_background(job, name="document-terms")
+        gate.wait_round(0)
+        self._log(
+            "INFO",
+            f"统一用词：第 1 轮用时 {time.monotonic() - started:.0f} 秒，开始翻译；"
+            f"后 {len(rounds) - 1} 轮边翻边定，用到这些词的批次等那一轮定完再送",
+        )
+        return self.document_terms
+
+    def wait_document_terms(self) -> None:
+        """等后台几轮统一用词都定完（或停止、失败）；翻译收尾、存记忆库前调用。"""
+        gate = self._term_gate
+        if gate is not None:
+            gate.wait_all()
+
+    def _wait_terms_for(self, texts) -> None:
+        gate = self._term_gate
+        if gate is not None:
+            gate.wait_for(texts)
 
     def save_document_terms(self, *, pair_for_text: Callable[[str], str | None]) -> None:
         """大多数位置都采用了的统一用词，按「自动保存」存进记忆库，备注为适用场景（只做一次）。
 
         与短词自动保存同一个开关；每个任务最多存 20 个，同一原文已有相同译法的不重复存。
         """
+        self.wait_document_terms()
         if self._document_saved or not self.document_terms:
             return
         self._document_saved = True
@@ -352,7 +454,7 @@ class TaskTermSession:
     def wrap(self, engine: TranslationEngine) -> TranslationEngine:
         # 译成中文时即使记忆库里没有词条也包一层：原文里有拼音人名时随批提醒原样保留。
         name_hints = str(self.target_lang or "").lower().startswith("zh")
-        has_entries = self.index is not None and self.index.has_entries
+        has_entries = self.index is not None and (self.index.has_entries or self._term_gate is not None)
         if not has_entries and not name_hints:
             return engine
         from core.engine_dispatcher import is_local_engine_name
@@ -370,6 +472,7 @@ class TaskTermSession:
             stats=self.stats,
             name_hints=name_hints,
             fixed_names=self.fixed_names(),
+            wait_for_terms=self._wait_terms_for if self._term_gate is not None else None,
         )
 
     def fixed_names(self) -> list[str]:
@@ -564,6 +667,7 @@ class TaskTermSession:
         locations_for_text: Callable[[str], list[str]] | None = None,
     ) -> dict[str, object]:
         """记下使用次数，返回任务详情里的「记忆库」一节（结果 ``terms``）。"""
+        self.wait_document_terms()
         uses: Counter[int] = Counter(self.stats.entry_uses())
         whole_counts = {USAGE_ALWAYS: 0, USAGE_SCENE: 0, USAGE_SEGMENT: 0}
         for text, ids in self.whole.entry_ids.items():

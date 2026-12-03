@@ -36,7 +36,7 @@ from loguru import logger
 
 from engines.base_engine import engine_supports_chat, strip_markdown_json
 from core import internal_switches
-from core.call_ledger import folded_total, parsing_answer, with_purpose
+from core.call_ledger import folded_length, folded_total, parsing_answer, with_purpose
 
 # 至少出现在几段不同的文字里才算「反复出现」。
 MIN_TEXTS = 3
@@ -494,6 +494,18 @@ def term_rounds(texts: Iterable[str]) -> int:
     return max(1, min(MAX_ROUNDS, -(-total // _round_chars())))
 
 
+def _segments(distinct: Sequence[str], rounds: int) -> list[int]:
+    """每段文字属于第几段（从 0 起）：按折算字把全文按顺序均分成 ``rounds`` 段。"""
+    sizes = [folded_length(text) for text in distinct]
+    total = max(1, sum(sizes))
+    result: list[int] = []
+    before = 0
+    for size in sizes:
+        result.append(min(rounds - 1, before * rounds // total))
+        before += size
+    return result
+
+
 def find_recurring_term_rounds(
     texts: Iterable[str],
     *,
@@ -504,20 +516,40 @@ def find_recurring_term_rounds(
 ) -> list[list[TermCandidate]]:
     """分 ``rounds`` 轮的候选词，每轮按同样的规矩挑（不调模型）。
 
-    第一轮和 :func:`find_recurring_terms` 一模一样；后面每轮从剩下的词里接着往下挑。
-    挑空了就不再往下分，所以返回的轮数可能少于 ``rounds``。
+    按文字顺序把全文均分成 ``rounds`` 段，第 k 轮只挑第一次出现在第 k 段的词，所以
+    前面几段的文字只用得上前面几轮的词：第一轮定完就能开始送前面的批次，后面几轮边翻边定
+    （maple 12-03 的流水线思路）。只有一轮时和 :func:`find_recurring_terms` 一模一样。
+    返回的列表一轮一项，某一段没有新词时那一项是空的。
     """
     distinct = [text for text in dict.fromkeys(_clean(text) for text in texts) if text]
     if not distinct:
         return []
+    rounds = max(1, rounds)
     ranked = _ranked_candidates(distinct)
     taken: set[str] = set()
-    result: list[list[TermCandidate]] = []
-    for _ in range(max(1, rounds)):
+    if rounds == 1:
         picked = _take(ranked, distinct, taken=taken, exclude=exclude, known=known, limit=limit)
-        if not picked:
-            break
-        result.append(picked)
+        return [picked] if picked else []
+    segments = _segments(distinct, rounds)
+    lowered = [text.lower() for text in distinct]
+
+    def first_segment(item: tuple[str, int, bool]) -> int:
+        term, _count, is_cjk = item
+        haystack = distinct if is_cjk else lowered
+        needle = term if is_cjk else term.lower()
+        for position, text in enumerate(haystack):
+            if needle in text:
+                return segments[position]
+        return rounds - 1
+
+    by_segment: list[list[tuple[str, int, bool]]] = [[] for _ in range(rounds)]
+    for item in ranked:
+        by_segment[first_segment(item)].append(item)
+    result = [
+        _take(chunk, distinct, taken=taken, exclude=exclude, known=known, limit=limit) for chunk in by_segment
+    ]
+    while result and not result[-1]:
+        result.pop()
     return result
 
 
@@ -747,14 +779,15 @@ class TermPicker:
         profile: str,
         log: Callable[[str, str], None] | None = None,
         should_stop: Callable[[], bool] = lambda: False,
+        on_round: Callable[[int, list[DocumentTerm]], None] | None = None,
     ) -> list[DocumentTerm]:
         """长文档分几轮定译法（细则第十一节 Q3）：一轮一次请求，后一轮带上前几轮已定的词。
 
-        某一轮没答上就停在那里，前几轮定下的照用；第一轮就没答上和 :meth:`__call__` 一样什么都不加。
+        ``on_round(第几轮, 这一轮新定的词)`` 每轮定完就调用（从 0 起，空的一轮也调），
+        翻译不用等全部几轮。某一轮没答上就停在那里，前几轮定下的照用；第一轮就没答上和
+        :meth:`__call__` 一样什么都不加。
         """
-        rounds = [list(chunk) for chunk in rounds if chunk]
-        if len(rounds) <= 1:
-            return self(rounds[0] if rounds else [], profile=profile, log=log)
+        rounds = [list(chunk) for chunk in rounds]
         log = log or self._log
         attempts = self._attempts()
         decided: list[DocumentTerm] = []
@@ -764,20 +797,28 @@ class TermPicker:
         for number, chunk in enumerate(rounds, start=1):
             if should_stop() or not attempts:
                 break
-            terms, answered_by, reason = self._ask(attempts, chunk, profile=profile, log=log, decided=decided)
-            asked += 1
-            if terms is None:
-                if decided:
-                    log("WARN", f"统一用词：第 {number} 轮未能确定译法，用前 {number - 1} 轮定下的词继续翻译。原因：{reason}")
-                else:
-                    log("WARN", f"统一用词：未能确定译法，按常规方式继续翻译。原因：{reason}")
-                break
-            role = answered_by
-            for item in terms:
-                key = item.source.lower()
-                if key not in seen:
-                    seen.add(key)
-                    decided.append(item)
+            fresh: list[DocumentTerm] = []
+            if chunk:
+                terms, answered_by, reason = self._ask(attempts, chunk, profile=profile, log=log, decided=decided)
+                asked += 1
+                if terms is None:
+                    if decided:
+                        log(
+                            "WARN",
+                            f"统一用词：第 {number} 轮未能确定译法，用前 {number - 1} 轮定下的词继续翻译。原因：{reason}",
+                        )
+                    else:
+                        log("WARN", f"统一用词：未能确定译法，按常规方式继续翻译。原因：{reason}")
+                    break
+                role = answered_by
+                for item in terms:
+                    key = item.source.lower()
+                    if key not in seen:
+                        seen.add(key)
+                        fresh.append(item)
+                decided.extend(fresh)
+            if on_round is not None:
+                on_round(number - 1, fresh)
         if decided:
             log("INFO", self._done_message(role, len(decided), asked))
         return decided
