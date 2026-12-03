@@ -223,7 +223,11 @@ class ChineseToFrenchTests(_PageCase):
         with fitz.open(result.output_pdf) as out:
             text = out[0].get_text()
         self.assertIn("5*TN3000", text)
-        self.assertIn("Capacité\u00a0: 500", text)  # 排印规则（Q7）：冒号前不换行空格
+        # 排印规则（Q7）：冒号前写的是不换行空格。有的系统字体（macOS 的 Arial）里不换行空格
+        # 和普通空格共用一个字形，文字层只能读回其中一个，读回的是普通空格（set_to_unicode）。
+        font = fitz.Font(fontfile=str(_latin_font()))
+        shared = font.has_glyph(0xA0) == font.has_glyph(0x20)
+        self.assertIn("Capacité : 500" if shared else "Capacité\u00a0: 500", text)
         self.assertNotIn("门", text)
 
     def test_dates_written_with_month_names_are_written(self):
