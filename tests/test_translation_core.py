@@ -236,7 +236,8 @@ def test_registry_keeps_its_own_rules() -> None:
 
 
 def test_registry_is_written_in_flow_order_and_ids_are_unique() -> None:
-    ids = [rule.id for rule in REGISTRY]
+    # 同一道工序两种走法（按文件、整个任务）各有一份实现时编号相同，同一种走法里不许重复。
+    ids = [(rule.scope, rule.id) for rule in REGISTRY]
     assert len(ids) == len(set(ids))
     assert all(rule.hook is POSITION_HOOK[rule.position] for rule in REGISTRY)
     assert {rule.hook for rule in REGISTRY} <= set(Hook)
@@ -290,7 +291,8 @@ def test_unit_positions_are_only_used_by_unit_rules() -> None:
             assert params == 1, rule.id
 
 
-def test_whole_task_dedup_waits_for_excel() -> None:
+def test_whole_task_dedup_is_its_own_flow() -> None:
+    # 整个任务去重走 task_flow.TaskCoreFlow（5.2 起 Excel），按文件走的 CoreFlow 不收这个参数。
     with pytest.raises(NotImplementedError):
         CoreFlow(object(), dedup_scope=DedupScope.TASK)  # type: ignore[arg-type]
 

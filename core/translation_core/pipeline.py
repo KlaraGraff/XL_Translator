@@ -17,12 +17,12 @@
 
 去重的范围做成了参数（:class:`DedupScope`）。细则 10.3 和清单差异 1：Word、Excel 是整个任务
 去重，扩展格式按每个文件；这三种格式先照旧按每个文件跑，要不要改成整个任务量过再问 maple。
+整个任务去重的走法在 ``task_flow.py``（5.2 起 Excel 走那里），两种走法共用一张登记表。
 """
 
 from __future__ import annotations
 
 from dataclasses import dataclass
-from enum import Enum
 from pathlib import Path
 from typing import Any
 
@@ -31,7 +31,7 @@ from loguru import logger
 from core.nothing_translated import NothingTranslatedError
 from core.output_metadata import write_translation_metadata
 from core.request_log import BatchRequestLog
-from core.translation_core.hooks import Position
+from core.translation_core.hooks import DedupScope, Position
 from core.translation_core.job import FileJob, TaskShell
 from core.translation_core.registry import StepSheet, TaskFacts, step_sheet
 from core.translation_core.rules_text import translate_mixed
@@ -62,15 +62,6 @@ from translator_adapter import (
 )
 
 
-class DedupScope(str, Enum):
-    """「同一句话只翻一次」的范围。"""
-
-    #: 每个文件里去重（扩展格式、PPT 现在的做法）。
-    FILE = "file"
-    #: 整个任务去重（Word、Excel 现在的做法）。5.2 接 Excel 时实现。
-    TASK = "task"
-
-
 class Failure(Exception):
     """一个文件失败了：执行器按 ``fallback`` 给用户一句话。"""
 
@@ -97,7 +88,8 @@ class CoreFlow:
 
     def __init__(self, shell: TaskShell, *, dedup_scope: DedupScope = DedupScope.FILE) -> None:
         if dedup_scope is not DedupScope.FILE:
-            raise NotImplementedError("整个任务去重要等 Excel 接入（工作包 5.2）时再做")
+            # 整个任务去重是另一种走法：core.translation_core.task_flow.TaskCoreFlow（5.2 起 Excel 用）。
+            raise NotImplementedError("整个任务去重走 core.translation_core.task_flow.TaskCoreFlow")
         self.shell = shell
         self.dedup_scope = dedup_scope
 
@@ -111,7 +103,7 @@ class CoreFlow:
             mode=shell.mode,
             smart=bool(getattr(shell.service, "smart_mode", False)),
         )
-        sheet = step_sheet(facts)
+        sheet = step_sheet(facts, scope=DedupScope.FILE)
         # 过程记录只进日志文件；任务报告里给用户看的那一行，文案等 maple 定。
         logger.info(f"[{shell.label or '扩展'}] {job.name} 本次工序单（{len(sheet.rules)} 道）：{'、'.join(sheet.ids())}")
         return sheet

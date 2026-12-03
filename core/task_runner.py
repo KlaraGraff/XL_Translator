@@ -115,7 +115,9 @@ from core.residual_repair import (
 from core.tm_hygiene import sanitize_tm_pairs, tm_hygiene_log_lines
 from engines.base_engine import engine_supports_chat
 from core.translation_protocol import should_store_translation_in_tm
-from core.internal_switches import ALIGN_POST_WRITE_CHECK, is_enabled
+from core.internal_switches import ALIGN_POST_WRITE_CHECK, UNIFIED_CORE_EXCEL, is_enabled
+from core.translation_core.task_flow import TaskCoreFlow
+from core.translation_core.task_job import TaskJob
 from core.post_write_check import ISSUE_LIMIT as POST_WRITE_ISSUE_LIMIT
 from core.post_write_check import PROBLEM_EXCEL, excel_cells_still_source
 from core.concurrent_calls import map_concurrently, run_in_background, wait_result  # noqa: F401
@@ -965,250 +967,289 @@ class TaskRunner(TextRunnerSharedMixin, BaseTaskRunner):
 
             t_phase2 = datetime.now()
 
-            # 有序组批（工作包 2a，内部开关 ordered_batching）：待译文字按原文先后排，
-            # 分批不跨文件、尽量不跨表格区。关着时照旧。
-            # 上下文包（工作包 3a，内部开关 context_pack / context_neighbours / skeleton_first）：
-            # 读表结构时顺带记下位置和表头，每批请求附上。要有序组批的先后表才建。
-            context_pack = (
-                ContextPack()
-                if unit_order_enabled() and (context_level() > 0 or skeleton_enabled())
-                else None
-            )
-            self._context_pack = context_pack
-            unit_order = (
-                self._build_unit_order(
-                    process_paths=process_paths,
-                    file_texts=file_texts,
-                    coverage_plans=coverage_plans,
-                    batch_items=batch_size,
-                    context_pack=context_pack,
+            if is_enabled(UNIFIED_CORE_EXCEL):
+                # 统一翻译核心（工作包 5.2）：这一段由核心的「整个任务去重」走法驱动，规则按登记表的
+                # 顺序跑（core/translation_core/task_flow.py）。和下面旧流程一字不差，开关关着走旧流程。
+                core_job = self._new_core_job(
+                    texts=global_unique_texts,
+                    prompt=system_prompt,
+                    profile=document_profile,
+                    marks=excel_review_marks,
+                    issues=quality_issues,
+                    rate_limited=rate_limited,
                 )
-                if unit_order_enabled()
-                else None
-            )
-            if unit_order is not None:
-                system_prompt = with_order_note(system_prompt)
-            if context_pack is not None:
-                if context_pack.level > 0:
-                    system_prompt = with_context_note(system_prompt)
-                logger.info(f"[上下文包] Excel：{context_pack.summary()}")
-            # 混合语言先分流，避免旧 TM 命中污染已双语/夹杂外文内容。
-            all_texts_list = (
-                unit_order.sort(global_unique_texts)
-                if unit_order is not None
-                else list(global_unique_texts)
-            )
-            normal_texts, mixed_texts = split_mixed_language_sources(
-                all_texts_list,
-                target_lang=target_lang,
-                source_lang=source_lang,
-            )
-            if mixed_texts:
+                normal_api_language_results = core_job.language_results
+                try:
+                    self._run_core_translation(
+                        core_job,
+                        engine=engine,
+                        settings=settings,
+                        target_lang=target_lang,
+                        source_lang=source_lang,
+                        auto_source_lang=auto_source_lang,
+                        lang_pair=lang_pair,
+                        smart_mode=smart_mode,
+                        phase_total=phase_total,
+                        batch_size=batch_size,
+                        concurrency=concurrency,
+                        max_len=max_len,
+                        shared_scheduler=shared_scheduler,
+                        process_paths=process_paths,
+                        file_texts=file_texts,
+                        coverage_plans=coverage_plans,
+                        file_language_preflights=file_language_preflights,
+                        text_source_scopes=text_source_scopes,
+                    )
+                finally:
+                    tm_hit_count = core_job.tm_hit_count
+                    api_call_count = core_job.api_call_count
+                global_translations = core_job.translations
+                hits, misses, mixed_texts = core_job.hits, core_job.misses, core_job.mixed
+            else:
+                # 有序组批（工作包 2a，内部开关 ordered_batching）：待译文字按原文先后排，
+                # 分批不跨文件、尽量不跨表格区。关着时照旧。
+                # 上下文包（工作包 3a，内部开关 context_pack / context_neighbours / skeleton_first）：
+                # 读表结构时顺带记下位置和表头，每批请求附上。要有序组批的先后表才建。
+                context_pack = (
+                    ContextPack()
+                    if unit_order_enabled() and (context_level() > 0 or skeleton_enabled())
+                    else None
+                )
+                self._context_pack = context_pack
+                unit_order = (
+                    self._build_unit_order(
+                        process_paths=process_paths,
+                        file_texts=file_texts,
+                        coverage_plans=coverage_plans,
+                        batch_items=batch_size,
+                        context_pack=context_pack,
+                    )
+                    if unit_order_enabled()
+                    else None
+                )
+                if unit_order is not None:
+                    system_prompt = with_order_note(system_prompt)
+                if context_pack is not None:
+                    if context_pack.level > 0:
+                        system_prompt = with_context_note(system_prompt)
+                    logger.info(f"[上下文包] Excel：{context_pack.summary()}")
+                # 混合语言先分流，避免旧 TM 命中污染已双语/夹杂外文内容。
+                all_texts_list = (
+                    unit_order.sort(global_unique_texts)
+                    if unit_order is not None
+                    else list(global_unique_texts)
+                )
+                normal_texts, mixed_texts = split_mixed_language_sources(
+                    all_texts_list,
+                    target_lang=target_lang,
+                    source_lang=source_lang,
+                )
+                if mixed_texts:
+                    self._log(
+                        "INFO",
+                        f"有 {len(mixed_texts)} 处内容夹杂多种语言，会单独翻译，不使用记忆库。",
+                    )
+
+                # TM 查询按“文件预检 -> 该文件文本 -> 实际语言对”分组。不能
+                # 将全局词池交叉查到每一个语言对，否则 zh 文件会误命中 en-*。
+                text_tm_pairs: dict[str, set[str]] = {}
+                if auto_source_lang:
+                    # 集合查找：逐条在列表里找，文字一多就是平方级（细则 3.9，工作包 1.6）。
+                    normal_text_set = set(normal_texts)
+                    for file_item, text_set in zip(self._files, file_texts):
+                        result = file_language_preflights.get(str(file_item.path))
+                        allowed_pairs = (
+                            set(result.tm_lang_pairs(target_lang)) if result is not None else set()
+                        )
+                        if not allowed_pairs:
+                            continue
+                        for text in text_set:
+                            if text in normal_text_set:
+                                text_tm_pairs.setdefault(text, set()).update(allowed_pairs)
+                elif lang_pair:
+                    text_tm_pairs = {text: {lang_pair} for text in normal_texts}
+
+                # 整段与记忆库词条相同的直接套用；按场景选用的、两个语言对说法不一的
+                # 交给模型（随批附上候选译法），不替模型猜（core/tm_terms.py）。
+                term_session = TaskTermSession(
+                    settings.tm,
+                    target_lang=target_lang,
+                    smart_mode=smart_mode,
+                    file_paths=[item.path for item in self._files],
+                    log=self._log,
+                    task_id=self.task_id,
+                )
+                self._term_session = term_session
+                hits = term_session.resolve(text_tm_pairs, profile=document_profile)
+                misses = [text for text in normal_texts if text not in hits]
+                if context_pack is not None:
+                    # 前后文和表头里碰到记忆库已有的，附上它的既定译法（细则 6.2）。
+                    context_pack.learn(hits)
+
+                def term_pair_for_text(text: str) -> str | None:
+                    pairs = text_tm_pairs.get(text) or set()
+                    if len(pairs) == 1:
+                        return next(iter(pairs))
+                    item = normal_api_language_results.get(text)
+                    reported = str(getattr(item, "source_lang", "") or "")
+                    if item is not None and getattr(item, "tm_eligible", False) and reported:
+                        return f"{reported}-{target_lang}"
+                    return lang_pair or None
+
+                self._term_pair_for_text = term_pair_for_text
+
+                tm_hit_count   = len(hits)
+                api_call_count = len(misses) + len(mixed_texts)
+
                 self._log(
                     "INFO",
-                    f"有 {len(mixed_texts)} 处内容夹杂多种语言，会单独翻译，不使用记忆库。",
+                    f"记忆库已有译文 {tm_hit_count} 处，需要模型翻译 {len(misses)} 处，"
+                    f"夹杂多种语言 {len(mixed_texts)} 处",
+                )
+                self._task_logger.global_tm_result(hits=tm_hit_count, misses=api_call_count)
+                self._translate_progress.report(
+                    "batches", 0 if api_call_count else 1, max(api_call_count, 1)
                 )
 
-            # TM 查询按“文件预检 -> 该文件文本 -> 实际语言对”分组。不能
-            # 将全局词池交叉查到每一个语言对，否则 zh 文件会误命中 en-*。
-            text_tm_pairs: dict[str, set[str]] = {}
-            if auto_source_lang:
-                # 集合查找：逐条在列表里找，文字一多就是平方级（细则 3.9，工作包 1.6）。
-                normal_text_set = set(normal_texts)
-                for file_item, text_set in zip(self._files, file_texts):
-                    result = file_language_preflights.get(str(file_item.path))
-                    allowed_pairs = (
-                        set(result.tm_lang_pairs(target_lang)) if result is not None else set()
+                # 「自动识别场景」：文中反复出现的词先请模型定下统一译法，随批附上，
+                # 免得同一个词在并发的各批里译成几种说法（core/document_terms.py）。
+                # 中途停止时不再请求，后面照旧按停止收尾。
+                if smart_mode and misses and not self._stop_event.is_set():
+                    term_session.add_document_terms(
+                        misses,
+                        make_term_picker(settings, engine, target_lang=target_lang),
+                        should_stop=self._stop_event.is_set,
+                        on_request=lambda: self._queue.put(
+                            StatusMsg(phase_desc=f"状态：[阶段 2/{phase_total}] 正在为反复出现的词确定统一译法…")
+                        ),
                     )
-                    if not allowed_pairs:
-                        continue
-                    for text in text_set:
-                        if text in normal_text_set:
-                            text_tm_pairs.setdefault(text, set()).update(allowed_pairs)
-            elif lang_pair:
-                text_tm_pairs = {text: {lang_pair} for text in normal_texts}
 
-            # 整段与记忆库词条相同的直接套用；按场景选用的、两个语言对说法不一的
-            # 交给模型（随批附上候选译法），不替模型猜（core/tm_terms.py）。
-            term_session = TaskTermSession(
-                settings.tm,
-                target_lang=target_lang,
-                smart_mode=smart_mode,
-                file_paths=[item.path for item in self._files],
-                log=self._log,
-                task_id=self.task_id,
-            )
-            self._term_session = term_session
-            hits = term_session.resolve(text_tm_pairs, profile=document_profile)
-            misses = [text for text in normal_texts if text not in hits]
-            if context_pack is not None:
-                # 前后文和表头里碰到记忆库已有的，附上它的既定译法（细则 6.2）。
-                context_pack.learn(hits)
+                # API 翻译未命中词条
+                api_translations: dict[str, str] = {}
+                normal_api_translations: dict[str, str] = {}
+                normal_api_language_results = {}
+                # 不许在这里重绑定 excel_review_marks：它在函数顶部声明一次，
+                # 阶段 1 的 _arbitrate_excel_coverage_pairs 已经把仲裁标记写进去了
+                # （中-3）——这里再赋一个新空 dict 会把那些标记全部丢弃，底色不涂、
+                # review 计数归零。下面继续用同一个字典累加阶段 2 自己的标记。
+                normal_api_translations = self._translate_misses_via_api(
+                    api_call_count=api_call_count,
+                    api_translations=api_translations,
+                    auto_source_lang=auto_source_lang,
+                    batch_size=batch_size,
+                    concurrency=concurrency,
+                    engine=term_session.wrap(self._mark_engine(engine)),
+                    excel_review_marks=excel_review_marks,
+                    file_texts=file_texts,
+                    global_unique_texts=global_unique_texts,
+                    hits=hits,
+                    lang_pair=lang_pair,
+                    max_len=max_len,
+                    misses=misses,
+                    mixed_texts=mixed_texts,
+                    normal_api_language_results=normal_api_language_results,
+                    phase_total=phase_total,
+                    quality_issues=quality_issues,
+                    rate_limited=rate_limited,
+                    shared_scheduler=shared_scheduler,
+                    source_lang=source_lang,
+                    system_prompt=system_prompt,
+                    target_lang=target_lang,
+                    text_source_scopes=text_source_scopes,
+                    normal_api_translations=normal_api_translations,
+                    unit_order=unit_order,
+                    context_pack=context_pack,
+                )
+                    # TM 写入挪到了残留修复阶梯之后：这里写会把「修复前」的
+                    # 带残留译文存进库，下个文档 TM 命中直接短路，残留就固化了。
 
-            def term_pair_for_text(text: str) -> str | None:
-                pairs = text_tm_pairs.get(text) or set()
-                if len(pairs) == 1:
-                    return next(iter(pairs))
-                item = normal_api_language_results.get(text)
-                reported = str(getattr(item, "source_lang", "") or "")
-                if item is not None and getattr(item, "tm_eligible", False) and reported:
-                    return f"{reported}-{target_lang}"
-                return lang_pair or None
+                # 未采用「始终采用」词条设定译法的：标记需复核（底色同「需复核」），不进记忆库。
+                for text in term_session.not_applied_texts():
+                    _set_excel_review_mark(excel_review_marks, text, REVIEW_MARK_TERM_NOT_APPLIED)
+                term_session.log_not_applied()
 
-            self._term_pair_for_text = term_pair_for_text
+                # 汇聚全局翻译词典：TM 命中覆盖 API 结果（TM 优先）
+                global_translations = {**api_translations, **hits}
+                for source, translation in global_translations.items():
+                    if str(source or "").strip().lower() == str(translation or "").strip().lower():
+                        _set_excel_review_mark(
+                            excel_review_marks,
+                            source,
+                            MIXED_MARK_UNRESOLVED,
+                        )
 
-            tm_hit_count   = len(hits)
-            api_call_count = len(misses) + len(mixed_texts)
-
-            self._log(
-                "INFO",
-                f"记忆库已有译文 {tm_hit_count} 处，需要模型翻译 {len(misses)} 处，"
-                f"夹杂多种语言 {len(mixed_texts)} 处",
-            )
-            self._task_logger.global_tm_result(hits=tm_hit_count, misses=api_call_count)
-            self._translate_progress.report(
-                "batches", 0 if api_call_count else 1, max(api_call_count, 1)
-            )
-
-            # 「自动识别场景」：文中反复出现的词先请模型定下统一译法，随批附上，
-            # 免得同一个词在并发的各批里译成几种说法（core/document_terms.py）。
-            # 中途停止时不再请求，后面照旧按停止收尾。
-            if smart_mode and misses and not self._stop_event.is_set():
-                term_session.add_document_terms(
-                    misses,
-                    make_term_picker(settings, engine, target_lang=target_lang),
-                    should_stop=self._stop_event.is_set,
-                    on_request=lambda: self._queue.put(
-                        StatusMsg(phase_desc=f"状态：[阶段 2/{phase_total}] 正在为反复出现的词确定统一译法…")
-                    ),
+                # ── 残留中文体检 + 确定性序号修复（0 API，与 Word 共用分类器）──
+                # 放在写盘前：能确定修的（序号前缀）直接改词典，改不了的标记复核。
+                residual_result = self._repair_residuals(
+                    global_translations=global_translations,
+                    target_lang=target_lang,
+                    quality_issues=quality_issues,
+                    engine=engine,
+                    rate_limited=rate_limited,
+                    phase_total=phase_total,
+                    excel_review_marks=excel_review_marks,
+                    # 补译遗留原文按翻译的并发设置同时修；本地引擎的并发交给引擎自己。
+                    repair_concurrency=concurrency if not settings_runs_locally(settings) else 1,
+                    document_note=document_profile,
+                    api_scheduler=shared_scheduler,
                 )
 
-            # API 翻译未命中词条
-            api_translations: dict[str, str] = {}
-            normal_api_translations: dict[str, str] = {}
-            normal_api_language_results = {}
-            # 不许在这里重绑定 excel_review_marks：它在函数顶部声明一次，
-            # 阶段 1 的 _arbitrate_excel_coverage_pairs 已经把仲裁标记写进去了
-            # （中-3）——这里再赋一个新空 dict 会把那些标记全部丢弃，底色不涂、
-            # review 计数归零。下面继续用同一个字典累加阶段 2 自己的标记。
-            normal_api_translations = self._translate_misses_via_api(
-                api_call_count=api_call_count,
-                api_translations=api_translations,
-                auto_source_lang=auto_source_lang,
-                batch_size=batch_size,
-                concurrency=concurrency,
-                engine=term_session.wrap(self._mark_engine(engine)),
-                excel_review_marks=excel_review_marks,
-                file_texts=file_texts,
-                global_unique_texts=global_unique_texts,
-                hits=hits,
-                lang_pair=lang_pair,
-                max_len=max_len,
-                misses=misses,
-                mixed_texts=mixed_texts,
-                normal_api_language_results=normal_api_language_results,
-                phase_total=phase_total,
-                quality_issues=quality_issues,
-                rate_limited=rate_limited,
-                shared_scheduler=shared_scheduler,
-                source_lang=source_lang,
-                system_prompt=system_prompt,
-                target_lang=target_lang,
-                text_source_scopes=text_source_scopes,
-                normal_api_translations=normal_api_translations,
-                unit_order=unit_order,
-                context_pack=context_pack,
-            )
-                # TM 写入挪到了残留修复阶梯之后：这里写会把「修复前」的
-                # 带残留译文存进库，下个文档 TM 命中直接短路，残留就固化了。
+                # ── 文档级标题写法巡检（0 API）：逐段各自都对，全篇混两套写法
+                # 只有聚在一起才看得出来。多数派可确定性改写时直接改词典。
+                heading_majority = self._normalize_heading_style(
+                    global_translations=global_translations,
+                    target_lang=target_lang,
+                    quality_issues=quality_issues,
+                )
 
-            # 未采用「始终采用」词条设定译法的：标记需复核（底色同「需复核」），不进记忆库。
-            for text in term_session.not_applied_texts():
-                _set_excel_review_mark(excel_review_marks, text, REVIEW_MARK_TERM_NOT_APPLIED)
-            term_session.log_not_applied()
+                # ── 关键信息核对（0 API）：放在所有改写之后、TM 写入之前，核对的是
+                # 交付文件里的最终译文；对不上的只标需复核，不改译文、不进记忆库。
+                self._check_key_info(
+                    term_session,
+                    global_translations=global_translations,
+                    source_lang=source_lang,
+                    excel_review_marks=excel_review_marks,
+                    quality_issues=quality_issues,
+                )
 
-            # 汇聚全局翻译词典：TM 命中覆盖 API 结果（TM 优先）
-            global_translations = {**api_translations, **hits}
-            for source, translation in global_translations.items():
-                if str(source or "").strip().lower() == str(translation or "").strip().lower():
-                    _set_excel_review_mark(
-                        excel_review_marks,
-                        source,
-                        MIXED_MARK_UNRESOLVED,
-                    )
+                # ── TM 写入（从 API 返回后挪到这里）：必须存「文件最终译文」——
+                # 序号确定性修复、修复阶梯、标题归一都改完之后的版本。早写会把
+                # 带残留的译文固化进库，下个文档命中 TM 直接短路，永远修不到。
+                # 停止信号不拦这一步：能走到这里说明 API 结果已经付费拿到，写入
+                # 是本地库操作，跳过只会让下次运行整批重新付费；仍带残留的配对
+                # 由 sanitize_tm_pairs 在入库口拦下，不会因停止而混入库里。
+                self._store_final_translations_in_tm(
+                    normal_api_language_results=normal_api_language_results,
+                    normal_api_translations=normal_api_translations,
+                    auto_source_lang=auto_source_lang,
+                    engine=engine,
+                    global_translations=global_translations,
+                    heading_majority=heading_majority,
+                    lang_pair=lang_pair,
+                    max_len=max_len,
+                    residual_result=residual_result,
+                    target_lang=target_lang,
+                    text_source_scopes=text_source_scopes,
+                    quality_issues=quality_issues,
+                )
 
-            # ── 残留中文体检 + 确定性序号修复（0 API，与 Word 共用分类器）──
-            # 放在写盘前：能确定修的（序号前缀）直接改词典，改不了的标记复核。
-            residual_result = self._repair_residuals(
-                global_translations=global_translations,
-                target_lang=target_lang,
-                quality_issues=quality_issues,
-                engine=engine,
-                rate_limited=rate_limited,
-                phase_total=phase_total,
-                excel_review_marks=excel_review_marks,
-                # 补译遗留原文按翻译的并发设置同时修；本地引擎的并发交给引擎自己。
-                repair_concurrency=concurrency if not settings_runs_locally(settings) else 1,
-                document_note=document_profile,
-                api_scheduler=shared_scheduler,
-            )
+                # 「自动识别场景」下短词在本文档场景里的译法，存成带备注的新词条。
+                short_words = (
+                    {text for text in misses if is_context_sensitive(text)}
+                    if term_session.will_auto_save()
+                    else set()
+                )
+                term_session.auto_save_short_words(
+                    engine,
+                    {text: global_translations.get(text, "") for text in misses},
+                    pair_for_text=term_pair_for_text,
+                    counts=self._count_cell_occurrences(process_paths, short_words),
+                    engine_name=engine.engine_name,
+                )
 
-            # ── 文档级标题写法巡检（0 API）：逐段各自都对，全篇混两套写法
-            # 只有聚在一起才看得出来。多数派可确定性改写时直接改词典。
-            heading_majority = self._normalize_heading_style(
-                global_translations=global_translations,
-                target_lang=target_lang,
-                quality_issues=quality_issues,
-            )
-
-            # ── 关键信息核对（0 API）：放在所有改写之后、TM 写入之前，核对的是
-            # 交付文件里的最终译文；对不上的只标需复核，不改译文、不进记忆库。
-            self._check_key_info(
-                term_session,
-                global_translations=global_translations,
-                source_lang=source_lang,
-                excel_review_marks=excel_review_marks,
-                quality_issues=quality_issues,
-            )
-
-            # ── TM 写入（从 API 返回后挪到这里）：必须存「文件最终译文」——
-            # 序号确定性修复、修复阶梯、标题归一都改完之后的版本。早写会把
-            # 带残留的译文固化进库，下个文档命中 TM 直接短路，永远修不到。
-            # 停止信号不拦这一步：能走到这里说明 API 结果已经付费拿到，写入
-            # 是本地库操作，跳过只会让下次运行整批重新付费；仍带残留的配对
-            # 由 sanitize_tm_pairs 在入库口拦下，不会因停止而混入库里。
-            self._store_final_translations_in_tm(
-                normal_api_language_results=normal_api_language_results,
-                normal_api_translations=normal_api_translations,
-                auto_source_lang=auto_source_lang,
-                engine=engine,
-                global_translations=global_translations,
-                heading_majority=heading_majority,
-                lang_pair=lang_pair,
-                max_len=max_len,
-                residual_result=residual_result,
-                target_lang=target_lang,
-                text_source_scopes=text_source_scopes,
-                quality_issues=quality_issues,
-            )
-
-            # 「自动识别场景」下短词在本文档场景里的译法，存成带备注的新词条。
-            short_words = (
-                {text for text in misses if is_context_sensitive(text)}
-                if term_session.will_auto_save()
-                else set()
-            )
-            term_session.auto_save_short_words(
-                engine,
-                {text: global_translations.get(text, "") for text in misses},
-                pair_for_text=term_pair_for_text,
-                counts=self._count_cell_occurrences(process_paths, short_words),
-                engine_name=engine.engine_name,
-            )
-
-            # 限流时不再为补标记发请求：这些格的译文写成一个片段，原文格式照样保留
-            if not rate_limited:
-                self._place_missing_inline_marks(engine, global_translations)
+                # 限流时不再为补标记发请求：这些格的译文写成一个片段，原文格式照样保留
+                if not rate_limited:
+                    self._place_missing_inline_marks(engine, global_translations)
 
             # 耗时只进 app.log 排查用，运行日志里不给用户看秒数。
             logger.info(f"阶段 2 耗时 {(datetime.now() - t_phase2).total_seconds():.2f}s")
@@ -1559,6 +1600,24 @@ class TaskRunner(TextRunnerSharedMixin, BaseTaskRunner):
             issues         = quality_issues,
             **contract,
         ))
+
+    def _new_core_job(self, *, texts, prompt, profile, marks, issues, rate_limited) -> TaskJob:
+        """统一核心（工作包 5.2）要的任务状态；需复核标记、质量报告、限流记录和旧流程共用同一份。"""
+        return TaskJob(
+            shell=None,  # type: ignore[arg-type] - _run_core_translation 里接上
+            texts=texts,
+            prompt=prompt,
+            profile=profile,
+            marks=marks,
+            issues=issues,
+            rate_limited=rate_limited,
+        )
+
+    def _run_core_translation(self, job: TaskJob, **task) -> None:
+        """阶段 2 交给统一核心（``core.translation_core.task_flow``）走一遍。"""
+        shell = _ExcelCoreShell(self, job, **task)
+        job.shell = shell
+        TaskCoreFlow(shell, mode=_excel_output_mode(self._settings.excel_output)).translate(job)
 
     def _preflight_source_languages(
         self,
@@ -4571,3 +4630,237 @@ class TaskRunner(TextRunnerSharedMixin, BaseTaskRunner):
         finally:
             wb.close()
         return list(seen), len(worksheets)
+
+
+def _excel_output_mode(excel_output) -> str:
+    """Excel 的输出方式换成统一核心的说法（仅译文 / 双语对照）。"""
+    from translator_adapter import MODE_BILINGUAL, MODE_TRANSLATION_ONLY
+
+    return MODE_TRANSLATION_ONLY if excel_output.output_translation_only else MODE_BILINGUAL
+
+
+class _ExcelCoreShell:
+    """统一核心（``TaskScopeShell``）眼里的 Excel 执行器。
+
+    格式才知道的事（原文先后、各文件的语言、格子出现几次）和还没搬进核心的几步（送模型、残留修复、
+    标题归一、关键信息核对、存记忆库、补标记）都在这里接到执行器原来的方法上，参数和旧流程一样。
+    """
+
+    label = "Excel"
+
+    def __init__(
+        self,
+        runner: TaskRunner,
+        job: TaskJob,
+        *,
+        engine,
+        settings: AppSettings,
+        target_lang: str,
+        source_lang: str,
+        auto_source_lang: bool,
+        lang_pair: str | None,
+        smart_mode: bool,
+        phase_total: int,
+        batch_size: int,
+        concurrency: int,
+        max_len: int,
+        shared_scheduler,
+        process_paths: list[Path],
+        file_texts: list,
+        coverage_plans: list,
+        file_language_preflights: dict,
+        text_source_scopes: dict,
+    ) -> None:
+        self.runner = runner
+        self.job = job
+        self.engine = engine
+        self.settings = settings
+        self.target_lang = target_lang
+        self.source_lang = source_lang
+        self.auto_source = auto_source_lang
+        self.lang_pair = lang_pair
+        self.smart_mode = smart_mode
+        self.stop_event = runner._stop_event
+        self.phase_total = phase_total
+        self.batch_size = batch_size
+        self.concurrency = concurrency
+        self.max_len = max_len
+        self.shared_scheduler = shared_scheduler
+        self.process_paths = process_paths
+        self.file_texts = file_texts
+        self.coverage_plans = coverage_plans
+        self.file_language_preflights = file_language_preflights
+        self.text_source_scopes = text_source_scopes
+
+    # ── 任务级 ──
+    def log(self, level: str, message: str) -> None:
+        self.runner._log(level, message)
+
+    def status(self, text: str) -> None:
+        self.runner._queue.put(StatusMsg(phase_desc=f"状态：[阶段 2/{self.phase_total}] {text}"))
+
+    def mark(self, source: str, kind: str) -> None:
+        _set_excel_review_mark(self.job.marks, source, kind)
+
+    # ── 格式才知道的事 ──
+    def build_order(self, job: TaskJob) -> None:
+        runner = self.runner
+        # 有序组批（工作包 2a，内部开关 ordered_batching）：待译文字按原文先后排，
+        # 分批不跨文件、尽量不跨表格区。上下文包（工作包 3a）：读表结构时顺带记下位置和表头。
+        job.context_pack = (
+            ContextPack()
+            if unit_order_enabled() and (context_level() > 0 or skeleton_enabled())
+            else None
+        )
+        runner._context_pack = job.context_pack
+        job.unit_order = (
+            runner._build_unit_order(
+                process_paths=self.process_paths,
+                file_texts=self.file_texts,
+                coverage_plans=self.coverage_plans,
+                batch_items=self.batch_size,
+                context_pack=job.context_pack,
+            )
+            if unit_order_enabled()
+            else None
+        )
+        if job.context_pack is not None:
+            logger.info(f"[上下文包] Excel：{job.context_pack.summary()}")
+
+    def memory_pairs(self, job: TaskJob) -> dict[str, set[str]]:
+        # TM 查询按“文件预检 -> 该文件文本 -> 实际语言对”分组。不能
+        # 将全局词池交叉查到每一个语言对，否则 zh 文件会误命中 en-*。
+        pairs: dict[str, set[str]] = {}
+        if self.auto_source:
+            normal_text_set = set(job.normal)
+            for file_item, text_set in zip(self.runner._files, self.file_texts):
+                result = self.file_language_preflights.get(str(file_item.path))
+                allowed_pairs = set(result.tm_lang_pairs(self.target_lang)) if result is not None else set()
+                if not allowed_pairs:
+                    continue
+                for text in text_set:
+                    if text in normal_text_set:
+                        pairs.setdefault(text, set()).update(allowed_pairs)
+        elif self.lang_pair:
+            pairs = {text: {self.lang_pair} for text in job.normal}
+        return pairs
+
+    def open_term_session(self, job: TaskJob):
+        runner = self.runner
+        session = TaskTermSession(
+            self.settings.tm,
+            target_lang=self.target_lang,
+            smart_mode=self.smart_mode,
+            file_paths=[item.path for item in runner._files],
+            log=runner._log,
+            task_id=runner.task_id,
+        )
+        runner._term_session = session
+        runner._term_pair_for_text = job.term_pair_for_text
+        return session
+
+    def report_memory(self, job: TaskJob) -> None:
+        runner = self.runner
+        runner._log(
+            "INFO",
+            f"记忆库已有译文 {job.tm_hit_count} 处，需要模型翻译 {len(job.misses)} 处，"
+            f"夹杂多种语言 {len(job.mixed)} 处",
+        )
+        runner._task_logger.global_tm_result(hits=job.tm_hit_count, misses=job.api_call_count)
+        runner._translate_progress.report("batches", 0 if job.api_call_count else 1, max(job.api_call_count, 1))
+
+    # ── 还没搬进核心的几步 ──
+    def translate(self, job: TaskJob) -> None:
+        runner = self.runner
+        job.normal_api_translations = runner._translate_misses_via_api(
+            api_call_count=job.api_call_count,
+            api_translations=job.api_translations,
+            auto_source_lang=self.auto_source,
+            batch_size=self.batch_size,
+            concurrency=self.concurrency,
+            engine=job.term_session.wrap(runner._mark_engine(self.engine)),
+            excel_review_marks=job.marks,
+            file_texts=self.file_texts,
+            global_unique_texts=job.texts,
+            hits=job.hits,
+            lang_pair=self.lang_pair,
+            max_len=self.max_len,
+            misses=job.misses,
+            mixed_texts=job.mixed,
+            normal_api_language_results=job.language_results,
+            phase_total=self.phase_total,
+            quality_issues=job.issues,
+            rate_limited=job.rate_limited,
+            shared_scheduler=self.shared_scheduler,
+            source_lang=self.source_lang,
+            system_prompt=job.prompt,
+            target_lang=self.target_lang,
+            text_source_scopes=self.text_source_scopes,
+            normal_api_translations=job.normal_api_translations,
+            unit_order=job.unit_order,
+            context_pack=job.context_pack,
+        )
+
+    def _repair_concurrency(self) -> int:
+        # 补译遗留原文按翻译的并发设置同时修；本地引擎的并发交给引擎自己。
+        return self.concurrency if not settings_runs_locally(self.settings) else 1
+
+    def repair_residuals(self, job: TaskJob):
+        return self.runner._repair_residuals(
+            global_translations=job.translations,
+            target_lang=self.target_lang,
+            quality_issues=job.issues,
+            engine=self.engine,
+            rate_limited=job.rate_limited,
+            phase_total=self.phase_total,
+            excel_review_marks=job.marks,
+            repair_concurrency=self._repair_concurrency(),
+            document_note=job.profile,
+            api_scheduler=self.shared_scheduler,
+        )
+
+    def heading_style(self, job: TaskJob) -> str | None:
+        return self.runner._normalize_heading_style(
+            global_translations=job.translations,
+            target_lang=self.target_lang,
+            quality_issues=job.issues,
+        )
+
+    def key_info(self, job: TaskJob) -> None:
+        self.runner._check_key_info(
+            job.term_session,
+            global_translations=job.translations,
+            source_lang=self.source_lang,
+            excel_review_marks=job.marks,
+            quality_issues=job.issues,
+        )
+
+    def store_sentences(self, job: TaskJob) -> None:
+        self.runner._store_final_translations_in_tm(
+            normal_api_language_results=job.language_results,
+            normal_api_translations=job.normal_api_translations,
+            auto_source_lang=self.auto_source,
+            engine=self.engine,
+            global_translations=job.translations,
+            heading_majority=job.heading_majority,
+            lang_pair=self.lang_pair,
+            max_len=self.max_len,
+            residual_result=job.residual,
+            target_lang=self.target_lang,
+            text_source_scopes=self.text_source_scopes,
+            quality_issues=job.issues,
+        )
+
+    def short_words(self, job: TaskJob) -> None:
+        session = job.term_session
+        words = {text for text in job.misses if is_context_sensitive(text)} if session.will_auto_save() else set()
+        session.auto_save_short_words(
+            self.engine,
+            {text: job.translations.get(text, "") for text in job.misses},
+            pair_for_text=job.term_pair_for_text,
+            counts=self.runner._count_cell_occurrences(self.process_paths, words),
+            engine_name=self.engine.engine_name,
+        )
+
+    def place_marks(self, job: TaskJob) -> None:
+        self.runner._place_missing_inline_marks(self.engine, job.translations)

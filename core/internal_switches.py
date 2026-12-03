@@ -78,6 +78,9 @@ UNIFIED_CORE_PPTX = "unified_core_pptx"
 UNIFIED_CORE_TEXT = "unified_core_text"
 UNIFIED_CORE_SUBTITLE = "unified_core_subtitle"
 UNIFIED_CORE_EXTENSIONS = "unified_core_extensions"
+# 工作包 5.2：Excel 的翻译阶段（原来的「阶段 2」）由核心「整个任务去重」的走法驱动
+# （core/translation_core/task_flow.py）。假模型下新旧输出逐字节相同（tests/test_task_core_excel.py）。
+UNIFIED_CORE_EXCEL = "unified_core_excel"
 
 _DEFAULTS: dict[str, bool] = {
     CONCURRENCY_RECOVERY: True,
