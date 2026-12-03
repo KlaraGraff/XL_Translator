@@ -22,7 +22,7 @@ from core.pdf_screenshot import (
 )
 from core.pdf_vector.common import fitz
 from core.pdf_vector.fonts import find_cjk_font
-from core.pdf_vector.writeback import line_ground, mend_line, sample_color
+from core.pdf_vector.writeback import line_ground, mend_line, sample_color, text_colour
 
 _FONT = Path("/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf")
 
@@ -39,10 +39,17 @@ LINES = (
     ("avant demain matin.", 60, 448, (17, 27, 33)),
     ("Photo du chantier", 80, 790, (255, 255, 255)),          # on the photo
 )
+SQUIGGLED = {"Il faut vérifier le ferraillage", "avant demain matin.", "Les semelles sont coulées"}
 ZH = {"Les semelles sont coulées": "基础底板（已浇筑）", "Plan de coffrage niveau 2": "2层模板图",
       "Il faut vérifier le ferraillage avant demain matin.": "明天上午之前要检查钢筋。",
       "Il faut vérifier le ferraillage": "要检查钢筋", "avant demain matin.": "明天上午之前。",
       "Photo du chantier": "工地照片"}
+
+
+def _squiggle(d, x0, x1, y):
+    """A spell checker's red wavy underline."""
+    pts = [(x, y + (2 if (x // 3) % 2 else -1)) for x in range(x0, x1, 3)]
+    d.line(pts, fill=(230, 30, 30), width=2)
 
 
 def _font(size=34):
@@ -64,6 +71,8 @@ def _screenshot(path: Path) -> dict[str, tuple[int, int, int, int]]:
     for text, x, y, colour in LINES:
         d.text((x, y), text, font=_font(), fill=colour)
         boxes[text] = d.textbbox((x, y), text, font=_font())
+        if text in SQUIGGLED:
+            _squiggle(d, boxes[text][0], boxes[text][2], boxes[text][3] + 4)
     im.save(path)
     return boxes
 
@@ -139,26 +148,33 @@ class GroundColourTests(unittest.TestCase):
         im = Image.new("RGB", (200, 100), GROUND)
         ImageDraw.Draw(im).rectangle((0, 28, 200, 68), fill=HIGHLIGHT)
         ImageDraw.Draw(im).text((20, 30), "Plan", font=_font(30), fill=(60, 60, 60))
+        _squiggle(ImageDraw.Draw(im), 20, 110, 64)
         area = (10, 18, 120, 78)   # reaches past the bar into the white above and below
-        mended = mend_line(im, area, HIGHLIGHT, sample_color(im, (15, 30, 115, 66), HIGHLIGHT))
+        mended = mend_line(im, area, HIGHLIGHT, 36)
         px = _px(mended)
         w = mended.width
         for i, p in enumerate(px):
             y = i // w + area[1]
             expected = HIGHLIGHT if 28 <= y <= 68 else GROUND
-            self.assertLessEqual(sum(abs(a - b) for a, b in zip(p, expected)), 6, (i % w, y, p))
+            # 字、抗锯齿浅边、红色波浪线都清干净；灰条外的白底不动
+            self.assertLessEqual(sum(abs(a - b) for a, b in zip(p, expected)), 20, (i % w, y, p))
 
     def test_text_colour_measured_against_the_ground(self):
-        # 灰色底上的深灰字：以前把整片灰底当成字的颜色
-        im = Image.new("RGB", (200, 60), HIGHLIGHT)
+        # 灰色底上的深灰字；行框伸到灰条外的白底里，白色不能当成字的颜色（Mac 实测写成了白字）
+        im = Image.new("RGB", (300, 60), GROUND)
+        ImageDraw.Draw(im).rectangle((0, 0, 200, 60), fill=HIGHLIGHT)
         ImageDraw.Draw(im).text((10, 10), "Plan de", font=_font(34), fill=(60, 60, 60))
-        colour = sample_color(im, (5, 5, 190, 55), HIGHLIGHT)
+        colour = text_colour(im, [(5, 5, 290, 55)], HIGHLIGHT)
         self.assertLess(max(colour), 0.35)
         # 深色屏幕上的白字：以前写回成黑字
         dark = Image.new("RGB", (200, 60), (18, 18, 18))
         ImageDraw.Draw(dark).text((10, 10), "Plan de", font=_font(34), fill=(240, 240, 240))
-        self.assertGreater(min(sample_color(dark, (5, 5, 190, 55), (18, 18, 18))), 0.8)
+        self.assertGreater(min(text_colour(dark, [(5, 5, 190, 55)], (18, 18, 18))), 0.8)
         self.assertEqual(sample_color(dark, (5, 5, 190, 55)), (0.0, 0.0, 0.0))  # without the ground: black
+        # 字和底色几乎一样（对比度不到 3:1）：浅底用黑字
+        faint = Image.new("RGB", (200, 60), HIGHLIGHT)
+        ImageDraw.Draw(faint).text((10, 10), "Plan de", font=_font(34), fill=(170, 170, 170))
+        self.assertEqual(text_colour(faint, [(5, 5, 190, 55)], HIGHLIGHT), (0.0, 0.0, 0.0))
 
 
 @unittest.skipUnless(find_cjk_font(), "no CJK font on this machine")
@@ -218,6 +234,14 @@ class ScreenshotInplaceTests(unittest.TestCase):
                 self.assertTrue(all(min(p) > 245 for p in edge), (band, y))
             self.assertEqual(_px(rendered.crop((band[0], band[1] + 1, band[0] + 15, band[3]))),
                              _px(source.crop((band[0], band[1] + 1, band[0] + 15, band[3]))))
+        # 段落第二行那里没写译文：原字连淡淡的残影都没有（与灰底差超过 20 的像素为 0）
+        b = self.boxes["avant demain matin."]
+        ghost = [p for p in _px(rendered.crop((b[0] - 5, b[1] - 5, b[2] + 5, b[3] + 12)))
+                 if sum(abs(x - y) for x, y in zip(p, HIGHLIGHT)) > 20]
+        self.assertEqual(ghost, [])
+        # 红色拼写波浪线都清掉了（Mac 实测每行都留着）
+        self.assertEqual([p for p in _px(rendered.crop((0, 0, size[0], PHOTO_BOX[1])))
+                          if p[0] > 180 and p[1] < 110 and p[2] < 110], [])
         # 照片只动了说明文字那一条：上面的部分一点没动
         ph = (PHOTO_BOX[0], PHOTO_BOX[1], PHOTO_BOX[2], self.boxes["Photo du chantier"][1] - 20)
         self.assertEqual(_px(rendered.crop(ph)), _px(source.crop(ph)))

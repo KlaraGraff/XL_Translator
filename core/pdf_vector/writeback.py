@@ -503,24 +503,37 @@ def redaction_rect(row, page, dpi):
 
 
 # Text inside a raster image (a screenshot wrapped into a page, core/pdf_screenshot.py)
-# cannot be redacted away.  ``paint_raster`` mends the picture instead: in each line, the
-# pixels of the letters (and their anti-aliased edges, one pixel wider) are set to the
-# line's ground colour, and the mended piece is laid over the page as a small image.  The
-# ground is the commonest colour *inside* the tight line box (between the letters): a
-# ring around it, or the padded removal rectangle, reaches past a gray highlight band
-# into the white around it.  Only pixels between the ground and the text colour count as
-# letters, so the band's edge, a white margin or a neighbour of another colour never
-# change; the band keeps its shape.  A line not set on one plain colour (a caption over a
-# photo) gets a soft blur of the picture with its letters taken out (smudge_line).
+# cannot be redacted away.  ``paint_raster`` mends the picture instead and lays the mended
+# piece over the page as a small image (raster_patches).  Per line:
+#
+# * the ground is the commonest colour *inside* the tight line box (between the letters):
+#   a ring around it, or the padded removal area, reaches past a gray highlight band into
+#   the white around it;
+# * in the cleaning area (paint_area: the removal rectangle, reaching further below the
+#   line, where a spell checker draws its red wavy underline) every pixel that differs from
+#   the ground is taken for ink (letters, their pale anti-aliased rims, underlines), except
+#   where it lies on a long straight run of one colour across or along the line: that is
+#   the white beyond a bubble's edge or the edge itself, which must keep its place;
+# * ink is set to the ground colour, two pixels wider (not into the kept runs).
+#
+# A line not set on one plain colour (a caption over a photo) gets a soft blur of the
+# picture with its letters taken out (smudge_line).
 PAINT_MIN_SHARE = 0.4      # share of the line box that must be its ground colour
 PAINT_SAME = 60            # sum of the three channel differences still counted as the same colour
-PAINT_ALONG = 0.12         # a pixel this far from the ground towards the text colour is ink
-PAINT_OFF_LINE = 60.0      # ... and no further than this from the ground-to-text line (0-255 units)
+PAINT_INK = 30             # sum of channel differences from the ground that counts as ink
+PAINT_STRONG = 90          # ... and as the letters' own colour (not a pale rim) when sampling it
+PAINT_GROW = 2             # ink widened by this many pixels
+PAINT_BELOW = 0.45         # the cleaning area reaches this many line heights below the line
+RUN_SAME = 12              # channel-sum difference within one straight run
 
 
 def _pixels(image: Image.Image) -> list:
     return list(image.get_flattened_data() if hasattr(image, "get_flattened_data")  # pyright: ignore[reportArgumentType]
                 else image.getdata())
+
+
+def _diff(p, q) -> int:
+    return abs(p[0] - q[0]) + abs(p[1] - q[1]) + abs(p[2] - q[2])
 
 
 def line_ground(rgb: Image.Image, box) -> tuple[tuple[int, int, int], float] | None:
@@ -535,41 +548,8 @@ def line_ground(rgb: Image.Image, box) -> tuple[tuple[int, int, int], float] | N
         buckets.setdefault((p[0] // 8, p[1] // 8, p[2] // 8), []).append(p)
     top = max(buckets.values(), key=len)
     colour = tuple(sorted(q[i] for q in top)[len(top) // 2] for i in range(3))
-    same = sum(1 for p in px if sum(abs(c - g) for c, g in zip(p, colour)) <= PAINT_SAME)
+    same = sum(1 for p in px if _diff(p, colour) <= PAINT_SAME)
     return colour, same / len(px)
-
-
-def mend_line(rgb: Image.Image, area, ground, text) -> Image.Image | None:
-    """The ``area`` (display px) of ``rgb`` with the letters of colour ``text`` set to
-    ``ground``; None when nothing there is ink."""
-    from PIL import ImageFilter
-
-    crop = rgb.crop(area)
-    g = [float(v) for v in ground]
-    d = [float(t) * 255.0 - gv for t, gv in zip(text, g)]
-    dd = sum(v * v for v in d)
-    if dd < 30.0 ** 2:
-        return None  # text and ground hardly differ
-    ink, beyond = [], []
-    for p in _pixels(crop):
-        v = [p[0] - g[0], p[1] - g[1], p[2] - g[2]]
-        t = (v[0] * d[0] + v[1] * d[1] + v[2] * d[2]) / dd
-        off = sum((v[i] - t * d[i]) ** 2 for i in range(3)) ** 0.5
-        ink.append(255 if t >= PAINT_ALONG and off <= PAINT_OFF_LINE else 0)
-        # on the other side of the ground (white around a gray band): never painted
-        beyond.append(255 if t < -PAINT_ALONG or off > PAINT_OFF_LINE and t < PAINT_ALONG else 0)
-    if not any(ink):
-        return None
-    mask = Image.new("L", crop.size)
-    mask.putdata(ink)
-    mask = mask.filter(ImageFilter.MaxFilter(3))  # anti-aliased rims
-    keep = Image.new("L", crop.size)
-    keep.putdata(beyond)
-    from PIL import ImageChops
-
-    mask = ImageChops.subtract(mask, keep)
-    crop.paste(tuple(int(v) for v in ground), mask=mask)
-    return crop
 
 
 def line_backdrop(rgb: Image.Image, box) -> tuple[tuple[int, int, int], bool] | None:
@@ -586,17 +566,118 @@ def line_backdrop(rgb: Image.Image, box) -> tuple[tuple[int, int, int], bool] | 
     return tuple(sorted(p[i] for p in px)[len(px) // 2] for i in range(3)), False
 
 
-def smudge_line(rgb: Image.Image, area, ground, text) -> Image.Image | None:
+def _long_runs(px: list, w: int, h: int, across: int, along: int) -> list[bool]:
+    """Pixels on a straight run of one colour at least ``along`` long in a row or ``across``
+    long in a column."""
+    keep = [False] * (w * h)
+
+    def mark(indices: list[int], need: int) -> None:
+        start = 0
+        n = len(indices)
+        for i in range(1, n + 1):
+            if i == n or _diff(px[indices[i]], px[indices[start]]) > RUN_SAME:
+                if i - start >= need:
+                    for k in indices[start:i]:
+                        keep[k] = True
+                start = i
+
+    for y in range(h):
+        mark(list(range(y * w, y * w + w)), along)
+    for x in range(w):
+        mark(list(range(x, w * h, w)), across)
+    return keep
+
+
+def split_ink(crop: Image.Image, ground, thick: float) -> tuple[list[bool], list[bool]]:
+    """(ink, kept) for the pixels of ``crop``: ink differs from ``ground``; kept lies on a
+    long straight run of another colour (the white beyond a band, the band's edge)."""
+    w, h = crop.size
+    px = _pixels(crop)
+    runs = _long_runs(px, w, h, across=max(4, round(1.2 * thick)), along=max(6, round(1.6 * thick)))
+    kept = [runs[i] and _diff(p, ground) > PAINT_INK for i, p in enumerate(px)]
+    ink = [not kept[i] and _diff(p, ground) > PAINT_INK for i, p in enumerate(px)]
+    return ink, kept
+
+
+def text_colour(rgb: Image.Image, boxes, ground) -> tuple[float, float, float]:
+    """The letters' colour over the line ``boxes`` (display px) on ``ground``: the commonest
+    colour well apart from the ground, leaving out long runs (the white beyond a band that
+    a box reaches into).  Lower than 3:1 contrast against the ground: black or white."""
+    picked: list = []
+    for box in boxes:
+        b = clamp_box(box, rgb)
+        if b[2] <= b[0] or b[3] <= b[1]:
+            continue
+        crop = rgb.crop(b)
+        thick = b[3] - b[1]
+        ink, _kept = split_ink(crop, ground, thick)
+        px = _pixels(crop)
+        picked += [p for i, p in enumerate(px) if ink[i] and _diff(p, ground) > PAINT_STRONG]
+    colour = (0.0, 0.0, 0.0)
+    if picked:
+        buckets: dict = {}
+        for p in picked:
+            buckets.setdefault((p[0] // 32, p[1] // 32, p[2] // 32), []).append(p)
+        # strongest bucket; ties go to the colour furthest from the ground
+        top = max(buckets.values(), key=lambda v: (len(v), _diff(v[0], ground)))
+        colour = tuple(sorted(q[i] for q in top)[len(top) // 2] / 255.0 for i in range(3))
+    if _contrast(colour, tuple(v / 255.0 for v in ground)) < 3.0:
+        light = _luminance(tuple(v / 255.0 for v in ground)) > 0.4
+        colour = (0.0, 0.0, 0.0) if light else (1.0, 1.0, 1.0)
+    return colour
+
+
+def _luminance(c) -> float:
+    def lin(v):
+        return v / 12.92 if v <= 0.03928 else ((v + 0.055) / 1.055) ** 2.4
+    return 0.2126 * lin(c[0]) + 0.7152 * lin(c[1]) + 0.0722 * lin(c[2])
+
+
+def _contrast(a, b) -> float:
+    la, lb = sorted((_luminance(a), _luminance(b)), reverse=True)
+    return (la + 0.05) / (lb + 0.05)
+
+
+def paint_area(row, box, page, dpi):
+    """(display px) where a screenshot line is cleaned: the removal rectangle, reaching
+    PAINT_BELOW line heights below the line (a spell checker's wavy underline)."""
+    disp = list(redaction_rect(dict(row, display_box=box), page, dpi)[0])
+    rot = int(row.get("display_rotation", 0)) % 360
+    x0, y0, x1, y1 = map(float, box)
+    if rot == 0:
+        disp[3] = max(disp[3], y1 + PAINT_BELOW * (y1 - y0))
+    return tuple(disp)
+
+
+def mend_line(rgb: Image.Image, area, ground, thick: float) -> Image.Image | None:
+    """The ``area`` (display px) of ``rgb`` with its ink set to ``ground`` (split_ink);
+    None when nothing there is ink."""
+    from PIL import ImageChops, ImageFilter
+
+    crop = rgb.crop(area)
+    ink, kept = split_ink(crop, ground, thick)
+    if not any(ink):
+        return None
+    mask = Image.new("L", crop.size)
+    mask.putdata([255 if v else 0 for v in ink])
+    mask = mask.filter(ImageFilter.MaxFilter(2 * PAINT_GROW + 1))
+    keep = Image.new("L", crop.size)
+    keep.putdata([255 if v else 0 for v in kept])
+    mask = ImageChops.subtract(mask, keep)
+    crop.paste(tuple(int(v) for v in ground), mask=mask)
+    return crop
+
+
+def smudge_line(rgb: Image.Image, area, ground, thick: float) -> Image.Image | None:
     """A caption over a photo: the letters can't be put back to a plain colour, so the
     ``area`` gets a soft blur of the picture with the letters taken out (set to the
     median ``ground`` first).  The photo keeps its tones; the source text goes."""
     from PIL import ImageFilter
 
-    crop = rgb.crop(area)
-    letters = mend_line(rgb, area, ground, text)
+    letters = mend_line(rgb, area, ground, thick)
     if letters is None:
         return None
-    radius = max(2.0, 0.35 * min(crop.size))
+    radius = max(2.0, 0.35 * min(letters.size))
     return letters.filter(ImageFilter.GaussianBlur(radius))
 
 
@@ -614,11 +695,12 @@ def raster_patches(rgb: Image.Image, rows, page, dpi) -> list[tuple[object, byte
             if found is None:
                 continue
             ground, plain = found
-            text = sample_color(rgb, lb, ground)
-            disp = clamp_box(redaction_rect(dict(r, display_box=lb), page, dpi)[0], rgb)
+            rot = int(r.get("display_rotation", 0))
+            thick = (lb[3] - lb[1]) if rot % 180 == 0 else (lb[2] - lb[0])
+            disp = clamp_box(paint_area(r, lb, page, dpi), rgb)
             if disp[2] <= disp[0] or disp[3] <= disp[1]:
                 continue
-            mended = (mend_line if plain else smudge_line)(rgb, disp, ground, text)
+            mended = (mend_line if plain else smudge_line)(rgb, disp, ground, thick)
             if mended is None:
                 continue
             buf = io.BytesIO()
@@ -1177,11 +1259,13 @@ def run(source: Path, manifest: Path, output: Path, preview: Path, report: Path,
     src_rgb = render(src_page, dpi)
     src_gray = src_rgb.convert("L")
     for r in cand:
-        ground = None
         if paint_raster and r.get("origin") != "native":
-            found = line_backdrop(src_rgb, (r.get("line_boxes") or [r["display_box"]])[0])
-            ground = found[0] if found else None
-        r["_color"] = r.get("color") or sample_color(src_rgb, r["display_box"], ground)
+            boxes = r.get("line_boxes") or [r["display_box"]]
+            found = line_backdrop(src_rgb, boxes[0])
+            if found is not None:
+                r["_color"] = r.get("color") or text_colour(src_rgb, boxes, found[0])
+                continue
+        r["_color"] = r.get("color") or sample_color(src_rgb, r["display_box"])
 
     # 1) trial removal on a copy; repeat while a row would alter real graphics
     protect = [r["display_box"] for r in rows if r["id"] not in cand_ids and r.get("origin") == "ocr"]
