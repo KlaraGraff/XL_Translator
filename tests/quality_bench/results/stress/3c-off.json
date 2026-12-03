@@ -1,0 +1,862 @@
+{
+ "label": "3c-off",
+ "model": "gpt-6-luna",
+ "format": "numbered",
+ "tiers": [
+  3
+ ],
+ "batches_per_cell": 30,
+ "seed": 1,
+ "cells": {
+  "t3|cell|zh-en": {
+   "tier": 3,
+   "kind": "cell",
+   "direction": "zh-en",
+   "rows": [
+    {
+     "items": 40,
+     "chars": 138,
+     "error": "TextTransportHTTPError",
+     "error_kind": "transient",
+     "failed": null,
+     "missing": 0,
+     "truncated": false,
+     "seconds": 32.82
+    },
+    {
+     "items": 40,
+     "chars": 121,
+     "still_missing": 0,
+     "failed": false,
+     "missing": 0,
+     "truncated": false,
+     "seconds": 16.63
+    },
+    {
+     "items": 40,
+     "chars": 146,
+     "still_missing": 0,
+     "failed": false,
+     "missing": 0,
+     "truncated": false,
+     "seconds": 29.94
+    },
+    {
+     "items": 9,
+     "chars": 33,
+     "still_missing": 0,
+     "failed": false,
+     "missing": 0,
+     "truncated": false,
+     "seconds": 5.06
+    },
+    {
+     "items": 40,
+     "chars": 131,
+     "error": "TextTransportHTTPError",
+     "error_kind": "transient",
+     "failed": null,
+     "missing": 0,
+     "truncated": false,
+     "seconds": 32.83
+    },
+    {
+     "items": 40,
+     "chars": 130,
+     "still_missing": 0,
+     "failed": false,
+     "missing": 0,
+     "truncated": false,
+     "seconds": 9.85
+    },
+    {
+     "items": 40,
+     "chars": 146,
+     "error": "TextTransportHTTPError",
+     "error_kind": "transient",
+     "failed": null,
+     "missing": 0,
+     "truncated": false,
+     "seconds": 32.81
+    },
+    {
+     "items": 9,
+     "chars": 31,
+     "still_missing": 0,
+     "failed": false,
+     "missing": 0,
+     "truncated": false,
+     "seconds": 25.29
+    },
+    {
+     "items": 40,
+     "chars": 136,
+     "still_missing": 0,
+     "failed": false,
+     "missing": 0,
+     "truncated": false,
+     "seconds": 34.91
+    },
+    {
+     "items": 40,
+     "chars": 124,
+     "still_missing": 0,
+     "failed": false,
+     "missing": 0,
+     "truncated": false,
+     "seconds": 35.26
+    },
+    {
+     "items": 40,
+     "chars": 154,
+     "still_missing": 0,
+     "failed": false,
+     "missing": 0,
+     "truncated": false,
+     "seconds": 8.27
+    },
+    {
+     "items": 9,
+     "chars": 24,
+     "still_missing": 0,
+     "failed": false,
+     "missing": 0,
+     "truncated": false,
+     "seconds": 18.36
+    },
+    {
+     "items": 40,
+     "chars": 128,
+     "still_missing": 0,
+     "failed": false,
+     "missing": 0,
+     "truncated": false,
+     "seconds": 23.15
+    },
+    {
+     "items": 40,
+     "chars": 161,
+     "still_missing": 0,
+     "failed": false,
+     "missing": 0,
+     "truncated": false,
+     "seconds": 8.2
+    },
+    {
+     "items": 40,
+     "chars": 129,
+     "still_missing": 0,
+     "failed": false,
+     "missing": 0,
+     "truncated": false,
+     "seconds": 41.43
+    },
+    {
+     "items": 9,
+     "chars": 20,
+     "still_missing": 0,
+     "failed": false,
+     "missing": 0,
+     "truncated": false,
+     "seconds": 11.58
+    },
+    {
+     "items": 40,
+     "chars": 132,
+     "still_missing": 0,
+     "failed": false,
+     "missing": 0,
+     "truncated": false,
+     "seconds": 5.9
+    },
+    {
+     "items": 40,
+     "chars": 119,
+     "still_missing": 0,
+     "failed": false,
+     "missing": 0,
+     "truncated": false,
+     "seconds": 5.83
+    },
+    {
+     "items": 40,
+     "chars": 155,
+     "still_missing": 0,
+     "failed": false,
+     "missing": 0,
+     "truncated": false,
+     "seconds": 6.08
+    },
+    {
+     "items": 9,
+     "chars": 32,
+     "still_missing": 0,
+     "failed": false,
+     "missing": 0,
+     "truncated": false,
+     "seconds": 29.43
+    },
+    {
+     "items": 40,
+     "chars": 141,
+     "still_missing": 0,
+     "failed": false,
+     "missing": 0,
+     "truncated": false,
+     "seconds": 17.68
+    },
+    {
+     "items": 40,
+     "chars": 134,
+     "still_missing": 0,
+     "failed": false,
+     "missing": 0,
+     "truncated": false,
+     "seconds": 12.06
+    },
+    {
+     "items": 40,
+     "chars": 135,
+     "still_missing": 0,
+     "failed": false,
+     "missing": 0,
+     "truncated": false,
+     "seconds": 6.14
+    },
+    {
+     "items": 9,
+     "chars": 28,
+     "still_missing": 0,
+     "failed": false,
+     "missing": 0,
+     "truncated": false,
+     "seconds": 4.31
+    },
+    {
+     "items": 40,
+     "chars": 127,
+     "still_missing": 0,
+     "failed": false,
+     "missing": 0,
+     "truncated": false,
+     "seconds": 6.7
+    },
+    {
+     "items": 40,
+     "chars": 125,
+     "still_missing": 0,
+     "failed": false,
+     "missing": 0,
+     "truncated": false,
+     "seconds": 6.31
+    },
+    {
+     "items": 40,
+     "chars": 147,
+     "still_missing": 0,
+     "failed": false,
+     "missing": 0,
+     "truncated": false,
+     "seconds": 15.61
+    },
+    {
+     "items": 9,
+     "chars": 39,
+     "still_missing": 0,
+     "failed": false,
+     "missing": 0,
+     "truncated": false,
+     "seconds": 3.17
+    },
+    {
+     "items": 40,
+     "chars": 135,
+     "still_missing": 0,
+     "failed": false,
+     "missing": 0,
+     "truncated": false,
+     "seconds": 6.56
+    },
+    {
+     "items": 40,
+     "chars": 129,
+     "still_missing": 0,
+     "failed": false,
+     "missing": 0,
+     "truncated": false,
+     "seconds": 6.4
+    }
+   ],
+   "calls": 30,
+   "input_tokens": 35847,
+   "output_tokens": 5371
+  },
+  "t3|cell|zh-fr": {
+   "tier": 3,
+   "kind": "cell",
+   "direction": "zh-fr",
+   "rows": [
+    {
+     "items": 40,
+     "chars": 138,
+     "still_missing": 0,
+     "failed": false,
+     "missing": 0,
+     "truncated": false,
+     "seconds": 8.0
+    },
+    {
+     "items": 40,
+     "chars": 121,
+     "still_missing": 0,
+     "failed": false,
+     "missing": 0,
+     "truncated": false,
+     "seconds": 7.97
+    },
+    {
+     "items": 40,
+     "chars": 146,
+     "still_missing": 0,
+     "failed": false,
+     "missing": 0,
+     "truncated": false,
+     "seconds": 18.52
+    },
+    {
+     "items": 9,
+     "chars": 33,
+     "still_missing": 0,
+     "failed": false,
+     "missing": 0,
+     "truncated": false,
+     "seconds": 6.87
+    },
+    {
+     "items": 40,
+     "chars": 131,
+     "still_missing": 0,
+     "failed": false,
+     "missing": 0,
+     "truncated": false,
+     "seconds": 8.16
+    },
+    {
+     "items": 40,
+     "chars": 130,
+     "still_missing": 0,
+     "failed": false,
+     "missing": 0,
+     "truncated": false,
+     "seconds": 8.19
+    },
+    {
+     "items": 40,
+     "chars": 146,
+     "still_missing": 0,
+     "failed": false,
+     "missing": 0,
+     "truncated": false,
+     "seconds": 24.32
+    },
+    {
+     "items": 9,
+     "chars": 31,
+     "still_missing": 0,
+     "failed": false,
+     "missing": 0,
+     "truncated": false,
+     "seconds": 26.19
+    },
+    {
+     "items": 40,
+     "chars": 136,
+     "still_missing": 0,
+     "failed": false,
+     "missing": 0,
+     "truncated": false,
+     "seconds": 10.58
+    },
+    {
+     "items": 40,
+     "chars": 124,
+     "still_missing": 0,
+     "failed": false,
+     "missing": 0,
+     "truncated": false,
+     "seconds": 7.55
+    },
+    {
+     "items": 40,
+     "chars": 154,
+     "still_missing": 0,
+     "failed": false,
+     "missing": 0,
+     "truncated": false,
+     "seconds": 13.17
+    },
+    {
+     "items": 9,
+     "chars": 24,
+     "still_missing": 0,
+     "failed": false,
+     "missing": 0,
+     "truncated": false,
+     "seconds": 9.01
+    },
+    {
+     "items": 40,
+     "chars": 128,
+     "still_missing": 0,
+     "failed": false,
+     "missing": 0,
+     "truncated": false,
+     "seconds": 8.23
+    },
+    {
+     "items": 40,
+     "chars": 161,
+     "error": "NumberedParseError",
+     "error_kind": "bad_format",
+     "failed": true,
+     "missing": 0,
+     "truncated": false,
+     "seconds": 13.34
+    },
+    {
+     "items": 40,
+     "chars": 129,
+     "still_missing": 0,
+     "failed": false,
+     "missing": 0,
+     "truncated": false,
+     "seconds": 8.78
+    },
+    {
+     "items": 9,
+     "chars": 20,
+     "still_missing": 0,
+     "failed": false,
+     "missing": 0,
+     "truncated": false,
+     "seconds": 4.19
+    },
+    {
+     "items": 40,
+     "chars": 132,
+     "still_missing": 0,
+     "failed": false,
+     "missing": 0,
+     "truncated": false,
+     "seconds": 7.76
+    },
+    {
+     "items": 40,
+     "chars": 119,
+     "still_missing": 0,
+     "failed": false,
+     "missing": 0,
+     "truncated": false,
+     "seconds": 6.77
+    },
+    {
+     "items": 40,
+     "chars": 155,
+     "still_missing": 0,
+     "failed": false,
+     "missing": 0,
+     "truncated": false,
+     "seconds": 7.53
+    },
+    {
+     "items": 9,
+     "chars": 32,
+     "still_missing": 0,
+     "failed": false,
+     "missing": 0,
+     "truncated": false,
+     "seconds": 3.37
+    },
+    {
+     "items": 40,
+     "chars": 141,
+     "still_missing": 0,
+     "failed": false,
+     "missing": 0,
+     "truncated": false,
+     "seconds": 11.21
+    },
+    {
+     "items": 40,
+     "chars": 134,
+     "still_missing": 0,
+     "failed": false,
+     "missing": 0,
+     "truncated": false,
+     "seconds": 9.07
+    },
+    {
+     "items": 40,
+     "chars": 135,
+     "still_missing": 0,
+     "failed": false,
+     "missing": 0,
+     "truncated": false,
+     "seconds": 8.34
+    },
+    {
+     "items": 9,
+     "chars": 28,
+     "still_missing": 0,
+     "failed": false,
+     "missing": 0,
+     "truncated": false,
+     "seconds": 15.22
+    },
+    {
+     "items": 40,
+     "chars": 127,
+     "still_missing": 0,
+     "failed": false,
+     "missing": 0,
+     "truncated": false,
+     "seconds": 19.07
+    },
+    {
+     "items": 40,
+     "chars": 125,
+     "still_missing": 0,
+     "failed": false,
+     "missing": 0,
+     "truncated": false,
+     "seconds": 14.83
+    },
+    {
+     "items": 40,
+     "chars": 147,
+     "still_missing": 0,
+     "failed": false,
+     "missing": 0,
+     "truncated": false,
+     "seconds": 6.83
+    },
+    {
+     "items": 9,
+     "chars": 39,
+     "still_missing": 0,
+     "failed": false,
+     "missing": 0,
+     "truncated": false,
+     "seconds": 3.88
+    },
+    {
+     "items": 40,
+     "chars": 135,
+     "still_missing": 0,
+     "failed": false,
+     "missing": 0,
+     "truncated": false,
+     "seconds": 6.92
+    },
+    {
+     "items": 40,
+     "chars": 129,
+     "still_missing": 0,
+     "failed": false,
+     "missing": 0,
+     "truncated": false,
+     "seconds": 7.04
+    }
+   ],
+   "calls": 30,
+   "input_tokens": 36025,
+   "output_tokens": 7945
+  },
+  "t3|cell|fr-zh": {
+   "tier": 3,
+   "kind": "cell",
+   "direction": "fr-zh",
+   "rows": [
+    {
+     "items": 40,
+     "chars": 370,
+     "still_missing": 0,
+     "failed": false,
+     "missing": 0,
+     "truncated": false,
+     "seconds": 7.71
+    },
+    {
+     "items": 40,
+     "chars": 333,
+     "still_missing": 0,
+     "failed": false,
+     "missing": 0,
+     "truncated": false,
+     "seconds": 45.2
+    },
+    {
+     "items": 5,
+     "chars": 57,
+     "error": "TextTransportHTTPError",
+     "error_kind": "transient",
+     "failed": null,
+     "missing": 0,
+     "truncated": false,
+     "seconds": 32.06
+    },
+    {
+     "items": 40,
+     "chars": 388,
+     "still_missing": 0,
+     "failed": false,
+     "missing": 0,
+     "truncated": false,
+     "seconds": 26.49
+    },
+    {
+     "items": 40,
+     "chars": 324,
+     "still_missing": 0,
+     "failed": false,
+     "missing": 0,
+     "truncated": false,
+     "seconds": 6.97
+    },
+    {
+     "items": 5,
+     "chars": 48,
+     "still_missing": 0,
+     "failed": false,
+     "missing": 0,
+     "truncated": false,
+     "seconds": 58.24
+    },
+    {
+     "items": 40,
+     "chars": 378,
+     "still_missing": 0,
+     "failed": false,
+     "missing": 0,
+     "truncated": false,
+     "seconds": 20.74
+    },
+    {
+     "items": 40,
+     "chars": 352,
+     "still_missing": 0,
+     "failed": false,
+     "missing": 0,
+     "truncated": false,
+     "seconds": 17.65
+    },
+    {
+     "items": 5,
+     "chars": 30,
+     "still_missing": 0,
+     "failed": false,
+     "missing": 0,
+     "truncated": false,
+     "seconds": 32.76
+    },
+    {
+     "items": 40,
+     "chars": 329,
+     "still_missing": 0,
+     "failed": false,
+     "missing": 0,
+     "truncated": false,
+     "seconds": 23.19
+    },
+    {
+     "items": 40,
+     "chars": 391,
+     "still_missing": 0,
+     "failed": false,
+     "missing": 0,
+     "truncated": false,
+     "seconds": 34.48
+    },
+    {
+     "items": 5,
+     "chars": 40,
+     "error": "TextTransportHTTPError",
+     "error_kind": "transient",
+     "failed": null,
+     "missing": 0,
+     "truncated": false,
+     "seconds": 32.07
+    },
+    {
+     "items": 40,
+     "chars": 392,
+     "error": "TextTransportHTTPError",
+     "error_kind": "transient",
+     "failed": null,
+     "missing": 0,
+     "truncated": false,
+     "seconds": 1.95
+    },
+    {
+     "items": 40,
+     "chars": 334,
+     "still_missing": 0,
+     "failed": false,
+     "missing": 0,
+     "truncated": false,
+     "seconds": 7.27
+    },
+    {
+     "items": 5,
+     "chars": 34,
+     "still_missing": 0,
+     "failed": false,
+     "missing": 0,
+     "truncated": false,
+     "seconds": 14.82
+    },
+    {
+     "items": 40,
+     "chars": 349,
+     "still_missing": 0,
+     "failed": false,
+     "missing": 0,
+     "truncated": false,
+     "seconds": 28.93
+    },
+    {
+     "items": 40,
+     "chars": 366,
+     "error": "TextTransportHTTPError",
+     "error_kind": "transient",
+     "failed": null,
+     "missing": 0,
+     "truncated": false,
+     "seconds": 30.97
+    },
+    {
+     "items": 5,
+     "chars": 45,
+     "still_missing": 0,
+     "failed": false,
+     "missing": 0,
+     "truncated": false,
+     "seconds": 2.84
+    },
+    {
+     "items": 40,
+     "chars": 366,
+     "still_missing": 0,
+     "failed": false,
+     "missing": 0,
+     "truncated": false,
+     "seconds": 22.04
+    },
+    {
+     "items": 40,
+     "chars": 362,
+     "error": "TextTransportHTTPError",
+     "error_kind": "transient",
+     "failed": null,
+     "missing": 0,
+     "truncated": false,
+     "seconds": 31.01
+    },
+    {
+     "items": 5,
+     "chars": 32,
+     "still_missing": 0,
+     "failed": false,
+     "missing": 0,
+     "truncated": false,
+     "seconds": 24.39
+    },
+    {
+     "items": 40,
+     "chars": 358,
+     "still_missing": 0,
+     "failed": false,
+     "missing": 0,
+     "truncated": false,
+     "seconds": 25.88
+    },
+    {
+     "items": 40,
+     "chars": 343,
+     "error": "TextTransportHTTPError",
+     "error_kind": "transient",
+     "failed": null,
+     "missing": 0,
+     "truncated": false,
+     "seconds": 31.02
+    },
+    {
+     "items": 5,
+     "chars": 59,
+     "still_missing": 0,
+     "failed": false,
+     "missing": 0,
+     "truncated": false,
+     "seconds": 2.44
+    },
+    {
+     "items": 40,
+     "chars": 367,
+     "still_missing": 0,
+     "failed": false,
+     "missing": 0,
+     "truncated": false,
+     "seconds": 10.06
+    },
+    {
+     "items": 40,
+     "chars": 333,
+     "still_missing": 0,
+     "failed": false,
+     "missing": 0,
+     "truncated": false,
+     "seconds": 28.74
+    },
+    {
+     "items": 5,
+     "chars": 60,
+     "still_missing": 0,
+     "failed": false,
+     "missing": 0,
+     "truncated": false,
+     "seconds": 4.02
+    },
+    {
+     "items": 40,
+     "chars": 380,
+     "still_missing": 0,
+     "failed": false,
+     "missing": 0,
+     "truncated": false,
+     "seconds": 17.33
+    },
+    {
+     "items": 40,
+     "chars": 357,
+     "still_missing": 0,
+     "failed": false,
+     "missing": 0,
+     "truncated": false,
+     "seconds": 10.57
+    },
+    {
+     "items": 5,
+     "chars": 23,
+     "still_missing": 0,
+     "failed": false,
+     "missing": 0,
+     "truncated": false,
+     "seconds": 6.22
+    }
+   ],
+   "calls": 30,
+   "input_tokens": 34189,
+   "output_tokens": 5364
+  }
+ }
+}
