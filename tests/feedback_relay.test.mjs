@@ -1,7 +1,7 @@
 // 反馈中转站（feedback-relay/src/index.js）的行为测试：用内存 KV 和假的 GitHub API 跑一遍。
 // 运行：node tests/feedback_relay.test.mjs
 import assert from "node:assert/strict";
-import worker, { deleteResolvedPackages, issueBody, issueTitle, wakeRoutine } from "../feedback-relay/src/index.js";
+import worker, { MOMENTS_LABEL, deleteResolvedPackages, issueBody, issueTitle, momentsBody, momentsTitle, wakeRoutine } from "../feedback-relay/src/index.js";
 
 function memoryKv() {
   const store = new Map();
@@ -225,6 +225,67 @@ const META = {
   } finally {
     globalThis.fetch = realFetch;
   }
+}
+
+// Moments 的「发送诊断」：诊断全文进正文（代码块），打 Moments 标签，不存包、不叫醒本应用的分拣。
+{
+  const env = { ...makeEnv(), ROUTINE_FIRE_URL: "https://api.example/routines/trig_x/fire", ROUTINE_FIRE_TOKEN: "routine-token" };
+  const seen = [];
+  const realFetch = globalThis.fetch;
+  globalThis.fetch = async (url, init) => {
+    seen.push(url);
+    return realFetch(url, init);
+  };
+  const momentsRequest = (meta, diagnostics, ip = "9.9.9.9") => {
+    const form = new FormData();
+    form.set("meta", JSON.stringify(meta));
+    if (diagnostics !== undefined) form.set("diagnostics", diagnostics);
+    return new Request("https://relay.example/v1/feedback", { method: "POST", body: form, headers: { "CF-Connecting-IP": ip } });
+  };
+  const meta = { app: "moments", category: "problem", description: "", contact: "", app_version: "1.4.0 (52)", platform: "macOS 15.6 · arm64", ui_language: "zh-Hans" };
+  const report = "Moments diagnostics\r\nsync:\r\n  state: shared (partner side)\r\n  last sync error: CKErrorDomain/2 > CKErrorDomain/14\r\n  note ``` @someone #12\r\n";
+  try {
+    issues.length = 0;
+    const before = env.FEEDBACK.store.size;
+    const response = await worker.fetch(momentsRequest(meta, report), env);
+    assert.equal(response.status, 200);
+    const { ok, id } = await response.json();
+    assert.ok(ok && /^FB-\d{8}-[A-Z2-9]{6}$/.test(id));
+    assert.equal(issues.length, 1);
+    const issue = issues[0];
+    assert.deepEqual(issue.labels, [MOMENTS_LABEL]);
+    assert.equal(issue.title, `[Moments] 诊断 · macOS · 1.4.0 · ${id}`);
+    assert.ok(issue.body.includes("**应用**：Moments"));
+    assert.ok(issue.body.includes("界面语言 zh-Hans"));
+    assert.ok(issue.body.includes("````text\nMoments diagnostics\nsync:\n  state: shared (partner side)\n"), issue.body);
+    assert.ok(issue.body.endsWith("#12\n````"), issue.body);
+    assert.ok(!issue.body.includes("\r"));
+    assert.ok(!issue.body.includes("### 说明"), "没写说明就没有说明一节");
+    assert.ok(!issue.body.includes("/v1/files/"), "不存包、不发下载链接");
+    // 只存了限流计数，没有反馈包。
+    assert.ok([...env.FEEDBACK.store.keys()].slice(before).every((key) => key.startsWith("rl:")));
+    // 不叫醒 Translator 的分拣。
+    assert.ok(!seen.includes(env.ROUTINE_FIRE_URL));
+    assert.equal(await env.FEEDBACK.get("wake:pending"), null);
+
+    // 空诊断、超长诊断被拒；不开 issue。
+    assert.equal((await worker.fetch(momentsRequest(meta, "  "), env)).status, 400);
+    assert.equal((await worker.fetch(momentsRequest(meta, undefined), env)).status, 400);
+    assert.equal((await worker.fetch(momentsRequest(meta, "x".repeat(60001)), env)).status, 400);
+    assert.equal(issues.length, 1);
+
+    // GitHub 出错：502，App 会提示重试或存为文件。
+    githubStatus = 500;
+    assert.equal((await worker.fetch(momentsRequest(meta, report, "9.9.9.8"), env)).status, 502);
+    githubStatus = 201;
+  } finally {
+    globalThis.fetch = realFetch;
+  }
+  // 说明一节和字段里的 @、# 不提醒人、不关联 issue。
+  const body = momentsBody({ id: "FB-1", meta: { app_version: "1 @x", platform: "iOS 26", ui_language: "en" }, note: "看 #3 @y", diagnostics: "d" });
+  assert.ok(body.includes("### 说明\n\n> 看 #\u200b3 @\u200by"));
+  assert.ok(body.includes("1 @\u200bx · iOS 26"));
+  assert.equal(momentsTitle("FB-2", {}), "[Moments] 诊断 · 未知系统 · 未知版本 · FB-2");
 }
 
 // 标题截断与空行处理。
