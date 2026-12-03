@@ -16,7 +16,7 @@ on:
         options: [run, e0, e0-judge, compare, stress, e1, models, e4, q4]
         default: run
       label:
-        description: "run / e0：这次结果的名字（例如 v10.5.5、2b-numbered）"
+        description: "run / e0：这次结果的名字（例如 v10.5.5、2b-numbered）；批测用 batch-<批号>-off / batch-<批号>-on，各自单独排队"
         required: false
       docs:
         description: "run / e0：只跑这些样本或题组（空格分开，空 = 全部 Word/Excel 样本；new = 2026-12-03 新加的样本；formats = PPT、文本、CAD 图纸样本；pdf = PDF 原位替换样本（不在 formats 里）；xlong = Q3 的长样本）"
@@ -52,7 +52,9 @@ concurrency:
   # E4、Q4 定向实验不跑应用、只发几百次短请求，各自排队，不占尺子唯一的排队位。
   # 只跑 Q3 长样本 zh-x1 的（docs 填 zh-x1）也自己排队：一次几十分钟，只占这一份样本。
   # 只跑几份样本的小实验（switches 带 small=1）每次自己排队，也不占尺子排队位。
-  group: ${{ (inputs.command == 'e4' || inputs.command == 'q4') && format('quality-bench-{0}', inputs.command) || (inputs.docs == 'zh-x1' && 'quality-bench-xlong') || (contains(inputs.switches, 'small=1') && format('quality-bench-small-{0}', github.run_id)) || 'quality-bench' }}
+  # 批测（docs/VERIFICATION_BATCHES.md）：label 以 batch- 开头的每个名字自己排队，同一批「全关」「全开」两组同时跑，
+  # 不占尺子排队位，也不会被后来的运行顶掉。
+  group: ${{ (inputs.command == 'e4' || inputs.command == 'q4') && format('quality-bench-{0}', inputs.command) || (inputs.docs == 'zh-x1' && 'quality-bench-xlong') || (contains(inputs.switches, 'small=1') && format('quality-bench-small-{0}', github.run_id)) || (startsWith(inputs.label, 'batch-') && format('quality-bench-batch-{0}', inputs.label)) || 'quality-bench' }}
   cancel-in-progress: false
 
 jobs:

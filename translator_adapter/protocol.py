@@ -18,7 +18,12 @@ from translator_adapter.labels import normalize_label
 
 #: The protocol version this package describes.  An adapter's manifest names
 #: the version it was written for; the app accepts the versions it supports.
-ADAPTER_API_VERSION = 1
+#:
+#: Version 2 (2026-12, design doc 10.3 step 5.4) adds ``TextUnit.block`` and
+#: ``TextUnit.parent`` and makes ``translator_adapter.labels`` the vocabulary of
+#: ``TextUnit.kind``.  Nothing was removed or renamed: a version 1 adapter runs
+#: unchanged, its units simply have no block.
+ADAPTER_API_VERSION = 2
 
 #: ``write`` modes: only the translation, or the source followed by the translation.
 MODE_TRANSLATION_ONLY = "translation_only"
@@ -102,6 +107,16 @@ class TextUnit:
     #: in its translation and ``write`` gets it back as
     #: ``TranslatedUnit.marked_translation``.  Same marks as the app's Word pages.
     marked: str = ""
+    #: Version 2: the part of the file the unit belongs to — a slide, a section,
+    #: a sheet's table, a drawing's title block — as an id of the adapter's
+    #: choosing, the same for every unit of that part.  Units of one block are
+    #: read together: when the app asks the model to review a unit, the lines
+    #: shown around it come from its own block.  Empty: the whole file is one block.
+    block: str = ""
+    #: Version 2: the ``block`` this unit's block sits in (a section's chapter,
+    #: the slide a table is on); empty for a top-level block.  Recorded for
+    #: grouping; leaving it empty changes nothing.
+    parent: str = ""
 
     def to_dict(self) -> dict[str, Any]:
         return {
@@ -112,6 +127,8 @@ class TextUnit:
             "locked": bool(self.locked),
             "protected": list(self.protected),
             "marked": self.marked,
+            "block": self.block,
+            "parent": self.parent,
         }
 
     @classmethod
@@ -125,6 +142,8 @@ class TextUnit:
             locked=bool(data.get("locked", False)),
             protected=_texts(data.get("protected")),
             marked=_text(data.get("marked")),
+            block=_text(data.get("block")),
+            parent=_text(data.get("parent")),
         )
 
 

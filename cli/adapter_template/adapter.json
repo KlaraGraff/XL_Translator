@@ -1,7 +1,7 @@
 {
   "id": "my-format",
   "version": "0.1.0",
-  "adapter_api_version": 1,
+  "adapter_api_version": 2,
   "label": {"zh": "我的格式", "en": "My format", "fr": "Mon format"},
   "file_noun": {"zh": "我的格式文件", "en": "my format files", "fr": "fichiers de mon format"},
   "description": {
