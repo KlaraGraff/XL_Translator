@@ -305,6 +305,32 @@ class ApiConcurrencyControlTests(unittest.TestCase):
         self.assertFalse(is_api_concurrency_limit_error(quota_exc))
         self.assertFalse(is_api_concurrency_limit_error(auth_exc))
 
+    def test_a_429_with_only_a_chinese_or_empty_body_is_a_rate_limit(self) -> None:
+        # 中转站限流常只回一句中文或空正文：以前不认，第一次 429 就整批放弃
+        # （PDF 原位替换中译英一整份 26 秒「全部失败」）。
+        for body in (
+            '{"error":{"message":"当前分组上游负载已饱和，请稍后再试","type":"new_api_error"}}',
+            "",
+        ):
+            with self.subTest(body=body):
+                self.assertTrue(is_api_concurrency_limit_error(_http_error(text=body)))
+        # 包了一层的也认（failover 引擎把原错误放在 __cause__ 里）。
+        try:
+            try:
+                raise _http_error(text="服务繁忙")
+            except httpx.HTTPStatusError as inner:
+                raise RuntimeError("连接失败") from inner
+        except RuntimeError as wrapped:
+            self.assertTrue(is_api_concurrency_limit_error(wrapped))
+
+    def test_a_429_for_used_up_quota_is_still_not_a_rate_limit(self) -> None:
+        exc = _http_error(text='{"error":{"code":"insufficient_quota","message":"You exceeded your current quota"}}')
+
+        self.assertFalse(is_api_concurrency_limit_error(exc))
+
+    def test_other_statuses_with_plain_bodies_are_not_rate_limits(self) -> None:
+        self.assertFalse(is_api_concurrency_limit_error(_http_error(status=503, text="服务繁忙")))
+
 
 class RetryAfterHeaderTests(unittest.TestCase):
     """审计 中-13：限流退避只按本地公式算，上游给的 Retry-After 一律被丢掉。
