@@ -19,7 +19,7 @@ on:
         description: "run / e0：这次结果的名字（例如 v10.5.5、2b-numbered）"
         required: false
       docs:
-        description: "run / e0：只跑这些样本或题组（空格分开，空 = 全部 Word/Excel 样本；new = 2026-12-03 新加的样本；formats = PPT、文本、CAD 图纸样本；xlong = Q3 的长样本）"
+        description: "run / e0：只跑这些样本或题组（空格分开，空 = 全部 Word/Excel 样本；new = 2026-12-03 新加的样本；formats = PPT、文本、CAD 图纸样本；pdf = PDF 原位替换样本（不在 formats 里）；xlong = Q3 的长样本）"
         required: false
       old:
         description: "compare：旧结果名"

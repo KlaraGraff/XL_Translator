@@ -488,41 +488,12 @@ def _translate_with_retry(texts: list[str], prompt: str, translate: TranslateFn,
     return res, len(again)
 
 
-def classify_and_translate(rows: list[dict], *, translate: TranslateFn | None, profile: ProfileFn | None = None,
-                           source_lang: str = "fr", min_ocr: float = 0.45, glossary: dict | None = None,
-                           memory=None, memory_file=None, memory_location: str = "", log=None,
-                           target_lang: str = "zh") -> dict:
-    """Fill ``decision``, ``decision_reason``, ``translation`` and
-    ``translation_source`` on every row; return a summary.
+def _translate_rows(rows: list[dict], to_model: list[dict], *, translate, profile, source_lang: str,
+                    target_lang: str, memory, memory_file, memory_location: str, log) -> dict:
+    """旧流程：这一页要送模型的行，从拼提示词到存记忆库（内部开关 ``unified_core_pdf_inplace`` 关着时走这里）。
 
-    ``translate(texts, system_prompt) -> {text: translation}`` and
-    ``profile(texts) -> description`` are supplied by the caller (the app's
-    configured translation engine), so this module has no engine knowledge.
+    开着时走统一核心（``core.translation_core.page_flow``），两边一字不差（``tests/test_page_core_pdf.py``）。
     """
-    gl = {norm_text(k).casefold(): v for k, v in (glossary or {}).items()}
-    harmonize(rows, source_lang)
-    to_model = []
-    strong = {norm_text(r["source_text"]).casefold() for r in rows
-              if r.get("origin") == "ocr" and (r.get("ocr_score") or 0) >= 0.9 and int(r.get("display_rotation", 0)) == 0}
-    for r in rows:
-        dec, why = classify(r, min_ocr, source_lang, strong, target_lang)
-        r["classification"] = why
-        r["decision"], r["decision_reason"] = dec, why
-        r["translation"], r["translation_source"] = r["source_text"], "none"
-        if dec == "keep_source":
-            r["translation_source"] = why
-        elif dec == "translate":
-            hit = gl.get(norm_text(r["source_text"]).casefold())
-            if hit is not None:
-                r.update(translation=hit, translation_source="glossary", decision="write", decision_reason="glossary")
-            else:
-                to_model.append(r)
-    canon = canonicalize(to_model)
-    for r in to_model:
-        c = canon[norm_text(r["source_text"])]
-        r["model_input"] = c
-        if c != norm_text(r["source_text"]):
-            r["same_label_as"] = c
     errors: list[str] = []
     # 规则没过、模型复查判意思一致的（不再用下面的规则否决）/ 复查也没确认的 → 理由。
     review_accepted: dict[str, str] = {}
@@ -629,6 +600,61 @@ def classify_and_translate(rows: list[dict], *, translate: TranslateFn | None, p
             memory.close(session, learned, counts=counts)
         except Exception as exc:  # noqa: BLE001
             errors.append(_reason(exc))
+
+    return {"errors": errors, "scene": scene, "retried": retried, "from_memory": from_memory}
+
+
+def classify_and_translate(rows: list[dict], *, translate: TranslateFn | None, profile: ProfileFn | None = None,
+                           source_lang: str = "fr", min_ocr: float = 0.45, glossary: dict | None = None,
+                           memory=None, memory_file=None, memory_location: str = "", log=None,
+                           target_lang: str = "zh") -> dict:
+    """Fill ``decision``, ``decision_reason``, ``translation`` and
+    ``translation_source`` on every row; return a summary.
+
+    ``translate(texts, system_prompt) -> {text: translation}`` and
+    ``profile(texts) -> description`` are supplied by the caller (the app's
+    configured translation engine), so this module has no engine knowledge.
+    """
+    gl = {norm_text(k).casefold(): v for k, v in (glossary or {}).items()}
+    harmonize(rows, source_lang)
+    to_model = []
+    strong = {norm_text(r["source_text"]).casefold() for r in rows
+              if r.get("origin") == "ocr" and (r.get("ocr_score") or 0) >= 0.9 and int(r.get("display_rotation", 0)) == 0}
+    for r in rows:
+        dec, why = classify(r, min_ocr, source_lang, strong, target_lang)
+        r["classification"] = why
+        r["decision"], r["decision_reason"] = dec, why
+        r["translation"], r["translation_source"] = r["source_text"], "none"
+        if dec == "keep_source":
+            r["translation_source"] = why
+        elif dec == "translate":
+            hit = gl.get(norm_text(r["source_text"]).casefold())
+            if hit is not None:
+                r.update(translation=hit, translation_source="glossary", decision="write", decision_reason="glossary")
+            else:
+                to_model.append(r)
+    canon = canonicalize(to_model)
+    for r in to_model:
+        c = canon[norm_text(r["source_text"])]
+        r["model_input"] = c
+        if c != norm_text(r["source_text"]):
+            r["same_label_as"] = c
+    from core.internal_switches import UNIFIED_CORE_PDF_INPLACE, is_enabled
+
+    if is_enabled(UNIFIED_CORE_PDF_INPLACE):
+        from core.translation_core.page_flow import PageCoreFlow
+        from core.translation_core.page_job import PageJob
+
+        job = PageJob(rows, to_model, translate, profile, source_lang, target_lang, memory=memory,
+                      memory_file=memory_file, memory_location=memory_location, log=log)
+        PageCoreFlow().translate(job)
+        outcome = {"errors": job.errors, "scene": job.scene, "retried": job.retried, "from_memory": job.from_memory}
+    else:
+        outcome = _translate_rows(rows, to_model, translate=translate, profile=profile, source_lang=source_lang,
+                                  target_lang=target_lang, memory=memory, memory_file=memory_file,
+                                  memory_location=memory_location, log=log)
+    errors, scene, retried, from_memory = (outcome["errors"], outcome["scene"], outcome["retried"],
+                                           outcome["from_memory"])
 
     def count(key):
         c: dict = {}

@@ -93,6 +93,9 @@ UNIFIED_CORE_EXCEL = "unified_core_excel"
 # 假模型下新旧输出逐字节相同（tests/test_task_core_word.py）；2026-12-03 尺子 53-off / 53-on（同一分支同时段，
 # gpt-6-luna，271 题）：留出的一半和全部各方向都「没变差」，默认开。
 UNIFIED_CORE_WORD = "unified_core_word"
+# 工作包 5.4：PDF 原位替换每一页的翻译（拼提示词、记忆库、送模型、收下、修复、存记忆库）由核心「每页去重」的
+# 走法驱动（core/translation_core/page_flow.py）。假模型下新旧每一行、写出的 PDF 逐字节相同（tests/test_page_core_pdf.py）。
+UNIFIED_CORE_PDF_INPLACE = "unified_core_pdf_inplace"
 
 # 排印规则（细则第十一节 Q7，core.typography_rules / core.typography_step）：定稿前按目标语言把标点和空格
 # 归一（法文问号前的不换行空格、中文里的半角标点……），不调模型。统一核心、Excel、Word、PDF 原位替换、
