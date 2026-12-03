@@ -1036,8 +1036,9 @@ def _band_below(box, union, rot, off, thick_scale=1.0):
 
 
 def _column_end_along(geo, rot, lines, all_rows, row) -> float | None:
-    """Where a paragraph's lines end (px), when at least two of them end there (a filled column) and the
-    source page has another column to its right; None otherwise (ragged lines, or a
+    """How far a paragraph's lines may run (px): to half a line height short of the next column on the right, when
+    at least two of its lines end at the same place (a filled column) and the source page has another column
+    to its right; None otherwise (ragged lines, or a
     single-column page whose margin ``content_box`` already bounds).  Horizontal text only."""
     ends = [s + ln for s, ln, _c, _t in geo]
     end = max(ends)
@@ -1048,9 +1049,10 @@ def _column_end_along(geo, rot, lines, all_rows, row) -> float | None:
     # so the last paragraph of the left column stops at the gutter too when the right column ended higher)
     starts = sorted(box[0] for other in all_rows
                     if other is not row and int(other.get("display_rotation", 0)) == 0
-                    for box in (other.get("line_boxes") or [other["display_box"]]) if box[0] >= end + thick)
-    beside = any(sum(1 for x in starts if abs(x - start) <= 0.5 * thick) >= 3 for start in starts)
-    return end if beside else None
+                    for box in (other.get("line_boxes") or [other["display_box"]]) if box[0] >= end + 0.5 * thick)
+    columns = [start for start in starts if sum(1 for x in starts if abs(x - start) <= 0.5 * thick) >= 3]
+    # up to half a line height short of the next column (a table's ruled cells stop the growth sooner anyway)
+    return max(end, min(columns) - 0.5 * thick) if columns else None
 
 
 def layout_row(

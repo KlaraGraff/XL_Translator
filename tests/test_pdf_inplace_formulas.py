@@ -96,7 +96,8 @@ def test_a_column_paragraph_stays_in_its_column(tmp_path):
                  for line in block.get("lines", []) for span in line["spans"] for char in span["chars"]
                  if "一" <= char["c"] <= "鿿" and char["c"] not in "边界条件"]
     assert chars
-    assert max(box[2] for box, _c in chars) <= 290, max(box[2] for box, _c in chars)
+    # 右栏从 310 起：最多写到栏间空白里，不碰右栏
+    assert max(box[2] for box, _c in chars) < 308, max(box[2] for box, _c in chars)
 
 
 def test_a_formula_line_does_not_join_the_sentence_below():
