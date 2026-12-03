@@ -106,14 +106,6 @@ def _nearest_word(s: str, i: int, step: int) -> str | None:
     return None
 
 
-def _prev_visible(s: str, i: int) -> int:
-    """``i`` 左边第一个不是格式标记的字符的位置；没有就是 -1。"""
-    j = i - 1
-    while j >= 0 and _is_mark(s[j]):
-        j -= 1
-    return j
-
-
 def _next_visible(s: str, i: int) -> int:
     """``i`` 右边第一个不是格式标记的字符的位置；没有就是 ``len(s)``。"""
     j = i + 1
