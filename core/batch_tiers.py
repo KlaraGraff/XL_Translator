@@ -452,7 +452,7 @@ def _remembered(settings: Any, model_config: Any) -> tuple[int, int]:
     return int(tier), int(getattr(profile, "batch_streak", 0) or 0)
 
 
-def remember(sizer: FixedSizer, model_config: Any) -> bool:
+def remember(sizer: FixedSizer | None, model_config: Any) -> bool:
     """任务结束后把稳住的档位记进模型档案（只改这一条，不碰用户正在改的别的设置）。"""
     if not isinstance(sizer, AdaptiveSizer) or model_config is None or sizer.batches == 0:
         return False

@@ -21,7 +21,7 @@ from collections import Counter
 from collections.abc import Callable, Iterable, Sequence
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Any, TypeVar
+from typing import Any, Generic, TypeVar
 
 from loguru import logger
 
@@ -169,7 +169,7 @@ def plan_batches(
     return batches
 
 
-class BatchCursor:
+class BatchCursor(Generic[T]):
     """一批一批地切（``plan_batches`` 的逐批版）。
 
     每次 ``take`` 按当时给的上限切下一批，所以上限可以中途变（批大小自适应，工作包 3b）。
