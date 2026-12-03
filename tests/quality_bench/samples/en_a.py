@@ -39,8 +39,8 @@ def doc_a1() -> Doc:
             P("Formwork shall be of plywood faced with a film of phenolic resin, supported on steel soldiers."),
             P(
                 "Panels shall be cleaned and coated with release agent before each use.",
-                ck("en-a1-03", "A", "模板一节里 Panels 是模板（板），不是配电盘或面板",
-                   zh=E(("模板", "模板板", "板"), no=("配电", "面板", "仪表盘", "控制盘", "屏"))),
+                ck("en-a1-03", "A", "模板一节里 Panels 是模板（板、模板面板），不是配电盘",
+                   zh=E(("模板", "板"), no=("配电", "仪表盘", "控制盘", "屏"))),
             ),
             P(
                 "Ties passing through water-retaining walls shall incorporate a water bar.",
@@ -103,14 +103,14 @@ def doc_a1() -> Doc:
             P("Pipes up to DN 300 shall be ductile iron; larger pipes shall be steel."),
             P(
                 "The latter shall be lined internally with cement mortar and coated externally with three-layer polyethylene.",
-                ck("en-a1-10", "A", "The latter 指上一段的钢管（DN 300 以上），不是球墨铸铁管",
-                   zh=E(("钢管", "钢制"), no=("球墨", "铸铁"))),
+                ck("en-a1-10", "A", "The latter 指上一段的钢管（DN 300 以上），不是球墨铸铁管；照写「后者」也忠实",
+                   zh=E(("钢管", "钢制", "后者"), no=("球墨", "铸铁"))),
             ),
             P("Isolating valves shall be gate valves up to DN 300 and butterfly valves above."),
             P(
                 "The former shall have resilient seats and non-rising stems.",
-                ck("en-a1-11", "A", "The former 指上一段的闸阀，不是蝶阀",
-                   zh=E(("闸阀",), no=("蝶阀",))),
+                ck("en-a1-11", "A", "The former 指上一段的闸阀，不是蝶阀；照写「前者」也忠实",
+                   zh=E(("闸阀", "前者"), no=("蝶阀",))),
             ),
             P(
                 "Joints in the pressure main shall be tested at 1.5 times the working pressure.",
