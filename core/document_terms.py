@@ -25,6 +25,7 @@
 from __future__ import annotations
 
 import json
+import os
 import re
 import threading
 from collections import Counter
@@ -35,7 +36,7 @@ from loguru import logger
 
 from engines.base_engine import engine_supports_chat, strip_markdown_json
 from core import internal_switches
-from core.call_ledger import parsing_answer, with_purpose
+from core.call_ledger import folded_total, parsing_answer, with_purpose
 
 # 至少出现在几段不同的文字里才算「反复出现」。
 MIN_TEXTS = 3
@@ -404,6 +405,56 @@ def document_char_count(texts: Iterable[str]) -> int:
     return sum(len(_clean(text)) for text in texts)
 
 
+def _ranked_candidates(distinct: Sequence[str]) -> list[tuple[str, int, bool]]:
+    """所有反复出现的词，按 :func:`_weight` 从高到低排好：(词, 出现段数, 是否中文)。"""
+    cjk = _cjk_candidates(distinct)
+    latin = _drop_fragments(_latin_candidates(distinct))
+    return sorted(
+        [(term, count, True) for term, count in cjk.items()]
+        + [(term, count, False) for term, count in latin.items()],
+        key=lambda item: (-_weight(item[0], item[1], is_cjk=item[2]), -len(item[0]), item[0]),
+    )
+
+
+def _take(
+    ranked: Sequence[tuple[str, int, bool]],
+    distinct: Sequence[str],
+    *,
+    taken: set[str],
+    exclude: Callable[[str], bool] | None,
+    known: Callable[[str], str] | None,
+    limit: int,
+) -> list[TermCandidate]:
+    """从排好的词里按顺序挑一轮：最多 ``limit`` 个，两个字的最多 :data:`MAX_TWO_CHAR_CANDIDATES` 个。
+
+    ``taken`` 是前几轮已挑的词（本轮挑的也加进去）。"""
+    picked: list[TermCandidate] = []
+    two_char = 0
+    for term, count, is_cjk in ranked:
+        if len(picked) >= limit:
+            break
+        if term in taken:
+            continue
+        surface = term if is_cjk else _surface(term, distinct)
+        if exclude is not None and exclude(surface):
+            continue
+        if is_cjk and len(term) <= 2:
+            if two_char >= MAX_TWO_CHAR_CANDIDATES:
+                continue
+            two_char += 1
+        taken.add(term)
+        example = _examples(term, distinct, fold=not is_cjk)
+        picked.append(
+            TermCandidate(
+                source=surface,
+                texts=count,
+                example=example,
+                known=(known(surface) if known is not None else "") or "",
+            )
+        )
+    return picked
+
+
 def find_recurring_terms(
     texts: Iterable[str],
     *,
@@ -416,38 +467,58 @@ def find_recurring_terms(
     ``exclude(term)`` 为真的词跳过（记忆库里已能在句中采用的）；``known(term)`` 返回
     记忆库里这个词已有的整段译法（没有返回空串），一并交给模型参考。
     """
+    rounds = find_recurring_term_rounds(texts, rounds=1, exclude=exclude, known=known, limit=limit)
+    return rounds[0] if rounds else []
+
+
+# ── 长文档按规模加量（细则第十一节 Q3） ─────────────────────────────────────
+
+# 每这么多折算字（细则 0.2）多定一轮词，最多这么多轮。一轮还是候选最多 150、定最多 50 个，
+# 后一轮带上前几轮已定的词。不到 3 万折算字的文档只有一轮，和以前完全一样。【初始值】
+ROUND_FOLDED_CHARS = 30_000
+MAX_ROUNDS = 6
+# 量尺子用：把「每多少折算字一轮」改小，让尺子里不到 3 万字的长样本也分几轮（只认正整数）。
+ROUND_CHARS_ENV = "TRANSLATOR_TERM_ROUND_CHARS"
+
+
+def _round_chars() -> int:
+    raw = str(os.environ.get(ROUND_CHARS_ENV, "") or "").strip()
+    return int(raw) if raw.isdigit() and int(raw) > 0 else ROUND_FOLDED_CHARS
+
+
+def term_rounds(texts: Iterable[str]) -> int:
+    """这份文档定词分几轮：每 3 万折算字一轮，最多 6 轮；开关关着时总是 1 轮。"""
+    if not internal_switches.is_enabled(internal_switches.DOCUMENT_TERMS_ROUNDS):
+        return 1
+    total = folded_total(_clean(text) for text in texts)
+    return max(1, min(MAX_ROUNDS, -(-total // _round_chars())))
+
+
+def find_recurring_term_rounds(
+    texts: Iterable[str],
+    *,
+    rounds: int,
+    exclude: Callable[[str], bool] | None = None,
+    known: Callable[[str], str] | None = None,
+    limit: int = MAX_CANDIDATES,
+) -> list[list[TermCandidate]]:
+    """分 ``rounds`` 轮的候选词，每轮按同样的规矩挑（不调模型）。
+
+    第一轮和 :func:`find_recurring_terms` 一模一样；后面每轮从剩下的词里接着往下挑。
+    挑空了就不再往下分，所以返回的轮数可能少于 ``rounds``。
+    """
     distinct = [text for text in dict.fromkeys(_clean(text) for text in texts) if text]
     if not distinct:
         return []
-    cjk = _cjk_candidates(distinct)
-    latin = _drop_fragments(_latin_candidates(distinct))
-    ranked = sorted(
-        [(term, count, True) for term, count in cjk.items()]
-        + [(term, count, False) for term, count in latin.items()],
-        key=lambda item: (-_weight(item[0], item[1], is_cjk=item[2]), -len(item[0]), item[0]),
-    )
-    picked: list[TermCandidate] = []
-    two_char = 0
-    for term, count, is_cjk in ranked:
-        if len(picked) >= limit:
+    ranked = _ranked_candidates(distinct)
+    taken: set[str] = set()
+    result: list[list[TermCandidate]] = []
+    for _ in range(max(1, rounds)):
+        picked = _take(ranked, distinct, taken=taken, exclude=exclude, known=known, limit=limit)
+        if not picked:
             break
-        surface = term if is_cjk else _surface(term, distinct)
-        if exclude is not None and exclude(surface):
-            continue
-        if is_cjk and len(term) <= 2:
-            if two_char >= MAX_TWO_CHAR_CANDIDATES:
-                continue
-            two_char += 1
-        example = _examples(term, distinct, fold=not is_cjk)
-        picked.append(
-            TermCandidate(
-                source=surface,
-                texts=count,
-                example=example,
-                known=(known(surface) if known is not None else "") or "",
-            )
-        )
-    return picked
+        result.append(picked)
+    return result
 
 
 # ── 第二步：请模型定译法 ───────────────────────────────────────────────────────
@@ -471,12 +542,20 @@ _PICK_SYSTEM = (
 )
 
 
+# 长文档分几轮定词时，第二轮起多给的一条要求和已定的词（Q3）。
+_PICK_DECIDED_RULE = (
+    "\n7. 这份文档较长，候选词分几轮给出。用户消息末尾列出了前几轮已经定下的词，它们全文照用："
+    "不要再定这些词；候选词包含已定的词、或是已定的词的一部分时，译法要和已定的译法一致，做不到的不选。"
+)
+
+
 def build_pick_request(
     candidates: Sequence[TermCandidate],
     *,
     profile: str,
     target_language: str,
     limit: int = MAX_TERMS,
+    decided: Sequence[DocumentTerm] = (),
 ) -> tuple[str, str]:
     system = _PICK_SYSTEM.format(target=target_language or "目标语言", limit=limit)
     lines = [f"文档说明：{_clean(profile) or '（无）'}", "", "候选词（原文 ｜ 出现段数 ｜ 一两处原文）："]
@@ -485,6 +564,10 @@ def build_pick_request(
         if item.known:
             line += f" ｜ 记忆库已有译法：{item.known}"
         lines.append(line)
+    if decided:
+        system += _PICK_DECIDED_RULE
+        lines += ["", "前几轮已定的词（原文 → 译法，不要再定）："]
+        lines += [f"- {item.source} → {item.target}" for item in decided]
     return system, "\n".join(lines)
 
 
@@ -582,27 +665,32 @@ class TermPicker:
                     self._primary = engine if engine_supports_chat(engine) else None
             return self._primary
 
-    @with_purpose("terms")
-    def __call__(
-        self,
-        candidates: Sequence[TermCandidate],
-        *,
-        profile: str,
-        log: Callable[[str, str], None] | None = None,
-    ) -> list[DocumentTerm]:
-        """定译法；``log`` 给了就写到那里（每份文件各有各的运行日志）。"""
-        if not candidates:
-            return []
-        log = log or self._log
-        system, user = build_pick_request(candidates, profile=profile, target_language=self._target_language)
+    def _attempts(self) -> list[tuple[str, object]]:
         attempts: list[tuple[str, object]] = []
         primary = self._primary_engine()
         if primary is not None:
             attempts.append(("cleaner", primary))
         if self._fallback is not None:
             attempts.append(("translation", self._fallback))
+        return attempts
+
+    def _ask(
+        self,
+        attempts: list[tuple[str, object]],
+        candidates: Sequence[TermCandidate],
+        *,
+        profile: str,
+        log: Callable[[str, str], None],
+        decided: Sequence[DocumentTerm] = (),
+    ) -> tuple[list[DocumentTerm] | None, str, str]:
+        """问一轮：先清洗模型，不行再文本翻译模型。返回 (定下的词或 None, 答上的是哪个, 失败原因)。
+
+        清洗模型这一轮没答上时，把它从 ``attempts`` 里拿掉，后面几轮直接用文本翻译模型。"""
+        system, user = build_pick_request(
+            candidates, profile=profile, target_language=self._target_language, decided=decided
+        )
         reason = ""
-        for index, (role, engine) in enumerate(attempts):
+        for index, (role, engine) in enumerate(list(attempts)):
             try:
                 raw = engine.chat(system, user)
             except Exception as exc:  # noqa: BLE001 - optional step, translation goes on
@@ -617,21 +705,82 @@ class TermPicker:
                     reason = _BAD_REPLY
                 else:
                     self.engine_name = str(getattr(engine, "engine_name", "") or "")
-                    if terms:
-                        log(
-                            "INFO",
-                            (
-                                f"统一用词：记忆库清洗模型为文中反复出现的 {len(terms)} 个词确定了统一译法，将随批附上"
-                                if role == "cleaner"
-                                else f"统一用词：文本翻译模型为文中反复出现的 {len(terms)} 个词确定了统一译法，将随批附上"
-                            ),
-                        )
-                    return terms
+                    return terms, role, ""
             if role == "cleaner" and index + 1 < len(attempts):
                 log("INFO", f"统一用词：记忆库清洗模型未能确定译法，改用文本翻译模型。原因：{reason}")
+                attempts.remove((role, engine))
+        return None, "", reason
+
+    @staticmethod
+    def _done_message(role: str, count: int, rounds: int = 1) -> str:
+        who = "记忆库清洗模型" if role == "cleaner" else "文本翻译模型"
+        split = f"（文档较长，分 {rounds} 轮）" if rounds > 1 else ""
+        return f"统一用词：{who}为文中反复出现的 {count} 个词确定了统一译法{split}，将随批附上"
+
+    @with_purpose("terms")
+    def __call__(
+        self,
+        candidates: Sequence[TermCandidate],
+        *,
+        profile: str,
+        log: Callable[[str, str], None] | None = None,
+    ) -> list[DocumentTerm]:
+        """定译法；``log`` 给了就写到那里（每份文件各有各的运行日志）。"""
+        if not candidates:
+            return []
+        log = log or self._log
+        attempts = self._attempts()
+        terms, role, reason = self._ask(attempts, candidates, profile=profile, log=log)
+        if terms is not None:
+            if terms:
+                log("INFO", self._done_message(role, len(terms)))
+            return terms
         if attempts:
             log("WARN", f"统一用词：未能确定译法，按常规方式继续翻译。原因：{reason}")
         return []
+
+    @with_purpose("terms")
+    def pick_rounds(
+        self,
+        rounds: Sequence[Sequence[TermCandidate]],
+        *,
+        profile: str,
+        log: Callable[[str, str], None] | None = None,
+        should_stop: Callable[[], bool] = lambda: False,
+    ) -> list[DocumentTerm]:
+        """长文档分几轮定译法（细则第十一节 Q3）：一轮一次请求，后一轮带上前几轮已定的词。
+
+        某一轮没答上就停在那里，前几轮定下的照用；第一轮就没答上和 :meth:`__call__` 一样什么都不加。
+        """
+        rounds = [list(chunk) for chunk in rounds if chunk]
+        if len(rounds) <= 1:
+            return self(rounds[0] if rounds else [], profile=profile, log=log)
+        log = log or self._log
+        attempts = self._attempts()
+        decided: list[DocumentTerm] = []
+        seen: set[str] = set()
+        role = ""
+        asked = 0
+        for number, chunk in enumerate(rounds, start=1):
+            if should_stop() or not attempts:
+                break
+            terms, answered_by, reason = self._ask(attempts, chunk, profile=profile, log=log, decided=decided)
+            asked += 1
+            if terms is None:
+                if decided:
+                    log("WARN", f"统一用词：第 {number} 轮未能确定译法，用前 {number - 1} 轮定下的词继续翻译。原因：{reason}")
+                else:
+                    log("WARN", f"统一用词：未能确定译法，按常规方式继续翻译。原因：{reason}")
+                break
+            role = answered_by
+            for item in terms:
+                key = item.source.lower()
+                if key not in seen:
+                    seen.add(key)
+                    decided.append(item)
+        if decided:
+            log("INFO", self._done_message(role, len(decided), asked))
+        return decided
 
 
 def cleaner_engine_factory(settings) -> Callable[[], object | None]:

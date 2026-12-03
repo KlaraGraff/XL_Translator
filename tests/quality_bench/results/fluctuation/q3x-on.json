@@ -1,0 +1,71 @@
+{
+ "label": "q3x-on",
+ "runs": [
+  "q3x-on-1",
+  "q3x-on-2",
+  "q3x-on-3"
+ ],
+ "model": "gpt-6-luna",
+ "commit": "1aa4bc5a80d0a9d1ac18f99287827470553f86b0",
+ "judge_errors_max": 0,
+ "all": {
+  "zh-en": {
+   "checks": 0,
+   "terms": 1,
+   "blind": 20,
+   "needs_review": 0
+  },
+  "all": {
+   "checks": 0,
+   "terms": 3,
+   "blind": 15,
+   "needs_review": 2
+  },
+  "zh-fr": {
+   "checks": 0,
+   "terms": 3,
+   "blind": 5,
+   "needs_review": 2
+  }
+ },
+ "dev": {
+  "zh-fr": {
+   "checks": 0,
+   "terms": 2,
+   "blind": 1,
+   "needs_review": 2
+  },
+  "all": {
+   "checks": 0,
+   "terms": 2,
+   "blind": 14,
+   "needs_review": 2
+  },
+  "zh-en": {
+   "checks": 0,
+   "terms": 0,
+   "blind": 14,
+   "needs_review": 0
+  }
+ },
+ "holdout": {
+  "zh-en": {
+   "checks": 0,
+   "terms": 1,
+   "blind": 13,
+   "needs_review": 0
+  },
+  "all": {
+   "checks": 0,
+   "terms": 1,
+   "blind": 8,
+   "needs_review": 2
+  },
+  "zh-fr": {
+   "checks": 0,
+   "terms": 1,
+   "blind": 5,
+   "needs_review": 2
+  }
+ }
+}

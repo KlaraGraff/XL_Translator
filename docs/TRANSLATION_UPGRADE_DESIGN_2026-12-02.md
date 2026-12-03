@@ -1461,6 +1461,14 @@ maple 问统一流程还有什么优化空间，并说可以大胆提。下面�
 - 接在两处：`core/translation_review.review_and_repair`（Excel、CAD、PDF 原位、PPT/文本/字幕和扩展格式都经过它）和 Word 的逐段重译（`core/word_recovery_pool.py`）。翻译引擎外面的包装（记忆库词条、段内格式标记、上下文包）原样套到新模型外面，状态共用。换上的模型建不起来、出错、没交回译文，这一轮改回翻译模型。账本里记成「强模型重译」。第一次用到时运行日志写一行（Excel、Word）。
 - 量过：尺子 `q4-on`（全部 Word/Excel 样本，开关开）一次都没走到最后一轮，账本里没有「强模型重译」，所以译文就是没这个功能时的译文（检查点 259/271，在 main 的波动里）。定向实验 `tests/quality_bench/q4.py`（`results/q4/q4-r1.json`）：28 条故意做坏的初稿 × 2 遍，luna 带着复查意见第一轮就全部改对，112 次没有一条走到最后一轮；单看「最后一轮」luna、sol 都是 56/56。结论：安全、几乎用不上，代价可以忽略；真遇到 luna 三轮都改不对的疑难条目时多一次清洗模型的调用。
 
+**Q3 执行记录（2026-12-03）**：做好了，开关 `document_terms_rounds` **保持关**（尺子没能证明英文不变差）。
+
+- 代码：`core/document_terms.py` 的 `term_rounds`（每 3 万折算字一轮，最多 6 轮）、`find_recurring_term_rounds`（第一轮和原来一字不差，后面每轮从剩下的候选里接着挑，每轮还是候选最多 150、两字词最多 40）、`TermPicker.pick_rounds`（一轮一次请求；第二轮起提示词多一条要求并列出已定的词，不许重定、包含或被包含的词译法要一致；某轮失败就停，前几轮的照用；清洗模型失败一次后面几轮直接用文本翻译模型；任务停止时轮与轮之间就停）。接在 `core/term_session.py` 唯一的定词入口，Word、Excel、扩展格式、CAD 都走它。测试 `tests/test_document_terms_rounds.py`。
+- 不到 3 万折算字的文档、或开关关着：只有一轮，请求和以前逐字相同（测试比对）。现有尺子样本都不到 3 万字，所以开关开不开对它们没有任何影响。
+- 尺子：加了只在指定时才跑的长样本 `zh-x1`（`samples/xlong_x.py`，24 章污水厂和管网规格书，约 1.16 万折算字、约 210 个反复出现的候选，21 个跨章节术语，含术语的段落进盲评）；`term_round_chars=5000`（环境变量 `TRANSLATOR_TERM_ROUND_CHARS`，只给尺子用）让它分 3 轮。`docs=zh-x1` 的尺子单独排队。
+- 结果（gpt-6-luna，开、关各三遍，`results/runs/q3x-off-*`、`q3x-on-*`，报告 `results/reports/q3x-off-N__q3x-on-N__all.md`）：术语不一致三遍合计 关 8 → 开 5（都在波动内）；盲评按遍配对，中译法 +5、+12、+10（波动 11），中译英 −18、+6、−10（波动 8），三对里两对英文出波动范围变差。翻出来看，输给旧的多是句式差异，也有定词换了说法（「满水试验」定成 tank water-tightness test，旧的是 water-retention test；「膨润土防水毯」定成 geosynthetic clay liner），说不上错，但裁判不偏向新的。需复核没变化。
+- 结论：按 0.1 第 2 条，代码合并、开关关着。要再开，需要一份真正超过 6 万折算字、候选远超 150 的长样本（现在这份只够分出一轮半有效候选），或者等审校模型（Q4）定下后再量。
+
 **Q7 执行记录（2026-12-03）**：先做成独立模块，还没接进翻译流程。
 
 - 代码：`core/typography_rules.py`（判断办法、四个规则包）、`core/typography_tables.py`（词表：哪些符号换成什么、语言代码认哪几个）。测试 `tests/test_typography_rules.py`。

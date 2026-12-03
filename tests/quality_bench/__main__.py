@@ -43,7 +43,7 @@ from tests.quality_bench.runner import (
     run_bench,
     save_run,
 )
-from tests.quality_bench.samples import NEW_DOCS, all_docs, format_docs
+from tests.quality_bench.samples import NEW_DOCS, all_docs, format_docs, xlong_docs
 from tests.quality_bench.score import items, score_checks, score_terms, summarize
 
 HERE = Path(__file__).resolve().parent
@@ -90,7 +90,7 @@ def _select(names: list[str] | None):
             names = [*names, *(d.id for d in NEW_DOCS())]
         docs = [d for d in docs if d.id in names or d.group in names] + [
             d for d in format_docs() if d.id in names or d.fmt in names or "formats" in names
-        ]
+        ] + [d for d in xlong_docs() if d.id in names or "xlong" in names]
         if not docs:
             raise SystemExit(f"no sample matches {names}")
     return docs
@@ -140,7 +140,7 @@ def _judgments(old: dict, new: dict, conn: dict, *, fake: bool) -> dict[str, dic
     cache: dict[str, dict] = {}
     if path.exists():
         cache = json.loads(path.read_text(encoding="utf-8")).get("cache", {})
-    blind = items(all_docs() + format_docs())["blind"]
+    blind = items(all_docs() + format_docs() + xlong_docs())["blind"]
     pairs = []
     meta = {}
     for entry in blind:
@@ -225,7 +225,7 @@ def _rescore(args) -> None:
     accepted renderings).  Translations, needs-review counts and blind
     judgments are kept as they are.
     """
-    docs = all_docs() + format_docs()
+    docs = all_docs() + format_docs() + xlong_docs()
     folder = runs_dir(args.fake)
     for label in args.labels:
         path = folder / f"{label}.json"
@@ -310,7 +310,7 @@ def main(argv: list[str] | None = None) -> int:
         p.add_argument("--label", required=True)
         p.add_argument("--fake", action="store_true")
         p.add_argument("--docs", nargs="*",
-                       help="only these sample ids or groups; new = the 2026-12-03 samples; formats / pptx / txt / dxf = the other file types")
+                       help="only these sample ids or groups; new = the 2026-12-03 samples; formats / pptx / txt / dxf = the other file types; xlong = the long Q3 sample")
         p.add_argument("--workers", type=int, default=4, help="documents translated at once")
         p.add_argument("--concurrency", type=int, default=0, help="app requests at once per document (default: app)")
     j = sub.add_parser("e0-judge", help="judge and measure the fluctuation of an e0 whose runs are stored")
@@ -372,7 +372,7 @@ def main(argv: list[str] | None = None) -> int:
     args = parser.parse_args(argv)
 
     if args.command == "build":
-        for doc in all_docs() + format_docs():
+        for doc in all_docs() + format_docs() + xlong_docs():
             print(render(doc, args.out))
         return 0
     if args.command == "rescore":

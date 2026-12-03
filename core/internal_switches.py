@@ -54,6 +54,10 @@ DOCX_FAST_TEXT = "docx_fast_text"
 #: 找反复出现的词时判断词两头的字（core.document_terms._free_edges）。
 DOCUMENT_TERMS_FAST = "document_terms_fast"
 
+# 长文档的统一用词按规模加量（细则第十一节 Q3，core.document_terms.term_rounds）：每 3 万折算字多定一轮词，
+# 最多 6 轮，后一轮带上前几轮已定的词。不到 3 万折算字的文档不受影响。尺子量过再定默认开不开。
+DOCUMENT_TERMS_ROUNDS = "document_terms_rounds"
+
 # 拉齐扩展格式（PPT、文本、字幕）、CAD、Excel 缺的质量工序（工作包 5.0 之后，maple 2026-12-02
 # 选「现在开拉齐工作包」）。编号对应 docs/UNIFIED_CORE_STEP_INVENTORY_2026-12-02.md。
 # 每项先关着做，尺子量过不变差再改成默认开：2026-12-02 量过（tests/quality_bench/results，align-off / align-on），
@@ -122,6 +126,7 @@ _DEFAULTS: dict[str, bool] = {
     TYPOGRAPHY_RULES: True,
     FULL_REVIEW: True,
     STRONG_LAST_RETRY: True,
+    DOCUMENT_TERMS_ROUNDS: False,
 }
 
 _TRUE = {"1", "true", "on", "yes"}
