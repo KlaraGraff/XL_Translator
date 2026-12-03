@@ -79,6 +79,10 @@ UNIFIED_CORE_TEXT = "unified_core_text"
 UNIFIED_CORE_SUBTITLE = "unified_core_subtitle"
 UNIFIED_CORE_EXTENSIONS = "unified_core_extensions"
 
+# 最后一轮重译换更强的模型（细则第十一节 Q4，core.strong_retry）：规则没过、重译到最后一轮的条目，
+# 用户配了另一个清洗模型时交给它。先关着，尺子量过不变差再开。
+STRONG_LAST_RETRY = "strong_last_retry"
+
 _DEFAULTS: dict[str, bool] = {
     CONCURRENCY_RECOVERY: True,
     PERSISTENT_TRANSPORT: True,
@@ -105,6 +109,7 @@ _DEFAULTS: dict[str, bool] = {
     UNIFIED_CORE_EXTENSIONS: True,
     DOCX_FAST_TEXT: True,
     DOCUMENT_TERMS_FAST: True,
+    STRONG_LAST_RETRY: False,
 }
 
 _TRUE = {"1", "true", "on", "yes"}

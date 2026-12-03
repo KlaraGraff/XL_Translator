@@ -61,6 +61,7 @@ from core.numbered_batch import PartialBatchError, numbered_enabled
 from core.batch_tiers import FixedSizer, report_error, report_ok, text_feed
 from core.unit_order import UnitOrder, plan_batches
 from core.context_pack import ContextPack
+from core.strong_retry import StrongRetry
 from core.surface_settings import is_extension_key, surface_setting
 from core.translation_protocol import should_apply_quality_filter
 from core.user_facing_errors import humanize_error
@@ -618,9 +619,12 @@ def translate_texts(
     unit_order: UnitOrder | None = None,
     sizer: FixedSizer | None = None,
     context_pack: ContextPack | None = None,
+    strong_retry: StrongRetry | None = None,
 ) -> dict[str, str]:
     """
     将 texts 分批送入 engine，汇总返回 {原文: 译文}。
+
+    - strong_retry：最后一轮重译换更强的模型（core.strong_retry，细则 Q4）；不给时每轮都用 engine。
 
     - review_contexts：``{原文: 前后文}``（core/review_context），复查时随条目给模型看，
       只用来看清这一条是什么，不复查、不翻译它。
@@ -727,7 +731,7 @@ def translate_texts(
                 should_stop=should_stop, error_callback=error_callback,
                 rounds=item_retries, concurrency=1, extra_check=extra_check,
                 reason_lang=reason_lang, context_label=context_label,
-                contexts=review_contexts or {},
+                contexts=review_contexts or {}, strong=strong_retry,
             ) if review else None,
             extra_check=extra_check,
         )
@@ -836,7 +840,7 @@ def translate_texts(
                 should_stop=should_stop, error_callback=error_callback,
                 rounds=item_retries, concurrency=max_workers, extra_check=extra_check,
                 reason_lang=reason_lang, context_label=context_label,
-                contexts=review_contexts or {},
+                contexts=review_contexts or {}, strong=strong_retry,
             ) if review and fatal is None else None,
             extra_check=extra_check,
         )
@@ -1920,6 +1924,8 @@ class _ReviewContext:
     context_label: str
     #: {原文: 前后文}：复查时随条目给模型看（core/review_context）；没有的条目不带。
     contexts: Mapping[str, str] = field(default_factory=dict)
+    #: 最后一轮重译换更强的模型（core.strong_retry，细则 Q4）；``None`` 时每轮都用 ``engine``。
+    strong: StrongRetry | None = None
 
 
 def _harmless_echo(source: str, result, source_lang: str, target_lang: str) -> bool:
@@ -1965,23 +1971,36 @@ def _retranslate_one(
     review: _ReviewContext,
     target_lang: str,
     source_lang: str,
+    strong: bool = False,
 ) -> str | None:
-    """带着复查历轮指出的问题单独改稿／重译一条；失败返回 None（这一条按退回处理）。"""
+    """带着复查历轮指出的问题单独改稿／重译一条；失败返回 None（这一条按退回处理）。
+
+    ``strong=True``：最后一轮，换 ``review.strong`` 的模型来改（用不了时返回 None，
+    调用方照旧用翻译模型改）。"""
+    engine = review.engine
+    if strong:
+        engine = review.strong.engine_for(review.engine) if review.strong is not None else None
+        if engine is None:
+            return None
     prompt = review.system_prompt + retranslation_hint(previous, reason, source=source)
     weight = _estimate_api_request_weight([source], prompt)
     try:
-        with ledger_purpose("revise"):
+        with ledger_purpose("strong_retry" if strong else "revise"):
             if review.api_scheduler is None:
-                partial = review.engine.translate_batch([source], target_lang, prompt, source_lang=source_lang)
+                partial = engine.translate_batch([source], target_lang, prompt, source_lang=source_lang)
             else:
                 with review.api_scheduler.slot(
                     weight, category=API_REQUEST_CATEGORY_RECOVERY, should_stop=review.should_stop
                 ):
-                    partial = review.engine.translate_batch([source], target_lang, prompt, source_lang=source_lang)
+                    partial = engine.translate_batch([source], target_lang, prompt, source_lang=source_lang)
     except ApiKeyTemporarilyUnavailableError:
+        if strong:
+            # 清洗模型的 key 不能用，不能让整个任务停下：这一轮改回翻译模型。
+            logger.info("最后一轮重译：清洗模型的 key 暂时不能用，改回翻译模型")
+            return None
         raise
     except Exception as exc:  # noqa: BLE001 - this one item keeps the old behaviour
-        logger.debug(f"复查后重译失败：{exc!r}")
+        logger.debug(f"复查后重译失败{'（强模型）' if strong else ''}：{exc!r}")
         return None
     value = (partial or {}).get(source)
     return str(value) if value else None
@@ -2068,6 +2087,13 @@ def _apply_quality_filter(
                     s, prev, why, review=review, target_lang=target_lang, source_lang=source_lang,
                 ),
                 max_rounds=review.rounds,
+                final_retranslate=(
+                    (lambda s, prev, why: _retranslate_one(
+                        s, prev, why, review=review, target_lang=target_lang, source_lang=source_lang, strong=True,
+                    ))
+                    if review.strong is not None
+                    else None
+                ),
                 source_lang=source_lang,
                 target_lang=target_lang,
                 api_scheduler=review.api_scheduler,
