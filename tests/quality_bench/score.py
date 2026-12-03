@@ -32,15 +32,17 @@ def items(docs) -> dict[str, list[dict]]:
         for target in doc.targets:
             d = direction(doc.source, target)
             n = 0
-            for unit in units:
+            for index, unit in enumerate(units):
                 if unit.check is None or target not in unit.check.expect:
                     continue
+                span = [u.id for u in units[max(0, index - unit.check.span) : index]]
                 out["checks"].append(
                     {
                         "key": f"{pre}{unit.check.id}@{target}",
                         "check": unit.check,
                         "doc": doc.id,
                         "unit": unit.id,
+                        "span": span,
                         "target": target,
                         "direction": d,
                         "group": unit.check.group,
@@ -61,7 +63,7 @@ def items(docs) -> dict[str, list[dict]]:
                 )
             m = 0
             for unit in units:
-                if doc.blind_all or (unit.check is not None and unit.check.group in ("A", "B", "D", "D2")):
+                if doc.blind_all or (unit.check is not None and unit.check.group in ("A", "B", "D", "D2", "L", "R")):
                     out["blind"].append(
                         {
                             "key": f"{doc.id}/{unit.id}@{target}",
@@ -83,7 +85,9 @@ def score_checks(docs, translations: dict[str, dict[str, str | None]]) -> dict[s
     """``translations[job][unit]`` where job is ``doc@target``.  None = missing."""
     result: dict[str, dict] = {}
     for entry in items(docs)["checks"]:
-        text = (translations.get(f"{entry['doc']}@{entry['target']}") or {}).get(entry["unit"])
+        job = translations.get(f"{entry['doc']}@{entry['target']}") or {}
+        parts = [job.get(unit) for unit in [*entry["span"], entry["unit"]]]
+        text = None if any(part is None for part in parts) else " ".join(parts)
         result[entry["key"]] = {
             "doc": entry["doc"],
             "unit": entry["unit"],

@@ -40,7 +40,7 @@ from tests.quality_bench.runner import (
     run_bench,
     save_run,
 )
-from tests.quality_bench.samples import all_docs, format_docs
+from tests.quality_bench.samples import NEW_DOCS, all_docs, format_docs
 from tests.quality_bench.score import items, score_checks, score_terms, summarize
 
 HERE = Path(__file__).resolve().parent
@@ -48,7 +48,11 @@ RESULTS = HERE / "results"
 SCRATCH = HERE.parents[1] / ".runtime" / "quality-bench"
 DEFAULT_MODEL = "gpt-6-luna"
 DEFAULT_JUDGE = "gpt-6.2-sol"
-DIRECTION_NAMES = {"zh-en": "中译英", "zh-fr": "中译法", "fr-zh": "法译中", "all": "合计"}
+DIRECTION_NAMES = {"zh-en": "中译英", "zh-fr": "中译法", "fr-zh": "法译中", "en-zh": "英译中", "all": "合计"}
+#: The E0 a comparison takes its noise from unless --ranges names another (no
+#: longer "the newest file", which in a fresh checkout is any of them).  The
+#: first that exists wins: v10.5.5r is 10.5.5 on the 2026-12-03 samples.
+DEFAULT_RANGES = ("v10.5.5r", "v10.5.5")
 METRIC_NAMES = {"checks": "检查点", "terms": "术语一致", "blind": "盲评", "needs_review": "需复核"}
 
 
@@ -78,6 +82,8 @@ def _select(names: list[str] | None):
     """Sample ids or groups; ``formats`` / ``pptx`` / ``txt`` / ``dxf`` pick the other file types."""
     docs = all_docs()
     if names:
+        if "new" in names:  # the samples added on 2026-12-03 (尺子加固)
+            names = [*names, *(d.id for d in NEW_DOCS())]
         docs = [d for d in docs if d.id in names or d.group in names] + [
             d for d in format_docs() if d.id in names or d.fmt in names or "formats" in names
         ]
@@ -253,7 +259,7 @@ def main(argv: list[str] | None = None) -> int:
         p.add_argument("--label", required=True)
         p.add_argument("--fake", action="store_true")
         p.add_argument("--docs", nargs="*",
-                       help="only these sample ids or groups; formats / pptx / txt / dxf = the other file types")
+                       help="only these sample ids or groups; new = the 2026-12-03 samples; formats / pptx / txt / dxf = the other file types")
         p.add_argument("--workers", type=int, default=4, help="documents translated at once")
         p.add_argument("--concurrency", type=int, default=0, help="app requests at once per document (default: app)")
     j = sub.add_parser("e0-judge", help="judge and measure the fluctuation of an e0 whose runs are stored")
@@ -262,7 +268,7 @@ def main(argv: list[str] | None = None) -> int:
     c = sub.add_parser("compare")
     c.add_argument("old")
     c.add_argument("new")
-    c.add_argument("--ranges", help="fluctuation file name under results/fluctuation (default: newest)")
+    c.add_argument("--ranges", help="E0 name under results/fluctuation (default: %s, the first that exists)" % " / ".join(DEFAULT_RANGES))
     c.add_argument("--half", choices=("all", "dev", "holdout"), default="all")
     c.add_argument("--fake", action="store_true")
     r = sub.add_parser("rescore", help="score the stored translations of these runs again, no model calls")
@@ -335,15 +341,40 @@ def main(argv: list[str] | None = None) -> int:
     return 2
 
 
+def _ranges(base: Path, name: str, half: str, jobs: set[str]) -> dict:
+    """Fluctuation ranges of the E0 ``name``, measured only on ``jobs`` (``doc@target``).
+
+    A comparison of two runs that translated different sample sets (an old run
+    from before the 2026-12-03 samples against a new one) is scored on the
+    samples both have; the noise must be measured on that same set, so it is
+    computed again from the E0's stored runs and judgments.  When those are
+    not there, the stored ranges (measured on all of the E0's samples) are used.
+    """
+    stored = base / "fluctuation" / f"{name}.json"
+    if not stored.exists():
+        raise SystemExit(f"波动范围 {name} 不存在（{stored}）")
+    out = json.loads(stored.read_text(encoding="utf-8"))
+    try:
+        runs = [cmp.restrict(load_run(base / "runs" / f"{label}.json"), jobs) for label in out["runs"]]
+        judged = {}
+        for i, j in ((0, 1), (0, 2), (1, 2)):
+            path = base / "judgments" / f"{out['runs'][i]}__{out['runs'][j]}.json"
+            judged[(i, j)] = cmp.restrict_judgments(json.loads(path.read_text(encoding="utf-8"))["verdicts"], jobs)
+    except (OSError, KeyError, ValueError):
+        return out[half]
+    return cmp.fluctuation(runs, judged, half=half)
+
+
 def _compare(old: dict, new: dict, conn: dict, half: str, ranges_name: str | None) -> None:
     judged = _judgments(old, new, conn, fake=conn["fake"])
     result = cmp.compare(old, new, judged, half=half)
-    folder = (SCRATCH if conn["fake"] else RESULTS) / "fluctuation"
-    files = sorted(folder.glob("*.json"), key=lambda p: p.stat().st_mtime) if folder.exists() else []
-    chosen = (folder / f"{ranges_name}.json") if ranges_name else (files[-1] if files else None)
-    ranges = json.loads(chosen.read_text(encoding="utf-8"))[half] if chosen and chosen.exists() else None
+    base = SCRATCH if conn["fake"] else RESULTS
+    name = ranges_name or next((n for n in DEFAULT_RANGES if (base / "fluctuation" / f"{n}.json").exists()), None)
+    ranges = _ranges(base, name, half, set(old["jobs"]) & set(new["jobs"])) if name else None
     verdicts = cmp.verdict(result, ranges) if ranges else None
     text = _report(old, new, result, ranges, verdicts, half)
+    if ranges:
+        text += f"\n波动范围：{name}（只算这两次都翻了的 {len(set(old['jobs']) & set(new['jobs']))} 份样本）\n"
     print(text)
     if not ranges:
         print("（还没有波动范围：先跑 e0。没有它不下结论。）")

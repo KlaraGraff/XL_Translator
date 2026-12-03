@@ -27,7 +27,7 @@ import re
 import unicodedata
 from dataclasses import dataclass, field
 
-GROUPS = ("A", "B", "C", "D", "D2", "E")
+GROUPS = ("A", "B", "C", "D", "D2", "E", "L", "R")
 HALVES = ("dev", "holdout")
 
 
@@ -60,6 +60,10 @@ class Check:
     group: str
     note: str  # why the right answer is right, for people reading results
     expect: dict[str, Expect]
+    #: Score the translations of this many units before this one joined with
+    #: it (group R: a sentence a PDF-to-Word layout broke over several lines;
+    #: the app may put the words of one line into its neighbour's translation).
+    span: int = 0
 
     def __post_init__(self) -> None:
         if self.group not in GROUPS:
@@ -68,8 +72,8 @@ class Check:
             raise ValueError(f"{self.id}: no target language")
 
 
-def ck(id: str, group: str, note: str, **expect: Expect) -> Check:
-    return Check(id=id, group=group, note=note, expect=dict(expect))
+def ck(id: str, group: str, note: str, *, span: int = 0, **expect: Expect) -> Check:
+    return Check(id=id, group=group, note=note, expect=dict(expect), span=span)
 
 
 # ── terms (group C) ──────────────────────────────────────────────────────
