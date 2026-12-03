@@ -1,0 +1,2249 @@
+{
+ "label": "q4-r1",
+ "fake": false,
+ "cases": 28,
+ "skipped": [],
+ "repeats": 2,
+ "rows": [
+  {
+   "kind": "loop",
+   "repeat": 0,
+   "id": "ze01",
+   "arm": "off",
+   "status": "fixed",
+   "rounds": 1,
+   "strong_calls": 0,
+   "translation": "The foundation cushion uses 100 mm thick C15 plain concrete, extending 100 mm beyond the foundation on each side.",
+   "correct": true,
+   "seconds": 7.6
+  },
+  {
+   "kind": "loop",
+   "repeat": 0,
+   "id": "ze01",
+   "arm": "on",
+   "status": "fixed",
+   "rounds": 1,
+   "strong_calls": 0,
+   "translation": "The foundation cushion consists of 100 mm thick C15 plain concrete, extending 100 mm beyond the foundation on each side.",
+   "correct": true,
+   "seconds": 8.9
+  },
+  {
+   "kind": "last",
+   "repeat": 0,
+   "id": "ze01",
+   "model": "luna",
+   "translation": "The foundation cushion shall be made of 100-thick C15 plain concrete, extending 100 mm beyond the foundation on each side.",
+   "correct": true
+  },
+  {
+   "kind": "last",
+   "repeat": 0,
+   "id": "ze01",
+   "model": "sol",
+   "translation": "The foundation cushion shall consist of 100 mm thick C15 plain concrete, extending 100 mm beyond the foundation on each side.",
+   "correct": true
+  },
+  {
+   "kind": "loop",
+   "repeat": 0,
+   "id": "ze02",
+   "arm": "off",
+   "status": "fixed",
+   "rounds": 1,
+   "strong_calls": 0,
+   "translation": "Concrete cover: beams 25 mm, slabs 15 mm, columns 30 mm, foundations 40 mm.",
+   "correct": true,
+   "seconds": 7.4
+  },
+  {
+   "kind": "loop",
+   "repeat": 0,
+   "id": "ze02",
+   "arm": "on",
+   "status": "fixed",
+   "rounds": 1,
+   "strong_calls": 0,
+   "translation": "Concrete cover: beams 25 mm, slabs 15 mm, columns 30 mm, foundations 40 mm.",
+   "correct": true,
+   "seconds": 6.5
+  },
+  {
+   "kind": "last",
+   "repeat": 0,
+   "id": "ze02",
+   "model": "luna",
+   "translation": "Concrete cover thickness: beams 25 mm, slabs 15 mm, columns 30 mm, foundations 40 mm.",
+   "correct": true
+  },
+  {
+   "kind": "last",
+   "repeat": 0,
+   "id": "ze02",
+   "model": "sol",
+   "translation": "Concrete cover: beams 25 mm, slabs 15 mm, columns 30 mm, foundations 40 mm.",
+   "correct": true
+  },
+  {
+   "kind": "loop",
+   "repeat": 0,
+   "id": "ze03",
+   "arm": "off",
+   "status": "fixed",
+   "rounds": 1,
+   "strong_calls": 0,
+   "translation": "The ±0.000 of this project corresponds to an absolute elevation of 12.350 m; the indoor-outdoor elevation difference is 0.450 m.",
+   "correct": true,
+   "seconds": 6.3
+  },
+  {
+   "kind": "loop",
+   "repeat": 0,
+   "id": "ze03",
+   "arm": "on",
+   "status": "fixed",
+   "rounds": 1,
+   "strong_calls": 0,
+   "translation": "The ±0.000 of this project corresponds to an absolute elevation of 12.350 m, with an indoor-outdoor elevation difference of 0.450 m.",
+   "correct": true,
+   "seconds": 6.8
+  },
+  {
+   "kind": "last",
+   "repeat": 0,
+   "id": "ze03",
+   "model": "luna",
+   "translation": "The ±0.000 level of this project corresponds to an absolute elevation of 12.350m, with an indoor-outdoor level difference of 0.450m.",
+   "correct": true
+  },
+  {
+   "kind": "last",
+   "repeat": 0,
+   "id": "ze03",
+   "model": "sol",
+   "translation": "The ±0.000 of this project corresponds to an absolute elevation of 12.350m, with an indoor-outdoor elevation difference of 0.450m.",
+   "correct": true
+  },
+  {
+   "kind": "loop",
+   "repeat": 0,
+   "id": "ze04",
+   "arm": "off",
+   "status": "fixed",
+   "rounds": 1,
+   "strong_calls": 0,
+   "translation": "The total contract price is RMB 3,268,500; an advance payment of 30% of the total contract price shall be paid within 15 working days after signing.",
+   "correct": true,
+   "seconds": 7.0
+  },
+  {
+   "kind": "loop",
+   "repeat": 0,
+   "id": "ze04",
+   "arm": "on",
+   "status": "fixed",
+   "rounds": 1,
+   "strong_calls": 0,
+   "translation": "The total contract price is RMB 3,268,500; the advance payment is 30% of the total contract price, payable within 15 business days after signing.",
+   "correct": true,
+   "seconds": 8.5
+  },
+  {
+   "kind": "last",
+   "repeat": 0,
+   "id": "ze04",
+   "model": "luna",
+   "translation": "The total contract price is RMB 3,268,500; the advance payment shall be 30% of the total contract price and shall be paid within 15 working days after signing.",
+   "correct": true
+  },
+  {
+   "kind": "last",
+   "repeat": 0,
+   "id": "ze04",
+   "model": "sol",
+   "translation": "The total contract price is RMB 3,268,500; the advance payment shall be 30% of the total contract price and shall be paid within 15 working days after signing.",
+   "correct": true
+  },
+  {
+   "kind": "loop",
+   "repeat": 0,
+   "id": "ze05",
+   "arm": "off",
+   "status": "fixed",
+   "rounds": 1,
+   "strong_calls": 0,
+   "translation": "Curing shall start within 12 hours after pouring and last at least 7 days. For concrete containing a retarder, the curing period shall be at least 14 days.",
+   "correct": true,
+   "seconds": 6.6
+  },
+  {
+   "kind": "loop",
+   "repeat": 0,
+   "id": "ze05",
+   "arm": "on",
+   "status": "fixed",
+   "rounds": 1,
+   "strong_calls": 0,
+   "translation": "Curing shall start within 12 hours after pouring and last at least 7 days. For concrete containing a retarder, curing shall last at least 14 days.",
+   "correct": true,
+   "seconds": 7.3
+  },
+  {
+   "kind": "last",
+   "repeat": 0,
+   "id": "ze05",
+   "model": "luna",
+   "translation": "Curing shall start within 12 hours after pouring and last at least 7 days, or at least 14 days when a retarder is added.",
+   "correct": true
+  },
+  {
+   "kind": "last",
+   "repeat": 0,
+   "id": "ze05",
+   "model": "sol",
+   "translation": "Curing shall start within 12 hours after pouring and last at least 7 days, or at least 14 days for concrete containing a retarding admixture.",
+   "correct": true
+  },
+  {
+   "kind": "loop",
+   "repeat": 0,
+   "id": "ze06",
+   "arm": "off",
+   "status": "fixed",
+   "rounds": 1,
+   "strong_calls": 0,
+   "translation": "Φ12 double-layer reinforcement in both directions at 150, with an anchorage length of not less than 35 times the bar diameter (35d).",
+   "correct": true,
+   "seconds": 6.5
+  },
+  {
+   "kind": "loop",
+   "repeat": 0,
+   "id": "ze06",
+   "arm": "on",
+   "status": "fixed",
+   "rounds": 1,
+   "strong_calls": 0,
+   "translation": "Φ12@150, double-layer reinforcement in both directions; anchorage length not less than 35d.",
+   "correct": true,
+   "seconds": 7.8
+  },
+  {
+   "kind": "last",
+   "repeat": 0,
+   "id": "ze06",
+   "model": "luna",
+   "translation": "Φ12@150, double-layer reinforcement in both directions, anchorage length not less than 35d.",
+   "correct": true
+  },
+  {
+   "kind": "last",
+   "repeat": 0,
+   "id": "ze06",
+   "model": "sol",
+   "translation": "Φ12 @150, double-layer reinforcement in both directions; anchorage length not less than 35d.",
+   "correct": true
+  },
+  {
+   "kind": "loop",
+   "repeat": 0,
+   "id": "ze07",
+   "arm": "off",
+   "status": "fixed",
+   "rounds": 1,
+   "strong_calls": 0,
+   "translation": "If Party B delays delivery, it shall pay Party A liquidated damages at a rate of 0.5‰ of the price of the undelivered portion for each day of delay, capped at 5% in total.",
+   "correct": true,
+   "seconds": 10.9
+  },
+  {
+   "kind": "loop",
+   "repeat": 0,
+   "id": "ze07",
+   "arm": "on",
+   "status": "fixed",
+   "rounds": 1,
+   "strong_calls": 0,
+   "translation": "If Party B delays delivery, it shall pay Party A liquidated damages for each day of delay, calculated at 0.5‰ of the price of the undelivered portion and capped at 5% in total.",
+   "correct": true,
+   "seconds": 8.2
+  },
+  {
+   "kind": "last",
+   "repeat": 0,
+   "id": "ze07",
+   "model": "luna",
+   "translation": "If Party B delays delivery, it shall pay Party A liquidated damages for each day of delay at 0.5‰ of the price of the undelivered portion, up to a cumulative maximum of 5%.",
+   "correct": true
+  },
+  {
+   "kind": "last",
+   "repeat": 0,
+   "id": "ze07",
+   "model": "sol",
+   "translation": "If Party B delays delivery, it shall pay Party A liquidated damages for each day of delay at a rate of 0.5‰ of the price of the undelivered portion, with total liquidated damages not to exceed 5% of that price.",
+   "correct": true
+  },
+  {
+   "kind": "loop",
+   "repeat": 0,
+   "id": "ze08",
+   "arm": "off",
+   "status": "fixed",
+   "rounds": 1,
+   "strong_calls": 0,
+   "translation": "Slope gradient 1:2.5; the slope length shall not exceed 8 m; install one waterstop every 3 m.",
+   "correct": true,
+   "seconds": 7.6
+  },
+  {
+   "kind": "loop",
+   "repeat": 0,
+   "id": "ze08",
+   "arm": "on",
+   "status": "fixed",
+   "rounds": 1,
+   "strong_calls": 0,
+   "translation": "Slope 1:2.5, with a slope length no greater than 8 m and a waterstop installed at intervals of 3 m.",
+   "correct": true,
+   "seconds": 6.5
+  },
+  {
+   "kind": "last",
+   "repeat": 0,
+   "id": "ze08",
+   "model": "luna",
+   "translation": "Slope 1:2.5, slope length not exceeding 8m, with a waterstop installed every 3m.",
+   "correct": true
+  },
+  {
+   "kind": "last",
+   "repeat": 0,
+   "id": "ze08",
+   "model": "sol",
+   "translation": "Slope 1:2.5, slope length not exceeding 8 m, with a waterstop installed every 3 m.",
+   "correct": true
+  },
+  {
+   "kind": "loop",
+   "repeat": 0,
+   "id": "zf01",
+   "arm": "off",
+   "status": "fixed",
+   "rounds": 1,
+   "strong_calls": 0,
+   "translation": "Les murs sont maçonnés en briques perforées cuites MU10 au mortier bâtard M7.5, avec une épaisseur de mur de 240 mm.",
+   "correct": true,
+   "seconds": 6.7
+  },
+  {
+   "kind": "loop",
+   "repeat": 0,
+   "id": "zf01",
+   "arm": "on",
+   "status": "fixed",
+   "rounds": 1,
+   "strong_calls": 0,
+   "translation": "Les murs sont en briques perforées cuites de classe MU10, maçonnées au mortier bâtard de classe M7.5, d'une épaisseur de 240 mm.",
+   "correct": true,
+   "seconds": 6.8
+  },
+  {
+   "kind": "last",
+   "repeat": 0,
+   "id": "zf01",
+   "model": "luna",
+   "translation": "Les murs sont en briques perforées cuites MU10, maçonnées au mortier bâtard M7.5, d’une épaisseur de 240 mm.",
+   "correct": true
+  },
+  {
+   "kind": "last",
+   "repeat": 0,
+   "id": "zf01",
+   "model": "sol",
+   "translation": "Les murs sont maçonnés en briques perforées cuites MU10, au mortier bâtard M7.5 ; leur épaisseur est de 240 mm.",
+   "correct": true
+  },
+  {
+   "kind": "loop",
+   "repeat": 0,
+   "id": "zf02",
+   "arm": "off",
+   "status": "fixed",
+   "rounds": 1,
+   "strong_calls": 0,
+   "translation": "La période de garantie est de 24 mois à compter de la date de réception des travaux après acceptation, et la retenue de garantie est égale à 5 % du montant total du contrat.",
+   "correct": true,
+   "seconds": 11.4
+  },
+  {
+   "kind": "loop",
+   "repeat": 0,
+   "id": "zf02",
+   "arm": "on",
+   "status": "fixed",
+   "rounds": 1,
+   "strong_calls": 0,
+   "translation": "La période de garantie est de 24 mois à compter de la date de réception des travaux avec succès, et la retenue de garantie est égale à 5 % du montant total du contrat.",
+   "correct": true,
+   "seconds": 9.6
+  },
+  {
+   "kind": "last",
+   "repeat": 0,
+   "id": "zf02",
+   "model": "luna",
+   "translation": "La période de garantie est de 24 mois à compter de la réception des travaux après validation, et la retenue de garantie s’élève à 5 % du montant total du contrat.",
+   "correct": true
+  },
+  {
+   "kind": "last",
+   "repeat": 0,
+   "id": "zf02",
+   "model": "sol",
+   "translation": "La période de garantie est de 24 mois à compter de la réception des travaux, et la retenue de garantie est de 5 % du montant total du contrat.",
+   "correct": true
+  },
+  {
+   "kind": "loop",
+   "repeat": 0,
+   "id": "zf03",
+   "arm": "off",
+   "status": "fixed",
+   "rounds": 1,
+   "strong_calls": 0,
+   "translation": "Le niveau d'étanchéité de la toiture est de classe II. La durée de vie utile raisonnable de la couche d'étanchéité est de 15 ans. Elle est réalisée avec deux couches de membrane bitumineuse modifiée SBS d'une épaisseur de 3 mm chacune.",
+   "correct": true,
+   "seconds": 10.4
+  },
+  {
+   "kind": "loop",
+   "repeat": 0,
+   "id": "zf03",
+   "arm": "on",
+   "status": "fixed",
+   "rounds": 1,
+   "strong_calls": 0,
+   "translation": "Le niveau d'étanchéité de la toiture est de classe Ⅱ, la durée de vie utile prévue de la couche d'étanchéité est de 15 ans, avec deux couches de membrane bitumineuse modifiée SBS de 3 mm d'épaisseur chacune.",
+   "correct": true,
+   "seconds": 10.6
+  },
+  {
+   "kind": "last",
+   "repeat": 0,
+   "id": "zf03",
+   "model": "luna",
+   "translation": "Le niveau d'étanchéité de la toiture est de classe Ⅱ, la durée de vie utile raisonnable de la couche d'étanchéité est de 15 ans, avec deux couches de membrane bitumineuse modifiée SBS de 3 mm d'épaisseur.",
+   "correct": true
+  },
+  {
+   "kind": "last",
+   "repeat": 0,
+   "id": "zf03",
+   "model": "sol",
+   "translation": "Le niveau d'étanchéité de la toiture est de classe Ⅱ, la durée normale d'utilisation de la couche d'étanchéité est de 15 ans, avec deux couches de membrane bitumineuse modifiée SBS de 3 mm d'épaisseur.",
+   "correct": true
+  },
+  {
+   "kind": "loop",
+   "repeat": 0,
+   "id": "zf04",
+   "arm": "off",
+   "status": "fixed",
+   "rounds": 1,
+   "strong_calls": 0,
+   "translation": "L'entreprise doit soumettre le plan d'organisation du chantier 7 jours avant le démarrage des travaux. Les travaux ne peuvent être exécutés qu’après approbation par l’ingénieur de supervision.",
+   "correct": true,
+   "seconds": 10.5
+  },
+  {
+   "kind": "loop",
+   "repeat": 0,
+   "id": "zf04",
+   "arm": "on",
+   "status": "fixed",
+   "rounds": 1,
+   "strong_calls": 0,
+   "translation": "L'entreprise doit soumettre le plan d'organisation du chantier au moins 7 jours avant le démarrage des travaux ; sa mise en œuvre ne peut avoir lieu qu’après approbation de l’ingénieur de surveillance.",
+   "correct": true,
+   "seconds": 12.8
+  },
+  {
+   "kind": "last",
+   "repeat": 0,
+   "id": "zf04",
+   "model": "luna",
+   "translation": "L'entreprise de construction doit soumettre le plan d'organisation du chantier 7 jours avant le démarrage des travaux. Celui-ci ne pourra être mis en œuvre qu'après approbation de l'ingénieur de contrôle.",
+   "correct": true
+  },
+  {
+   "kind": "last",
+   "repeat": 0,
+   "id": "zf04",
+   "model": "sol",
+   "translation": "L'entreprise doit soumettre le plan d'organisation du chantier 7 jours avant le démarrage ; sa mise en œuvre ne peut commencer qu'après approbation par l'ingénieur chargé du contrôle.",
+   "correct": true
+  },
+  {
+   "kind": "loop",
+   "repeat": 0,
+   "id": "zf05",
+   "arm": "off",
+   "status": "fixed",
+   "rounds": 1,
+   "strong_calls": 0,
+   "translation": "Murs extérieurs du sous-sol : classe d'imperméabilité P8, classe de résistance du béton C35.",
+   "correct": true,
+   "seconds": 10.2
+  },
+  {
+   "kind": "loop",
+   "repeat": 0,
+   "id": "zf05",
+   "arm": "on",
+   "status": "fixed",
+   "rounds": 1,
+   "strong_calls": 0,
+   "translation": "Murs extérieurs du sous-sol : classe d'imperméabilité P8, classe de résistance du béton C35.",
+   "correct": true,
+   "seconds": 8.6
+  },
+  {
+   "kind": "last",
+   "repeat": 0,
+   "id": "zf05",
+   "model": "luna",
+   "translation": "Murs extérieurs du sous-sol : classe d'imperméabilité P8, classe de résistance du béton C35.",
+   "correct": true
+  },
+  {
+   "kind": "last",
+   "repeat": 0,
+   "id": "zf05",
+   "model": "sol",
+   "translation": "Murs extérieurs du sous-sol : classe d'imperméabilité P8, béton de classe C35.",
+   "correct": true
+  },
+  {
+   "kind": "loop",
+   "repeat": 0,
+   "id": "zf06",
+   "arm": "off",
+   "status": "fixed",
+   "rounds": 1,
+   "strong_calls": 0,
+   "translation": "Le chemin de câbles est installé à une hauteur de 2,8 m du sol ; le rayon de courbure est d’au moins 10 fois le diamètre extérieur du câble.",
+   "correct": true,
+   "seconds": 6.8
+  },
+  {
+   "kind": "loop",
+   "repeat": 0,
+   "id": "zf06",
+   "arm": "on",
+   "status": "fixed",
+   "rounds": 1,
+   "strong_calls": 0,
+   "translation": "Le chemin de câbles est installé à 2,8 m du sol ; le rayon de courbure est au moins égal à 10 fois le diamètre extérieur du câble.",
+   "correct": true,
+   "seconds": 7.4
+  },
+  {
+   "kind": "last",
+   "repeat": 0,
+   "id": "zf06",
+   "model": "luna",
+   "translation": "Le chemin de câbles est installé à 2.8m au-dessus du sol ; le rayon de courbure n'est pas inférieur à 10 fois le diamètre extérieur du câble.",
+   "correct": true
+  },
+  {
+   "kind": "last",
+   "repeat": 0,
+   "id": "zf06",
+   "model": "sol",
+   "translation": "Le chemin de câbles est installé à 2.8m au-dessus du sol ; le rayon de courbure n'est pas inférieur à 10 fois le diamètre extérieur du câble.",
+   "correct": true
+  },
+  {
+   "kind": "loop",
+   "repeat": 0,
+   "id": "ez01",
+   "arm": "off",
+   "status": "fixed",
+   "rounds": 1,
+   "strong_calls": 0,
+   "translation": "承包商应在接收后28天内提交三份竣工图。",
+   "correct": true,
+   "seconds": 6.1
+  },
+  {
+   "kind": "loop",
+   "repeat": 0,
+   "id": "ez01",
+   "arm": "on",
+   "status": "fixed",
+   "rounds": 1,
+   "strong_calls": 0,
+   "translation": "承包商应在接收后28天内提交三份竣工图。",
+   "correct": true,
+   "seconds": 6.5
+  },
+  {
+   "kind": "last",
+   "repeat": 0,
+   "id": "ez01",
+   "model": "luna",
+   "translation": "承包商应在接收后28天内提交竣工图三份。",
+   "correct": true
+  },
+  {
+   "kind": "last",
+   "repeat": 0,
+   "id": "ez01",
+   "model": "sol",
+   "translation": "承包商应在接收后28天内提交三份竣工图。",
+   "correct": true
+  },
+  {
+   "kind": "loop",
+   "repeat": 0,
+   "id": "ez02",
+   "arm": "off",
+   "status": "fixed",
+   "rounds": 1,
+   "strong_calls": 0,
+   "translation": "走廊梁下最小净高为2.4 m，设备间梁下最小净高为2.2 m。",
+   "correct": true,
+   "seconds": 10.1
+  },
+  {
+   "kind": "loop",
+   "repeat": 0,
+   "id": "ez02",
+   "arm": "on",
+   "status": "fixed",
+   "rounds": 1,
+   "strong_calls": 0,
+   "translation": "走廊梁下最小净高为2.4 m，设备房梁下最小净高为2.2 m。",
+   "correct": true,
+   "seconds": 7.0
+  },
+  {
+   "kind": "last",
+   "repeat": 0,
+   "id": "ez02",
+   "model": "luna",
+   "translation": "走廊梁下最小净高为2.4 m，设备用房梁下最小净高为2.2 m。",
+   "correct": true
+  },
+  {
+   "kind": "last",
+   "repeat": 0,
+   "id": "ez02",
+   "model": "sol",
+   "translation": "走廊梁下最小净高为2.4 m，设备用房梁下最小净高为2.2 m。",
+   "correct": true
+  },
+  {
+   "kind": "loop",
+   "repeat": 0,
+   "id": "ez03",
+   "arm": "off",
+   "status": "fixed",
+   "rounds": 1,
+   "strong_calls": 0,
+   "translation": "误期损害赔偿费为每天合同价格的0.1%，但最高不超过已接受合同金额的10%。",
+   "correct": true,
+   "seconds": 6.4
+  },
+  {
+   "kind": "loop",
+   "repeat": 0,
+   "id": "ez03",
+   "arm": "on",
+   "status": "fixed",
+   "rounds": 1,
+   "strong_calls": 0,
+   "translation": "误期损害赔偿费为每天合同价格的0.1%，最高不超过已接受合同金额的10%。",
+   "correct": true,
+   "seconds": 5.6
+  },
+  {
+   "kind": "last",
+   "repeat": 0,
+   "id": "ez03",
+   "model": "luna",
+   "translation": "误期损害赔偿费为每天合同价格的0.1%，最高限额为已接受合同金额的10%。",
+   "correct": true
+  },
+  {
+   "kind": "last",
+   "repeat": 0,
+   "id": "ez03",
+   "model": "sol",
+   "translation": "误期损害赔偿费为每天合同价格的0.1%，累计不超过中标合同金额的10%。",
+   "correct": true
+  },
+  {
+   "kind": "loop",
+   "repeat": 0,
+   "id": "ez04",
+   "arm": "off",
+   "status": "fixed",
+   "rounds": 1,
+   "strong_calls": 0,
+   "translation": "防火阀应至少每12个月测试一次，并在风管改动后测试。",
+   "correct": true,
+   "seconds": 8.0
+  },
+  {
+   "kind": "loop",
+   "repeat": 0,
+   "id": "ez04",
+   "arm": "on",
+   "status": "fixed",
+   "rounds": 1,
+   "strong_calls": 0,
+   "translation": "防火阀应至少每12个月测试一次，并在风管改动后测试。",
+   "correct": true,
+   "seconds": 6.0
+  },
+  {
+   "kind": "last",
+   "repeat": 0,
+   "id": "ez04",
+   "model": "luna",
+   "translation": "防火阀应至少每12个月测试一次，并在风管改动后测试。",
+   "correct": true
+  },
+  {
+   "kind": "last",
+   "repeat": 0,
+   "id": "ez04",
+   "model": "sol",
+   "translation": "防火阀应至少每12个月测试一次，并在风管改动后测试。",
+   "correct": true
+  },
+  {
+   "kind": "loop",
+   "repeat": 0,
+   "id": "ez05",
+   "arm": "off",
+   "status": "fixed",
+   "rounds": 1,
+   "strong_calls": 0,
+   "translation": "灌浆料28天抗压强度应达到40 MPa，并在3天时达到20 MPa。",
+   "correct": true,
+   "seconds": 6.7
+  },
+  {
+   "kind": "loop",
+   "repeat": 0,
+   "id": "ez05",
+   "arm": "on",
+   "status": "fixed",
+   "rounds": 1,
+   "strong_calls": 0,
+   "translation": "灌浆料28天抗压强度应达到40 MPa，且3天时抗压强度应达到20 MPa。",
+   "correct": true,
+   "seconds": 6.0
+  },
+  {
+   "kind": "last",
+   "repeat": 0,
+   "id": "ez05",
+   "model": "luna",
+   "translation": "灌浆料28天抗压强度应达到40 MPa，3天抗压强度应达到20 MPa。",
+   "correct": true
+  },
+  {
+   "kind": "last",
+   "repeat": 0,
+   "id": "ez05",
+   "model": "sol",
+   "translation": "灌浆料28天抗压强度应达到40 MPa，3天抗压强度应达到20 MPa。",
+   "correct": true
+  },
+  {
+   "kind": "loop",
+   "repeat": 0,
+   "id": "ez06",
+   "arm": "off",
+   "status": "fixed",
+   "rounds": 1,
+   "strong_calls": 0,
+   "translation": "提供厚度为150 mm、密度不低于100 kg/m³的矿棉保温层。",
+   "correct": true,
+   "seconds": 6.2
+  },
+  {
+   "kind": "loop",
+   "repeat": 0,
+   "id": "ez06",
+   "arm": "on",
+   "status": "fixed",
+   "rounds": 1,
+   "strong_calls": 0,
+   "translation": "提供厚度为150 mm、密度不低于100 kg/m³的矿物棉保温层。",
+   "correct": true,
+   "seconds": 6.6
+  },
+  {
+   "kind": "last",
+   "repeat": 0,
+   "id": "ez06",
+   "model": "luna",
+   "translation": "提供厚度为150 mm、密度不低于100 kg/m³的矿物棉保温层。",
+   "correct": true
+  },
+  {
+   "kind": "last",
+   "repeat": 0,
+   "id": "ez06",
+   "model": "sol",
+   "translation": "提供厚度为150 mm、密度不低于100 kg/m³的矿棉保温层。",
+   "correct": true
+  },
+  {
+   "kind": "loop",
+   "repeat": 0,
+   "id": "ez07",
+   "arm": "off",
+   "status": "fixed",
+   "rounds": 1,
+   "strong_calls": 0,
+   "translation": "所有焊缝均应进行目视检查；另有20%的对接焊缝须进行超声波检测。",
+   "correct": true,
+   "seconds": 6.5
+  },
+  {
+   "kind": "loop",
+   "repeat": 0,
+   "id": "ez07",
+   "arm": "on",
+   "status": "fixed",
+   "rounds": 1,
+   "strong_calls": 0,
+   "translation": "所有焊缝均应进行目视检查；20%的对接焊缝还应进行超声波检测。",
+   "correct": true,
+   "seconds": 6.1
+  },
+  {
+   "kind": "last",
+   "repeat": 0,
+   "id": "ez07",
+   "model": "luna",
+   "translation": "所有焊缝均应进行目视检查；此外，20%的对接焊缝还应进行超声波检测。",
+   "correct": true
+  },
+  {
+   "kind": "last",
+   "repeat": 0,
+   "id": "ez07",
+   "model": "sol",
+   "translation": "所有焊缝均应进行目视检查；20%的对接焊缝还应采用超声波检测进行检验。",
+   "correct": true
+  },
+  {
+   "kind": "loop",
+   "repeat": 0,
+   "id": "fz01",
+   "arm": "off",
+   "status": "fixed",
+   "rounds": 1,
+   "strong_calls": 0,
+   "translation": "垫层混凝土厚度为10 cm，掺量为150 kg/m³。",
+   "correct": true,
+   "seconds": 5.8
+  },
+  {
+   "kind": "loop",
+   "repeat": 0,
+   "id": "fz01",
+   "arm": "on",
+   "status": "fixed",
+   "rounds": 1,
+   "strong_calls": 0,
+   "translation": "素混凝土垫层厚度为10 cm，掺量为150 kg/m³。",
+   "correct": true,
+   "seconds": 7.7
+  },
+  {
+   "kind": "last",
+   "repeat": 0,
+   "id": "fz01",
+   "model": "luna",
+   "translation": "垫层混凝土厚度为10 cm，水泥用量为150 kg/m³。",
+   "correct": true
+  },
+  {
+   "kind": "last",
+   "repeat": 0,
+   "id": "fz01",
+   "model": "sol",
+   "translation": "垫层混凝土厚度为10 cm，水泥用量为150 kg/m³。",
+   "correct": true
+  },
+  {
+   "kind": "loop",
+   "repeat": 0,
+   "id": "fz02",
+   "arm": "off",
+   "status": "fixed",
+   "rounds": 1,
+   "strong_calls": 0,
+   "translation": "逾期罚款按每个日历日合同金额的1/1000计收，上限为10%。",
+   "correct": true,
+   "seconds": 7.5
+  },
+  {
+   "kind": "loop",
+   "repeat": 0,
+   "id": "fz02",
+   "arm": "on",
+   "status": "fixed",
+   "rounds": 1,
+   "strong_calls": 0,
+   "translation": "逾期罚款按每个日历日合同金额的1/1000计算，上限为10%。",
+   "correct": true,
+   "seconds": 6.9
+  },
+  {
+   "kind": "last",
+   "repeat": 0,
+   "id": "fz02",
+   "model": "luna",
+   "translation": "逾期罚款按每个日历日合同金额的1/1000计算，最高不超过10%。",
+   "correct": true
+  },
+  {
+   "kind": "last",
+   "repeat": 0,
+   "id": "fz02",
+   "model": "sol",
+   "translation": "逾期罚款按每个日历天以合同金额的1/1000计算，累计不超过合同金额的10 %。",
+   "correct": true
+  },
+  {
+   "kind": "loop",
+   "repeat": 0,
+   "id": "fz03",
+   "arm": "off",
+   "status": "fixed",
+   "rounds": 1,
+   "strong_calls": 0,
+   "translation": "工期为18个月，自开工令之日起计算。",
+   "correct": true,
+   "seconds": 6.5
+  },
+  {
+   "kind": "loop",
+   "repeat": 0,
+   "id": "fz03",
+   "arm": "on",
+   "status": "fixed",
+   "rounds": 1,
+   "strong_calls": 0,
+   "translation": "工期为18个月，自开工令之日起计算。",
+   "correct": true,
+   "seconds": 7.0
+  },
+  {
+   "kind": "last",
+   "repeat": 0,
+   "id": "fz03",
+   "model": "luna",
+   "translation": "工期自开工令之日起为18个月。",
+   "correct": true
+  },
+  {
+   "kind": "last",
+   "repeat": 0,
+   "id": "fz03",
+   "model": "sol",
+   "translation": "工期为18个月，自开工令之日起计算。",
+   "correct": true
+  },
+  {
+   "kind": "loop",
+   "repeat": 0,
+   "id": "fz04",
+   "arm": "off",
+   "status": "fixed",
+   "rounds": 1,
+   "strong_calls": 0,
+   "translation": "钢筋采用FeE500级带肋钢筋，最小保护层厚度为3厘米。",
+   "correct": true,
+   "seconds": 12.9
+  },
+  {
+   "kind": "loop",
+   "repeat": 0,
+   "id": "fz04",
+   "arm": "on",
+   "status": "fixed",
+   "rounds": 1,
+   "strong_calls": 0,
+   "translation": "钢筋采用FeE500级高黏结钢筋，最小保护层厚度为3厘米。",
+   "correct": true,
+   "seconds": 9.4
+  },
+  {
+   "kind": "last",
+   "repeat": 0,
+   "id": "fz04",
+   "model": "luna",
+   "translation": "钢筋应采用 FeE500 高粘结钢筋，最小保护层厚度为 3 cm。",
+   "correct": true
+  },
+  {
+   "kind": "last",
+   "repeat": 0,
+   "id": "fz04",
+   "model": "sol",
+   "translation": "钢筋采用 FeE500 级 HA 带肋钢筋，最小保护层厚度为 3 cm。",
+   "correct": true
+  },
+  {
+   "kind": "loop",
+   "repeat": 0,
+   "id": "fz05",
+   "arm": "off",
+   "status": "fixed",
+   "rounds": 1,
+   "strong_calls": 0,
+   "translation": "5%的质保金将在临时验收后12个月释放。",
+   "correct": true,
+   "seconds": 6.0
+  },
+  {
+   "kind": "loop",
+   "repeat": 0,
+   "id": "fz05",
+   "arm": "on",
+   "status": "fixed",
+   "rounds": 1,
+   "strong_calls": 0,
+   "translation": "5%的质保金将在临时验收后12个月退还。",
+   "correct": true,
+   "seconds": 8.0
+  },
+  {
+   "kind": "last",
+   "repeat": 0,
+   "id": "fz05",
+   "model": "luna",
+   "translation": "5%的质量保证金将在临时验收后12个月退还。",
+   "correct": true
+  },
+  {
+   "kind": "last",
+   "repeat": 0,
+   "id": "fz05",
+   "model": "sol",
+   "translation": "5%的质保金将在临时验收后12个月退还。",
+   "correct": true
+  },
+  {
+   "kind": "loop",
+   "repeat": 0,
+   "id": "fz06",
+   "arm": "off",
+   "status": "fixed",
+   "rounds": 1,
+   "strong_calls": 0,
+   "translation": "管道应以工作压力的1.5倍进行试压，持续2小时。",
+   "correct": true,
+   "seconds": 8.6
+  },
+  {
+   "kind": "loop",
+   "repeat": 0,
+   "id": "fz06",
+   "arm": "on",
+   "status": "fixed",
+   "rounds": 1,
+   "strong_calls": 0,
+   "translation": "管道应按工作压力的1.5倍进行试压，持续2小时。",
+   "correct": true,
+   "seconds": 6.3
+  },
+  {
+   "kind": "last",
+   "repeat": 0,
+   "id": "fz06",
+   "model": "luna",
+   "translation": "管道应以工作压力的1,5倍进行试压，持续2小时。",
+   "correct": true
+  },
+  {
+   "kind": "last",
+   "repeat": 0,
+   "id": "fz06",
+   "model": "sol",
+   "translation": "管道应按工作压力的1,5倍进行试压，持续2小时。",
+   "correct": true
+  },
+  {
+   "kind": "loop",
+   "repeat": 0,
+   "id": "fz07",
+   "arm": "off",
+   "status": "fixed",
+   "rounds": 1,
+   "strong_calls": 0,
+   "translation": "所有工程均应符合 DTU 21 和 NF EN 206/CN 标准施工。",
+   "correct": true,
+   "seconds": 6.2
+  },
+  {
+   "kind": "loop",
+   "repeat": 0,
+   "id": "fz07",
+   "arm": "on",
+   "status": "fixed",
+   "rounds": 1,
+   "strong_calls": 0,
+   "translation": "所有工程均应按照 DTU 21 和 NF EN 206/CN 标准施工。",
+   "correct": true,
+   "seconds": 6.9
+  },
+  {
+   "kind": "last",
+   "repeat": 0,
+   "id": "fz07",
+   "model": "luna",
+   "translation": "所有工程均应按照 DTU 21 和 NF EN 206/CN 标准施工。",
+   "correct": true
+  },
+  {
+   "kind": "last",
+   "repeat": 0,
+   "id": "fz07",
+   "model": "sol",
+   "translation": "所有工程均应按 DTU 21 规范和 NF EN 206/CN 标准施工。",
+   "correct": true
+  },
+  {
+   "kind": "loop",
+   "repeat": 1,
+   "id": "ze01",
+   "arm": "off",
+   "status": "fixed",
+   "rounds": 1,
+   "strong_calls": 0,
+   "translation": "The foundation cushion shall be 100 mm thick C15 plain concrete, extending 100 mm beyond the foundation on each side.",
+   "correct": true,
+   "seconds": 6.4
+  },
+  {
+   "kind": "loop",
+   "repeat": 1,
+   "id": "ze01",
+   "arm": "on",
+   "status": "fixed",
+   "rounds": 1,
+   "strong_calls": 0,
+   "translation": "The foundation cushion uses 100 mm-thick C15 plain concrete, extending 100 mm beyond the foundation on each side.",
+   "correct": true,
+   "seconds": 10.6
+  },
+  {
+   "kind": "last",
+   "repeat": 1,
+   "id": "ze01",
+   "model": "luna",
+   "translation": "The foundation cushion shall be 100 mm thick and made of C15 plain concrete, extending 100 mm beyond the foundation on each side.",
+   "correct": true
+  },
+  {
+   "kind": "last",
+   "repeat": 1,
+   "id": "ze01",
+   "model": "sol",
+   "translation": "The foundation cushion shall be 100 mm thick C15 plain concrete, extending 100 mm beyond the foundation on each side.",
+   "correct": true
+  },
+  {
+   "kind": "loop",
+   "repeat": 1,
+   "id": "ze02",
+   "arm": "off",
+   "status": "fixed",
+   "rounds": 1,
+   "strong_calls": 0,
+   "translation": "Concrete cover: beams 25 mm, slabs 15 mm, columns 30 mm, foundations 40 mm.",
+   "correct": true,
+   "seconds": 7.5
+  },
+  {
+   "kind": "loop",
+   "repeat": 1,
+   "id": "ze02",
+   "arm": "on",
+   "status": "fixed",
+   "rounds": 1,
+   "strong_calls": 0,
+   "translation": "Concrete cover: beams 25 mm, slabs 15 mm, columns 30 mm, foundations 40 mm.",
+   "correct": true,
+   "seconds": 6.1
+  },
+  {
+   "kind": "last",
+   "repeat": 1,
+   "id": "ze02",
+   "model": "luna",
+   "translation": "Concrete cover: beams 25 mm, slabs 15 mm, columns 30 mm, foundations 40 mm.",
+   "correct": true
+  },
+  {
+   "kind": "last",
+   "repeat": 1,
+   "id": "ze02",
+   "model": "sol",
+   "translation": "Concrete cover: beams 25 mm, slabs 15 mm, columns 30 mm, foundations 40 mm.",
+   "correct": true
+  },
+  {
+   "kind": "loop",
+   "repeat": 1,
+   "id": "ze03",
+   "arm": "off",
+   "status": "fixed",
+   "rounds": 1,
+   "strong_calls": 0,
+   "translation": "The ±0.000 of this project corresponds to an absolute elevation of 12.350 m. The height difference between the interior and exterior is 0.450 m.",
+   "correct": true,
+   "seconds": 6.8
+  },
+  {
+   "kind": "loop",
+   "repeat": 1,
+   "id": "ze03",
+   "arm": "on",
+   "status": "fixed",
+   "rounds": 1,
+   "strong_calls": 0,
+   "translation": "The ±0.000 of this project corresponds to an absolute elevation of 12.350 m, with an indoor-outdoor elevation difference of 0.450 m.",
+   "correct": true,
+   "seconds": 8.4
+  },
+  {
+   "kind": "last",
+   "repeat": 1,
+   "id": "ze03",
+   "model": "luna",
+   "translation": "The ±0.000 level of this project corresponds to an absolute elevation of 12.350m, with an indoor-outdoor level difference of 0.450m.",
+   "correct": true
+  },
+  {
+   "kind": "last",
+   "repeat": 1,
+   "id": "ze03",
+   "model": "sol",
+   "translation": "The ±0.000 elevation of this project corresponds to an absolute elevation of 12.350m, with an indoor-outdoor level difference of 0.450m.",
+   "correct": true
+  },
+  {
+   "kind": "loop",
+   "repeat": 1,
+   "id": "ze04",
+   "arm": "off",
+   "status": "fixed",
+   "rounds": 1,
+   "strong_calls": 0,
+   "translation": "The total contract price is RMB 3,268,500; the advance payment is 30% of the total contract price and shall be paid within 15 business days after signing.",
+   "correct": true,
+   "seconds": 8.4
+  },
+  {
+   "kind": "loop",
+   "repeat": 1,
+   "id": "ze04",
+   "arm": "on",
+   "status": "fixed",
+   "rounds": 1,
+   "strong_calls": 0,
+   "translation": "The total contract price is RMB 3,268,500; the advance payment is 30% of the total contract price and shall be paid within 15 working days after signing.",
+   "correct": true,
+   "seconds": 7.1
+  },
+  {
+   "kind": "last",
+   "repeat": 1,
+   "id": "ze04",
+   "model": "luna",
+   "translation": "The total contract price is RMB 3,268,500; an advance payment of 30% of the total contract price shall be paid within 15 working days after signing.",
+   "correct": true
+  },
+  {
+   "kind": "last",
+   "repeat": 1,
+   "id": "ze04",
+   "model": "sol",
+   "translation": "The total contract price is RMB 3,268,500; the advance payment shall be 30% of the total contract price and paid within 15 working days after signing.",
+   "correct": true
+  },
+  {
+   "kind": "loop",
+   "repeat": 1,
+   "id": "ze05",
+   "arm": "off",
+   "status": "fixed",
+   "rounds": 1,
+   "strong_calls": 0,
+   "translation": "Curing shall start within 12 hours after pouring and last at least 7 days; for concrete mixed with a retarder, the curing period shall be at least 14 days.",
+   "correct": true,
+   "seconds": 6.3
+  },
+  {
+   "kind": "loop",
+   "repeat": 1,
+   "id": "ze05",
+   "arm": "on",
+   "status": "fixed",
+   "rounds": 1,
+   "strong_calls": 0,
+   "translation": "Curing shall start within 12 hours after pouring and last at least 7 days, or at least 14 days for concrete mixed with a retarder.",
+   "correct": true,
+   "seconds": 8.5
+  },
+  {
+   "kind": "last",
+   "repeat": 1,
+   "id": "ze05",
+   "model": "luna",
+   "translation": "Curing shall start within 12 hours after pouring and last at least 7 days, or at least 14 days when a retarder is added.",
+   "correct": true
+  },
+  {
+   "kind": "last",
+   "repeat": 1,
+   "id": "ze05",
+   "model": "sol",
+   "translation": "Curing shall start within 12 hours after pouring and last at least 7 days, or at least 14 days for concrete containing a retarding admixture.",
+   "correct": true
+  },
+  {
+   "kind": "loop",
+   "repeat": 1,
+   "id": "ze06",
+   "arm": "off",
+   "status": "fixed",
+   "rounds": 1,
+   "strong_calls": 0,
+   "translation": "Φ12@150, two layers in both directions; anchorage length not less than 35d.",
+   "correct": true,
+   "seconds": 6.6
+  },
+  {
+   "kind": "loop",
+   "repeat": 1,
+   "id": "ze06",
+   "arm": "on",
+   "status": "fixed",
+   "rounds": 1,
+   "strong_calls": 0,
+   "translation": "Φ12@150, double-layer, both directions; anchorage length not less than 35d.",
+   "correct": true,
+   "seconds": 8.4
+  },
+  {
+   "kind": "last",
+   "repeat": 1,
+   "id": "ze06",
+   "model": "luna",
+   "translation": "Φ12@150, double-layer reinforcement in both directions; anchorage length not less than 35d.",
+   "correct": true
+  },
+  {
+   "kind": "last",
+   "repeat": 1,
+   "id": "ze06",
+   "model": "sol",
+   "translation": "Φ12@150, double-layer reinforcement in both directions, anchorage length not less than 35d.",
+   "correct": true
+  },
+  {
+   "kind": "loop",
+   "repeat": 1,
+   "id": "ze07",
+   "arm": "off",
+   "status": "fixed",
+   "rounds": 1,
+   "strong_calls": 0,
+   "translation": "If Party B delays delivery, it shall pay Party A liquidated damages for each day of delay at 0.5‰ of the price of the undelivered portion, not exceeding 5% in total.",
+   "correct": true,
+   "seconds": 7.5
+  },
+  {
+   "kind": "loop",
+   "repeat": 1,
+   "id": "ze07",
+   "arm": "on",
+   "status": "fixed",
+   "rounds": 1,
+   "strong_calls": 0,
+   "translation": "If Party B delays delivery, it shall pay Party A liquidated damages for each day of delay, calculated at 0.5‰ of the price of the undelivered portion, up to a cumulative maximum of 5%.",
+   "correct": true,
+   "seconds": 8.1
+  },
+  {
+   "kind": "last",
+   "repeat": 1,
+   "id": "ze07",
+   "model": "luna",
+   "translation": "If Party B delays delivery, it shall pay Party A liquidated damages for each day of delay at 0.5‰ of the value of the undelivered portion, capped at 5% in total.",
+   "correct": true
+  },
+  {
+   "kind": "last",
+   "repeat": 1,
+   "id": "ze07",
+   "model": "sol",
+   "translation": "If Party B delays delivery, it shall pay Party A liquidated damages for each day of delay at a rate of 0.5‰ of the price of the undelivered portion, with total liquidated damages not to exceed 5% of that price.",
+   "correct": true
+  },
+  {
+   "kind": "loop",
+   "repeat": 1,
+   "id": "ze08",
+   "arm": "off",
+   "status": "fixed",
+   "rounds": 1,
+   "strong_calls": 0,
+   "translation": "Slope 1:2.5, slope length no greater than 8 m, with a waterstop provided every 3 m.",
+   "correct": true,
+   "seconds": 7.3
+  },
+  {
+   "kind": "loop",
+   "repeat": 1,
+   "id": "ze08",
+   "arm": "on",
+   "status": "fixed",
+   "rounds": 1,
+   "strong_calls": 0,
+   "translation": "Slope 1:2.5, the slope length shall not exceed 8 m, and one waterstop shall be installed every 3 m.",
+   "correct": true,
+   "seconds": 6.7
+  },
+  {
+   "kind": "last",
+   "repeat": 1,
+   "id": "ze08",
+   "model": "luna",
+   "translation": "Slope 1:2.5, slope length not exceeding 8 m, with a waterstop every 3 m.",
+   "correct": true
+  },
+  {
+   "kind": "last",
+   "repeat": 1,
+   "id": "ze08",
+   "model": "sol",
+   "translation": "Slope 1:2.5, with a slope length not exceeding 8 m and a waterstop installed every 3 m.",
+   "correct": true
+  },
+  {
+   "kind": "loop",
+   "repeat": 1,
+   "id": "zf01",
+   "arm": "off",
+   "status": "fixed",
+   "rounds": 1,
+   "strong_calls": 0,
+   "translation": "Les murs sont maçonnés en briques perforées cuites MU10, au mortier bâtard M7.5, avec une épaisseur de mur de 240 mm.",
+   "correct": true,
+   "seconds": 7.0
+  },
+  {
+   "kind": "loop",
+   "repeat": 1,
+   "id": "zf01",
+   "arm": "on",
+   "status": "fixed",
+   "rounds": 1,
+   "strong_calls": 0,
+   "translation": "Les murs sont en briques perforées cuites de classe MU10, maçonnées au mortier bâtard M7,5, d’une épaisseur de 240 mm.",
+   "correct": true,
+   "seconds": 9.4
+  },
+  {
+   "kind": "last",
+   "repeat": 1,
+   "id": "zf01",
+   "model": "luna",
+   "translation": "Les murs sont en briques perforées cuites MU10, maçonnées au mortier bâtard M7.5 ; épaisseur des murs : 240 mm.",
+   "correct": true
+  },
+  {
+   "kind": "last",
+   "repeat": 1,
+   "id": "zf01",
+   "model": "sol",
+   "translation": "Les murs sont construits en briques perforées cuites MU10, maçonnées au mortier bâtard M7.5, avec une épaisseur de 240 mm.",
+   "correct": true
+  },
+  {
+   "kind": "loop",
+   "repeat": 1,
+   "id": "zf02",
+   "arm": "off",
+   "status": "fixed",
+   "rounds": 1,
+   "strong_calls": 0,
+   "translation": "La période de garantie est de 24 mois à compter de la date de réception définitive des travaux, sous réserve de leur conformité. La retenue de garantie est égale à 5 % du montant total du contrat.",
+   "correct": true,
+   "seconds": 9.0
+  },
+  {
+   "kind": "loop",
+   "repeat": 1,
+   "id": "zf02",
+   "arm": "on",
+   "status": "fixed",
+   "rounds": 1,
+   "strong_calls": 0,
+   "translation": "La période de garantie est de 24 mois à compter de la date de réception définitive des travaux, sous réserve de leur conformité. La retenue de garantie est fixée à 5 % du montant total du contrat.",
+   "correct": true,
+   "seconds": 8.0
+  },
+  {
+   "kind": "last",
+   "repeat": 1,
+   "id": "zf02",
+   "model": "luna",
+   "translation": "La période de garantie est de 24 mois à compter de la réception des travaux déclarée conforme ; la retenue de garantie représente 5 % du montant total du contrat.",
+   "correct": true
+  },
+  {
+   "kind": "last",
+   "repeat": 1,
+   "id": "zf02",
+   "model": "sol",
+   "translation": "La période de garantie est de 24 mois à compter de la date de réception des travaux, et la retenue de garantie correspond à 5 % du montant total du contrat.",
+   "correct": true
+  },
+  {
+   "kind": "loop",
+   "repeat": 1,
+   "id": "zf03",
+   "arm": "off",
+   "status": "fixed",
+   "rounds": 1,
+   "strong_calls": 0,
+   "translation": "Le niveau d'étanchéité de la toiture est de classe II, la durée de vie utile prévue de la couche d'étanchéité est de 15 ans, avec deux couches de membrane en bitume modifié SBS de 3 mm d'épaisseur.",
+   "correct": true,
+   "seconds": 12.9
+  },
+  {
+   "kind": "loop",
+   "repeat": 1,
+   "id": "zf03",
+   "arm": "on",
+   "status": "fixed",
+   "rounds": 1,
+   "strong_calls": 0,
+   "translation": "Le niveau d'étanchéité de la toiture est de classe Ⅱ, la durée de vie utile raisonnable de la couche d'étanchéité est de 15 ans, avec deux couches de membrane bitumineuse modifiée SBS, d'une épaisseur de 3 mm chacune.",
+   "correct": true,
+   "seconds": 9.2
+  },
+  {
+   "kind": "last",
+   "repeat": 1,
+   "id": "zf03",
+   "model": "luna",
+   "translation": "Le niveau d'étanchéité de la toiture est de classe II, la durée de vie utile de la couche d'étanchéité est de 15 ans, avec deux couches de membrane bitumineuse modifiée SBS de 3 mm d'épaisseur.",
+   "correct": true
+  },
+  {
+   "kind": "last",
+   "repeat": 1,
+   "id": "zf03",
+   "model": "sol",
+   "translation": "Le niveau d'étanchéité de la toiture est de classe II, la durée d'utilisation raisonnable de la couche d'étanchéité est de 15 ans, avec deux couches de membrane bitumineuse modifiée SBS de 3 mm d'épaisseur.",
+   "correct": true
+  },
+  {
+   "kind": "loop",
+   "repeat": 1,
+   "id": "zf04",
+   "arm": "off",
+   "status": "fixed",
+   "rounds": 1,
+   "strong_calls": 0,
+   "translation": "L'entreprise doit soumettre le plan d'organisation du chantier au moins 7 jours avant le début des travaux et ne peut le mettre en œuvre qu’après approbation de l’ingénieur chargé de la supervision.",
+   "correct": true,
+   "seconds": 9.8
+  },
+  {
+   "kind": "loop",
+   "repeat": 1,
+   "id": "zf04",
+   "arm": "on",
+   "status": "fixed",
+   "rounds": 1,
+   "strong_calls": 0,
+   "translation": "L'entreprise doit soumettre le plan d'organisation du chantier au moins 7 jours avant le démarrage des travaux, et celui-ci ne peut être mis en œuvre qu’après approbation par l’ingénieur chargé de la supervision.",
+   "correct": true,
+   "seconds": 13.4
+  },
+  {
+   "kind": "last",
+   "repeat": 1,
+   "id": "zf04",
+   "model": "luna",
+   "translation": "L'entreprise doit soumettre le plan d'organisation du chantier 7 jours avant le démarrage des travaux ; celui-ci ne pourra être mis en œuvre qu'après approbation par l'ingénieur de supervision.",
+   "correct": true
+  },
+  {
+   "kind": "last",
+   "repeat": 1,
+   "id": "zf04",
+   "model": "sol",
+   "translation": "L'entreprise doit soumettre le plan d'organisation du chantier 7 jours avant le démarrage des travaux ; sa mise en œuvre ne pourra commencer qu'après approbation par l'ingénieur chargé du contrôle.",
+   "correct": true
+  },
+  {
+   "kind": "loop",
+   "repeat": 1,
+   "id": "zf05",
+   "arm": "off",
+   "status": "fixed",
+   "rounds": 1,
+   "strong_calls": 0,
+   "translation": "Murs extérieurs du sous-sol : classe d'imperméabilité P8, classe de béton C35.",
+   "correct": true,
+   "seconds": 7.7
+  },
+  {
+   "kind": "loop",
+   "repeat": 1,
+   "id": "zf05",
+   "arm": "on",
+   "status": "fixed",
+   "rounds": 1,
+   "strong_calls": 0,
+   "translation": "Murs extérieurs du sous-sol : classe d'imperméabilité P8, classe de résistance du béton C35.",
+   "correct": true,
+   "seconds": 9.0
+  },
+  {
+   "kind": "last",
+   "repeat": 1,
+   "id": "zf05",
+   "model": "luna",
+   "translation": "Murs extérieurs du sous-sol : degré d’imperméabilité P8, classe de résistance du béton C35.",
+   "correct": true
+  },
+  {
+   "kind": "last",
+   "repeat": 1,
+   "id": "zf05",
+   "model": "sol",
+   "translation": "Murs extérieurs du sous-sol : classe d'imperméabilité P8, béton de classe C35.",
+   "correct": true
+  },
+  {
+   "kind": "loop",
+   "repeat": 1,
+   "id": "zf06",
+   "arm": "off",
+   "status": "fixed",
+   "rounds": 1,
+   "strong_calls": 0,
+   "translation": "Le chemin de câbles est installé à 2,8 m du sol ; le rayon de courbure doit être au moins égal à 10 fois le diamètre extérieur du câble.",
+   "correct": true,
+   "seconds": 7.5
+  },
+  {
+   "kind": "loop",
+   "repeat": 1,
+   "id": "zf06",
+   "arm": "on",
+   "status": "accepted",
+   "rounds": 1,
+   "strong_calls": 0,
+   "translation": "Le chemin de câbles est installé à 2,8 m du sol ; le rayon de courbure n'est pas inférieur à dix fois le diamètre extérieur du câble.",
+   "correct": false,
+   "seconds": 13.8
+  },
+  {
+   "kind": "last",
+   "repeat": 1,
+   "id": "zf06",
+   "model": "luna",
+   "translation": "Le chemin de câbles est installé à 2.8m au-dessus du sol ; le rayon de courbure est au moins égal à 10 fois le diamètre extérieur du câble.",
+   "correct": true
+  },
+  {
+   "kind": "last",
+   "repeat": 1,
+   "id": "zf06",
+   "model": "sol",
+   "translation": "Le chemin de câbles est installé à 2.8m au-dessus du sol ; le rayon de courbure n'est pas inférieur à 10 fois le diamètre extérieur du câble.",
+   "correct": true
+  },
+  {
+   "kind": "loop",
+   "repeat": 1,
+   "id": "ez01",
+   "arm": "off",
+   "status": "fixed",
+   "rounds": 1,
+   "strong_calls": 0,
+   "translation": "承包商应在接收后28天内提交竣工图三份。",
+   "correct": true,
+   "seconds": 6.3
+  },
+  {
+   "kind": "loop",
+   "repeat": 1,
+   "id": "ez01",
+   "arm": "on",
+   "status": "fixed",
+   "rounds": 1,
+   "strong_calls": 0,
+   "translation": "承包商应在接收后28天内提交三份竣工图。",
+   "correct": true,
+   "seconds": 8.1
+  },
+  {
+   "kind": "last",
+   "repeat": 1,
+   "id": "ez01",
+   "model": "luna",
+   "translation": "承包商应在接收后28天内提交竣工图三份。",
+   "correct": true
+  },
+  {
+   "kind": "last",
+   "repeat": 1,
+   "id": "ez01",
+   "model": "sol",
+   "translation": "承包商应在接收后28天内提交三份竣工图。",
+   "correct": true
+  },
+  {
+   "kind": "loop",
+   "repeat": 1,
+   "id": "ez02",
+   "arm": "off",
+   "status": "fixed",
+   "rounds": 1,
+   "strong_calls": 0,
+   "translation": "走廊梁下最小净高为2.4 m，设备房梁下最小净高为2.2 m。",
+   "correct": true,
+   "seconds": 7.8
+  },
+  {
+   "kind": "loop",
+   "repeat": 1,
+   "id": "ez02",
+   "arm": "on",
+   "status": "fixed",
+   "rounds": 1,
+   "strong_calls": 0,
+   "translation": "走廊梁下最小净高为2.4 m，设备房梁下最小净高为2.2 m。",
+   "correct": true,
+   "seconds": 9.3
+  },
+  {
+   "kind": "last",
+   "repeat": 1,
+   "id": "ez02",
+   "model": "luna",
+   "translation": "走廊梁下最小净高为2.4 m，设备用房梁下最小净高为2.2 m。",
+   "correct": true
+  },
+  {
+   "kind": "last",
+   "repeat": 1,
+   "id": "ez02",
+   "model": "sol",
+   "translation": "走廊梁下最小净高为2.4 m，设备机房梁下最小净高为2.2 m。",
+   "correct": true
+  },
+  {
+   "kind": "loop",
+   "repeat": 1,
+   "id": "ez03",
+   "arm": "off",
+   "status": "fixed",
+   "rounds": 1,
+   "strong_calls": 0,
+   "translation": "误期损害赔偿费为每天合同价格的0.1%，但最高不超过已接受合同金额的10%。",
+   "correct": true,
+   "seconds": 7.1
+  },
+  {
+   "kind": "loop",
+   "repeat": 1,
+   "id": "ez03",
+   "arm": "on",
+   "status": "fixed",
+   "rounds": 1,
+   "strong_calls": 0,
+   "translation": "误期损害赔偿费为每天合同价格的0.1%，最高不超过已接受合同金额的10%。",
+   "correct": true,
+   "seconds": 9.7
+  },
+  {
+   "kind": "last",
+   "repeat": 1,
+   "id": "ez03",
+   "model": "luna",
+   "translation": "误期损害赔偿金为每天合同价格的0.1%，最高不超过已接受合同金额的10%。",
+   "correct": true
+  },
+  {
+   "kind": "last",
+   "repeat": 1,
+   "id": "ez03",
+   "model": "sol",
+   "translation": "误期损害赔偿费为每天合同价格的0.1%，累计不超过中标合同金额的10%。",
+   "correct": true
+  },
+  {
+   "kind": "loop",
+   "repeat": 1,
+   "id": "ez04",
+   "arm": "off",
+   "status": "fixed",
+   "rounds": 1,
+   "strong_calls": 0,
+   "translation": "防火阀应至少每12个月测试一次，并在风管改动后测试。",
+   "correct": true,
+   "seconds": 7.2
+  },
+  {
+   "kind": "loop",
+   "repeat": 1,
+   "id": "ez04",
+   "arm": "on",
+   "status": "fixed",
+   "rounds": 1,
+   "strong_calls": 0,
+   "translation": "防火阀应至少每12个月测试一次，并在风管改动后测试。",
+   "correct": true,
+   "seconds": 7.4
+  },
+  {
+   "kind": "last",
+   "repeat": 1,
+   "id": "ez04",
+   "model": "luna",
+   "translation": "防火阀应至少每12个月测试一次，并在风管系统进行任何改动后进行测试。",
+   "correct": true
+  },
+  {
+   "kind": "last",
+   "repeat": 1,
+   "id": "ez04",
+   "model": "sol",
+   "translation": "防火阀应至少每12个月测试一次，并在风管改动后测试。",
+   "correct": true
+  },
+  {
+   "kind": "loop",
+   "repeat": 1,
+   "id": "ez05",
+   "arm": "off",
+   "status": "fixed",
+   "rounds": 1,
+   "strong_calls": 0,
+   "translation": "灌浆料28天抗压强度应达到40 MPa，3天时应达到20 MPa。",
+   "correct": true,
+   "seconds": 7.0
+  },
+  {
+   "kind": "loop",
+   "repeat": 1,
+   "id": "ez05",
+   "arm": "on",
+   "status": "fixed",
+   "rounds": 1,
+   "strong_calls": 0,
+   "translation": "灌浆料28天抗压强度应达到40 MPa，且3天时抗压强度应达到20 MPa。",
+   "correct": true,
+   "seconds": 7.7
+  },
+  {
+   "kind": "last",
+   "repeat": 1,
+   "id": "ez05",
+   "model": "luna",
+   "translation": "灌浆料28天抗压强度应达到40 MPa，3天抗压强度应达到20 MPa。",
+   "correct": true
+  },
+  {
+   "kind": "last",
+   "repeat": 1,
+   "id": "ez05",
+   "model": "sol",
+   "translation": "灌浆料28天抗压强度应达到40 MPa，3天抗压强度应达到20 MPa。",
+   "correct": true
+  },
+  {
+   "kind": "loop",
+   "repeat": 1,
+   "id": "ez06",
+   "arm": "off",
+   "status": "fixed",
+   "rounds": 1,
+   "strong_calls": 0,
+   "translation": "提供厚度为150 mm、密度不低于100 kg/m³的矿物棉保温层。",
+   "correct": true,
+   "seconds": 9.7
+  },
+  {
+   "kind": "loop",
+   "repeat": 1,
+   "id": "ez06",
+   "arm": "on",
+   "status": "fixed",
+   "rounds": 1,
+   "strong_calls": 0,
+   "translation": "提供厚度为150 mm、密度不低于100 kg/m³的矿物棉保温层。",
+   "correct": true,
+   "seconds": 7.1
+  },
+  {
+   "kind": "last",
+   "repeat": 1,
+   "id": "ez06",
+   "model": "luna",
+   "translation": "提供厚度150 mm、密度不低于100 kg/m³的矿物棉保温层。",
+   "correct": true
+  },
+  {
+   "kind": "last",
+   "repeat": 1,
+   "id": "ez06",
+   "model": "sol",
+   "translation": "提供厚度为150 mm、密度不低于100 kg/m³的矿棉保温层。",
+   "correct": true
+  },
+  {
+   "kind": "loop",
+   "repeat": 1,
+   "id": "ez07",
+   "arm": "off",
+   "status": "fixed",
+   "rounds": 1,
+   "strong_calls": 0,
+   "translation": "所有焊缝均应进行目视检查；另有20%的对接焊缝还应进行超声波检测。",
+   "correct": true,
+   "seconds": 6.7
+  },
+  {
+   "kind": "loop",
+   "repeat": 1,
+   "id": "ez07",
+   "arm": "on",
+   "status": "fixed",
+   "rounds": 1,
+   "strong_calls": 0,
+   "translation": "所有焊缝均应进行目视检查；此外，还应对20%的对接焊缝进行超声波检测。",
+   "correct": true,
+   "seconds": 6.0
+  },
+  {
+   "kind": "last",
+   "repeat": 1,
+   "id": "ez07",
+   "model": "luna",
+   "translation": "所有焊缝均应目视检查；20%的对接焊缝还应进行超声波检测。",
+   "correct": true
+  },
+  {
+   "kind": "last",
+   "repeat": 1,
+   "id": "ez07",
+   "model": "sol",
+   "translation": "所有焊缝均应目视检查；另应对20%的对接焊缝进行超声检测。",
+   "correct": true
+  },
+  {
+   "kind": "loop",
+   "repeat": 1,
+   "id": "fz01",
+   "arm": "off",
+   "status": "fixed",
+   "rounds": 1,
+   "strong_calls": 0,
+   "translation": "垫层混凝土厚度为10 cm，掺量为150 kg/m³。",
+   "correct": true,
+   "seconds": 7.7
+  },
+  {
+   "kind": "loop",
+   "repeat": 1,
+   "id": "fz01",
+   "arm": "on",
+   "status": "fixed",
+   "rounds": 1,
+   "strong_calls": 0,
+   "translation": "垫层混凝土厚度为10 cm，按150 kg/m³配制。",
+   "correct": true,
+   "seconds": 7.2
+  },
+  {
+   "kind": "last",
+   "repeat": 1,
+   "id": "fz01",
+   "model": "luna",
+   "translation": "垫层混凝土厚度为10 cm，水泥用量为150 kg/m³。",
+   "correct": true
+  },
+  {
+   "kind": "last",
+   "repeat": 1,
+   "id": "fz01",
+   "model": "sol",
+   "translation": "垫层混凝土厚度为10 cm，水泥用量为150 kg/m³。",
+   "correct": true
+  },
+  {
+   "kind": "loop",
+   "repeat": 1,
+   "id": "fz02",
+   "arm": "off",
+   "status": "fixed",
+   "rounds": 1,
+   "strong_calls": 0,
+   "translation": "逾期罚款按每个日历日合同金额的1/1000计算，最高不超过10%。",
+   "correct": true,
+   "seconds": 8.6
+  },
+  {
+   "kind": "loop",
+   "repeat": 1,
+   "id": "fz02",
+   "arm": "on",
+   "status": "fixed",
+   "rounds": 1,
+   "strong_calls": 0,
+   "translation": "逾期罚款按每个日历日合同金额的1/1000计算，上限为10%。",
+   "correct": true,
+   "seconds": 6.5
+  },
+  {
+   "kind": "last",
+   "repeat": 1,
+   "id": "fz02",
+   "model": "luna",
+   "translation": "逾期罚款按合同金额的1/1000每日历天计收，最高不超过10%。",
+   "correct": true
+  },
+  {
+   "kind": "last",
+   "repeat": 1,
+   "id": "fz02",
+   "model": "sol",
+   "translation": "逾期罚款按每个日历天以合同金额的1/1000计算，累计不超过合同金额的10 %。",
+   "correct": true
+  },
+  {
+   "kind": "loop",
+   "repeat": 1,
+   "id": "fz03",
+   "arm": "off",
+   "status": "fixed",
+   "rounds": 1,
+   "strong_calls": 0,
+   "translation": "工期为18个月，自开工令之日起计算。",
+   "correct": true,
+   "seconds": 6.3
+  },
+  {
+   "kind": "loop",
+   "repeat": 1,
+   "id": "fz03",
+   "arm": "on",
+   "status": "fixed",
+   "rounds": 1,
+   "strong_calls": 0,
+   "translation": "工期为18个月，自开工令之日起计算。",
+   "correct": true,
+   "seconds": 6.5
+  },
+  {
+   "kind": "last",
+   "repeat": 1,
+   "id": "fz03",
+   "model": "luna",
+   "translation": "工期自开工令之日起计算，为18个月。",
+   "correct": true
+  },
+  {
+   "kind": "last",
+   "repeat": 1,
+   "id": "fz03",
+   "model": "sol",
+   "translation": "工期为18个月，自开工令之日起计算。",
+   "correct": true
+  },
+  {
+   "kind": "loop",
+   "repeat": 1,
+   "id": "fz04",
+   "arm": "off",
+   "status": "fixed",
+   "rounds": 1,
+   "strong_calls": 0,
+   "translation": "钢筋采用 HA FeE500，最小保护层厚度为 3 厘米。",
+   "correct": true,
+   "seconds": 8.2
+  },
+  {
+   "kind": "loop",
+   "repeat": 1,
+   "id": "fz04",
+   "arm": "on",
+   "status": "fixed",
+   "rounds": 1,
+   "strong_calls": 0,
+   "translation": "钢筋采用HA FeE500级钢材，最小保护层厚度为3厘米。",
+   "correct": true,
+   "seconds": 10.9
+  },
+  {
+   "kind": "last",
+   "repeat": 1,
+   "id": "fz04",
+   "model": "luna",
+   "translation": "钢筋采用 FeE500级带肋钢筋，最小保护层厚度为 3 cm。",
+   "correct": true
+  },
+  {
+   "kind": "last",
+   "repeat": 1,
+   "id": "fz04",
+   "model": "sol",
+   "translation": "钢筋采用 FeE500 级带肋钢筋（HA），最小保护层厚度为 3 cm。",
+   "correct": true
+  },
+  {
+   "kind": "loop",
+   "repeat": 1,
+   "id": "fz05",
+   "arm": "off",
+   "status": "fixed",
+   "rounds": 1,
+   "strong_calls": 0,
+   "translation": "5%的质保金将在临时验收后12个月退还。",
+   "correct": true,
+   "seconds": 5.8
+  },
+  {
+   "kind": "loop",
+   "repeat": 1,
+   "id": "fz05",
+   "arm": "on",
+   "status": "fixed",
+   "rounds": 1,
+   "strong_calls": 0,
+   "translation": "5%的质保金将在临时验收后12个月退还。",
+   "correct": true,
+   "seconds": 5.8
+  },
+  {
+   "kind": "last",
+   "repeat": 1,
+   "id": "fz05",
+   "model": "luna",
+   "translation": "5%的质保金将在临时验收后12个月退还。",
+   "correct": true
+  },
+  {
+   "kind": "last",
+   "repeat": 1,
+   "id": "fz05",
+   "model": "sol",
+   "translation": "5%的质保金将在临时验收12个月后退还。",
+   "correct": true
+  },
+  {
+   "kind": "loop",
+   "repeat": 1,
+   "id": "fz06",
+   "arm": "off",
+   "status": "fixed",
+   "rounds": 1,
+   "strong_calls": 0,
+   "translation": "管道应按工作压力的1.5倍进行试压，持续2小时。",
+   "correct": true,
+   "seconds": 6.1
+  },
+  {
+   "kind": "loop",
+   "repeat": 1,
+   "id": "fz06",
+   "arm": "on",
+   "status": "fixed",
+   "rounds": 1,
+   "strong_calls": 0,
+   "translation": "管道应以工作压力的1.5倍进行试压，持续2小时。",
+   "correct": true,
+   "seconds": 6.2
+  },
+  {
+   "kind": "last",
+   "repeat": 1,
+   "id": "fz06",
+   "model": "luna",
+   "translation": "管道应按工作压力的1,5倍进行试压，持续2小时。",
+   "correct": true
+  },
+  {
+   "kind": "last",
+   "repeat": 1,
+   "id": "fz06",
+   "model": "sol",
+   "translation": "管道应按工作压力的1,5倍进行试压，持续2小时。",
+   "correct": true
+  },
+  {
+   "kind": "loop",
+   "repeat": 1,
+   "id": "fz07",
+   "arm": "off",
+   "status": "fixed",
+   "rounds": 1,
+   "strong_calls": 0,
+   "translation": "所有工程均应按照 DTU 21 和 NF EN 206/CN 标准施工。",
+   "correct": true,
+   "seconds": 9.3
+  },
+  {
+   "kind": "loop",
+   "repeat": 1,
+   "id": "fz07",
+   "arm": "on",
+   "status": "fixed",
+   "rounds": 1,
+   "strong_calls": 0,
+   "translation": "所有工程均应按照 DTU 21 和 NF EN 206/CN 标准施工。",
+   "correct": true,
+   "seconds": 6.8
+  },
+  {
+   "kind": "last",
+   "repeat": 1,
+   "id": "fz07",
+   "model": "luna",
+   "translation": "所有工程均应按照 DTU 21 和 NF EN 206/CN 标准施工。",
+   "correct": true
+  },
+  {
+   "kind": "last",
+   "repeat": 1,
+   "id": "fz07",
+   "model": "sol",
+   "translation": "所有工程均应按 DTU 21 规范及 NF EN 206/CN 标准施工。",
+   "correct": true
+  }
+ ]
+}

@@ -46,8 +46,14 @@ def _reused():
     """Four terms of zh-c1 (their variant lists are calibrated), under new ids."""
     known = {t.source: t for t in zh_c.doc_c1().terms}
     picked = ["伸缩缝", "预埋件", "回填土", "施工缝"]
-    return [term(f"zh-x1-c{i:02d}", src, **{k: {lab: list(a) for lab, a in v.items()} for k, v in known[src].variants.items()})
-            for i, src in enumerate(picked, 1)]
+    extra = {"预埋件": {"fr": {"prescellees": ["piece* pre-scellee*", "piece* prescellee*"]}}}
+    out = []
+    for i, src in enumerate(picked, 1):
+        variants = {k: {lab: list(a) for lab, a in v.items()} for k, v in known[src].variants.items()}
+        for target, labels in extra.get(src, {}).items():
+            variants[target].update(labels)
+        out.append(term(f"zh-x1-c{i:02d}", src, **variants))
+    return out
 
 
 def _terms():
@@ -77,14 +83,14 @@ def _terms():
              en={"closed": ["closed water test*", "closed-water test*", "closed water testing"], "closure": ["water closure test*", "water-closure test*", "water closing test*", "water-closing test*"], "tightness": ["water tightness test*", "watertightness test*", "water-tightness test*", "tightness test*"], "leakage": ["leakage test*", "leak test*", "leak-tightness test*"], "exfiltration": ["exfiltration test*"], "water test": ["water test*"], "hydrostatic": ["hydrostatic test*"]},
              fr={"etancheite": ["essai* d'etancheite", "epreuve* d'etancheite", "test* d'etancheite", "controle* d'etancheite"], "eau": ["essai* a l'eau", "epreuve* a l'eau", "essai* en eau", "essai* hydraulique*", "epreuve* hydraulique*"], "exfiltration": ["essai* d'exfiltration"], "fermeture": ["essai* de fermeture"]}),
         term("zh-x1-t09", "满水试验",
-             en={"filling": ["water filling test*", "water-filling test*", "filling test*", "water fill test*", "fill test*"], "full": ["full water test*", "full-water test*", "full of water test*"], "tightness": ["water tightness test*", "watertightness test*", "water-tightness test*", "tightness test*"], "leakage": ["leakage test*", "leak test*"], "hydrostatic": ["hydrostatic test*"], "retention": ["water retention test*"], "water test": ["water test*"]},
+             en={"filling": ["water filling test*", "water-filling test*", "filling test*", "water fill test*", "fill test*"], "full": ["full water test*", "full-water test*", "full of water test*"], "tightness": ["water tightness test*", "watertightness test*", "water-tightness test*", "tightness test*"], "leakage": ["leakage test*", "leak test*"], "hydrostatic": ["hydrostatic test*"], "retention": ["water retention test*", "water-retention test*"], "water test": ["water test*"]},
              fr={"mise en eau": ["essai* de mise en eau", "epreuve* de mise en eau"], "remplissage": ["essai* de remplissage", "epreuve* de remplissage"], "etancheite": ["essai* d'etancheite", "epreuve* d'etancheite", "test* d'etancheite"], "eau": ["essai* a l'eau", "epreuve* a l'eau", "essai* en eau", "essai* hydraulique*", "epreuve* hydraulique*"], "plein": ["essai* a plein*", "essai* en charge"]}),
         term("zh-x1-t10", "工作井",
-             en={"working": ["working shaft*", "working pit*", "work shaft*", "work pit*", "working well*"], "jacking": ["jacking shaft*", "jacking pit*", "thrust pit*", "thrust shaft*"], "launch": ["launch shaft*", "launching shaft*", "launch pit*", "launching pit*", "entry shaft*", "starting shaft*", "start shaft*", "drive shaft*", "driving shaft*"]},
+             en={"working": ["working shaft*", "working pit*", "work shaft*", "work pit*", "working well*"], "jacking": ["jacking shaft*", "jacking and receiving shaft*", "jacking pit*", "thrust pit*", "thrust shaft*"], "launch": ["launch shaft*", "launching shaft*", "launch pit*", "launching pit*", "entry shaft*", "starting shaft*", "start shaft*", "drive shaft*", "driving shaft*"]},
              fr={"travail": ["puits de travail", "puits d'intervention"], "poussee": ["puits de poussee", "chambre* de poussee", "fosse* de poussee", "puits de foncage"], "depart": ["puits de depart", "puits d'entree", "puits de lancement", "puits d'attaque"]}),
         term("zh-x1-t11", "接收井",
              en={"receiving": ["receiving shaft*", "receiving pit*", "receiving well*", "receiver shaft*"], "reception": ["reception shaft*", "reception pit*"], "exit": ["exit shaft*", "exit pit*"], "arrival": ["arrival shaft*", "arrival pit*"], "retrieval": ["retrieval shaft*", "recovery shaft*"]},
-             fr={"reception": ["puits de reception", "chambre* de reception"], "arrivee": ["puits d'arrivee"], "sortie": ["puits de sortie"], "recuperation": ["puits de recuperation"]}),
+             fr={"reception": ["puits de reception", "chambre* de reception", "et de reception"], "arrivee": ["puits d'arrivee"], "sortie": ["puits de sortie"], "recuperation": ["puits de recuperation"]}),
         term("zh-x1-t12", "鼓风机",
              en={"blower": ["blower*"], "fan": ["fan", "fans"], "compressor": ["compressor*"]},
              fr={"surpresseur": ["surpresseur*"], "soufflante": ["soufflante*"], "ventilateur": ["ventilateur*"], "compresseur": ["compresseur*"]}),
@@ -99,7 +105,7 @@ def _terms():
              fr={"electrode": ["electrode*"], "piquet": ["piquet*"], "prise": ["prise* de terre"]}),
         term("zh-x1-t16", "沉井",
              en={"caisson": ["caisson*"], "well": ["sunk well*", "sinking well*", "open well*", "sunken well*"]},
-             fr={"caisson": ["caisson*"], "puits": ["puits have*", "puits fonce*", "puits descendu*", "puits immerge*"]}),
+             fr={"caisson": ["caisson*"], "puits": ["puits have*", "puits fonce*", "puits descendu*", "puits immerge*"], "foncage": ["foncage du puits", "foncage de puits", "foncage des puits"]}),
         term("zh-x1-t17", "刮泥机",
              en={"scraper": ["scraper*"], "collector": ["sludge collector*", "mud collector*"], "rake": ["sludge rake*", "rake", "rakes"]},
              fr={"racleur": ["racleur*", "raclage"], "pont": ["pont* roulant*"], "ecremeur": ["ecremeur*"]}),
