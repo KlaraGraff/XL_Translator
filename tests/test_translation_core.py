@@ -191,7 +191,9 @@ class OldAndNewFlowTests(IsolatedAppDataTestCase):
             ),
         }
 
+    @switches(**{TYPOGRAPHY_RULES: False})
     def test_three_formats_byte_for_byte(self) -> None:
+        # 排印规则（Q7）只有新流程有（旧流程留作回退，5.6 删），比新旧时关掉它；开着的样子见下一条。
         for key in _FORMATS:
             for name, source_lang, bilingual, smart in _SCENARIOS:
                 with self.subTest(format=key, scenario=name):
@@ -203,8 +205,9 @@ class OldAndNewFlowTests(IsolatedAppDataTestCase):
                         assert new[part] == old[part], f"{key} {name}：{part} 新旧不一样"
 
     def test_typography_switch_changes_only_when_on(self) -> None:
-        """排印规则开关关着，新流程和旧流程一样；开着时法文问号前多了不换行空格，其余照旧。"""
-        off = self._run("text", source_lang="zh", bilingual=False, smart=False, core=True)
+        """排印规则开关关着，新流程和旧流程一样；开着（默认）时法文问号前多了不换行空格，其余照旧。"""
+        with switches(**{TYPOGRAPHY_RULES: False}):
+            off = self._run("text", source_lang="zh", bilingual=False, smart=False, core=True)
         with switches(**{TYPOGRAPHY_RULES: True}):
             on = self._run("text", source_lang="zh", bilingual=False, smart=False, core=True)
         changed = [name for name in off["outputs"] if off["outputs"][name] != on["outputs"][name]]
@@ -247,9 +250,10 @@ def test_no_rule_names_a_file_type() -> None:
     assert all(not rule.when.formats for rule in REGISTRY)
 
 
-def test_typography_is_a_language_direction_rule_and_off_by_default() -> None:
-    sheet = step_sheet(_facts())
-    assert "Q7" not in sheet.ids()
+def test_typography_is_a_language_direction_rule_and_on_by_default() -> None:
+    assert "Q7" in step_sheet(_facts()).ids()
+    with switches(**{TYPOGRAPHY_RULES: False}):
+        assert "Q7" not in step_sheet(_facts()).ids()
     with switches(**{TYPOGRAPHY_RULES: True}):
         assert "Q7" in step_sheet(_facts()).ids()
         assert "Q7" in step_sheet(_facts(target_lang="zh-TW")).ids()

@@ -88,6 +88,7 @@ from core.translation_filter import (
 from core.unit_order import build_excel_order as build_excel_unit_order
 from core.unit_order import enabled as unit_order_enabled
 from core.unit_order import with_order_note
+from core import typography_step
 from core.context_pack import ContextPack, context_level, has_anaphora, skeleton_enabled, with_context_note
 from core import full_review_step
 from core.engine_dispatcher import (
@@ -1182,6 +1183,10 @@ class TaskRunner(TextRunnerSharedMixin, BaseTaskRunner):
                 target_lang=target_lang,
                 quality_issues=quality_issues,
             )
+
+            # ── 排印规则（Q7，内部开关 typography_rules，0 API）：所有改写之后、关键信息核对之前，
+            # 按目标语言把标点和空格归一。记忆库命中的不碰。
+            self._apply_typography(global_translations, target_lang=target_lang, skip=set(hits))
 
             # ── 关键信息核对（0 API）：放在所有改写之后、TM 写入之前，核对的是
             # 交付文件里的最终译文；对不上的只标需复核，不改译文、不进记忆库。
@@ -3542,6 +3547,18 @@ class TaskRunner(TextRunnerSharedMixin, BaseTaskRunner):
                 "sources": [_build_excel_source_excerpt(source) for source in found],
             }
         )
+
+    def _apply_typography(self, global_translations: dict[str, str], *, target_lang: str, skip: set[str]) -> None:
+        """Q7 排印规则（core.typography_step）：段内格式版本跟着归一。"""
+        engine = self._inline_mark_engine
+        changed = typography_step.apply(
+            global_translations,
+            target_lang,
+            skip=skip,
+            marked=engine.marked_translations if engine is not None else None,
+        )
+        if changed:
+            self._log("INFO", typography_step.log_line(len(changed)))
 
     def _store_final_translations_in_tm(
         self,

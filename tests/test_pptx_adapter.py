@@ -262,7 +262,8 @@ class PptxTaskTests(IsolatedAppDataTestCase):
             runs = list(slide.iter(f"{{{A}}}r"))
             bold = ["".join(run.itertext()) for run in runs if run.find(f"{{{A}}}rPr[@b='1']") is not None]
             linked = ["".join(run.itertext()) for run in runs if run.find(f".//{{{A}}}hlinkClick") is not None]
-            assert bold == ["注意："] * (copies - 1) + ["Attention :"], (options, bold)
+            # 法文冒号前的空格按排印规则（Q7）换成不换行空格，粗体照样跟着走。
+            assert bold == ["注意："] * (copies - 1) + ["Attention\u00a0:"], (options, bold)
             assert linked == ["项目网站"] * (copies - 1) + ["le site du projet"], (options, linked)
 
     def test_charts_and_smartart_are_translated_in_a_task(self) -> None:

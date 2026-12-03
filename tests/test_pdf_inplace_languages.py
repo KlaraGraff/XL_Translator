@@ -223,7 +223,7 @@ class ChineseToFrenchTests(_PageCase):
         with fitz.open(result.output_pdf) as out:
             text = out[0].get_text()
         self.assertIn("5*TN3000", text)
-        self.assertIn("Capacité : 500", text)
+        self.assertIn("Capacité\u00a0: 500", text)  # 排印规则（Q7）：冒号前不换行空格
         self.assertNotIn("门", text)
 
     def test_dates_written_with_month_names_are_written(self):
