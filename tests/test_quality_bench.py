@@ -11,6 +11,7 @@ app end to end against the stand-in model.
 from __future__ import annotations
 
 import json
+from pathlib import Path
 
 import pytest
 
@@ -338,7 +339,7 @@ def test_format_samples_read_back_their_own_text_by_position(tmp_path):
     from tests.quality_bench.samples import format_docs
 
     docs = format_docs()
-    assert {d.fmt for d in docs} == {"pptx", "txt", "dxf"}
+    assert {d.fmt for d in docs} == {"pptx", "txt", "dxf", "pdf"}
     for doc in docs:
         path = render(doc, tmp_path)
         assert path.suffix == f".{doc.fmt}"
@@ -488,3 +489,23 @@ def test_review_of_reads_cad_issues():
     word = {"review": {"total_count": 2, "items": [{"location": "p1", "snippet": "s", "problem": "q"}]}}
     assert review_of(word) == (2, [{"location": "p1", "snippet": "s", "problem": "q"}])
     assert review_of({}) == (0, [])
+
+
+def test_pdf_samples_are_large_drawings_left_out_of_formats():
+    """PDF 原位替换的样本（5.4）：每页大到放不进 Word，按页自动选择时走原位替换；不在 formats 组里。"""
+    import fitz
+
+    from core.pdf_routes import KIND_DRAWING, classify_document, exceeds_word_page
+    from tests.quality_bench.__main__ import _select
+
+    assert not any(d.fmt == "pdf" for d in _select(["formats"]))
+    picked = _select(["pdf"])
+    assert {d.fmt for d in picked} == {"pdf"} and len(picked) == 2
+    import tempfile
+
+    with tempfile.TemporaryDirectory() as tmp:
+        path = render(picked[0], Path(tmp))
+        kinds = classify_document(path, is_oversized=exceeds_word_page)
+        assert all(page.kind == KIND_DRAWING and page.oversized for page in kinds.pages)
+        with fitz.open(path) as pdf:
+            assert pdf.page_count == len(picked[0].sheets)

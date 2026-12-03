@@ -40,6 +40,7 @@ RUN_OPTIONS = {
     "pptx": ("bilingual=false",),
     "txt": ("bilingual=false",),
     "dxf": ("cad_display_mode=translation",),
+    # PDF 原位替换本来就只有「译文换掉原文」这一种写法；翻译方式默认按页自动选择，大幅面页走原位替换。
 }
 
 _A = "http://schemas.openxmlformats.org/drawingml/2006/main"
@@ -49,7 +50,7 @@ _NS = {"a": _A, "p": _P}
 
 def as_format(doc, fmt: str, *, id: str = ""):
     """``doc`` written as ``fmt``; the id gets ``-fmt`` so both can run side by side."""
-    want = "docx" if fmt in ("pptx", "txt") else "xlsx"
+    want = "docx" if fmt in ("pptx", "txt") else "xlsx"  # dxf / pdf：Excel 样本
     if doc.base_kind != want:
         raise ValueError(f"{doc.id}: a {fmt} sample is made from a {want} sample")
     return replace(doc, id=id or f"{doc.id}-{fmt}", fmt=fmt)
@@ -67,11 +68,11 @@ def joined(id: str, title: str, docs, fmt: str):
 
 
 def render_format(doc, path: Path) -> None:
-    {"pptx": _render_pptx, "txt": _render_txt, "dxf": _render_dxf}[doc.fmt](doc, path)
+    {"pptx": _render_pptx, "txt": _render_txt, "dxf": _render_dxf, "pdf": _render_pdf}[doc.fmt](doc, path)
 
 
 def extract_format(doc, output: Path) -> dict[str, str | None]:
-    return {"pptx": _extract_pptx, "txt": _extract_txt, "dxf": _extract_dxf}[doc.fmt](doc, output)
+    return {"pptx": _extract_pptx, "txt": _extract_txt, "dxf": _extract_dxf, "pdf": _extract_pdf}[doc.fmt](doc, output)
 
 
 # ── PowerPoint ───────────────────────────────────────────────────────────
@@ -369,3 +370,94 @@ def _extract_dxf(doc, output: Path) -> dict[str, str | None]:
         elif code in ("1", "3"):
             pieces.append(value)
     return {uid: (texts.get(handle) or None) for handle, _t, _x, _y, uid in _dxf_cells(doc) if uid is not None}
+
+
+# ── PDF drawing (in place) ───────────────────────────────────────────────
+#
+# An Excel sample drawn as one large-format PDF page per sheet: each cell a line
+# of text in its own slot of a grid, like the labels and schedule of a drawing.
+# A page larger than Word can hold goes to the in-place route (core.pdf_routes),
+# which erases each label and writes its translation in the same place; the
+# translation is read back from the cell's slot.
+
+_PDF_FONT = 10.0
+_PDF_ROW = 34.0
+_PDF_GAP = 60.0
+_PDF_MARGIN = 72.0
+#: A1 landscape: larger than any Word page (core.pdf_routes.exceeds_word_page).
+_PDF_MIN_SIZE = (2384.0, 1684.0)
+
+
+def _pdf_text(value) -> str:
+    return " ".join(str(value).split())
+
+
+def _pdf_font(text: str) -> str:
+    """Helvetica holds Latin-1 only; Chinese, ≤, Ω and the like are drawn with the built-in CJK font."""
+    return "helv" if all(ord(ch) <= 0xFF for ch in text) else "china-s"
+
+
+def _pdf_width(text: str) -> float:
+    import fitz
+
+    return fitz.get_text_length(text, fontname=_pdf_font(text), fontsize=_PDF_FONT)
+
+
+def _pdf_layout(doc) -> list[tuple[float, float, list[tuple[str, str | None, float, float, float]]]]:
+    """Per sheet: (page width, page height, [(text, unit id, x, baseline y, slot width)])."""
+    pages = []
+    for s, sheet in enumerate(doc.sheets):
+        cells = [(ref, sheet.cells[ref]) for ref in sheet.cells
+                 if sheet.cells[ref] is not None and str(sheet.cells[ref]).strip()]
+        widths: dict[int, float] = {}
+        for ref, value in cells:
+            col, _row = _split_ref(ref)
+            # a translation may run longer than its source: room for twice the source
+            widths[col] = max(widths.get(col, 0.0), 2 * _pdf_width(_pdf_text(value)), 120.0)
+        lefts, x = {}, _PDF_MARGIN
+        for col in sorted(widths):
+            lefts[col] = x
+            x += widths[col] + _PDF_GAP
+        rows = max((_split_ref(ref)[1] for ref, _v in cells), default=1)
+        width = max(_PDF_MIN_SIZE[0], x + _PDF_MARGIN)
+        height = max(_PDF_MIN_SIZE[1], _PDF_MARGIN * 2 + rows * _PDF_ROW)
+        items = []
+        for ref, value in cells:
+            col, row = _split_ref(ref)
+            uid = f"s{s}!{ref}" if isinstance(value, str) else None
+            items.append((_pdf_text(value), uid, lefts[col], _PDF_MARGIN + row * _PDF_ROW, widths[col]))
+        pages.append((width, height, items))
+    return pages
+
+
+def _render_pdf(doc, path: Path) -> None:
+    import fitz
+
+    out = fitz.open()
+    for width, height, items in _pdf_layout(doc):
+        page = out.new_page(width=width, height=height)
+        # a frame and a title block, as on a drawing
+        page.draw_rect(fitz.Rect(36, 36, width - 36, height - 36), color=(0, 0, 0), width=1.5)
+        page.draw_rect(fitz.Rect(width - 400, height - 140, width - 36, height - 36), color=(0, 0, 0), width=1)
+        for text, _uid, x, y, _w in items:
+            page.insert_text((x, y), text, fontsize=_PDF_FONT, fontname=_pdf_font(text))
+    out.save(path, deflate=True)
+
+
+def _extract_pdf(doc, output: Path) -> dict[str, str | None]:
+    import fitz
+
+    found: dict[str, str | None] = {}
+    with fitz.open(output) as pdf:
+        for page, (_w, _h, items) in zip(pdf, _pdf_layout(doc)):
+            for _text, uid, x, y, slot in items:
+                if uid is None:
+                    continue
+                clip = fitz.Rect(x - 4, y - _PDF_ROW + 8, x + slot + _PDF_GAP - 8, y + 8)
+                lines = [line.strip() for line in page.get_text("text", clip=clip).splitlines() if line.strip()]
+                joined = ""
+                for line in lines:
+                    cjk = joined and ord(joined[-1]) > 0x2E80 and ord(line[0]) > 0x2E80
+                    joined = f"{joined}{'' if cjk or not joined else ' '}{line}"
+                found[uid] = joined or None
+    return found

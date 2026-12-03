@@ -30,6 +30,9 @@ class DedupScope(str, Enum):
     FILE = "file"
     #: 整个任务去重：先取全部文件的文字，统一翻一遍，再逐个写回（Excel，5.2 起；Word 在 5.3）。
     TASK = "task"
+    #: 每页去重：一页取字、翻译、写回走完再下一页（PDF 原位替换，5.4 起）。取字、写回和逐行的取舍
+    #: （OCR 认得准不准、编号代码留不留）在格式那边，核心只管这一页去重后要送模型的那些文字。
+    PAGE = "page"
 
 
 class Position(str, Enum):
@@ -104,6 +107,23 @@ TASK_POSITION_ORDER: tuple[Position, ...] = (
     Position.MEMORY,
     Position.UNIT_MARKS,
 )
+
+#: 每页去重的走法访问位置的先后（``page_flow.PageCoreFlow``，PDF 原位替换）。先定提示词（附加要求）、
+#: 再请模型写文档说明、再附相邻文字，和旧流程拼提示词的先后一致；取字后逐行的取舍、写回在格式那边。
+PAGE_POSITION_ORDER: tuple[Position, ...] = (
+    Position.PROMPT,
+    Position.CONTEXT,
+    Position.RECEIVE,
+    Position.FIX,
+    Position.MEMORY,
+)
+
+#: 两种另起的走法各自的位置先后；按文件走的用 ``POSITION_ORDER``。
+SCOPE_POSITION_ORDER: dict[DedupScope, tuple[Position, ...]] = {
+    DedupScope.FILE: POSITION_ORDER,
+    DedupScope.TASK: TASK_POSITION_ORDER,
+    DedupScope.PAGE: PAGE_POSITION_ORDER,
+}
 
 #: 按「每处出现」跑的位置（一条翻译单元一次）；其余按去重后的原文或整个文件跑。
 UNIT_POSITIONS = frozenset({Position.UNIT_SELECT, Position.UNIT_MASK, Position.UNIT_RESTORE})
