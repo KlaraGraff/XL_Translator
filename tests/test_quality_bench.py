@@ -458,3 +458,12 @@ def test_compare_defaults_to_the_pinned_ranges_not_the_newest_file():
     from tests.quality_bench.__main__ import DEFAULT_RANGES
 
     assert DEFAULT_RANGES[-1] == "v10.5.5"
+
+
+def test_loading_a_run_keeps_the_scores_of_ppt_text_and_cad_samples():
+    from tests.quality_bench.runner import rescore
+    from tests.quality_bench.samples import format_docs
+
+    doc = next(d for d in format_docs() if d.fmt == "dxf")
+    run = {"jobs": {f"{doc.id}@{t}": {"ok": True, "units": {}} for t in doc.targets}}
+    assert any(v["doc"] == doc.id for v in rescore(run)["checks"].values())
