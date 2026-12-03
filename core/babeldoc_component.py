@@ -55,6 +55,22 @@ LITERAL_RULES = (
     "translation added beside it. Keep product and brand names as written."
 )
 
+#: 段落重排另加的一句（开关 pdf_reflow_glued_words）：BabelDOC 从 PDF 读出的字有时词间少了空格，模型照上面
+#: 「原样抄」的规则把「3.2days」「at3.0」当成编号留下；「Fig. 1」当成引用标记不翻。
+GLUED_WORDS_RULES = (
+    "The source text was read out of a PDF, so the space between two words is sometimes missing "
+    "(modelpredicted, 3.2days, at3.0): read them as separate words and translate them normally. "
+    "Unit words such as days, hours or years and figure or table labels such as Fig. 1 or Table 2 are translated "
+    "like any other words; only unit symbols (mm, °C, kg/m3) stay as written."
+)
+
+
+def reflow_rules() -> str:
+    """段落重排每次请求带的规则：LITERAL_RULES，开关开着时再加 GLUED_WORDS_RULES。"""
+    from core.internal_switches import PDF_REFLOW_GLUED_WORDS, is_enabled
+
+    return f"{LITERAL_RULES} {GLUED_WORDS_RULES}" if is_enabled(PDF_REFLOW_GLUED_WORDS) else LITERAL_RULES
+
 
 class BabelDocError(RuntimeError):
     """子进程没能启动或中途退出；消息是给用户看的一句话。"""

@@ -1042,6 +1042,18 @@ def test_text_pages_use_paragraph_reflow_and_failing_pages_go_to_word(tmp_path):
     assert record.skipped_oversize_page_count == 0
 
 
+def test_glued_words_hint_rides_on_the_reflow_prompt_only_when_switched_on(tmp_path, monkeypatch):
+    # README 样本论文第 2 页：BabelDOC 读出「3.2days」「at3.0」，模型照「原样抄」留在译文里（开关默认关，等批测）
+    from core.internal_switches import PDF_REFLOW_GLUED_WORDS, env_name
+
+    assert component.reflow_rules() == component.LITERAL_RULES
+    monkeypatch.setenv(env_name(PDF_REFLOW_GLUED_WORDS), "1")
+    assert component.reflow_rules() == f"{component.LITERAL_RULES} {component.GLUED_WORDS_RULES}"
+    fake = _Runs(good_pages={1, 2})
+    _run_task(tmp_path, fake_babeldoc=fake)
+    assert component.GLUED_WORDS_RULES in fake.calls[0]["custom_prompt"]
+
+
 def test_a_page_that_passes_on_the_second_reflow_is_kept(tmp_path):
     # 模型每次译得不一样：第一次没过检查的页再排一次过了，就用第二次的，不再转 Word
     fake = _Runs(good_pages={1}, second_good={2})
