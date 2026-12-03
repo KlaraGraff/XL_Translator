@@ -380,7 +380,8 @@ class ExcelRunnerRichTextTest(unittest.TestCase):
         blocks = _blocks(out)
         self.assertEqual(blocks[1], ("严禁", True, "FFFF0000"))
         self.assertIn(("interdiction", True, "FFFF0000"), blocks)
-        self.assertEqual("".join(text for text, _b, _c in blocks), SOURCE + "\n" + TRANSLATION)
+        # 法文冒号前的空格按排印规则（Q7）换成不换行空格。
+        self.assertEqual("".join(text for text, _b, _c in blocks), SOURCE + "\n" + TRANSLATION.replace(" :", "\u00a0:"))
         self.assertEqual(_blocks(out, "A2"), [("配电箱\nCoffret électrique", False, None)])
 
     def test_memory_hit_gets_marks_placed_by_chat(self) -> None:

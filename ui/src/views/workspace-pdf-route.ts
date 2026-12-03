@@ -221,7 +221,7 @@ function buildPagePlan(st: SurfaceState, files: FileItem[]): HTMLElement {
     { label: t("去设置 ↗"), onClick: () => navigate("settings", { page: "models", role: "image" }) }));
   }
   if (caps && !caps.word_component) {
-    notes.push(note(t("还没有安装「PDF 处理组件」：文字页和图纸改用图像翻译，没有图像模型或页面太大时原样保留。"), true, installComponents(t("安装 ↗ 组件"))));
+    notes.push(note(t("还没有安装「PDF 处理组件」：文字页和图纸要用它。开始时可以先去安装，或这次全部用图像翻译。"), true, installComponents(t("安装 ↗ 组件"))));
   } else if (caps) {
     if (caps.inplace_component === false) {
       notes.push(note(t("「PDF 处理组件」里的 PyMuPDF 无法加载：图纸改用图像翻译，大幅面图纸原样保留。"), true, installComponents(t("重新安装 ↗ 组件"))));

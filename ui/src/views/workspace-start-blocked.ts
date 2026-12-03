@@ -76,25 +76,30 @@ export function showStartBlockedModal(surface: Surface, st: SurfaceState, payloa
     });
     return;
   }
-  if (apiErrorReason(error) === "pdf_component_missing") {
-    // 反馈 #33：A3 图纸要原位替换、本机没装「PDF 处理组件」，大幅面页又不改用图像翻译，
-    // 以前一页不翻、跑完才失败。开始前说清楚哪些页会怎样，主按钮直接去安装。
+  const componentReason = apiErrorReason(error);
+  if (componentReason === "pdf_component_missing" || componentReason === "pdf_component_missing_no_image") {
+    // 反馈 #33：A3 图纸要原位替换、本机没装「PDF 处理组件」，以前一页不翻、跑完才失败。
+    // 反馈 #40：以前的「仍要开始」让文字页悄悄退成图像翻译又失败。maple 2026-12-03 定两条出路：
+    // 设置了图像翻译模型 →「去安装组件」或「用图像翻译继续」（这次全部用图像翻译，设置不动）；
+    // 没设置 →「去安装组件」或去设置图像翻译模型，设好后再开始。
+    const imageReady = componentReason === "pdf_component_missing";
     openModal({
       wide: true,
       tone: "warn",
       icon: "warn",
-      title: t("需要先安装「PDF 处理组件」"),
+      title: t("本机还没有安装「PDF 处理组件」"),
       body: [
         redactedText((error as Error)?.message, t("所选文件中有页面要用「PDF 处理组件」，本机还没有安装。")),
         t("图纸的原位替换和文字页的重新排版都要用它。可以在「扩展 → 组件」一键安装，装好后回到这里重新点「开始翻译」。"),
-        t("也可以点「仍要开始」：这些页按上面说的方式处理，完成后会列出来。"),
       ],
       actions: [
         { label: t("取消") },
-        {
-          label: t("仍要开始"),
-          onClick: () => void preflightAndSubmit(surface, st, { ...payload, allow_missing_pdf_component: true }),
-        },
+        imageReady
+          ? {
+              label: t("用图像翻译继续"),
+              onClick: () => void preflightAndSubmit(surface, st, { ...payload, pdf_image_route_once: true }),
+            }
+          : { label: t("去设置图像模型"), onClick: () => navigate("settings", { page: "models", role: "image" }) },
         { label: t("去安装组件"), variant: "primary", onClick: () => navigate("plugins", { focus: "pdf" }) },
       ],
     });

@@ -36,6 +36,7 @@ import unicodedata
 from collections.abc import Callable
 from pathlib import Path
 
+from core import typography_step
 from core.cad_language import (
     NON_LATIN_SCRIPT_RE,
     TARGET,
@@ -608,6 +609,13 @@ def classify_and_translate(rows: list[dict], *, translate: TranslateFn | None, p
             if r["model_input"] in not_applied:
                 # written as translated (like Excel / Word), listed for review
                 r["term_review"] = session.not_applied_detail(r["model_input"])
+    # 排印规则（Q7，内部开关 typography_rules）：写回前按目标语言把标点和空格归一，只动这次模型译的
+    # （记忆库、词表里拿来的不碰）。数字检查已经在上面用规整过的译文做完，归一不动数字。
+    if typography_step.enabled(target_lang):
+        for r in to_model:
+            if r["decision"] == "write" and r["translation_source"] == "model":
+                r["translation"] = typography_step.normalize_one(
+                    r["translation"], target_lang, source_text=r["model_input"])
     if session is not None:
         # short words learned on this page: only text read from the PDF itself,
         # an OCR misread must never become a memory entry

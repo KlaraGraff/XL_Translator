@@ -54,6 +54,10 @@ DOCX_FAST_TEXT = "docx_fast_text"
 #: 找反复出现的词时判断词两头的字（core.document_terms._free_edges）。
 DOCUMENT_TERMS_FAST = "document_terms_fast"
 
+# 长文档的统一用词按规模加量（细则第十一节 Q3，core.document_terms.term_rounds）：每 3 万折算字多定一轮词，
+# 最多 6 轮，后一轮带上前几轮已定的词。不到 3 万折算字的文档不受影响。尺子量过再定默认开不开。
+DOCUMENT_TERMS_ROUNDS = "document_terms_rounds"
+
 # 拉齐扩展格式（PPT、文本、字幕）、CAD、Excel 缺的质量工序（工作包 5.0 之后，maple 2026-12-02
 # 选「现在开拉齐工作包」）。编号对应 docs/UNIFIED_CORE_STEP_INVENTORY_2026-12-02.md。
 # 每项先关着做，尺子量过不变差再改成默认开：2026-12-02 量过（tests/quality_bench/results，align-off / align-on），
@@ -82,6 +86,17 @@ UNIFIED_CORE_TEXT = "unified_core_text"
 UNIFIED_CORE_SUBTITLE = "unified_core_subtitle"
 UNIFIED_CORE_EXTENSIONS = "unified_core_extensions"
 
+# 排印规则（细则第十一节 Q7，core.typography_rules / core.typography_step）：定稿前按目标语言把标点和空格
+# 归一（法文问号前的不换行空格、中文里的半角标点……），不调模型。统一核心、Excel、Word、PDF 原位替换、
+# CAD 共用这一个开关。2026-12-03 尺子量过（tests/quality_bench/results/runs/q7-on、q7-on-formats，
+# 另把规则套到 main-1203r2 三遍和 51-on 存下的译文上重新计分：检查点、术语 0 变化），默认开。
+TYPOGRAPHY_RULES = "typography_rules"
+
+# 最后一轮重译换更强的模型（细则第十一节 Q4，core.strong_retry）：规则没过、重译到最后一轮的条目，
+# 用户配了另一个清洗模型时交给它。2026-12-03 量过（尺子 q4-on、定向实验 results/q4/q4-r1）：
+# 尺子上一次都没走到最后一轮、译文和没这个功能时一样，定向实验 luna 第一轮就全改对；不变差，默认开（细则 Q4 执行记录）。
+STRONG_LAST_RETRY = "strong_last_retry"
+
 _DEFAULTS: dict[str, bool] = {
     CONCURRENCY_RECOVERY: True,
     PERSISTENT_TRANSPORT: True,
@@ -108,7 +123,10 @@ _DEFAULTS: dict[str, bool] = {
     UNIFIED_CORE_EXTENSIONS: True,
     DOCX_FAST_TEXT: True,
     DOCUMENT_TERMS_FAST: True,
+    TYPOGRAPHY_RULES: True,
     FULL_REVIEW: True,
+    STRONG_LAST_RETRY: True,
+    DOCUMENT_TERMS_ROUNDS: False,
 }
 
 _TRUE = {"1", "true", "on", "yes"}

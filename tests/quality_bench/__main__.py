@@ -10,6 +10,7 @@
     python -m tests.quality_bench merge NAME PART…         # join E0s of one version on different samples
     python -m tests.quality_bench stress --label NAME --tiers 1 3 5   # batch-size stress (E1, batch_stress.py)
     python -m tests.quality_bench e1 --label NAME --tiers 2 3 4 5     # batch-size quality (E1, batch_stress.py)
+    python -m tests.quality_bench q4 --label NAME --repeats 2         # last retry round on a stronger model (Q4, q4.py)
 
 The model connection comes from the environment (never from the repo), the
 names of maple's GitHub Actions secrets: ``RELAY_BASE_URL`` (OpenAI-compatible
@@ -42,7 +43,7 @@ from tests.quality_bench.runner import (
     run_bench,
     save_run,
 )
-from tests.quality_bench.samples import NEW_DOCS, all_docs, format_docs
+from tests.quality_bench.samples import NEW_DOCS, all_docs, format_docs, xlong_docs
 from tests.quality_bench.score import items, score_checks, score_terms, summarize
 
 HERE = Path(__file__).resolve().parent
@@ -89,7 +90,7 @@ def _select(names: list[str] | None):
             names = [*names, *(d.id for d in NEW_DOCS())]
         docs = [d for d in docs if d.id in names or d.group in names] + [
             d for d in format_docs() if d.id in names or d.fmt in names or "formats" in names
-        ]
+        ] + [d for d in xlong_docs() if d.id in names or "xlong" in names]
         if not docs:
             raise SystemExit(f"no sample matches {names}")
     return docs
@@ -139,7 +140,7 @@ def _judgments(old: dict, new: dict, conn: dict, *, fake: bool) -> dict[str, dic
     cache: dict[str, dict] = {}
     if path.exists():
         cache = json.loads(path.read_text(encoding="utf-8")).get("cache", {})
-    blind = items(all_docs() + format_docs())["blind"]
+    blind = items(all_docs() + format_docs() + xlong_docs())["blind"]
     pairs = []
     meta = {}
     for entry in blind:
@@ -224,7 +225,7 @@ def _rescore(args) -> None:
     accepted renderings).  Translations, needs-review counts and blind
     judgments are kept as they are.
     """
-    docs = all_docs() + format_docs()
+    docs = all_docs() + format_docs() + xlong_docs()
     folder = runs_dir(args.fake)
     for label in args.labels:
         path = folder / f"{label}.json"
@@ -309,7 +310,7 @@ def main(argv: list[str] | None = None) -> int:
         p.add_argument("--label", required=True)
         p.add_argument("--fake", action="store_true")
         p.add_argument("--docs", nargs="*",
-                       help="only these sample ids or groups; new = the 2026-12-03 samples; formats / pptx / txt / dxf = the other file types")
+                       help="only these sample ids or groups; new = the 2026-12-03 samples; formats / pptx / txt / dxf = the other file types; xlong = the long Q3 sample")
         p.add_argument("--workers", type=int, default=4, help="documents translated at once")
         p.add_argument("--concurrency", type=int, default=0, help="app requests at once per document (default: app)")
     j = sub.add_parser("e0-judge", help="judge and measure the fluctuation of an e0 whose runs are stored")
@@ -355,6 +356,11 @@ def main(argv: list[str] | None = None) -> int:
     e4.add_argument("--workers", type=int, default=4, help="model x size cells at once")
     e4.add_argument("--one-block", action="store_true", help="each document as one long chapter (window sizes differ)")
     e4.add_argument("--fake", action="store_true")
+    q4 = sub.add_parser("q4", help="last retry round on a stronger model (Q4, tests/quality_bench/q4.py)")
+    q4.add_argument("--label", required=True)
+    q4.add_argument("--repeats", type=int, default=2)
+    q4.add_argument("--workers", type=int, default=8)
+    q4.add_argument("--fake", action="store_true")
     mg = sub.add_parser("merge", help="join E0s of one version on different samples into one E0 (no model calls)")
     mg.add_argument("label")
     mg.add_argument("parts", nargs="+", help="E0 names, e.g. v10.5.5r v10.5.5h")
@@ -366,7 +372,7 @@ def main(argv: list[str] | None = None) -> int:
     args = parser.parse_args(argv)
 
     if args.command == "build":
-        for doc in all_docs() + format_docs():
+        for doc in all_docs() + format_docs() + xlong_docs():
             print(render(doc, args.out))
         return 0
     if args.command == "rescore":
@@ -389,6 +395,11 @@ def main(argv: list[str] | None = None) -> int:
 
         result = run_e4(args, conn, (SCRATCH if conn["fake"] else RESULTS) / "e4", _chat(conn))
         print(table(result))
+        return 0
+    if args.command == "q4":
+        from tests.quality_bench.q4 import run_q4, table as q4_table
+
+        print(q4_table(run_q4(args, conn, (SCRATCH if conn["fake"] else RESULTS) / "q4")))
         return 0
     if args.command == "run":
         run = _one_run(args, args.label, conn)

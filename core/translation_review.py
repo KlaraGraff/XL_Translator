@@ -42,6 +42,7 @@ from loguru import logger
 
 from core.call_ledger import parsing_answer, with_purpose
 from core.prompt_cache import carry_meter
+from core.strong_retry import is_final_round
 from core.api_concurrency_control import (
     ApiKeyTemporarilyUnavailableError,
     handle_api_concurrency_limit,
@@ -604,8 +605,12 @@ def review_and_repair(
     reason_lang: str = "zh",
     concurrency: int = 1,
     contexts: Mapping[str, str] | None = None,
+    final_retranslate: Callable[[str, str, Sequence[str]], str | None] | None = None,
 ) -> dict[str, RepairOutcome]:
     """规则没过的条目：复查 → 采用 / 带着问题重译 / 按老办法。返回 ``{原文: RepairOutcome}``。
+
+    ``final_retranslate`` 给了时，至少 2 轮重译里的最后一轮先交给它（换更强的模型，
+    core.strong_retry）；它没交回译文就照旧用 ``retranslate``。
 
     ``contexts`` 是 ``{原文: 前后文}``（core/review_context），复查时随条目给模型看。
 
@@ -674,11 +679,20 @@ def review_and_repair(
             if reason:
                 history.setdefault(source, []).append(reason)
 
+        final = final_retranslate is not None and is_final_round(rounds, max_rounds)
+
         def again(source: str) -> str | None:
             previous, reason = redo[source]
             if should_stop is not None and should_stop():
                 return None
-            return retranslate(source, previous, list(history.get(source) or [reason]))
+            reasons = list(history.get(source) or [reason])
+            if final and final_retranslate is not None:
+                value = final_retranslate(source, previous, reasons)
+                if str(value or "").strip():
+                    return value
+                if should_stop is not None and should_stop():
+                    return None
+            return retranslate(source, previous, reasons)
 
         redo_sources = list(redo)
         workers = 1 if _is_local(engine) else max(1, min(int(concurrency or 1), len(redo_sources)))

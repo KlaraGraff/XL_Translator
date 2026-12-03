@@ -18,6 +18,7 @@ from core.api_scheduler import (
     WeightedApiScheduler,
 )
 from core.prompt_cache import carry_meter
+from core.strong_retry import StrongRetry, is_final_round
 from core.residual_classifier import CATEGORY_TERM_FRAGMENT, summarize_residuals
 from core.residual_repair import build_feedback_note
 from core.task_runner import WordRecoveryStatusMsg, user_facing_reason
@@ -412,7 +413,10 @@ class _WordRecoveryPool:
         enable_semantic: bool = True,
         defer_until_started: bool = False,
         review_contexts: Mapping[str, str] | None = None,
+        strong_retry: StrongRetry | None = None,
     ) -> None:
+        #: 最后一轮重译换更强的模型（core.strong_retry，细则 Q4）；``None`` 时每轮都用 engine。
+        self._strong_retry = strong_retry
         try:
             self._max_attempts = max(1, int(retry_attempts))
         except (TypeError, ValueError):
@@ -956,12 +960,21 @@ class _WordRecoveryPool:
             source,
             f"正在单独重译这一段（第 {attempt_index}/{self._max_attempts} 轮）",
         )
+        prompt = self._build_attempt_retry_prompt(source, ticket)
+        candidate = ""
+        if self._strong_retry is not None and is_final_round(attempt_index, self._max_attempts):
+            candidate = self._strong_attempt(source, prompt)
+        if not str(candidate or "").strip():
+            candidate = self._translate_retry(source, prompt, self._engine)
+        self._handle_retry_result(ticket, candidate)
+
+    def _translate_retry(self, source: str, prompt: str, engine) -> str:
         retry_stats = WordBatchRunStats()
         retry_translations = translate_word_texts(
             [source],
-            self._engine,
+            engine,
             self._target_lang,
-            self._build_attempt_retry_prompt(source, ticket),
+            prompt,
             self._retry_batch_settings,
             concurrency=1,
             progress_callback=None,
@@ -976,8 +989,25 @@ class _WordRecoveryPool:
             api_scheduler=self._api_scheduler,
             request_category=API_REQUEST_CATEGORY_RECOVERY,
         )
-        candidate = retry_translations.get(source, "")
-        self._handle_retry_result(ticket, candidate)
+        return retry_translations.get(source, "")
+
+    def _strong_attempt(self, source: str, prompt: str) -> str:
+        """最后一轮先交给更强的模型；用不了、失败或没交回译文时返回空串（照旧用翻译模型）。"""
+        strong = self._strong_retry
+        engine = strong.engine_for(self._engine) if strong is not None else None
+        if engine is None or self._stop_requested():
+            return ""
+        model = strong.model if strong is not None else ""
+        self._log_source_locations("INFO", source, f"最后一轮改用 {model} 重译")
+        try:
+            with call_ledger.ledger_purpose("strong_retry"):
+                candidate = self._translate_retry(source, prompt, engine)
+        except Exception as exc:  # noqa: BLE001 - 强模型这一轮失败，改回翻译模型，不让任务停下
+            logger.info(f"最后一轮重译（{model}）失败，改回翻译模型：{exc!r}")
+            return ""
+        if not str(candidate or "").strip():
+            logger.info(f"最后一轮重译（{model}）没交回译文，改回翻译模型")
+        return str(candidate or "")
 
     def _handle_retry_result(self, ticket: _WordRecoveryTicket, candidate: str) -> None:
         source = ticket.source
