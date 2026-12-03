@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from tests.quality_bench.samples import blind_e, fr_a, fr_c, fr_d, zh_a, zh_c, zh_d
+from tests.quality_bench.samples import blind_e, en_a, en_c, fr_a, fr_c, fr_d, long_l, wrap_r, zh_a, zh_c, zh_d
 
 
 def all_docs():
@@ -11,10 +11,22 @@ def all_docs():
         zh_c.doc_c1(), zh_c.doc_c2(), fr_c.doc_c1(), fr_c.doc_c2(),
         zh_d.doc_d1(), zh_d.doc_d2(), fr_d.doc_d1(), fr_d.doc_d2(),
         blind_e.doc_zh(), blind_e.doc_fr(),
+        # 尺子加固 2026-12-03: English source, broken lines, one long document.
+        # Appended, so the samples above keep their halves and old runs stay comparable.
+        *NEW_DOCS(),
     ]
     for doc in docs:
         doc.validate()
     return docs
+
+
+def NEW_DOCS():  # noqa: N802 - reads like the list it returns
+    """The samples added on 2026-12-03 (尺子加固); ``--docs new`` picks them."""
+    return [
+        en_a.doc_a1(), en_c.doc_c1(), en_a.doc_d1(),
+        wrap_r.doc_zh(), wrap_r.doc_fr(), wrap_r.doc_en(),
+        long_l.doc_l1(),
+    ]
 
 
 def format_docs():

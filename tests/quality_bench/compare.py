@@ -69,6 +69,25 @@ def compare(old: dict, new: dict, judgments: dict[str, dict] | None = None, *, h
     return dict(out)
 
 
+def restrict(run: dict, jobs: set[str]) -> dict:
+    """The part of a run that is about these ``doc@target`` jobs."""
+
+    def keep(key: str, entry: dict) -> bool:
+        return f"{entry['doc']}@{key.rsplit('@', 1)[1]}" in jobs
+
+    return {
+        **run,
+        "jobs": {k: v for k, v in run["jobs"].items() if k in jobs},
+        "checks": {k: v for k, v in run["checks"].items() if keep(k, v)},
+        "terms": {k: v for k, v in run["terms"].items() if keep(k, v)},
+    }
+
+
+def restrict_judgments(verdicts: dict[str, dict], jobs: set[str]) -> dict[str, dict]:
+    """Blind verdicts (keyed ``doc/unit@target``) of these jobs only."""
+    return {k: v for k, v in verdicts.items() if f"{k.split('/', 1)[0]}@{k.rsplit('@', 1)[1]}" in jobs}
+
+
 def fluctuation(runs: list[dict], judgments: dict[tuple[int, int], dict[str, dict]] | None = None, *, half: str = "all") -> dict[str, dict[str, int]]:
     """Largest ``|net|`` per metric and direction over every pair of runs of one version."""
     if len(runs) < 2:
