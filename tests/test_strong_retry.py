@@ -55,9 +55,9 @@ def test_only_the_last_of_at_least_two_rounds_switches(round_no, max_rounds, exp
     assert is_final_round(round_no, max_rounds) is expected
 
 
-def test_switch_is_off_by_default(monkeypatch):
+def test_switch_is_on_by_default(monkeypatch):
     monkeypatch.delenv(SWITCH_ENV, raising=False)
-    assert not strong_retry.enabled()
+    assert strong_retry.enabled()
 
 
 # ── 包装原样套到新模型外面 ───────────────────────────────────────────────────

@@ -90,7 +90,7 @@ CASES: tuple[Case, ...] = (
          (("P8",), ("C35",))),
     Case("zf06", "zh", "fr", "电缆桥架安装高度距地2.8m，转弯半径不小于电缆外径的10倍。",
          "Le chemin de câbles est installé en hauteur ; le rayon de courbure n'est pas inférieur au diamètre du câble.",
-         (("2,8", "2.8"), ("10",))),
+         (("2,8", "2.8"), ("10", "dix"))),
     # ── 英译中 ──
     Case("ez01", "en", "zh", "The contractor shall submit three copies of the as-built drawings within 28 days after taking-over.",
          "承包商应在接收后提交竣工图。",

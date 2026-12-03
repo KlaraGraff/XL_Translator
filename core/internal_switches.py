@@ -80,7 +80,8 @@ UNIFIED_CORE_SUBTITLE = "unified_core_subtitle"
 UNIFIED_CORE_EXTENSIONS = "unified_core_extensions"
 
 # 最后一轮重译换更强的模型（细则第十一节 Q4，core.strong_retry）：规则没过、重译到最后一轮的条目，
-# 用户配了另一个清洗模型时交给它。先关着，尺子量过不变差再开。
+# 用户配了另一个清洗模型时交给它。2026-12-03 量过（尺子 q4-on、定向实验 results/q4/q4-r1）：
+# 尺子上一次都没走到最后一轮、译文和没这个功能时一样，定向实验 luna 第一轮就全改对；不变差，默认开（细则 Q4 执行记录）。
 STRONG_LAST_RETRY = "strong_last_retry"
 
 _DEFAULTS: dict[str, bool] = {
@@ -109,7 +110,7 @@ _DEFAULTS: dict[str, bool] = {
     UNIFIED_CORE_EXTENSIONS: True,
     DOCX_FAST_TEXT: True,
     DOCUMENT_TERMS_FAST: True,
-    STRONG_LAST_RETRY: False,
+    STRONG_LAST_RETRY: True,
 }
 
 _TRUE = {"1", "true", "on", "yes"}
