@@ -3514,24 +3514,8 @@ class TaskRunner(TextRunnerSharedMixin, BaseTaskRunner):
             logger.warning(f"Excel 全文审校出错（保持原译文）：{exc!r}")
             self._log("WARN", "全文审校没有完成，保持原译文。")
             return
-        if result is None:
-            return
-        for source, change in result.adopted_by_source().items():
-            quality_issues.append(
-                {
-                    "type": "full_review",
-                    "severity": "resolved",
-                    "count": 1,
-                    "text": source,
-                    "kind": change.kind,
-                    "reason": change.reason,
-                    "before": change.previous,
-                    "after": change.translation,
-                    "message": f"{change.kind}：{change.reason}" if change.reason else change.kind,
-                    "status": f"改前：{change.previous}\n改后：{change.translation}",
-                }
-            )
-        if result.too_many_changes:
+        self._full_review_report = full_review_step.report(result)
+        if result is not None and result.too_many_changes:
             self._log("WARN", "全文审校改动偏多，建议抽查报告里列出的改动。")
 
     def _check_key_info(
@@ -4394,6 +4378,8 @@ class TaskRunner(TextRunnerSharedMixin, BaseTaskRunner):
                 "total_count": sum(review_counts.values()),
                 "items": review_items,
             },
+            # 全文审校改了哪些译文（工作包 4）：单独一节，不算需复核。
+            **({"full_review": self._full_review_report} if getattr(self, "_full_review_report", None) else {}),
             # Which connection actually did the work. A run that failed over
             # halfway was attributed entirely to the connection frozen at start,
             # so a user comparing two runs' quality had no way to see that the

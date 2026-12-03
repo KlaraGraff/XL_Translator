@@ -2503,15 +2503,14 @@ class WordTaskRunner(TextRunnerSharedMixin, BaseTaskRunner):
             return
         if result is None:
             return
-        for source, change in result.adopted_by_source().items():
-            _add_quality_issues(
-                quality_issues,
-                segment_locations,
-                [source],
-                problem=f"全文审校修改（{change.kind}）：{change.reason}" if change.reason else f"全文审校修改（{change.kind}）",
-                status=f"改前：{change.previous}\n改后：{change.translation}",
-                severity="resolved",
-            )
+        self._full_review_report = full_review_step.report(
+            result,
+            location=lambda source: next(
+                (str(entry.get("location_label") or entry.get("location") or "")
+                 for entry in segment_locations.get(source) or ()),
+                "",
+            ),
+        )
         if result.too_many_changes:
             self._log_relayed("WARN", "全文审校改动偏多，建议抽查报告里列出的改动。")
 
@@ -4305,6 +4304,8 @@ class WordTaskRunner(TextRunnerSharedMixin, BaseTaskRunner):
                 "total_count": len(review_items),
                 "items": review_items,
             },
+            # 全文审校改了哪些译文（工作包 4）：单独一节，不算需复核。
+            **({"full_review": self._full_review_report} if getattr(self, "_full_review_report", None) else {}),
             "language": {
                 "mode": "automatic" if self._source_lang == "auto" else "manual",
                 "selected_source_lang": self._source_lang,

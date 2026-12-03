@@ -197,3 +197,30 @@ def run_step(
     if result.failed:
         log("WARN", f"全文审校：有 {result.failed} 段没有审校完成，保持原译文。")
     return result
+
+
+def report(result: FullReviewResult | None, *, location: Callable[[str], str] = lambda _source: "") -> dict | None:
+    """任务结果里的「审校改动」一节：每处改动的位置、原文、改前、改后、类型、理由，加上统计。
+    没做审校返回 ``None``。"""
+    if result is None:
+        return None
+    changes = [
+        {
+            "location": location(source),
+            "source": source,
+            "kind": change.kind,
+            "reason": change.reason,
+            "before": change.previous,
+            "after": change.translation,
+        }
+        for source, change in result.adopted_by_source().items()
+    ]
+    summary = result.summary()
+    return {
+        "changes": changes,
+        "windows": summary["windows"],
+        "failed_windows": summary["failed"],
+        "rejected": summary["rejected"],
+        "skipped_reason": summary["skipped_reason"],
+        "too_many_changes": result.too_many_changes,
+    }

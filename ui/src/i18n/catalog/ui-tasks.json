@@ -193,7 +193,6 @@
   "语言方向疑似选错": {"en": "Language direction may be wrong", "fr": "Sens de traduction peut-être erroné"},
   "中文序号残留已自动修复": {"en": "Leftover Chinese numbering fixed automatically", "fr": "Numérotation chinoise résiduelle corrigée automatiquement"},
   "残留中文已自动修复": {"en": "Leftover Chinese fixed automatically", "fr": "Chinois résiduel corrigé automatiquement"},
-  "全文审校修改": {"en": "Changed by the full-text review", "fr": "Modifié par la relecture complète"},
   "译文残留中文待复核": {"en": "Chinese left in translation; needs review", "fr": "Chinois résiduel dans la traduction : à vérifier"},
   "保留了万/亿等数量单位": {"en": "Chinese number units (万/亿) kept", "fr": "Unités chinoises (万/亿) conservées"},
   "节标题写法已自动归一": {"en": "Section heading style normalized automatically", "fr": "Style des titres de section harmonisé automatiquement"},
