@@ -137,6 +137,9 @@ def test_grok_gets_conversation_header_not_body_field() -> None:
 
 def test_auto_caching_models_get_nothing_extra() -> None:
     body = transport._payload(_chat_route(), "deepseek-chat", SYSTEM, "[]")
+    # 流式接收（工作包 3c）的两项与缓存无关。
+    body.pop("stream", None)
+    body.pop("stream_options", None)
     assert body == {
         "model": "deepseek-chat",
         "messages": [
