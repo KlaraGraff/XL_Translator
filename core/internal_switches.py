@@ -97,6 +97,11 @@ UNIFIED_CORE_WORD = "unified_core_word"
 # 走法驱动（core/translation_core/page_flow.py）。假模型下新旧每一行、写出的 PDF 逐字节相同（tests/test_page_core_pdf.py）；
 # 2026-12-03 尺子 PDF 样本开、关各两遍（tests/quality_bench/results/runs/54pdf-*，gpt-6-luna）：各方向都「没变差」，默认开。
 UNIFIED_CORE_PDF_INPLACE = "unified_core_pdf_inplace"
+# 工作包 5.5：CAD 每张图纸的翻译（文档说明、记忆库、术语表、送模型、收下、修复、定稿检查、存记忆库）由核心
+# 「每张图纸去重」的走法驱动（core/translation_core/drawing_flow.py）。取文字和写回图纸仍在 core/cad_translation.py。
+# 假模型下新旧写出的图纸、译文对照表逐字节相同（tests/test_drawing_core_cad.py）；2026-12-03 尺子 CAD 样本开、关各两遍
+# （tests/quality_bench/results/runs/55cad-*，gpt-6-luna，37 个检查点）：开 37、34，关 34、32，没变差，默认开。
+UNIFIED_CORE_CAD = "unified_core_cad"
 
 # 排印规则（细则第十一节 Q7，core.typography_rules / core.typography_step）：定稿前按目标语言把标点和空格
 # 归一（法文问号前的不换行空格、中文里的半角标点……），不调模型。统一核心、Excel、Word、PDF 原位替换、
@@ -136,6 +141,7 @@ _DEFAULTS: dict[str, bool] = {
     UNIFIED_CORE_EXCEL: True,
     UNIFIED_CORE_WORD: True,
     UNIFIED_CORE_PDF_INPLACE: True,
+    UNIFIED_CORE_CAD: True,
     DOCX_FAST_TEXT: True,
     DOCUMENT_TERMS_FAST: True,
     TYPOGRAPHY_RULES: True,
