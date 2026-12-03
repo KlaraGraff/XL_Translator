@@ -1,0 +1,345 @@
+{
+ "checks": {
+  "pdf:fr-d1-01@zh": {
+   "direction": "fr-zh",
+   "doc": "fr-d1-pdf",
+   "group": "D",
+   "half": "dev",
+   "pass": null,
+   "unit": "s0!C2"
+  },
+  "pdf:fr-d1-02@zh": {
+   "direction": "fr-zh",
+   "doc": "fr-d1-pdf",
+   "group": "D",
+   "half": "holdout",
+   "pass": null,
+   "unit": "s0!C3"
+  },
+  "pdf:fr-d1-03@zh": {
+   "direction": "fr-zh",
+   "doc": "fr-d1-pdf",
+   "group": "D",
+   "half": "holdout",
+   "pass": null,
+   "unit": "s0!C6"
+  },
+  "pdf:fr-d1-04@zh": {
+   "direction": "fr-zh",
+   "doc": "fr-d1-pdf",
+   "group": "D",
+   "half": "holdout",
+   "pass": null,
+   "unit": "s0!F2"
+  },
+  "pdf:fr-d1-05@zh": {
+   "direction": "fr-zh",
+   "doc": "fr-d1-pdf",
+   "group": "D",
+   "half": "dev",
+   "pass": null,
+   "unit": "s0!F3"
+  },
+  "pdf:fr-d1-06@zh": {
+   "direction": "fr-zh",
+   "doc": "fr-d1-pdf",
+   "group": "D",
+   "half": "holdout",
+   "pass": null,
+   "unit": "s0!F4"
+  },
+  "pdf:fr-d1-07@zh": {
+   "direction": "fr-zh",
+   "doc": "fr-d1-pdf",
+   "group": "D",
+   "half": "dev",
+   "pass": null,
+   "unit": "s0!F5"
+  },
+  "pdf:fr-d1-08@zh": {
+   "direction": "fr-zh",
+   "doc": "fr-d1-pdf",
+   "group": "D",
+   "half": "dev",
+   "pass": null,
+   "unit": "s0!F6"
+  },
+  "pdf:fr-d1-09@zh": {
+   "direction": "fr-zh",
+   "doc": "fr-d1-pdf",
+   "group": "D",
+   "half": "dev",
+   "pass": null,
+   "unit": "s0!B3"
+  },
+  "pdf:fr-d1-10@zh": {
+   "direction": "fr-zh",
+   "doc": "fr-d1-pdf",
+   "group": "D",
+   "half": "holdout",
+   "pass": null,
+   "unit": "s1!A2"
+  },
+  "pdf:fr-d1-11@zh": {
+   "direction": "fr-zh",
+   "doc": "fr-d1-pdf",
+   "group": "D",
+   "half": "dev",
+   "pass": null,
+   "unit": "s1!A3"
+  },
+  "pdf:fr-d1-12@zh": {
+   "direction": "fr-zh",
+   "doc": "fr-d1-pdf",
+   "group": "D",
+   "half": "holdout",
+   "pass": null,
+   "unit": "s1!A4"
+  },
+  "pdf:fr-d1-13@zh": {
+   "direction": "fr-zh",
+   "doc": "fr-d1-pdf",
+   "group": "D",
+   "half": "dev",
+   "pass": null,
+   "unit": "s1!D4"
+  },
+  "pdf:zh-d1-01@en": {
+   "direction": "zh-en",
+   "doc": "zh-d1-pdf",
+   "group": "D",
+   "half": "holdout",
+   "pass": null,
+   "unit": "s0!C4"
+  },
+  "pdf:zh-d1-01@fr": {
+   "direction": "zh-fr",
+   "doc": "zh-d1-pdf",
+   "group": "D",
+   "half": "holdout",
+   "pass": null,
+   "unit": "s0!C4"
+  },
+  "pdf:zh-d1-02@en": {
+   "direction": "zh-en",
+   "doc": "zh-d1-pdf",
+   "group": "D",
+   "half": "holdout",
+   "pass": null,
+   "unit": "s0!C5"
+  },
+  "pdf:zh-d1-02@fr": {
+   "direction": "zh-fr",
+   "doc": "zh-d1-pdf",
+   "group": "D",
+   "half": "holdout",
+   "pass": null,
+   "unit": "s0!C5"
+  },
+  "pdf:zh-d1-03@en": {
+   "direction": "zh-en",
+   "doc": "zh-d1-pdf",
+   "group": "D",
+   "half": "dev",
+   "pass": null,
+   "unit": "s0!D4"
+  },
+  "pdf:zh-d1-03@fr": {
+   "direction": "zh-fr",
+   "doc": "zh-d1-pdf",
+   "group": "D",
+   "half": "dev",
+   "pass": null,
+   "unit": "s0!D4"
+  },
+  "pdf:zh-d1-04@en": {
+   "direction": "zh-en",
+   "doc": "zh-d1-pdf",
+   "group": "D",
+   "half": "dev",
+   "pass": null,
+   "unit": "s0!D5"
+  },
+  "pdf:zh-d1-04@fr": {
+   "direction": "zh-fr",
+   "doc": "zh-d1-pdf",
+   "group": "D",
+   "half": "dev",
+   "pass": null,
+   "unit": "s0!D5"
+  },
+  "pdf:zh-d1-05@en": {
+   "direction": "zh-en",
+   "doc": "zh-d1-pdf",
+   "group": "D",
+   "half": "holdout",
+   "pass": null,
+   "unit": "s0!D6"
+  },
+  "pdf:zh-d1-05@fr": {
+   "direction": "zh-fr",
+   "doc": "zh-d1-pdf",
+   "group": "D",
+   "half": "holdout",
+   "pass": null,
+   "unit": "s0!D6"
+  },
+  "pdf:zh-d1-06@en": {
+   "direction": "zh-en",
+   "doc": "zh-d1-pdf",
+   "group": "D",
+   "half": "dev",
+   "pass": null,
+   "unit": "s0!D7"
+  },
+  "pdf:zh-d1-06@fr": {
+   "direction": "zh-fr",
+   "doc": "zh-d1-pdf",
+   "group": "D",
+   "half": "dev",
+   "pass": null,
+   "unit": "s0!D7"
+  },
+  "pdf:zh-d1-07@en": {
+   "direction": "zh-en",
+   "doc": "zh-d1-pdf",
+   "group": "D",
+   "half": "dev",
+   "pass": null,
+   "unit": "s0!D2"
+  },
+  "pdf:zh-d1-07@fr": {
+   "direction": "zh-fr",
+   "doc": "zh-d1-pdf",
+   "group": "D",
+   "half": "dev",
+   "pass": null,
+   "unit": "s0!D2"
+  },
+  "pdf:zh-d1-08@en": {
+   "direction": "zh-en",
+   "doc": "zh-d1-pdf",
+   "group": "D",
+   "half": "holdout",
+   "pass": null,
+   "unit": "s0!I2"
+  },
+  "pdf:zh-d1-08@fr": {
+   "direction": "zh-fr",
+   "doc": "zh-d1-pdf",
+   "group": "D",
+   "half": "holdout",
+   "pass": null,
+   "unit": "s0!I2"
+  },
+  "pdf:zh-d1-09@en": {
+   "direction": "zh-en",
+   "doc": "zh-d1-pdf",
+   "group": "D",
+   "half": "dev",
+   "pass": null,
+   "unit": "s0!I3"
+  },
+  "pdf:zh-d1-09@fr": {
+   "direction": "zh-fr",
+   "doc": "zh-d1-pdf",
+   "group": "D",
+   "half": "dev",
+   "pass": null,
+   "unit": "s0!I3"
+  },
+  "pdf:zh-d1-10@en": {
+   "direction": "zh-en",
+   "doc": "zh-d1-pdf",
+   "group": "D",
+   "half": "holdout",
+   "pass": null,
+   "unit": "s1!A2"
+  },
+  "pdf:zh-d1-10@fr": {
+   "direction": "zh-fr",
+   "doc": "zh-d1-pdf",
+   "group": "D",
+   "half": "holdout",
+   "pass": null,
+   "unit": "s1!A2"
+  },
+  "pdf:zh-d1-11@en": {
+   "direction": "zh-en",
+   "doc": "zh-d1-pdf",
+   "group": "D",
+   "half": "dev",
+   "pass": null,
+   "unit": "s1!A5"
+  },
+  "pdf:zh-d1-11@fr": {
+   "direction": "zh-fr",
+   "doc": "zh-d1-pdf",
+   "group": "D",
+   "half": "dev",
+   "pass": null,
+   "unit": "s1!A5"
+  },
+  "pdf:zh-d1-12@en": {
+   "direction": "zh-en",
+   "doc": "zh-d1-pdf",
+   "group": "D",
+   "half": "holdout",
+   "pass": null,
+   "unit": "s1!D5"
+  },
+  "pdf:zh-d1-12@fr": {
+   "direction": "zh-fr",
+   "doc": "zh-d1-pdf",
+   "group": "D",
+   "half": "holdout",
+   "pass": null,
+   "unit": "s1!D5"
+  }
+ },
+ "cleaner_model": "gpt-6.2-sol",
+ "commit": "45da5cba4e6e76f1cb148210c0ba81f74e6f2edf",
+ "concurrency": "app default",
+ "created_at": "2026-12-03T21:07:46Z",
+ "fake": false,
+ "jobs": {
+  "fr-d1-pdf@zh": {
+   "direction": "fr-zh",
+   "doc": "fr-d1-pdf",
+   "elapsed_sec": 0.7,
+   "error": "ModuleNotFoundError: No module named 'fitz'",
+   "ok": false,
+   "target": "zh"
+  },
+  "zh-d1-pdf@en": {
+   "direction": "zh-en",
+   "doc": "zh-d1-pdf",
+   "elapsed_sec": 0.7,
+   "error": "ModuleNotFoundError: No module named 'fitz'",
+   "ok": false,
+   "target": "en"
+  },
+  "zh-d1-pdf@fr": {
+   "direction": "zh-fr",
+   "doc": "zh-d1-pdf",
+   "elapsed_sec": 0.7,
+   "error": "ModuleNotFoundError: No module named 'fitz'",
+   "ok": false,
+   "target": "fr"
+  }
+ },
+ "label": "54pdf-off-a",
+ "model": "gpt-6-luna",
+ "partial": [
+  "pdf"
+ ],
+ "schema": 1,
+ "switches": {
+  "TRANSLATOR_SWITCH_UNIFIED_CORE_PDF_INPLACE": "0"
+ },
+ "terms": {},
+ "void": [
+  "3/3 jobs failed",
+  "37/37 checked units missing"
+ ]
+}
