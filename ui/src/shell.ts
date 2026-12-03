@@ -10,7 +10,6 @@ import { ariaKeyShortcut, shortcutLabel } from "./platform";
 import { version as PACKAGE_VERSION } from "../package.json";
 import { installWindowChrome } from "./window-chrome";
 import { FIT_CLIP } from "./text-fit";
-import brandMarkUrl from "./assets/brand-mark.svg";
 
 interface SideItemDef {
   id: ViewId;
@@ -231,7 +230,8 @@ export function mountShell(root: HTMLElement): ShellHandle {
   brandMark.className = "brand-mark";
   // 和 Dock / 任务栏图标同一张画（scripts/app_icon/reflection_mark.py 生成的小尺寸版）。
   const brandMarkImg = document.createElement("img");
-  brandMarkImg.src = brandMarkUrl;
+  // new URL(…, import.meta.url)：Vite 打包时换成资源地址；Node 下跑测试也不会去加载 .svg。
+  brandMarkImg.src = new URL("./assets/brand-mark.svg", import.meta.url).href;
   brandMarkImg.alt = "";
   brandMarkImg.draggable = false;
   brandMark.append(brandMarkImg);
