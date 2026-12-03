@@ -4591,6 +4591,7 @@ export const MODEL_MISSING_ROLE: Record<string, string> = {
  *  看着像出过错（Mac 验证 #33）。 */
 const START_BLOCK_REASONS = new Set([
   "pdf_component_missing",
+  "pdf_component_missing_no_image",
   "pdf_review_no_image_input",
   "pdf_review_image_unseen",
   "pdf_review_model_unavailable",
