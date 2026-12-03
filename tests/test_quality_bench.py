@@ -458,3 +458,24 @@ def test_compare_defaults_to_the_pinned_ranges_not_the_newest_file():
     from tests.quality_bench.__main__ import DEFAULT_RANGES
 
     assert DEFAULT_RANGES[-1] == "v10.5.5"
+
+
+def test_review_of_reads_cad_issues():
+    """CAD 的需复核在 issues 里；以前读成 0（51-on：一批失败、10 格原文留在图纸里）。"""
+    from tests.quality_bench.runner import review_of
+
+    cad = {
+        "file_results": [{"name": "a.dxf", "status": "needs_review"}],
+        "issues": [
+            {"file": "a.dxf", "severity": "needs_review", "reason": "未获得译文", "problem": "未获得译文，图纸中保留原文"},
+            {"file": "a.dxf", "severity": "needs_review", "reason": "未获得译文", "problem": "未获得译文，图纸中保留原文"},
+            {"file": "a.dxf", "severity": "needs_review", "reason": "layout_overflow", "count": 3, "problem": "x"},
+            {"file": "a.dxf", "severity": "info", "problem": "y"},
+        ],
+    }
+    count, items = review_of(cad)
+    assert count == 5
+    assert items[0] == {"location": "a.dxf", "snippet": None, "problem": "未获得译文，图纸中保留原文"}
+    word = {"review": {"total_count": 2, "items": [{"location": "p1", "snippet": "s", "problem": "q"}]}}
+    assert review_of(word) == (2, [{"location": "p1", "snippet": "s", "problem": "q"}])
+    assert review_of({}) == (0, [])
