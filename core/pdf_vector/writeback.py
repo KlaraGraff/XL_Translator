@@ -1037,18 +1037,19 @@ def _band_below(box, union, rot, off, thick_scale=1.0):
 
 def _column_end_along(geo, rot, lines, all_rows, row) -> float | None:
     """Where a paragraph's lines end (px), when at least two of them end there (a filled column) and the
-    source page has another column to its right at the same height; None otherwise (ragged lines, or a
+    source page has another column to its right; None otherwise (ragged lines, or a
     single-column page whose margin ``content_box`` already bounds).  Horizontal text only."""
     ends = [s + ln for s, ln, _c, _t in geo]
     end = max(ends)
     thick = statistics.median(t for _s, _l, _c, t in geo)
     if sum(1 for e in ends if e >= end - 0.6 * thick) < 2:
         return None
-    top, bottom = min(b[1] for b in lines), max(b[3] for b in lines)
-    beside = any(other is not row and int(other.get("display_rotation", 0)) == 0
-                 and other["display_box"][0] >= end + thick
-                 and other["display_box"][1] < bottom and other["display_box"][3] > top
-                 for other in all_rows)
+    # another column: at least three lines further right start at the same place (anywhere on the page,
+    # so the last paragraph of the left column stops at the gutter too when the right column ended higher)
+    starts = sorted(box[0] for other in all_rows
+                    if other is not row and int(other.get("display_rotation", 0)) == 0
+                    for box in (other.get("line_boxes") or [other["display_box"]]) if box[0] >= end + thick)
+    beside = any(sum(1 for x in starts if abs(x - start) <= 0.5 * thick) >= 3 for start in starts)
     return end if beside else None
 
 

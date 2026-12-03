@@ -75,7 +75,11 @@ def test_a_column_paragraph_stays_in_its_column(tmp_path):
             "measures to cope with the generation of heat and the attendant volume change. In foundations "
             "thicker than about one metre, the core temperature may rise far above the placing temperature.")
     page.insert_textbox(fitz.Rect(50, 100, 280, 200), left, fontsize=9, fontname="helv", align=fitz.TEXT_ALIGN_JUSTIFY)
-    page.insert_textbox(fitz.Rect(310, 100, 545, 125), "Boundary conditions apply at the top surface.",
+    # 右栏只有上面一行和下面一段：左栏那段旁边是空的，也不能写过去
+    page.insert_textbox(fitz.Rect(310, 60, 545, 75), "Boundary conditions apply at the top surface.",
+                        fontsize=9, fontname="helv")
+    page.insert_textbox(fitz.Rect(310, 260, 545, 320), "Boundary conditions apply at the top surface. The bottom "
+                        "rests on soil and is treated as adiabatic. Heat is lost by convection through the cover.",
                         fontsize=9, fontname="helv")
     doc.save(tmp_path / "source.pdf")
 
@@ -93,3 +97,23 @@ def test_a_column_paragraph_stays_in_its_column(tmp_path):
                  if "一" <= char["c"] <= "鿿" and char["c"] not in "边界条件"]
     assert chars
     assert max(box[2] for box, _c in chars) <= 290, max(box[2] for box, _c in chars)
+
+
+def test_a_formula_line_does_not_join_the_sentence_below():
+    # 第 2 页：整行公式「∆σ(z, ti) = Kr E(ti) αT」和下面「where αT is the coefficient …」并成一段，整段跟着
+    # 公式原样留下，那段话没翻（行的位置、字体照样本论文第 2 页）
+    from core.pdf_vector.extract import group_paragraphs
+
+    def row(text, box, families, formula):
+        return {"origin": "native", "source_text": text, "display_box": box, "display_rotation": 0,
+                "font_size_pt": 9.96, "font_families": families, "ocr_score": None, "source_passes": ["native"],
+                "formula": formula, "color": [0, 0, 0]}
+
+    rows = [row("∆σ(z, ti) = Kr E(ti) αT", [59.3, 357.0, 161.0, 367.8], ["cmmi10", "cmmi7", "cmr10"], True),
+            row("where αT is the coefficient of thermal expansion, ν the Pois-", [54.0, 378.5, 301.0, 389.3],
+                ["cmmi10", "cmmi7", "nimbusromno9l"], False),
+            row("son's ratio, ∆T the mean temperature change over the section", [54.0, 390.4, 301.0, 400.6],
+                ["cmmi10", "cmr10", "nimbusromno9l"], False)]
+    grouped = {r["source_text"]: r.get("formula") for r in group_paragraphs(rows, [], [])}
+    assert grouped.get("∆σ(z, ti) = Kr E(ti) αT") is True, grouped
+    assert any(text.startswith("where") and not formula for text, formula in grouped.items()), grouped

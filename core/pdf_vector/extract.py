@@ -865,6 +865,9 @@ def group_paragraphs(rows, V, Hs):
                 same_centre = abs((si + li / 2) - (sj + lj / 2)) <= tol
                 if rows[i]["origin"] != rows[j]["origin"]:
                     continue
+                # 整行公式和下面「where α_T is …」那段话不是一段（公式照原样留着，话要翻）
+                if bool(rows[i].get("formula")) != bool(rows[j].get("formula")):
+                    continue
                 aligned = same_start or same_centre
                 # 悬挂缩进：段的第一行顶格，折下来的几行缩进（参考文献、编号列表）
                 hang_like = not same_start and i not in joined_below and hanging(si, sj, ti)
@@ -935,6 +938,7 @@ def group_paragraphs(rows, V, Hs):
                     # the row it follows on its first line: once that row is translated (「Implication.」
                     # → 「蕴含。」), this one may start right after it instead of leaving the gap
                     **({"run_in_after": rows[run_in_heads[g[0]]]["display_box"]} if g[0] in run_in_heads else {}),
+                    "formula": all(m.get("formula") for m in mem),
                     "ocr_score": (sum(scores) / len(scores)) if scores else None,
                     "words": [w for m in mem for w in (m.get("words") or [])] or None, "source_passes": sorted({p for m in mem for p in m["source_passes"]})})
     for r in out:
