@@ -4,7 +4,7 @@
 * A3 图纸不改用图像翻译，会保留原样 → 开始前拦下，说「会保留原样」；
 * A4 文字页能改用图像翻译 → 也拦下，说「改用整页图像翻译」；
 * 扫描页、整页图像翻译方式、装了组件 → 不拦；
-* 「仍然开始」（allow_missing_pdf_component）→ 不拦。
+* 以前的「仍然开始」（allow_missing_pdf_component）不再放行（maple 2026-12-03，反馈 #40）。
 """
 from __future__ import annotations
 
@@ -114,40 +114,46 @@ class PreflightTests(unittest.TestCase):
             files=items, settings=settings or _settings(), options=TaskOptions(**options)
         )
 
-    def test_a3_drawing_without_component_is_stopped_with_a_way_out(self) -> None:
+    def test_a3_drawing_without_component_is_stopped(self) -> None:
         item = _pdf(self.root / "plan.pdf", [lambda d: _drawing_page(d, A3)])
         with self.assertRaises(TaskInputError) as caught:
             self._preflight([item])
         self.assertEqual(caught.exception.reason, REASON_PDF_COMPONENT_MISSING)
-        self.assertEqual(caught.exception.accept, {"allow_missing_pdf_component": True})
+        # 没有「仍要开始」了（maple 2026-12-03）：只能去安装。
+        self.assertFalse(caught.exception.accept)
         self.assertEqual(
             str(caught.exception),
-            "所选文件中有 1 页要用「PDF 处理组件」，本机还没有安装。这些页没有别的方式可以翻译，会保留原样。",
+            "所选文件中有 1 页要用「PDF 处理组件」，本机还没有安装，装好后才能开始翻译。",
         )
 
-    def test_message_says_which_pages_fall_back(self) -> None:
-        item = _pdf(self.root / "mix.pdf", [_text_page, lambda d: _drawing_page(d, A3)])
-        with self.assertRaises(TaskInputError) as caught:
-            self._preflight([item])
-        self.assertIn("其中 1 页会保留原样，其余改用图像翻译。", str(caught.exception))
+    def test_text_pages_are_stopped_too_instead_of_falling_back_to_images(self) -> None:
+        # 反馈 #40：一页文字 PDF，点了「仍要开始」退成图像翻译又失败。
         a4 = _pdf(self.root / "a4.pdf", [_text_page])
         with self.assertRaises(TaskInputError) as caught:
             self._preflight([a4])
-        self.assertIn("这些页会改用图像翻译", str(caught.exception))
+        self.assertIn("装好后才能开始翻译", str(caught.exception))
+        mix = _pdf(self.root / "mix.pdf", [_text_page, lambda d: _drawing_page(d, A3)])
+        with self.assertRaises(TaskInputError) as caught:
+            self._preflight([mix])
+        self.assertIn("有 2 页要用", str(caught.exception))
 
-    def test_continue_anyway_installed_or_image_route_passes(self) -> None:
+    def test_the_old_continue_anyway_flag_no_longer_lets_it_through(self) -> None:
+        item = _pdf(self.root / "a4.pdf", [_text_page])
+        with self.assertRaises(TaskInputError):
+            self._preflight([item], allow_missing_pdf_component=True)
+
+    def test_installed_or_image_route_passes(self) -> None:
         item = _pdf(self.root / "plan.pdf", [lambda d: _drawing_page(d, A3)])
-        self._preflight([item], allow_missing_pdf_component=True)
         self._preflight([item], settings=_settings("image"))
         self.component = True
         self._preflight([item])
 
-    def test_without_image_model_text_pages_are_kept_too(self) -> None:
+    def test_without_image_model_text_pages_are_stopped_the_same_way(self) -> None:
         self.image_ok = False
         item = _pdf(self.root / "a4.pdf", [_text_page])
         with self.assertRaises(TaskInputError) as caught:
             self._preflight([item])
-        self.assertIn("会保留原样", str(caught.exception))
+        self.assertIn("装好后才能开始翻译", str(caught.exception))
 
 
 if __name__ == "__main__":

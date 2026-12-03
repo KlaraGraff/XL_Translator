@@ -87,14 +87,11 @@ export function showStartBlockedModal(surface: Surface, st: SurfaceState, payloa
       body: [
         redactedText((error as Error)?.message, t("所选文件中有页面要用「PDF 处理组件」，本机还没有安装。")),
         t("图纸的原位替换和文字页的重新排版都要用它。可以在「扩展 → 组件」一键安装，装好后回到这里重新点「开始翻译」。"),
-        t("也可以点「仍要开始」：这些页按上面说的方式处理，完成后会列出来。"),
       ],
+      // 以前还有「仍要开始」：这些页退成图像翻译或原样保留。反馈 #40 的用户点了它，一页文字 PDF
+      // 退成图像翻译又失败。maple 2026-12-03 定：去掉，要用组件就先装。
       actions: [
         { label: t("取消") },
-        {
-          label: t("仍要开始"),
-          onClick: () => void preflightAndSubmit(surface, st, { ...payload, allow_missing_pdf_component: true }),
-        },
         { label: t("去安装组件"), variant: "primary", onClick: () => navigate("plugins", { focus: "pdf" }) },
       ],
     });

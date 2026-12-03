@@ -89,6 +89,7 @@ class TaskOptions:
     # 「本次不审核，直接开始」：这一次任务关掉逐页审核，设置里的开关不动。
     allow_skip_pdf_review: bool = False
     # 缺「PDF 处理组件」时「仍然开始」：要用组件的页照旧改用保底方式。
+    # 不再放行（maple 2026-12-03 去掉了「仍要开始」）；字段留着，旧界面传来也不报错。
     allow_missing_pdf_component: bool = False
     lang_pair: str | None = None
     # 「接着上次继续」时上一次任务的输出目录；runner 只读它，不往里写。

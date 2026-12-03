@@ -127,8 +127,10 @@ class PdfSurface(Surface):
             if not _inplace_enabled(settings):
                 raise
             image_available = False
-        if not options.allow_missing_pdf_component:
-            _check_pdf_component(files, settings, image_available=image_available)
+        # 以前弹窗里有「仍要开始」（allow_missing_pdf_component），这些页改用图像翻译或保留原样。
+        # 反馈 #40：用户点了它，一页文字 PDF 退成图像翻译又失败。maple 2026-12-03 定：去掉，
+        # 要用组件的页必须先装好组件，这个选项不再放行。
+        _check_pdf_component(files, settings, image_available=image_available)
         if not image_available:
             return
         if not settings.pdf.review_enabled:
@@ -287,11 +289,13 @@ def _check_review_image_input(settings: AppSettings, review_model: Any) -> str:
 
 
 def _check_pdf_component(files: list[Any], settings: AppSettings, *, image_available: bool) -> None:
-    """按页自动选择里要用「PDF 处理组件」的页（图纸原位替换、文字页转 Word），本机没装时开始前就说。
+    """按页自动选择里要用「PDF 处理组件」的页（图纸原位替换、文字页重新排版），本机没装时开始前就拦下。
 
     反馈 #33：A3 图纸要原位替换，没装组件；大幅面页又不改用图像翻译，一页没翻，任务跑完
-    才失败。现在开始前拦一下，给「去安装」和「仍然开始」（allow_missing_pdf_component）。
+    才失败。反馈 #40：弹窗里点了「仍要开始」，一页文字 PDF 退成图像翻译又失败。现在只给
+    「去安装组件」，装好才能开始（maple 2026-12-03）。「全部用图像翻译」不用组件，不拦。
     """
+    del image_available  # 有没有图像模型都一样要先装组件
     if getattr(settings.pdf, "translation_route", "image") != "auto":
         return
     from core.pdf_component import is_available
@@ -300,28 +304,12 @@ def _check_pdf_component(files: list[Any], settings: AppSettings, *, image_avail
         return
     from core.pdf_component_needs import pdf_component_need
 
-    need = pdf_component_need(files, settings.pdf, image_available=image_available)
+    need = pdf_component_need(files, settings.pdf, image_available=True)
     if not need.needed:
         return
-    if need.kept_pages >= need.pages:
-        message = (
-            f"所选文件中有 {need.pages} 页要用「PDF 处理组件」，本机还没有安装。"
-            "这些页没有别的方式可以翻译，会保留原样。"
-        )
-    elif need.kept_pages:
-        message = (
-            f"所选文件中有 {need.pages} 页要用「PDF 处理组件」，本机还没有安装。"
-            f"其中 {need.kept_pages} 页会保留原样，其余改用图像翻译。"
-        )
-    else:
-        message = (
-            f"所选文件中有 {need.pages} 页要用「PDF 处理组件」，本机还没有安装。"
-            "这些页会改用图像翻译，排版和清晰度不如原位替换和重新排版。"
-        )
     raise TaskInputError(
-        message,
+        f"所选文件中有 {need.pages} 页要用「PDF 处理组件」，本机还没有安装，装好后才能开始翻译。",
         reason=REASON_PDF_COMPONENT_MISSING,
-        accept={"allow_missing_pdf_component": True},
     )
 
 
