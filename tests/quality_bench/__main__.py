@@ -271,9 +271,14 @@ def main(argv: list[str] | None = None) -> int:
     r.add_argument("--fake", action="store_true")
     e1 = sub.add_parser("e1", help="batch-size quality (E1): tier 1 three times, then each tier once, compared")
     e1.add_argument("--label", required=True)
-    e1.add_argument("--tiers", nargs="+", type=int, default=[2, 3, 4, 5])
+    e1.add_argument("--tiers", nargs="*", type=int, default=[2, 3, 4, 5])
     e1.add_argument("--docs", nargs="*")
     e1.add_argument("--baseline", help="reuse the stored tier-1 runs and fluctuation of this earlier e1 label")
+    e1.add_argument(
+        "--against",
+        help="also compare this label's first tier-1 run with that earlier e1 label's (its ranges), "
+        "e.g. E5: the same tier-1 runs with a fixed temperature against the default",
+    )
     e1.add_argument("--workers", type=int, default=4)
     e1.add_argument("--fake", action="store_true")
     st = sub.add_parser("stress", help="format failures per batch-size tier (E1, tests/quality_bench/batch_stress.py)")
@@ -374,6 +379,10 @@ def _e1(args, conn: dict) -> int:
             base = [one(1, f"{args.label}-t1-{i}") for i in (1, 2, 3)]
             _fluctuation(f"{args.label}-t1", base, conn)
             ranges = f"{args.label}-t1"
+        if args.against:
+            old = load_run(folder / f"{args.against}-t1-1.json")
+            for half in ("all", "holdout"):
+                _compare(old, base[0], conn, half, f"{args.against}-t1")
         for tier in args.tiers:
             run = one(tier, f"{args.label}-t{tier}")
             for half in ("all", "holdout"):
