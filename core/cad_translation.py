@@ -2222,6 +2222,11 @@ class CadTranslationPipeline:
                     if not value and text in rejected:
                         invalid_reasons[text] = rejected[text] or "译文未通过自动检查"
                         continue
+                    if text not in ai_results:
+                        # 接口放弃的批次（重发后仍失败）：服务已把它们摘掉。记「未获得译文」，
+                        # 不是「译文为空」——模型没交回空译文，是请求没成功。
+                        invalid_reasons[text] = "未获得译文"
+                        continue
                     # 复查看过的（采用的、写最后一版的）只查硬伤，不再拿规则否决
                     valid, _reason = self._check_translation(
                         text, value, check_rules=text not in accepted and text not in drafts
@@ -2598,6 +2603,10 @@ class CadTranslationPipeline:
                     for text, (kind, _detail) in quality_review.items()
                     if kind == "residual"
                 }
+                # 没译出来、原样留着的也已逐条列进需复核（「未获得译文」），同理不再算成「译文里夹着原文」。
+                flagged.update(
+                    text.strip() for text in texts if text not in translations and text not in kept_texts
+                )
                 stats.residual_foreign_text_count = sum(
                     1 for unit in output_units
                     if _is_residual_foreign_text(unit.plain_text, options.target_lang)
