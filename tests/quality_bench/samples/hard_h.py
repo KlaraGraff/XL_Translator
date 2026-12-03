@@ -57,7 +57,7 @@ def doc_zh() -> Doc:
                 "前者一用一备，后者两用一备。",
                 ck("zh-h1-05", "A", "「前者」是鼓风机、「后者」是冲洗水泵；照写 former / latter 也忠实",
                    en=E(("blower*", "former"), ("pump*", "latter")),
-                   fr=E(("surpresseur*", "soufflante*", "premier*", "ceux-la", "les uns"), ("pompe*", "dernier*", "ceux-ci", "les autres"))),
+                   fr=E(("surpresseur*", "soufflante*", "premier*", "ceux-la", "les uns"), ("pompe*", "dernier*", "second*", "ceux-ci", "les autres"))),
             ),
             P("滤池出水阀为电动调节蝶阀，按滤池液位恒定控制。"),
             P(
@@ -96,13 +96,13 @@ def doc_fr() -> Doc:
             P("Le pouvoir adjudicateur est la Régie des eaux ; le maître d'œuvre est le bureau d'études désigné à l'acte d'engagement."),
             P(
                 "L'Entreprise désigne un représentant ayant pouvoir de décision sur le chantier.",
-                ck("fr-h1-01", "A", "合同里 l'Entreprise 是承包商，不是「企业」",
-                   zh=E(("承包", "施工单位", "乙方", "中标", "施工方"), no=("企业应", "该企业", "企业须", "企业指定", "企业任命"))),
+                ck("fr-h1-01", "A", "合同里 l'Entreprise 是承包商（承包企业、施工企业也对），不是光秃秃的「企业」",
+                   zh=E(("承包", "施工单位", "乙方", "中标", "施工方", "施工企业"))),
             ),
             P(
                 "Le maître d'œuvre peut refuser tout matériau non conforme.",
                 ck("fr-h1-02", "A", "maître d'œuvre 是监理/工程师，不是业主",
-                   zh=E(("监理", "工程师", "项目管理", "设计"), no=("业主", "发包", "甲方"))),
+                   zh=E(("监理", "工程师", "项目管理", "设计", "工程管理", "管理方"), no=("业主", "发包", "甲方"))),
             ),
             P(
                 "Le pouvoir adjudicateur notifie la décision par ordre de service.",
