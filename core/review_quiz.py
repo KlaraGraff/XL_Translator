@@ -4,25 +4,32 @@
 自带的题跑一遍：8 道在正确的译文里放了一处已知的错，4 道没有错。8 道错题至少查出 5 道、
 4 道没错的最多误改 1 道才及格。不及格的模型不做窗口审校（全文层和单条层照常）。
 
-结果记进应用数据目录的 ``review_quiz.json``（按模型），30 天或模型名变了重新测。
-测验请求没跑完（网络出错、被停止）的不记结果，这一次也不审。题目全部是自己写的合成文本。
+结果记进应用数据目录的 ``review_quiz.json``（按模型），30 天或模型名变了重新测。题目全部是自己写的合成文本。
+
+中转站忙的时候（2026-12-03 尺子 12 份里 9 份没审）：
+- 限流（429）由 ``core.full_review._ask_window`` 按任务的共享退避重发；超时、服务端出错、答案读不出
+  这些「这一下没成」的，每道题再问最多 ``RETRY_DELAYS`` 那么多次，中间歇一会。
+- 已经答完的题足够定及格 / 不及格（没答的题怎么答都改变不了结论）就按这个结论，不再要求 12 道全答完。
+- 还是定不下来：这个模型以前测过（哪怕过了 30 天），沿用上次的结论；从来没测过才这次不审，
+  并在运行日志里用 WARN 说清楚（不再静默）。
+- 同一个模型同时有几个任务要测时只测一遍，其余等它的结果。
+被停止的不记结果。
 """
 
 from __future__ import annotations
 
 import json
 import threading
-from concurrent.futures import ThreadPoolExecutor
 import time
 from collections.abc import Callable
+from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass
 from pathlib import Path
 
 from loguru import logger
 
+from core.full_review import ReviewUnit, Window, _pause, build_prompt, quiz_ask_window
 from core.prompt_cache import carry_meter
-
-from core.full_review import ReviewUnit, Window, build_prompt, quiz_ask_window
 
 #: 及格线【初始值】
 PASS_FOUND = 5
@@ -32,7 +39,13 @@ VALID_DAYS = 30
 FILE_NAME = "review_quiz.json"
 QUIZ_VERSION = 1
 
+#: 一道题没答成（超时、服务端出错、答案读不出）时，隔多少秒再问；几项就是最多再问几次。
+#: 限流不算在内：限流在 ``_ask_window`` 里按共享退避重发。
+RETRY_DELAYS: tuple[float, ...] = (5.0, 15.0)
+
 _lock = threading.Lock()
+#: 每个模型一把锁：同一个模型同时只跑一次测验，后到的等前面的结果。
+_model_locks: dict[str, threading.Lock] = {}
 
 
 @dataclass(frozen=True)
@@ -141,9 +154,26 @@ class QuizResult:
     clean_total: int
     complete: bool
 
+    #: 没答成的错题、没错的题各几道（``complete`` 时都是 0）
+    missing_wrong: int = 0
+    missing_clean: int = 0
+
     @property
     def passed(self) -> bool:
         return self.complete and self.found >= PASS_FOUND and self.misfired <= PASS_MISFIRE
+
+    @property
+    def verdict(self) -> bool | None:
+        """及格 True、不及格 False；没答的题不管怎么答结论都不变才算定下来，否则 None。"""
+        if self.complete:
+            return self.passed
+        # 最坏情况：没答的错题全查不出、没错的题全误改，仍然及格 → 一定及格。
+        if self.found >= PASS_FOUND and self.misfired + self.missing_clean <= PASS_MISFIRE:
+            return True
+        # 最好情况：没答的错题全查出、没错的题全不误改，仍然不及格 → 一定不及格。
+        if self.found + self.missing_wrong < PASS_FOUND or self.misfired > PASS_MISFIRE:
+            return False
+        return None
 
 
 def run_quiz(
@@ -152,32 +182,48 @@ def run_quiz(
     api_scheduler=None,
     should_stop: Callable[[], bool] | None = None,
 ) -> QuizResult:
-    """12 道题各问一次。一道题的请求失败，结果就不完整（``complete`` 为 False）。"""
+    """12 道题各问一次，没答成的隔一会再问（最多 ``RETRY_DELAYS`` 次）。仍有没答成的，结果就不完整
+    （``complete`` 为 False），能不能定结论看 ``QuizResult.verdict``。"""
     prompt = build_prompt("zh")
+
+    def stopped() -> bool:
+        return should_stop is not None and should_stop()
 
     def ask(entry: tuple[Window, str | None]):
         window, _wrong = entry
         source_lang = "zh" if any("\u4e00" <= ch <= "\u9fff" for ch in window.units[0].source) else "auto"
         target_lang = "en" if source_lang == "zh" else "zh"
-        return quiz_ask_window(
-            engine,
-            window,
-            system_prompt=prompt,
-            source_lang=source_lang,
-            target_lang=target_lang,
-            api_scheduler=api_scheduler,
-            should_stop=should_stop,
-            context_label="审校小测验",
-        )
+        for delay in (0.0, *RETRY_DELAYS):
+            if delay:
+                if _pause(delay, stopped):
+                    return None
+                logger.info(f"审校小测验：一道题没答成，{delay:g} 秒后再问一次")
+            answer = quiz_ask_window(
+                engine,
+                window,
+                system_prompt=prompt,
+                source_lang=source_lang,
+                target_lang=target_lang,
+                api_scheduler=api_scheduler,
+                should_stop=should_stop,
+                context_label="审校小测验",
+            )
+            if answer is not None or stopped():
+                return answer
+        return None
 
     entries = _windows()
     # 12 道题同时问：只在模型第一次审校时跑一次，不让任务多等十几个来回。
     with ThreadPoolExecutor(max_workers=len(entries)) as pool:
         answers = list(pool.map(carry_meter(ask), entries))
-    found = misfired = wrong_total = clean_total = 0
+    found = misfired = wrong_total = clean_total = missing_wrong = missing_clean = 0
     complete = all(answer is not None for answer in answers)
     for (_window, wrong), answer in zip(entries, answers):
         if answer is None:
+            if wrong is None:
+                missing_clean += 1
+            else:
+                missing_wrong += 1
             continue
         flagged = {suggestion.id for suggestion in answer}
         if wrong is None:
@@ -186,7 +232,7 @@ def run_quiz(
         else:
             wrong_total += 1
             found += 1 if wrong in flagged else 0
-    return QuizResult(found, misfired, wrong_total, clean_total, complete)
+    return QuizResult(found, misfired, wrong_total, clean_total, complete, missing_wrong, missing_clean)
 
 
 def model_key(engine) -> str:
@@ -207,11 +253,14 @@ def _load() -> dict:
     return data if isinstance(data, dict) else {}
 
 
-def stored_result(engine, *, now: float | None = None) -> dict | None:
-    """这个模型还有效的测验结果；没有、过期、题目换过版本的返回 None。"""
+def stored_result(engine, *, now: float | None = None, any_age: bool = False) -> dict | None:
+    """这个模型还有效的测验结果；没有、过期、题目换过版本的返回 None。
+    ``any_age``：过了 30 天的也要（这次测验没跑完时沿用上次的结论）。"""
     record = _load().get(model_key(engine))
     if not isinstance(record, dict) or record.get("version") != QUIZ_VERSION:
         return None
+    if any_age:
+        return record
     try:
         age = (now if now is not None else time.time()) - float(record.get("time", 0))
     except (TypeError, ValueError):
@@ -227,11 +276,12 @@ def _store(engine, result: QuizResult) -> None:
         data[model_key(engine)] = {
             "version": QUIZ_VERSION,
             "time": time.time(),
-            "passed": result.passed,
+            "passed": bool(result.verdict),
             "found": result.found,
             "wrong": result.wrong_total,
             "misfired": result.misfired,
             "clean": result.clean_total,
+            **({"unanswered": result.missing_wrong + result.missing_clean} if not result.complete else {}),
         }
         path = _path()
         try:
@@ -243,23 +293,58 @@ def _store(engine, result: QuizResult) -> None:
             logger.warning(f"审校小测验结果没存下来：{exc!r}")
 
 
+def _model_lock(engine) -> threading.Lock:
+    with _lock:
+        return _model_locks.setdefault(model_key(engine), threading.Lock())
+
+
 def model_can_review(
     engine,
     *,
     api_scheduler=None,
     should_stop: Callable[[], bool] | None = None,
 ) -> tuple[bool | None, dict | None]:
-    """(能不能审, 测验记录)。``None`` = 这次测验没跑完，不知道（这一次不审，也不记）。"""
+    """(能不能审, 测验记录)。``None`` = 这次测验没跑完、以前也没测过，不知道（这一次不审，也不记）。
+    记录里 ``reused_stale`` 为 True 表示这次没测完、沿用的是过了 30 天的旧结论。"""
     record = stored_result(engine)
     if record is not None:
         return bool(record.get("passed")), record
+    lock = _model_lock(engine)
+    while not lock.acquire(timeout=0.5):
+        if should_stop is not None and should_stop():
+            return None, None
+    try:
+        # 等锁的时候别的任务可能刚测完同一个模型。
+        record = stored_result(engine)
+        if record is not None:
+            return bool(record.get("passed")), record
+        return _test_now(engine, api_scheduler=api_scheduler, should_stop=should_stop)
+    finally:
+        lock.release()
+
+
+def _test_now(engine, *, api_scheduler, should_stop) -> tuple[bool | None, dict | None]:
     result = run_quiz(engine, api_scheduler=api_scheduler, should_stop=should_stop)
-    if not result.complete:
-        logger.info(f"审校小测验没有跑完（{model_key(engine)}），这次不做全文审校")
+    verdict = result.verdict
+    if verdict is None:
+        if should_stop is not None and should_stop():
+            return None, None
+        old = stored_result(engine, any_age=True)
+        if old is not None:
+            logger.warning(
+                f"审校小测验没有跑完（{model_key(engine)}，{result.missing_wrong + result.missing_clean} 道题"
+                f"多次请求都没成功），沿用上次的结论：{'及格' if old.get('passed') else '不及格'}"
+            )
+            return bool(old.get("passed")), {**old, "reused_stale": True}
+        logger.warning(
+            f"审校小测验没有跑完（{model_key(engine)}，{result.missing_wrong + result.missing_clean} 道题"
+            "多次请求都没成功），这次不做全文审校"
+        )
         return None, None
     _store(engine, result)
+    unanswered = "" if result.complete else f"（{result.missing_wrong + result.missing_clean} 道没答成，不影响结论）"
     logger.info(
         f"审校小测验（{model_key(engine)}）：错题查出 {result.found}/{result.wrong_total}，"
-        f"没错的误改 {result.misfired}/{result.clean_total}，{'及格' if result.passed else '不及格'}"
+        f"没错的误改 {result.misfired}/{result.clean_total}{unanswered}，{'及格' if verdict else '不及格'}"
     )
-    return result.passed, stored_result(engine)
+    return verdict, stored_result(engine)

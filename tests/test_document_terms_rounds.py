@@ -63,9 +63,11 @@ def _many_terms_document(count: int = 420) -> tuple[list[str], list[str]]:
 
 
 class RoundCountTests(unittest.TestCase):
-    def test_off_by_default_is_one_round(self) -> None:
+    def test_on_by_default_and_off_is_one_round(self) -> None:
         with patch.dict("os.environ", {SWITCH: ""}):
-            self.assertFalse(internal_switches.is_enabled(internal_switches.DOCUMENT_TERMS_ROUNDS))
+            self.assertTrue(internal_switches.is_enabled(internal_switches.DOCUMENT_TERMS_ROUNDS))
+            self.assertEqual(term_rounds(["字" * 200_000]), 6)
+        with patch.dict("os.environ", {SWITCH: "0"}):
             self.assertEqual(term_rounds(["字" * 200_000]), 1)
 
     def test_one_round_per_30000_folded_chars_up_to_six(self) -> None:

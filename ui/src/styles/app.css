@@ -122,7 +122,8 @@ svg.ic.lg { width: 22px; height: 22px; }
 :root[lang="fr-FR"] .side { width: 248px; }
 .side { width: 232px; flex: none; background: transparent; display: flex; flex-direction: column; padding: 14px 10px 10px; min-height: 0; }
 .brand { display: flex; align-items: center; gap: 10px; padding: 4px 8px 16px; font-size: 14px; font-weight: var(--fw-650); letter-spacing: .01em; }
-.brand-mark { width: 26px; height: 26px; border-radius: 8px; background: linear-gradient(135deg, var(--accent), var(--glow)); color: #fff; display: flex; align-items: center; justify-content: center; font-size: 11px; font-weight: var(--fw-700); letter-spacing: -.02em; box-shadow: inset 0 1px 0 rgb(255 255 255 / 25%), var(--sh-sm); }
+.brand-mark { width: 26px; height: 26px; border-radius: 7px; overflow: hidden; flex: none; display: block; box-shadow: 0 0 0 1px rgb(0 0 0 / 6%), var(--sh-sm); }
+.brand-mark img { display: block; width: 100%; height: 100%; }
 .brand-ver { margin-left: auto; font-size: 10.5px; font-weight: var(--fw-500); color: var(--ink-3); font-variant-numeric: tabular-nums; }
 .side-nav { position: relative; display: flex; flex-direction: column; gap: 2px; flex: 1; min-height: 0; }
 .side-ind { position: absolute; left: 0; right: 0; top: 0; height: 32px; border-radius: var(--r-sm); background: var(--tint); pointer-events: none; opacity: 0; }

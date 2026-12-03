@@ -269,6 +269,7 @@
   "原样保留页": {"en": "Kept as is", "fr": "Conservées telles quelles"},
   "全文审校改动": {"en": "Full-text review changes", "fr": "Modifications de la relecture complète"},
   "通读全文后改了 {0} 处译文，已写进文件": {"en": "Changed {0} {0|translation|translations} after reading the whole text; saved in the file", "fr": "{0} {0|traduction modifiée|traductions modifiées} après relecture complète ; enregistrées dans le fichier"},
+  "全文审校这次没有做：模型服务繁忙，审校前的小测验没能完成。译文已照常完成其他检查。": {"en": "Full-text review was skipped this time: the model service was busy and the pre-review check could not finish. All other checks ran as usual.", "fr": "La relecture complète n'a pas été faite cette fois : le service du modèle était saturé et le test préalable n'a pas pu aboutir. Les autres contrôles ont été effectués normalement."},
   "审校改动偏多，建议抽查下面的改动。": {"en": "The review changed a lot; please spot-check the changes below.", "fr": "La relecture a beaucoup modifié ; vérifiez quelques modifications ci-dessous."},
   "改前": {"en": "Before", "fr": "Avant"},
   "改后": {"en": "After", "fr": "Après"},

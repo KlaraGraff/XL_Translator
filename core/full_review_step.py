@@ -157,8 +157,17 @@ def run_step(
 
     passed, record = model_can_review(engine, api_scheduler=api_scheduler, should_stop=should_stop)
     if passed is None:
-        log("INFO", "全文审校：没能确认这个模型能否胜任审校，这次跳过全文审校。")
+        if should_stop is not None and should_stop():
+            return None
+        # 不能静默少一步（2026-12-03 中转站忙时尺子 12 份里 9 份没审）：WARN 进运行日志，任务详情也写一句。
+        log(
+            "WARN",
+            "全文审校这次没有做：模型服务繁忙，审校前的小测验多次请求都没成功，没能确认这个模型能否胜任审校。"
+            "译文已照常完成各道检查；下次翻译会重新测。",
+        )
         return FullReviewResult(skipped_reason="quiz_unfinished")
+    if (record or {}).get("reused_stale"):
+        log("INFO", "全文审校：模型服务繁忙，审校前的小测验没跑完，沿用这个模型上次的测验结论。")
     if not passed:
         found = (record or {}).get("found")
         wrong = (record or {}).get("wrong")

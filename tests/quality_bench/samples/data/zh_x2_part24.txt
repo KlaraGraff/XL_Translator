@@ -1,0 +1,38 @@
+# 第二十四章 桥梁桩基
+## 24.1 施工准备与护筒埋设
+本章适用于桥梁钻孔灌注桩施工。施工单位应逐桩核对桩径、桩底高程、持力层及检测要求；设计文件与本章规定不一致时，应报监理单位组织确认，不得自行放宽控制值。
+钻孔灌注桩放样前，施工单位应复测平面和高程控制点。每个桩位应设两组相互垂直的护桩，布置在钻机作业范围外；监理单位用全站仪复核桩心坐标。 ([sjw.nanjing.gov.cn](https://sjw.nanjing.gov.cn/gdzsj/zcfg/bmgz/202310/P020231026571138062651.pdf#page=25))
+邻近既有管线或在建综合管廊时，施工单位应会同管理单位核实结构外缘和埋深，按批准的监测方案测定初始值；达到预警值时应停止受影响区域的钻进并报告监理单位。
+施工单位应按钻具外径、地层及水位确定护筒直径、壁厚和埋深。护筒拼缝应连续严密，陆上埋设后应以黏土分层夯实周边空隙，由施工质检员检查有无松动及渗漏。 ([xxgk.mot.gov.cn](https://xxgk.mot.gov.cn/jigou/glj/202006/P020251126373379910129.pdf?utm_source=openai#page=238))
+护筒埋设后，施工单位应逐根检查。护筒中心相对设计桩心偏差不得大于50毫米，倾斜度不得大于1%；分别采用全站仪和测斜仪复测，报监理单位确认后开钻。 ([sjw.nanjing.gov.cn](https://sjw.nanjing.gov.cn/gdzsj/zcfg/bmgz/202310/P020231026571138062651.pdf#page=25))
+陆上护筒顶口应高出施工地面不少于0.3米；水上护筒顶口应按施工期最高水位及维持孔内水头的要求确定。施工测量员应逐桩测定筒顶高程，作为测深基准。 ([sjw.nanjing.gov.cn](https://sjw.nanjing.gov.cn/gdzsj/zcfg/bmgz/202310/P020231026571138062651.pdf#page=25))
+## 24.2 钻进、泥浆与成孔验收
+钻孔灌注桩开钻前，施工单位应调平底座，使钻具中心对准设计桩心，平面偏差不得大于20毫米；机长会同测量员用十字护桩复核，钻机移位后应重新校核。
+施工单位应按地层试配泥浆，钻进中按批准的性能范围控制。试验员每班至少测定一次相对密度、黏度和含砂率，换层或返浆异常时应加测并记录处理结果。 ([xxgk.mot.gov.cn](https://xxgk.mot.gov.cn/jigou/glj/202006/P020251126373379910129.pdf?utm_source=openai#page=238))
+采用泥浆护壁时，孔内液面应高出地下水位或孔外水位至少1.0米；承压水地层按专项方案提高水头。机长应检查液面，出现突降时立即停钻并报告监理单位。 ([sjw.nanjing.gov.cn](https://sjw.nanjing.gov.cn/gdzsj/zcfg/bmgz/202310/P020231026571138062651.pdf#page=25))
+施工单位应逐桩记录钻进深度和地层变化，换层时留取钻渣样品并标注深度。持力层与勘察资料不符时，应暂停终孔验收，由监理单位组织设计和勘察单位确认。
+终孔后，施工单位应以筒顶为基准测深，并用孔径检测仪或经复核的检孔器检查成孔。孔深和孔径不得小于设计值，倾斜度不得大于1%，由监理单位见证。 ([sjw.nanjing.gov.cn](https://sjw.nanjing.gov.cn/gdzsj/zcfg/bmgz/202310/P020231026571138062651.pdf#page=25))
+终孔验收后应进行首次清孔；钢筋笼及导管安装后、混凝土灌注前应进行二次清孔。施工单位应采用循环换浆或经批准的清孔方法，不得以加深钻孔代替清孔。 ([songjiang.gov.cn](https://www.songjiang.gov.cn/xwzx/001002/001002030/20240904/419ff61c-f5e1-4ede-a938-4940b468b8ad.html?utm_source=openai))
+二次清孔后，施工试验员应在孔底附近取样，检查泥浆相对密度不大于1.10、含砂率不大于2%、黏度为17至20秒。任一指标超限时，应继续清孔并复验。 ([xxgk.mot.gov.cn](https://xxgk.mot.gov.cn/jigou/glj/202006/P020251126373379910129.pdf?utm_source=openai#page=238))
+灌注前，施工质检员应以同一高程基准用沉渣仪或经校核的测锤测定沉渣厚度。端承桩不得大于50毫米，摩擦桩不得大于100毫米；设计要求更严时从严执行。 ([zjj.sz.gov.cn](https://zjj.sz.gov.cn/attachment/0/999/999570/7386589.pdf?utm_source=openai#page=13))
+## 24.3 钢筋笼与声测管安装
+钢筋笼应在平整胎架上分节制作。施工质检员应逐节尺量，主筋间距允许偏差为±10毫米，箍筋间距及笼体外径允许偏差均为±20毫米，超限应在起吊前整改。 ([xxgk.mot.gov.cn](https://xxgk.mot.gov.cn/jigou/glj/202006/P020251126373379910129.pdf?utm_source=openai#page=238))
+钢筋笼主筋接头应按设计错开布置。采用机械连接时，施工质检员应逐个检查接头外观，以校验合格的扭矩扳手按批准工艺抽检，并按检验批取样送检。 ([songjiang.gov.cn](https://www.songjiang.gov.cn/xwzx/001002/001002030/20240904/419ff61c-f5e1-4ede-a938-4940b468b8ad.html?utm_source=openai))
+钢筋笼外侧应安装满足设计保护层厚度的定位件，每道沿周边均布不少于4个，纵向间距不得大于2米。施工质检员应在起吊前逐道清点并尺量。 ([xxgk.mot.gov.cn](https://xxgk.mot.gov.cn/jigou/glj/202006/P020251126373379910129.pdf?utm_source=openai#page=238))
+声测管根数和位置应符合设计要求，沿钢筋笼内侧均布并保持平行。金属管壁厚不得小于2毫米，内径应至少比换能器外径大15毫米，施工质检员应在进场时用卡尺核验。 ([big5.mot.gov.cn](https://big5.mot.gov.cn/gate/big5/xxgk.mot.gov.cn/2020/jigou/glj/202006/P020200623699580379870.pdf?utm_source=openai#page=70))
+声测管下端应密封，接长处应采用配套水密接头，内壁不得有阻碍探头通行的凸起。施工单位应逐节检查接头，安装后逐根注满清水，确认无渗漏后封盖。 ([big5.mot.gov.cn](https://big5.mot.gov.cn/gate/big5/xxgk.mot.gov.cn/2020/jigou/glj/202006/P020200623699580379870.pdf?utm_source=openai#page=70))
+钢筋笼应按吊装方案设置吊点并垂直下放，不得强压或冲撞护筒。就位后应固定吊筋，由测量员复测笼顶高程，允许偏差为±50毫米，下放受阻时应提起查明原因。 ([xxgk.mot.gov.cn](https://xxgk.mot.gov.cn/jigou/glj/202006/P020251126373379910129.pdf?utm_source=openai#page=238))
+灌注前，施工质检员应逐根检查声测管管口高程、编号和封盖，并以与换能器外径相当的试通器核验通畅深度。检查结果应记入隐蔽验收记录，由监理单位签认。 ([big5.mot.gov.cn](https://big5.mot.gov.cn/gate/big5/xxgk.mot.gov.cn/2020/jigou/glj/202006/P020200623699580379870.pdf?utm_source=openai#page=71))
+## 24.4 水下混凝土灌注
+钻孔灌注桩应采用导管法连续灌注。导管使用前，施工单位应按最大工作压力验算并进行水密承压试验，不得以压气试验代替；监理单位应核查试验记录。 ([xxgk.mot.gov.cn](https://xxgk.mot.gov.cn/jigou/glj/202006/P020251126373379910129.pdf?utm_source=openai#page=238))
+导管组装应按节编号并实测总长，下放后底口距孔底应控制在0.3至0.5米。施工质检员应以筒顶实测高程和终孔测深记录复核底口位置。 ([songjiang.gov.cn](https://www.songjiang.gov.cn/xwzx/001002/001002030/20240904/419ff61c-f5e1-4ede-a938-4940b468b8ad.html?utm_source=openai))
+到场混凝土的强度等级应与设计一致，入孔坍落度控制为180至220毫米。施工试验员应逐车核对送料单并测定坍落度，不合格的混凝土不得入孔，严禁现场加水。 ([xxgk.mot.gov.cn](https://xxgk.mot.gov.cn/jigou/glj/202006/P020251126373379910129.pdf?utm_source=openai#page=238))
+首批混凝土用量应按实测孔径、导管底口间距和孔内泥浆压力核算，确保导管首次埋入混凝土不少于1.0米。施工技术负责人应在开灌前复核计算和现场备料。 ([xxgk.mot.gov.cn](https://xxgk.mot.gov.cn/jigou/glj/202006/P020251126373379910129.pdf?utm_source=openai#page=238))
+连续灌注时，导管埋深应控制在2至6米。施工记录员应在每次提管或拆管前用测锤测定混凝土面，计算操作前后埋深，不得将导管底口提出混凝土面。 ([xxgk.mot.gov.cn](https://xxgk.mot.gov.cn/jigou/glj/202006/P020251126373379910129.pdf?utm_source=openai#page=238))
+灌注中应监测钢筋笼顶面高程，发现上浮时不得盲目压笼。施工技术负责人应立即核查导管埋深和固定装置，在保持导管有效埋深的前提下调整灌注操作。 ([jtj.cq.gov.cn](https://jtj.cq.gov.cn/zwgk_240/zfxxgkml/zcwj/xzgfxwj/201811/t20181113_6943518.html?utm_source=openai))
+灌注结束时，混凝土面应高出设计桩顶不少于0.5米，并满足凿除浮浆后露出密实混凝土的要求。施工质检员应实测终灌高程，并与实际灌注方量一并记录。 ([xxgk.mot.gov.cn](https://xxgk.mot.gov.cn/jigou/glj/202006/P020251126373379910129.pdf?utm_source=openai#page=238))
+## 24.5 桩头处理、检测与交验
+凿除桩头前，施工测量员应在桩身标出设计截桩线。接近截桩线时应改用轻型机具修整，凿除浮浆和松散混凝土，施工质检员应检查桩顶高程、主筋及声测管有无损伤。 ([jtj.cq.gov.cn](https://jtj.cq.gov.cn/zwgk_240/zfxxgkml/zcwj/xzgfxwj/201811/t20181113_6943518.html?utm_source=openai))
+钻孔灌注桩应逐桩进行完整性检测，承载力检测数量及方法按设计和批准的检测方案执行。检测单位应在桩身混凝土满足相应检测方法的强度或龄期条件后施测。 ([xxgk.mot.gov.cn](https://xxgk.mot.gov.cn/jigou/glj/202006/P020200623699580379870.pdf?utm_source=openai#page=15))
+采用声波透射法时，检测单位应在施测前逐根检查声测管有效深度，冲洗后注满清水。堵塞造成检测剖面缺失时，应报告监理单位，由设计单位确认补充检测方法。 ([big5.mot.gov.cn](https://big5.mot.gov.cn/gate/big5/xxgk.mot.gov.cn/2020/jigou/glj/202006/P020200623699580379870.pdf?utm_source=openai#page=72))
+施工单位应按桩号汇集成孔、清孔、隐蔽验收、灌注和检测资料，由监理单位逐桩核对。桩身缺陷或承载力不合格的桩，须按设计确认的方案处理并复验后，方可移交承台施工。 ([xxgk.mot.gov.cn](https://xxgk.mot.gov.cn/jigou/glj/202006/P020251126373379910129.pdf?utm_source=openai#page=238))

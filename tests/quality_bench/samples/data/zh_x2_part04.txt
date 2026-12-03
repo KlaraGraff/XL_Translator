@@ -1,0 +1,36 @@
+# 第四章 基坑支护
+## 4.1 施工准备与工况控制
+本章适用于综合管廊、市政道路及桥梁工程的基坑支护。施工单位应按设计工况编制专项施工方案，明确支护、降排水、土方开挖、换撑及回填的顺序，经规定程序审批后实施。 ([mohurd.gov.cn](https://www.mohurd.gov.cn/gongkai/zc/wjk/art/2024/art_17339_761185.html?utm_source=openai))
+开工前，施工单位应会同管线权属单位核对管位、埋深及保护范围，对与支护轴线交叉或净距不明的管线逐处探查。实测位置与图纸不符时，应报设计单位复核后再行放样。
+施工单位应在预计变形影响范围外布设不少于3个水准基点，开工前以闭合或附合水准路线联测。监理单位应核查基点稳定性及闭合差，闭合差超过监测方案限值时不得使用。 ([zjj.sm.gov.cn](https://zjj.sm.gov.cn/xxgk/fgwj/jsbz/202011/t20201117_1591285.htm?utm_source=openai))
+施工单位应将钢板桩、止水帷幕、冠梁、围檩及钢支撑的设计参数按区段录入工况控制表，逐层列明开挖标高、支撑安装时限和预加轴力，报监理单位核对后用于现场交底。
+施工单位应在坑边标示设计允许的堆载范围和限值，每班核查材料堆放及车辆、起重机械站位。实际荷载或站位不符合设计工况时，应停止该处作业并撤除超限荷载。 ([sjw.nanjing.gov.cn](https://sjw.nanjing.gov.cn/gdzsj/zcfg/bmgz/202310/P020231026571524501861.pdf?utm_source=openai#page=29))
+## 4.2 钢板桩与止水帷幕
+钢板桩进场后，施工单位应逐根量测长度并检查桩身变形和锁口。桩长不得小于设计值，锁口应用1米长的同型桩段作通过试验；有卡阻的构件应修整并复检合格后使用。 ([jncc.jinan.gov.cn](https://jncc.jinan.gov.cn/api-gateway/jpaas-web-server/front/document/download?fileName=1b8819be8bca4dc6ad61a99c5874f43f.pdf&fileUrl=n9s7FT%2FT21J6Ntg6aan3xDmP2b3NP5aKuPuvnTGi6ywA5VO5xZ4%2B1%2FWTgQCJBJFRmHJ1iDIGs7pMlb1TvMNL0Uait2P7wtU9dzUkmN7iWOj46EmM5560Tzy95VdbS7JJ&utm_source=openai#page=61))
+钢板桩应沿导向架分段施打。施工单位应用全站仪或经纬仪从两个方向校核桩身，沉桩垂直度偏差不得大于1%；遇异常贯入阻力或邻桩上浮时，应停机查明原因。 ([jncc.jinan.gov.cn](https://jncc.jinan.gov.cn/api-gateway/jpaas-web-server/front/document/download?fileName=1b8819be8bca4dc6ad61a99c5874f43f.pdf&fileUrl=n9s7FT%2FT21J6Ntg6aan3xDmP2b3NP5aKuPuvnTGi6ywA5VO5xZ4%2B1%2FWTgQCJBJFRmHJ1iDIGs7pMlb1TvMNL0Uait2P7wtU9dzUkmN7iWOj46EmM5560Tzy95VdbS7JJ&utm_source=openai#page=61))
+钢板桩沉设后，施工单位应逐根复测桩顶标高和轴线位置，允许偏差均为±100毫米，设计要求更严时从其规定；转角及合龙处应逐处检查锁口是否连续咬合。 ([jncc.jinan.gov.cn](https://jncc.jinan.gov.cn/api-gateway/jpaas-web-server/front/document/download?fileName=1b8819be8bca4dc6ad61a99c5874f43f.pdf&fileUrl=n9s7FT%2FT21J6Ntg6aan3xDmP2b3NP5aKuPuvnTGi6ywA5VO5xZ4%2B1%2FWTgQCJBJFRmHJ1iDIGs7pMlb1TvMNL0Uait2P7wtU9dzUkmN7iWOj46EmM5560Tzy95VdbS7JJ&utm_source=openai#page=61))
+止水帷幕施工前，施工单位应在代表性地层进行工艺试验，记录成桩直径、深度及施工参数。监理单位应见证试验，确认达到设计要求后，方可按试验确定的参数组织施工。
+采用水泥土搅拌桩形成止水帷幕时，施工单位应逐桩记录浆液用量、钻进深度和提升速度。相邻桩施工间隔超过批准限值时，应标记接头位置并按设计确认的措施补强。
+止水帷幕的搭接宽度和入土深度不得小于设计值。施工单位应逐桩核查桩位及深度记录，监理单位应对转角、接头及施工中断处重点核验，并按设计要求见证取样或检测。
+设计要求进行抽水试验时，施工单位应在止水帷幕达到规定龄期后按批准方案试抽，监测单位同步读取坑内外水位。坑外降深超过设计限值或出现涌砂时，应停止试抽并报告。
+## 4.3 冠梁、围檩与钢支撑
+冠梁施工前，施工单位应清除桩顶松散物及积泥，逐处复测桩顶标高，核对连接件的位置和锚固长度。连接尺寸不符合设计时，应先按设计确认的措施处理，不得强行就位。
+冠梁浇筑前，施工单位应用钢尺检查断面、主筋间距和保护层垫块厚度，并用水准仪复核模板顶标高。监理单位应按设计及验收标准核验实测偏差，签认隐蔽验收后方可浇筑。
+冠梁应按批准的分段顺序浇筑，施工缝不得任意留设。施工单位应留置同条件养护试件；监理单位应核验试验报告，混凝土强度达到设计规定的受力条件后方可加载。
+围檩安装前，施工单位应逐处复测托座标高和支承面位置，并核查托座连接。围檩与围护结构之间的空隙应按设计填实，施工单位应在覆盖前检查接触范围并留存影像。
+围檩拼接应设在设计指定部位，接头不得擅自移至钢支撑节点。施工单位应逐处量测拼接尺寸，核对焊缝或螺栓连接质量，监理单位应复核接头验收记录后准许加载。
+钢支撑拼装后，施工单位应逐根核验截面、长度、直线度和端板平整度。安装时应用全站仪复测两端中心，轴线及标高偏差应符合设计要求，斜交节点不得以散垫板找平。 ([sjw.nanjing.gov.cn](https://sjw.nanjing.gov.cn/gdzsj/zcfg/bmgz/202310/P020231026573743654764.pdf?utm_source=openai#page=16))
+钢支撑就位后，施工单位应采用配套标定的千斤顶和压力表分级施加预加轴力。监理单位应见证加载，按设计目标值及允许偏差核验锁定后的读数，并签认逐根施力记录。 ([sjw.nanjing.gov.cn](https://sjw.nanjing.gov.cn/gdzsj/zcfg/bmgz/202310/P020231026573743654764.pdf?utm_source=openai#page=16))
+## 4.4 分层开挖、监测与异常处置
+基坑应按设计顺序分层、分段开挖，不得超挖。每层开挖前，监理单位应核查当层钢支撑、围檩及节点验收记录，并确认预加轴力符合设计要求，未经验收不得向下开挖。 ([sjw.nanjing.gov.cn](https://sjw.nanjing.gov.cn/gdzsj/zcfg/bmgz/202310/P020231026571524501861.pdf?utm_source=openai#page=29))
+施工单位应在各开挖段设置标高控制点，每段不少于2处，并在机械开挖接近控制标高时复测。发现超挖应立即停止该处作业，记录范围和深度，不得自行回填掩盖。
+监测单位应在开挖前取得围护位移、地表沉降及坑内外水位的稳定初始值。钢支撑轴力传感器应在加载前记录零点，锁定后记录对应工况和读数，不得以锁定值代替零点。 ([zjj.sm.gov.cn](https://zjj.sm.gov.cn/xxgk/fgwj/jsbz/202011/t20201117_1591285.htm?utm_source=openai))
+监测单位应按批准频次报送各测点的实测值、累计变化量及变化速率，并注明开挖深度、降水和换撑工况。轴力应同时核对设计规定的上、下限，不得仅按超上限判定异常。 ([zjj.sm.gov.cn](https://zjj.sm.gov.cn/xxgk/fgwj/jsbz/202011/t20201117_1591285.htm?utm_source=openai))
+施工单位每班应巡视不少于1次，检查冠梁有无裂缝、围檩有无脱空、钢支撑有无松动和止水帷幕有无渗漏；发现异常时，应记录位置、范围及变化情况并立即报告监理单位。 ([shanghai.gov.cn](https://www.shanghai.gov.cn/gwk/search/content/e1810afa72ee45b08869f9393cdbdf9f?utm_source=openai))
+监测值达到报警阈值或现场出现涌砂、支撑失稳征兆时，施工单位应立即停止受影响区作业、撤离人员并启动应急预案。经处置、复测和参建各方确认后，方可恢复施工。 ([zjj.sm.gov.cn](https://zjj.sm.gov.cn/xxgk/fgwj/jsbz/202011/t20201117_1591285.htm?utm_source=openai))
+## 4.5 换撑、拆除与验收
+钢支撑拆除前，施工单位应提交主体结构强度、换撑节点、回填标高和监测记录。监理单位应按设计逐项核验受力转换条件，任何一项未满足时，不得卸载或切割构件。 ([sjw.nanjing.gov.cn](https://sjw.nanjing.gov.cn/gdzsj/zcfg/bmgz/202310/P020231026571524501861.pdf?utm_source=openai#page=29))
+钢支撑应按批准顺序分级卸载，监测单位应记录卸载前及各级卸载后的轴力和围护位移。读数达到控制值时，施工单位应停止后续卸载，并按设计确认的措施处置。 ([sjw.nanjing.gov.cn](https://sjw.nanjing.gov.cn/gdzsj/zcfg/bmgz/202310/P020231026571524501861.pdf?utm_source=openai#page=29))
+围檩拆除前，施工单位应确认相连钢支撑已按工况转移荷载，并逐段检查吊点及临时约束。冠梁确需凿除时，应按设计确定的范围施工，不得损伤保留结构或止水设施。
+钢板桩拔除前，施工单位应核对回填压实检测结果和周边监测记录，按设计顺序分段拔桩并及时填实桩孔。监理单位应核对拔桩位置、填充记录和邻近管线沉降数据。 ([sjw.nanjing.gov.cn](https://sjw.nanjing.gov.cn/gdzsj/zcfg/bmgz/202310/P020231026571524501861.pdf?utm_source=openai#page=29))
+支护验收应按区段和工况办理。施工单位应提交钢板桩实测、止水帷幕检测、冠梁强度、围檩节点以及钢支撑轴力记录；监理单位应核对记录与现场编号，缺项未闭合不得转序。 ([jncc.jinan.gov.cn](https://jncc.jinan.gov.cn/api-gateway/jpaas-web-server/front/document/download?fileName=1b8819be8bca4dc6ad61a99c5874f43f.pdf&fileUrl=n9s7FT%2FT21J6Ntg6aan3xDmP2b3NP5aKuPuvnTGi6ywA5VO5xZ4%2B1%2FWTgQCJBJFRmHJ1iDIGs7pMlb1TvMNL0Uait2P7wtU9dzUkmN7iWOj46EmM5560Tzy95VdbS7JJ&utm_source=openai#page=56))

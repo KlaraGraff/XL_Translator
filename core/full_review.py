@@ -53,6 +53,9 @@ LENGTH_RATIO = (0.5, 2.0)
 MIN_UNITS = 3
 MIN_CHARS = 200
 _MAX_LIMIT_RETRIES = 6
+#: 内部开关 ``full_review_retry`` 开着时：一个窗口没审成（读超时、服务端出错、答案读不出）隔多少秒再问，
+#: 几项就是最多再问几次。限流不算在内（``_ask_window`` 里按共享退避重发）。
+WINDOW_RETRY_DELAYS: tuple[float, ...] = (5.0, 15.0)
 
 #: 问题类型：只采用窗口层该管的这几种（9.5）。其余类型的意见不采用。
 CHANGE_KINDS = ("指代", "连贯", "用词不一", "漏译", "多译", "标题与正文", "否定", "错字重复")
@@ -440,6 +443,18 @@ def _retryable(exc: BaseException) -> bool:
     return "429" in text or "Too Many Requests" in text or "timeout" in text.lower()
 
 
+def _pause(seconds: float, stopped: Callable[[], bool]) -> bool:
+    """歇 ``seconds`` 秒，期间被停止就提前返回 True。"""
+    deadline = time.monotonic() + seconds
+    while True:
+        if stopped():
+            return True
+        left = deadline - time.monotonic()
+        if left <= 0:
+            return False
+        time.sleep(min(0.5, left))
+
+
 def _is_local(engine) -> bool:
     return str(getattr(engine, "engine_name", "") or "").startswith(("ollama/", "local_openai/"))
 
@@ -627,17 +642,32 @@ def run_full_review(
     lock = threading.Lock()
     done = 0
 
+    from core.internal_switches import FULL_REVIEW_RETRY, is_enabled
+
+    delays = WINDOW_RETRY_DELAYS if is_enabled(FULL_REVIEW_RETRY) else ()
+
+    def stopped() -> bool:
+        return should_stop is not None and should_stop()
+
     def ask(window: Window) -> list[Suggestion] | None:
-        return ask_window(
-            engine,
-            window,
-            system_prompt=prompt,
-            source_lang=source_lang,
-            target_lang=target_lang,
-            document_note=document_note,
-            api_scheduler=api_scheduler,
-            should_stop=should_stop,
-        )
+        for delay in (0.0, *delays):
+            if delay:
+                if _pause(delay, stopped):
+                    return None
+                logger.info(f"全文审校：一个窗口没审成，{delay:g} 秒后再问一次")
+            found = ask_window(
+                engine,
+                window,
+                system_prompt=prompt,
+                source_lang=source_lang,
+                target_lang=target_lang,
+                document_note=document_note,
+                api_scheduler=api_scheduler,
+                should_stop=should_stop,
+            )
+            if found is not None or stopped():
+                return found
+        return None
 
     def review(window: Window) -> tuple[list[Suggestion] | None, int, int, list[Suggestion]]:
         """(建议, 切开次数, 丢掉的窗口数, 第一次的建议)；超过三成的对半切开各审一次，还是这样就丢掉。"""
