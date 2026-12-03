@@ -34,7 +34,7 @@ from core.translation_core import rules_task as K
 from core.translation_core.hooks import POSITION_HOOK, POSITION_ORDER, TASK_POSITION_ORDER, DedupScope, Hook, Position
 from core.typography_rules import pack_for
 from translator_adapter import MODE_TRANSLATION_ONLY, TextUnit
-from translator_adapter.labels import normalize_label
+from translator_adapter.labels import HEADER_FOOTER, TABLE_CELL, normalize_label
 
 #: 约束的名字（细则 10.7：约束由格式声明、由核心执行）。
 CONSTRAINT_LOCKED = "locked"
@@ -52,6 +52,8 @@ class TaskFacts:
     smart: bool
     labels: frozenset[str] = frozenset()
     constraints: frozenset[str] = frozenset()
+    #: 格式的名字（``"excel"``、``"word"``）。条件里只有登记在 :data:`FORMAT_EXCEPTIONS` 的规则能用它。
+    fmt: str = ""
 
     @classmethod
     def of(cls, units: Iterable[TextUnit], *, target_lang: str, source_lang: str, mode: str, smart: bool) -> TaskFacts:
@@ -100,6 +102,8 @@ class When:
             return False
         if self.target is not None and not self.target(facts.target_lang):
             return False
+        if self.formats and facts.fmt not in self.formats:
+            return False
         return True
 
 
@@ -127,6 +131,10 @@ def _has_typography_pack(target_lang: str) -> bool:
 
 
 _ALWAYS = When()
+
+#: 只在例外清单里用（:data:`FORMAT_EXCEPTIONS`）。
+_EXCEL = frozenset({"excel"})
+_WORD = frozenset({"word"})
 
 #: 登记表。同一位置内按这里的先后跑；位置之间按主流程（``hooks.POSITION_ORDER``）。
 REGISTRY: tuple[Rule, ...] = (
@@ -283,12 +291,12 @@ REGISTRY: tuple[Rule, ...] = (
     # ── ⑤ 收下模型译文 ──
     Rule(
         "R5.11", "terms_not_applied", "「始终采用」的词条重译后仍没采用：标需复核，不进记忆库",
-        Position.RECEIVE, K.terms_not_applied,
+        Position.RECEIVE, K.terms_not_applied, When(formats=_EXCEL),
         origin="2026-10-13 #67", tests=("test_task_runner_tm_write", "test_task_core_excel"), scope=DedupScope.TASK,
     ),
     Rule(
         "R5.8", "echoes", "译文和原文一样（不分大小写）：标需复核",
-        Position.RECEIVE, K.mark_echoes,
+        Position.RECEIVE, K.mark_echoes, When(formats=_EXCEL),
         origin="2026-10-14 #127", tests=("test_excel_rule_review", "test_task_core_excel"), scope=DedupScope.TASK,
     ),
     # ── ⑥ 修复 ──
@@ -300,9 +308,37 @@ REGISTRY: tuple[Rule, ...] = (
     ),
     # ── ⑦ 全文级 ──
     Rule(
+        "R7.2", "unify_short_terms", "同一句短文字（标题、表头）在别的段落里译法不一：按同一译法重译那几段",
+        Position.WHOLE, K.unify_short_terms, When(formats=_WORD),
+        origin="2026-10-27 #237", tests=("test_word_resume", "test_phase5_word_contracts", "test_task_core_word"),
+        scope=DedupScope.TASK,
+    ),
+    Rule(
+        "R7.3", "review_title_terms", "标题、页眉页脚里含同一个词的几句：请模型复查译法是否一致，改动过了把关才采用",
+        Position.WHOLE, K.review_title_terms, When(formats=_WORD),
+        origin="2026-10-27", tests=("test_word_title_terms", "test_phase5_word_contracts", "test_task_core_word"),
+        scope=DedupScope.TASK,
+    ),
+    Rule(
         "R7.7", "full_review", "全文审校：按窗口通读成句的译文，只改窗口里看得出的问题，改动过了把关才采用",
         Position.WHOLE, K.full_review, When(switch=FULL_REVIEW),
         origin="工作包 4（PR #441，2026-12-03）", tests=("test_full_review", "test_task_core_excel"),
+        scope=DedupScope.TASK,
+    ),
+    Rule(
+        "R7.4", "unify_page_numbers", "页眉页脚里只差页码的几行：按第一页的写法统一（不调模型）",
+        Position.WHOLE, K.unify_page_numbers, When(labels=frozenset({HEADER_FOOTER})),
+        origin="2026-10-27 #238", tests=("test_word_numbered_footers", "test_word_resume", "test_task_core_word"),
+        scope=DedupScope.TASK,
+    ),
+    Rule(
+        # 清单里算 ⑥ 修复；位置排在全文级这几步之后、标题归一之前，是 Word 旧流程的先后（这几步改完的
+        # 译文才看行数），所以登记在 ⑦ 这个位置上。
+        "R6.8", "realign_cell_lines", "仅译文时，表格一格的译文行数和原文段数对不上：单独重译、要求逐行对应；"
+        "仍对不上的请模型复查，意思一致的整格写译文",
+        Position.WHOLE, K.realign_cell_lines,
+        When(modes=frozenset({MODE_TRANSLATION_ONLY}), labels=frozenset({TABLE_CELL})),
+        origin="2026-10-27 #237", tests=("test_word_cell_line_realign", "test_word_resume", "test_task_core_word"),
         scope=DedupScope.TASK,
     ),
     Rule(
@@ -337,13 +373,22 @@ REGISTRY: tuple[Rule, ...] = (
     # ── ② 补段内格式标记 ──
     Rule(
         "R2.2", "place_marks", "段内格式标记没对上的（记忆库套用、另一路翻的、修复改过的），让模型只补标记",
-        Position.UNIT_MARKS, K.place_marks,
+        Position.UNIT_MARKS, K.place_marks, When(formats=_EXCEL),
         origin="2026-10-13 #70", tests=("test_xlsx_rich_text", "test_task_core_excel"), scope=DedupScope.TASK,
     ),
 )
 
 #: 条件里写了文件类型名字的规则 → 为什么只对那种格式成立。这张表变长就是在走回头路（细则 10.6）。
-FORMAT_EXCEPTIONS: dict[str, str] = {}
+#: 现在这几条都是「整个任务去重」那一段里 Excel、Word 各有一套写法的工序（清单里的 ◐）：5.3 把两边
+#: 原样搬进同一张表，顺序和输出一字不差；拉齐（一种格式的写法用到另一种上）会改那种格式的译文，
+#: 要各自开关、尺子量过再开（细则 10.6 质量把关），不在搬家这一步做。
+FORMAT_EXCEPTIONS: dict[str, str] = {
+    "R5.11": "Excel 在收下译文后统一落账；Word 在送模型那一步（S9）里落账，要跳过恢复池已保留原文的段落",
+    "R5.8": "Excel 把原样还回的标需复核；Word 由送模型那一步的恢复池重译、复查，不在这里标",
+    "R2.2": "Excel 在这里补段内格式标记；Word 在写回那一步的入口闸之后补（没有可写的内容时不发请求）",
+    "R7.2": "短句统一用词只有 Word 有（#237）；拉齐到 Excel 要单独开关、尺子量过",
+    "R7.3": "标题用词复查靠 Word 的标题判断（段落样式、句末标点）；Excel 没有标题这一说",
+}
 
 
 @dataclass(frozen=True)

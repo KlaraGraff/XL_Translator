@@ -16,7 +16,7 @@ from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass
 from datetime import datetime
 from pathlib import Path
-from typing import Callable, Iterable
+from typing import Any, Callable, Iterable
 
 from loguru import logger
 
@@ -188,6 +188,10 @@ from core.unit_order import enabled as unit_order_enabled
 from core.unit_order import with_order_note
 from core import typography_step
 from core.context_pack import ContextPack, context_level, has_anaphora, skeleton_enabled, with_context_note
+from core.internal_switches import UNIFIED_CORE_WORD, is_enabled
+from translator_adapter.labels import normalize_label
+from core.translation_core.task_flow import TaskCoreFlow
+from core.translation_core.task_job import TaskJob
 from core import full_review_step
 from core.numbered_batch import numbered_enabled
 from core.word_batching import (
@@ -941,6 +945,17 @@ class WordTaskRunner(TextRunnerSharedMixin, BaseTaskRunner):
             if self._stop_event.is_set() and stopped_message is None:
                 stopped_message = message
 
+        def _note_stop(message: str) -> None:
+            """持续限流、已拿到部分译文时按「停止」收尾：记下说明（只记最早那一次）。"""
+            nonlocal stopped_message
+            if stopped_message is None:
+                stopped_message = message
+
+        def _on_recovery_pool(pool: _WordRecoveryPool) -> None:
+            """恢复池建好就记下：出异常时下面的 finally 要收掉它的线程。"""
+            nonlocal recovery_pool
+            recovery_pool = pool
+
         self._task_logger.task_start(
             files=self._files,
             engine_name=engine.engine_name,
@@ -1114,837 +1129,364 @@ class WordTaskRunner(TextRunnerSharedMixin, BaseTaskRunner):
 
             self._queue.put(StatusMsg(phase_desc=f"状态：[阶段 2/{phase_total}] 正在查找记忆库中已有的译文…"))
             t_phase2 = datetime.now()
-            # 有序组批（工作包 2a，内部开关 ordered_batching）：待译段落按文档里的先后排，
-            # 分批不跨文件、尽量不跨章节和表格。关着时照旧。
-            # 上下文包（工作包 3a，内部开关 context_pack / context_neighbours / skeleton_first）：
-            # 读章节时顺带记下标题路径和表头，每批请求附上。要有序组批的先后表才建。
-            context_pack = (
-                ContextPack()
-                if unit_order_enabled() and (context_level() > 0 or skeleton_enabled())
-                else None
-            )
-            self._context_pack = context_pack
-            unit_order = (
-                self._build_unit_order(
+            if is_enabled(UNIFIED_CORE_WORD):
+                # 统一翻译核心（工作包 5.3）：这一段由核心的「整个任务去重」走法驱动，和 Excel 同一份主流程、
+                # 同一张登记表，规则按登记表的顺序跑（core/translation_core/task_flow.py）。和下面旧流程一字
+                # 不差，开关关着走旧流程。页眉页脚专用通道是格式那边的事，核心交回之后照旧在下面做。
+                core_job = TaskJob(
+                    shell=None,  # type: ignore[arg-type] - 下面接上
+                    texts=global_unique_texts,
+                    prompt=system_prompt,
+                    profile=document_profile,
+                    marks=review_marks,
+                    issues=quality_issues,
+                )
+                core_shell = _WordCoreShell(
+                    self,
+                    core_job,
+                    engine=engine,
+                    settings=settings,
+                    target_lang=target_lang,
+                    source_lang=source_lang,
+                    auto_source_lang=auto_source_lang,
+                    lang_pair=lang_pair,
+                    smart_mode=smart_mode,
+                    phase_total=phase_total,
+                    concurrency=concurrency,
+                    max_len=max_len,
+                    api_scheduler=api_scheduler,
+                    batch_sizer=batch_sizer,
+                    model_config=model_config,
+                    strong_retry=strong_retry,
                     process_paths=process_paths,
                     file_texts=file_texts,
                     segment_locations=segment_locations,
-                    context_pack=context_pack,
+                    file_language_preflights=file_language_preflights,
+                    text_source_candidates=text_source_candidates,
+                    word_batch_stats=word_batch_stats,
+                    model_source_results=model_source_results,
+                    model_source_results_lock=model_source_results_lock,
+                    model_answered_sources=model_answered_sources,
+                    already_target_sources=already_target_sources,
+                    recovery_review_sources=recovery_review_sources,
+                    identity_fallback_sources=identity_fallback_sources,
+                    unresolved_review_sources=unresolved_review_sources,
+                    recovery_outcome=recovery_outcome,
+                    note_stop=_note_stop,
+                    note_stop_without_discarding=_note_stop_without_discarding,
+                    on_recovery_pool=_on_recovery_pool,
                 )
-                if unit_order_enabled()
-                else None
-            )
-            if unit_order is not None:
-                system_prompt = with_order_note(system_prompt)
-            if context_pack is not None:
-                if context_pack.level > 0:
-                    system_prompt = with_context_note(system_prompt)
-                logger.info(f"[上下文包] Word：{context_pack.summary()}")
-            all_texts = (
-                unit_order.sort(global_unique_texts)
-                if unit_order is not None
-                else list(global_unique_texts)
-            )
-            normal_texts, mixed_texts = split_mixed_language_sources(
-                all_texts,
-                target_lang=target_lang,
-                source_lang=source_lang,
-            )
-            if mixed_texts:
-                self._log(
-                    "INFO",
-                    f"有 {len(mixed_texts)} 处内容夹杂多种语言，会单独翻译，不使用记忆库。",
+                core_job.shell = core_shell
+                try:
+                    TaskCoreFlow(core_shell, mode=_word_output_mode(settings.word_output)).translate(core_job)
+                finally:
+                    # 出异常时收尾那段照旧读得到：记忆库命中多少、送模型多少、恢复池的结果、已定的译文。
+                    tm_hit_count = core_job.tm_hit_count
+                    api_call_count = core_job.api_call_count
+                    recovery_outcome = core_shell.recovery_outcome
+                    global_translations = core_job.translations
+                hits, misses, mixed_texts = core_job.hits, core_job.misses, core_job.mixed
+                still_needs_review = core_shell.still_needs_review
+            else:
+                # 有序组批（工作包 2a，内部开关 ordered_batching）：待译段落按文档里的先后排，
+                # 分批不跨文件、尽量不跨章节和表格。关着时照旧。
+                # 上下文包（工作包 3a，内部开关 context_pack / context_neighbours / skeleton_first）：
+                # 读章节时顺带记下标题路径和表头，每批请求附上。要有序组批的先后表才建。
+                context_pack = (
+                    ContextPack()
+                    if unit_order_enabled() and (context_level() > 0 or skeleton_enabled())
+                    else None
                 )
-            # TM lookups are scoped per file preflight, like the Excel runner:
-            # querying the global pool against every detected pair lets a text
-            # from a zh file hit an entry stored under another source language
-            # (the same string can mean different things per language).
-            normal_text_set = set(normal_texts)
-            text_tm_pairs: dict[str, set[str]] = {}
-            if auto_source_lang:
-                for file_item, text_set in zip(self._files, file_texts):
-                    result = file_language_preflights.get(str(file_item.path))
-                    allowed_pairs = (
-                        set(result.tm_lang_pairs(target_lang)) if result is not None else set()
-                    )
-                    for text in text_set:
-                        if text in normal_text_set and allowed_pairs:
-                            text_tm_pairs.setdefault(text, set()).update(allowed_pairs)
-            elif lang_pair:
-                text_tm_pairs = {text: {lang_pair} for text in normal_texts}
-
-            # 整段与记忆库词条相同的直接套用；按场景选用的、两个语言对说法不一的
-            # 交给模型（随批附上候选译法），不替模型猜（core/tm_terms.py）。
-            term_session = TaskTermSession(
-                settings.tm,
-                target_lang=target_lang,
-                smart_mode=smart_mode,
-                file_paths=self._term_file_paths or [item.path for item in self._files],
-                log=self._log,
-                task_id=self.task_id,
-            )
-            self._term_session = term_session
-            hits = term_session.resolve(text_tm_pairs, profile=document_profile)
-            misses = [text for text in normal_texts if text not in hits]
-            if context_pack is not None:
-                # 前后文里碰到记忆库已有的，附上它的既定译法（细则 6.2）。
-                context_pack.learn(hits)
-
-            def term_pair_for_text(text: str) -> str | None:
-                pairs = text_tm_pairs.get(text) or set()
-                if len(pairs) == 1:
-                    return next(iter(pairs))
-                with model_source_results_lock:
-                    reported = {
-                        item.source_lang
-                        for item in model_source_results.get(text, ())
-                        if item.tm_eligible and item.source_lang
-                    }
-                if len(reported) == 1:
-                    return build_lang_pair(target_lang, source_lang=next(iter(reported)))
-                return lang_pair or None
-
-            self._term_pair_for_text = term_pair_for_text
-            tm_hit_count = len(hits)
-            api_call_count = len(misses) + len(mixed_texts)
-            self._log(
-                "INFO",
-                f"记忆库已有译文 {tm_hit_count} 处，需要模型翻译 {len(misses)} 处，"
-                f"夹杂多种语言 {len(mixed_texts)} 处",
-            )
-            self._task_logger.global_tm_result(hits=tm_hit_count, misses=api_call_count)
-            self._translate_progress.report(
-                "batches", 0 if api_call_count else 1, max(api_call_count, 1)
-            )
-
-            # 「自动识别场景」：文中反复出现的词先请模型定下统一译法，随批附上，
-            # 免得同一个词在并发的各批里译成几种说法（core/document_terms.py）。
-            # 中途停止时不再请求，后面照旧按停止收尾。
-            if smart_mode and misses and not self._stop_event.is_set():
-                term_session.add_document_terms(
-                    misses,
-                    make_term_picker(settings, engine, target_lang=target_lang),
-                    should_stop=self.stop_requested,
-                    on_request=lambda: self._queue.put(
-                        StatusMsg(phase_desc=f"状态：[阶段 2/{phase_total}] 正在为反复出现的词确定统一译法…")
-                    ),
-                )
-
-            api_translations: dict[str, str] = {}
-            if (misses or mixed_texts) and not self._stop_event.is_set():
-                api_translation_sources = set(misses) | set(mixed_texts)
-                active_translation_paths = [
-                    self._files[file_index].path
-                    for file_index, texts in enumerate(file_texts)
-                    if file_index < len(self._files)
-                    and any(text in api_translation_sources for text in texts)
-                ]
-                self._file_progress.emit_many(
-                    "active", "translate", active_translation_paths
-                )
-                self._queue.put(StatusMsg(phase_desc=f"状态：[阶段 2/{phase_total}] 正在翻译记忆库中没有的内容…"))
-
-                def progress_cb(done, total):
-                    self._translate_progress.report("batches", done, max(api_call_count, 1))
-
-                t0 = datetime.now()
-                word_prompt = _build_word_batch_prompt(system_prompt)
-                retry_prompt = _build_word_retry_prompt(system_prompt)
-                retry_batch_settings = self._word_batch.model_copy(
-                    update={"max_paragraphs_per_batch": 1}
-                )
-                # 带局部格式的段落换成带标记的原文发出；没有这类段落时不包
-                self._inline_mark_engine = (
-                    InlineMarkEngine(engine, self._marked_sources) if self._marked_sources else None
-                )
-                if self._inline_mark_engine is not None:
-                    # 超长段落 word_batching 会按句子切块发，每块也带上标记（反馈 #19）
-                    self._inline_mark_engine.split_long_sources(
-                        lambda text: _split_long_word_text(
-                            text,
-                            split_threshold=self._word_batch.max_chars_per_batch,
-                            part_char_budget=self._word_batch.max_chars_per_batch,
-                        )
-                    )
-                mark_engine = self._inline_mark_engine or engine
-                # 记忆库词条包在最外层：按原文（不带格式标记）查词、核对和重译。
-                term_engine = term_session.wrap(mark_engine)
-                recovery_pool = _WordRecoveryPool(
-                    engine=term_engine,
-                    target_lang=target_lang,
-                    retry_prompt=retry_prompt,
-                    retry_batch_settings=retry_batch_settings,
-                    retry_attempts=self._word_batch.strict_retry_attempts,
-                    source_lang=source_lang,
-                    api_scheduler=api_scheduler,
-                    concurrency=concurrency,
-                    should_stop=self.stop_requested,
-                    # 逐段重译、复查的过程（「正在复查译文意思」「复查通过，采用译文」）PDF 转 Word
-                    # 时也要转进 PDF 任务日志，否则只看得到「重译未成功」，看不到后来复查采用了。
-                    log_callback=self._log_relayed,
-                    status_callback=lambda msg: self._queue.put(msg),
-                    progress_callback=lambda done, total: self._translate_progress.report(
-                        "recovery", done, total
-                    ),
-                    source_locations=segment_locations,
-                    defer_until_started=True,
-                    # 复查时带上前后几段/几格原文：单独一格「pi」离开上下文说不准是什么（反馈 #28）
-                    review_contexts=contexts_by_file(segment_locations),
-                    strong_retry=strong_retry,
-                )
-                main_drain_gate = _MainTranslationDrainGate(
-                    queue_count=int(bool(misses)) + int(bool(mixed_texts)),
-                    on_all_drained=recovery_pool.start,
-                )
-
-                def already_in_target_language(source: str, candidate: str | None) -> bool:
-                    # 自动识别时模型报这段就是目标语言、译文又原样返回（英译英文档里的
-                    # 英文段落）：不是翻译失败，不该占三轮重试再标需复核。
-                    # 译文跟原文不一样也算：模型报这段已经是目标语言，却又「翻」出了别的
-                    # 东西（本机实测里一段英文被译成了中文插进英文文档），那份译文一律不用。
-                    with model_source_results_lock:
-                        model_answered = source in model_answered_sources
-                    if model_answered and is_same_han_spelling_in_chinese(source, candidate, target_lang):
-                        # 「品名」「数量」中日写法相同，模型原样还回来就是对的，不重翻、不标复核。
-                        # 只认模型真给了回答的：请求失败交回的原文不算。
-                        return True
-                    if not auto_source_lang:
-                        return False
-                    with model_source_results_lock:
-                        reported = list(model_source_results.get(source, ()))
-                    target = str(target_lang or "").strip().lower()
-                    return bool(reported) and all(
-                        str(item.source_lang or "").strip().lower() == target for item in reported
-                    )
-
-                def recovery_candidate_cb(source: str, candidate: str) -> None:
-                    if self.stop_requested():
-                        return
-                    with model_source_results_lock:
-                        model_answered_sources.add(source)
-                    if already_in_target_language(source, candidate):
-                        return
-                    if _needs_word_translation_retry(
-                        source,
-                        candidate,
-                        source_lang=source_lang,
-                        target_lang=target_lang,
-                    ):
-                        recovery_pool.add_candidate(source, candidate)
-
-                def model_source_result_cb(
-                    source: str,
-                    result: TranslationLanguageResult,
-                ) -> None:
-                    if not auto_source_lang:
-                        return
-                    with model_source_results_lock:
-                        model_source_results.setdefault(source, []).append(result)
-
-                logger.info(
-                    "Word 批次策略："
-                    f"每批最多 {self._word_batch.max_paragraphs_per_batch} 段，"
-                    f"字符预算 {self._word_batch.max_chars_per_batch}，"
-                    "长段按字符预算自动拆分，"
-                    f"临时故障重发 {self._rate.request_retry} 次，"
-                    f"失败严格重试 {self._word_batch.strict_retry_attempts} 轮"
-                )
-                # 逐批日志与 Excel、CAD 共用 core.request_log：开头一行写分几批发送，之后每批
-                # 返回一行，久不返回时说明还在等几批。只有夹杂多种语言的段落时没有批次计划，
-                # 照旧写一行开头。
-                request_log = BatchRequestLog(
-                    self._log, unit="处", subject="内容", thread_name="word-translate-wait-log"
-                )
-                if not misses:
-                    self._log("INFO", f"开始翻译 {api_call_count} 处内容")
-                normal_api_translations: dict[str, str] = {}
-                mixed_results: dict[str, MixedLanguageResult] = {}
-                mixed_stats = MixedLanguageRunStats()
-
-                rate_limit_note = (
-                    "模型服务持续限流，已停止发送请求。已翻译的内容将照常写入文件，"
-                    "其余段落保留原文；限流解除后，可使用「继续上次翻译」补译。"
-                )
-
-                def run_normal_main_translation() -> dict[str, str]:
-                    # 持续限流但已拿到部分译文：按「停止」收尾，写出已翻部分、留下可续译的
-                    # 进度，而不是整批失败、一个文件都不写。一条都没拿到时照旧失败。
-                    nonlocal stopped_message
-                    try:
-                        return _run_normal_main_translation()
-                    except ApiKeyTemporarilyUnavailableError as exc:
-                        partial = getattr(exc, "partial_results", None) or {}
-                        if not partial or isinstance(exc, ApiCredentialRejectedError):
-                            raise
-                        self._log("WARN", f"{exc}")
-                        if stopped_message is None:
-                            stopped_message = rate_limit_note
-                        self._stop_event.set()
-                        return dict(partial)
-
-                def run_mixed_main_translation() -> dict[str, MixedLanguageResult]:
-                    nonlocal stopped_message
-                    try:
-                        return _run_mixed_main_translation()
-                    except ApiKeyTemporarilyUnavailableError as exc:
-                        if not misses or isinstance(exc, ApiCredentialRejectedError):
-                            raise
-                        self._log("WARN", f"{exc}")
-                        if stopped_message is None:
-                            stopped_message = rate_limit_note
-                        self._stop_event.set()
-                        return {}
-
-                def _run_normal_main_translation() -> dict[str, str]:
-                    if not misses:
-                        return {}
-                    try:
-                        results = _send_normal_main_translation()
-                    finally:
-                        remember_batch_tier(batch_sizer, model_config)
-                    # 记忆库没命中、没有夹杂多种语言的内容、也不是补译，这一轮就是整个任务
-                    # 的翻译请求。每一段都拆到单段仍失败、没拿到译文时整个任务失败，不再逐段
-                    # 重译一遍、写出一份全是原文的文件（core/nothing_translated，与 Excel 相同）。
-                    if (
-                        not hits
-                        and not mixed_texts
-                        and not self._untranslated_only
-                        and not self.stop_requested()
-                        and word_batch_stats.unit_count
-                        and len(word_batch_stats.failed_unit_keys) >= word_batch_stats.unit_count
-                    ):
-                        self.nothing_translated_count = len(misses)
-                        self.nothing_translated_reason = word_batch_stats.last_failure_reason
-                        raise NothingTranslatedError(
-                            nothing_translated_message(len(misses), word_batch_stats.last_failure_reason)
-                        )
-                    return results
-
-                def _send_normal_main_translation() -> dict[str, str]:
-                    return translate_word_texts(
-                        misses,
-                        term_engine,
-                        target_lang,
-                        word_prompt,
-                        self._word_batch,
-                        concurrency,
-                        progress_callback=progress_cb,
-                        # Batch retries and temporary single-paragraph fallbacks
-                        # are attempts, not final defects. Final unresolved
-                        # positions are reported after strict recovery below.
-                        error_callback=lambda msg: self._log("INFO", msg),
-                        should_stop=self.stop_requested,
-                        source_lang=source_lang,
-                        stats=word_batch_stats,
-                        api_scheduler=api_scheduler,
-                        request_category=API_REQUEST_CATEGORY_NORMAL,
-                        transient_retries=self._rate.request_retry,
-                        candidate_callback=recovery_candidate_cb,
-                        report_source_languages=auto_source_lang,
-                        source_result_callback=model_source_result_cb,
-                        drained_callback=main_drain_gate.queue_drained,
-                        request_callback=request_log.on_event,
-                        unit_order=unit_order,
-                        sizer=batch_sizer,
+                self._context_pack = context_pack
+                unit_order = (
+                    self._build_unit_order(
+                        process_paths=process_paths,
+                        file_texts=file_texts,
+                        segment_locations=segment_locations,
                         context_pack=context_pack,
                     )
-
-                def _run_mixed_main_translation() -> dict[str, MixedLanguageResult]:
-                    if not mixed_texts:
-                        return {}
-                    self._queue.put(
-                        StatusMsg(phase_desc=f"状态：[阶段 2/{phase_total}] 正在翻译夹杂多种语言的内容…")
-                    )
-
-                    def mixed_progress_cb(done, total):
-                        self._translate_progress.report(
-                            "batches",
-                            min(len(misses) + done, max(api_call_count, 1)),
-                            max(api_call_count, 1),
-                        )
-
-                    return translate_mixed_language_texts(
-                        mixed_texts,
-                        engine=engine,
-                        target_lang=target_lang,
-                        system_prompt=system_prompt,
-                        source_lang=source_lang,
-                        concurrency=concurrency,
-                        max_items_per_batch=self._word_batch.max_paragraphs_per_batch,
-                        max_chars_per_batch=max(
-                            DEFAULT_MIXED_MAX_BATCH_CHARS,
-                            self._word_batch.max_chars_per_batch,
-                        ),
-                        retry_attempts=self._word_batch.strict_retry_attempts,
-                        progress_callback=mixed_progress_cb,
-                        error_callback=lambda msg: self._log("WARN", msg),
-                        should_stop=self.stop_requested,
-                        api_scheduler=api_scheduler,
-                        request_category=API_REQUEST_CATEGORY_NORMAL,
-                        stats=mixed_stats,
-                        drained_callback=main_drain_gate.queue_drained,
-                        translation_only=settings.word_output.output_translation_only,
-                    )
-
-                with request_log:
-                    if misses and mixed_texts and api_scheduler is not None:
-                        with ThreadPoolExecutor(max_workers=2) as main_executor:
-                            normal_future = main_executor.submit(carry_meter(run_normal_main_translation))
-                            mixed_future = main_executor.submit(carry_meter(run_mixed_main_translation))
-                            normal_api_translations = normal_future.result()
-                            mixed_results = mixed_future.result()
-                    else:
-                        normal_api_translations = run_normal_main_translation()
-                        mixed_results = run_mixed_main_translation()
-
-                api_translations.update(normal_api_translations)
-                logger.info(
-                    "Word 实际请求："
-                    f"{word_batch_stats.batch_count} 批，"
-                    f"{word_batch_stats.unit_count} 个请求片段，"
-                    f"长段拆分 {word_batch_stats.split_source_count} 段，"
-                    f"缩小重试 {word_batch_stats.retry_count} 次"
-                    + (
-                        f"，本机连接不足退避 {word_batch_stats.local_resource_retry_count} 次"
-                        if word_batch_stats.local_resource_retry_count
-                        else ""
-                    )
-                    + (
-                        f"，自适应降并发 {word_batch_stats.adaptive_concurrency_reductions} 次，"
-                        f"最低并发 {word_batch_stats.adaptive_lowest_concurrency}"
-                        if word_batch_stats.adaptive_concurrency_reductions
-                        else ""
-                    )
+                    if unit_order_enabled()
+                    else None
                 )
-                # 分几批已在开头的批次计划里写过（core.request_log），这里只补拆小重试的次数。
-                if word_batch_stats.batch_count and word_batch_stats.retry_count:
-                    self._log(
-                        "INFO",
-                        f"共分 {word_batch_stats.batch_count} 批发送，其中 {word_batch_stats.retry_count} 次拆分为更小的批次重试。",
-                    )
-                # 停止不再拦在这里：这一批已经付费拿到的译文（含下面 recovery_pool
-                # 还没收官的那部分）要照常走完 TM 写入和阶段 3 写盘，见 fa34578 的
-                # 立场——跳过只会让下次运行整批重新付费。真正决定「有没有东西可写」
-                # 的检查挪到阶段 3 入口（下面 global_translations 算完之后）。
-                _note_stop_without_discarding("任务已停止，停止前已获得的译文将照常写入文档并存入记忆库，未完成部分保留原文。")
-
+                if unit_order is not None:
+                    system_prompt = with_order_note(system_prompt)
+                if context_pack is not None:
+                    if context_pack.level > 0:
+                        system_prompt = with_context_note(system_prompt)
+                    logger.info(f"[上下文包] Word：{context_pack.summary()}")
+                all_texts = (
+                    unit_order.sort(global_unique_texts)
+                    if unit_order is not None
+                    else list(global_unique_texts)
+                )
+                normal_texts, mixed_texts = split_mixed_language_sources(
+                    all_texts,
+                    target_lang=target_lang,
+                    source_lang=source_lang,
+                )
                 if mixed_texts:
-                    kept_bilingual = [
-                        source
-                        for source, result in mixed_results.items()
-                        if result.action == MIXED_ACTION_EXISTING_BILINGUAL
-                    ]
-                    if (
-                        kept_bilingual
-                        and settings.word_output.output_translation_only
-                        and not self._stop_event.is_set()
-                    ):
-                        # 仅输出译文时，「中文＋外文」的段落原样留着，用户看到的就是没翻；
-                        # 模型还会把中文＋英文误判成中译法的「已有双语」（反馈
-                        # FB-20261013-UVW95F）。整段当普通段落再翻一遍，不进「已保留原内容」
-                        # 那条报告。原文＋译文模式照旧保留原样。
-                        mixed_results = {
-                            source: result
-                            for source, result in mixed_results.items()
-                            if source not in kept_bilingual
-                        }
-                        self._log(
-                            "INFO",
-                            f"仅输出译文：{len(kept_bilingual)} 处已含两种语言的内容改为整体翻成目标语言。",
-                        )
-                        retranslated = translate_word_texts(
-                            kept_bilingual,
-                            term_engine,
-                            target_lang,
-                            word_prompt,
-                            self._word_batch,
-                            concurrency,
-                            error_callback=lambda msg: self._log("INFO", msg),
-                            should_stop=self.stop_requested,
-                            source_lang=source_lang,
-                            stats=WordBatchRunStats(),
-                            api_scheduler=api_scheduler,
-                            request_category=API_REQUEST_CATEGORY_NORMAL,
-                            transient_retries=self._rate.request_retry,
-                        )
-                        not_translated = []
-                        for source in kept_bilingual:
-                            translation = collapse_echoed_repeat(
-                                str(retranslated.get(source) or "").strip(), source
-                            )
-                            if translation and translation != source.strip():
-                                api_translations[source] = translation
-                            elif not self._stop_event.is_set():
-                                api_translations[source] = source
-                                _set_review_mark(review_marks, source, MIXED_MARK_UNRESOLVED)
-                                not_translated.append(source)
-                        _add_quality_issues(
-                            quality_issues,
-                            segment_locations,
-                            not_translated,
-                            problem="已含两种语言的段落未能翻成目标语言",
-                            status="已保留原文并标记需复核。",
-                            severity="needs_review",
-                        )
-                    leftover_count = sum(1 for result in mixed_results.values() if result.leftover)
-                    if leftover_count:
-                        self._log(
-                            "WARN",
-                            f"仅输出译文：{leftover_count} 处译文中仍夹带未翻译的外文，已标记需复核。",
-                        )
-                    _apply_mixed_language_word_results(
-                        mixed_results=mixed_results,
-                        translations=api_translations,
-                        quality_issues=quality_issues,
-                        segment_locations=segment_locations,
-                        review_marks=review_marks,
-                    )
                     self._log(
                         "INFO",
-                        (
-                            f"夹杂多种语言的内容 {mixed_stats.input_count} 处："
-                            f"已有双语 {mixed_stats.action_counts.get(MIXED_ACTION_EXISTING_BILINGUAL, 0)} 处，"
-                            f"原文疑似有误 {mixed_stats.action_counts.get(MIXED_ACTION_FOREIGN_NOISE, 0)} 处，"
-                            f"待人工确认 {mixed_stats.action_counts.get(MIXED_ACTION_UNCERTAIN, 0)} 处，"
-                            f"复查后采用 {mixed_stats.semantic_accepted_count} 处"
+                        f"有 {len(mixed_texts)} 处内容夹杂多种语言，会单独翻译，不使用记忆库。",
+                    )
+                # TM lookups are scoped per file preflight, like the Excel runner:
+                # querying the global pool against every detected pair lets a text
+                # from a zh file hit an entry stored under another source language
+                # (the same string can mean different things per language).
+                normal_text_set = set(normal_texts)
+                text_tm_pairs: dict[str, set[str]] = {}
+                if auto_source_lang:
+                    for file_item, text_set in zip(self._files, file_texts):
+                        result = file_language_preflights.get(str(file_item.path))
+                        allowed_pairs = (
+                            set(result.tm_lang_pairs(target_lang)) if result is not None else set()
+                        )
+                        for text in text_set:
+                            if text in normal_text_set and allowed_pairs:
+                                text_tm_pairs.setdefault(text, set()).update(allowed_pairs)
+                elif lang_pair:
+                    text_tm_pairs = {text: {lang_pair} for text in normal_texts}
+
+                # 整段与记忆库词条相同的直接套用；按场景选用的、两个语言对说法不一的
+                # 交给模型（随批附上候选译法），不替模型猜（core/tm_terms.py）。
+                term_session = TaskTermSession(
+                    settings.tm,
+                    target_lang=target_lang,
+                    smart_mode=smart_mode,
+                    file_paths=self._term_file_paths or [item.path for item in self._files],
+                    log=self._log,
+                    task_id=self.task_id,
+                )
+                self._term_session = term_session
+                hits = term_session.resolve(text_tm_pairs, profile=document_profile)
+                misses = [text for text in normal_texts if text not in hits]
+                if context_pack is not None:
+                    # 前后文里碰到记忆库已有的，附上它的既定译法（细则 6.2）。
+                    context_pack.learn(hits)
+
+                def term_pair_for_text(text: str) -> str | None:
+                    pairs = text_tm_pairs.get(text) or set()
+                    if len(pairs) == 1:
+                        return next(iter(pairs))
+                    with model_source_results_lock:
+                        reported = {
+                            item.source_lang
+                            for item in model_source_results.get(text, ())
+                            if item.tm_eligible and item.source_lang
+                        }
+                    if len(reported) == 1:
+                        return build_lang_pair(target_lang, source_lang=next(iter(reported)))
+                    return lang_pair or None
+
+                self._term_pair_for_text = term_pair_for_text
+                tm_hit_count = len(hits)
+                api_call_count = len(misses) + len(mixed_texts)
+                self._log(
+                    "INFO",
+                    f"记忆库已有译文 {tm_hit_count} 处，需要模型翻译 {len(misses)} 处，"
+                    f"夹杂多种语言 {len(mixed_texts)} 处",
+                )
+                self._task_logger.global_tm_result(hits=tm_hit_count, misses=api_call_count)
+                self._translate_progress.report(
+                    "batches", 0 if api_call_count else 1, max(api_call_count, 1)
+                )
+
+                # 「自动识别场景」：文中反复出现的词先请模型定下统一译法，随批附上，
+                # 免得同一个词在并发的各批里译成几种说法（core/document_terms.py）。
+                # 中途停止时不再请求，后面照旧按停止收尾。
+                if smart_mode and misses and not self._stop_event.is_set():
+                    term_session.add_document_terms(
+                        misses,
+                        make_term_picker(settings, engine, target_lang=target_lang),
+                        should_stop=self.stop_requested,
+                        on_request=lambda: self._queue.put(
+                            StatusMsg(phase_desc=f"状态：[阶段 2/{phase_total}] 正在为反复出现的词确定统一译法…")
                         ),
                     )
 
-                already_target_sources.update(
-                    source
-                    for source in misses
-                    if already_in_target_language(source, api_translations.get(source))
-                )
-                for source in already_target_sources:
-                    api_translations[source] = source
-                # 模型没报语言、或者报错了语言时的兜底：目标是拼音文字、原文里一个汉字/假名
-                # 都没有，「译文」里却冒出了汉字，那一定不是要的译文。退回原文交给下面的
-                # 严格重试，重试不过就照常标需复核，不会把中文塞进英文文档里。
-                wrong_script = [
-                    source
-                    for source in misses
-                    if source not in already_target_sources
-                    and _translation_in_unexpected_cjk(source, api_translations.get(source), target_lang)
-                ]
-                for source in wrong_script:
-                    api_translations[source] = source
-                if wrong_script:
-                    self._log(
-                        "WARN",
-                        f"{len(wrong_script)} 处译文不是目标语言（原文不含中文，而译文为中文），已退回原文重试。",
-                    )
-                retry_sources = [
-                    source
-                    for source in misses
-                    if source not in already_target_sources
-                    and _needs_word_translation_retry(
-                        source,
-                        api_translations.get(source),
-                        source_lang=source_lang,
-                        target_lang=target_lang,
-                    )
-                ]
-                for source in retry_sources:
-                    recovery_pool.add_candidate(source, api_translations.get(source, ""))
-                recovery_outcome = recovery_pool.wait_for_completion()
-                # 同上：恢复池已经按 de71ab7 的规矩做到「停止也能收尾、已接受的
-                # 译文照常交回」，这里不再拦停止，只补记一笔说明（若上面已经记过，
-                # 这里不会覆盖）。
-                _note_stop_without_discarding("任务已停止，停止前已获得的译文（含自动重译补上的）将照常写入文档并存入记忆库，未完成部分保留原文。")
-                api_translations.update(recovery_outcome.accepted_translations)
-                # 停止时恢复池是被撤下的：cancel_futures 会把所有还没被接受的候选
-                # 一律塞进 unresolved_sources，池子分不清「试完没成」和「压根没轮到」
-                # （见 _build_outcome）。这批段落不能再做下面的「原文当译文」占位——
-                # 那会让它们混进 global_translations：绕过阶段 3 的空产物闸（零真译
-                # 文也照样写盘）、把进度数字撑大、还挨一顶「重试 N 轮仍失败」的假帽
-                # 子。跳过占位，它们就和没轮到的段落一样缺席词典：写盘保留原文，
-                # 进度计入「保留原文待续译」，续译时会重新排队。
-                stop_withdrew_unresolved = self._stop_event.is_set()
-                if stop_withdrew_unresolved:
-                    # 没轮到的批次在 translate_word_texts 合并结果时按「原文」补位
-                    # （_merge_unit_results 的缺省值），所以它们其实已经躺在词典里了。
-                    # 不摘掉的话，停止说明会报「已译 3000/3000 段，0 段待续译」，
-                    # 实际只译了三分之一——用户看到的就是一份「全部翻完」的假账。
-                    # 恢复池在停止后不再收候选（add_candidate 直接返回），这批段落
-                    # 不会出现在 unresolved_sources 里，只能按 retry_sources 摘。
-                    for source in retry_sources:
-                        if api_translations.get(source) == source:
-                            api_translations.pop(source, None)
-                else:
-                    for source in recovery_outcome.unresolved_sources:
-                        draft = recovery_outcome.draft_translations.get(source, "")
-                        if draft:
-                            # 复查三轮没通过、但有过一版译文：写入最后一版并标需复核，意见进报告。
-                            # 往往只差一个词，整段写回原文等于让人从零开始译（maple 2026-12-01）。
-                            api_translations[source] = draft
-                            continue
-                        api_translations[source] = source
-                        identity_fallback_sources.add(source)
-                # 这两类都通过了复核：恢复规则认可、或语义仲裁判定与原文等义。文档里
-                # 不再上底色——底色只留给真正要人工看的东西，见 _WORD_REVIEW_MARK_PRIORITY
-                # 上方的说明。
-                # 但它们仍然不写记忆库：接受的是"这一段可以用"，不是"这条译文可以复用"。
-                recovery_review_sources.update(recovery_outcome.recovery_review_results)
-                recovery_review_sources.update(recovery_outcome.semantic_review_results)
-                # 复查认可的译文（含原样保留的公式、变量「xyz,」、只改了标点的「xyz，」）：
-                # 成品体检里也不算「未译源文」。体检看的是写进文档的那段字，所以记译文。
-                already_target_sources.update(
-                    translation
-                    for source in recovery_outcome.semantic_review_results
-                    if (translation := recovery_outcome.accepted_translations.get(source, "").strip())
-                )
-                standard_fixed_sources = [
-                    source
-                    for source in recovery_outcome.fixed_sources
-                    if (
-                        source not in recovery_outcome.recovery_review_results
-                        and source not in recovery_outcome.semantic_review_results
-                    )
-                ]
-                _add_quality_issues(
-                    quality_issues,
-                    segment_locations,
-                    standard_fixed_sources,
-                    problem="首次翻译未获得有效译文",
-                    status="已自动单独重译本段并补充译文。",
-                    severity="resolved",
-                )
-                if recovery_outcome.recovery_review_results:
-                    _add_quality_issues(
-                        quality_issues,
-                        segment_locations,
-                        list(recovery_outcome.recovery_review_results.keys()),
-                        problem="重译后的译文按规则自动采用",
-                        status=(
-                            "译文主体已通过自动检查，本段已写入译文，建议检查提示的片段。"
-                        ),
-                        severity="resolved",
-                        validation_results=recovery_outcome.recovery_review_results,
-                    )
-                if recovery_outcome.semantic_review_results:
-                    _add_quality_issues(
-                        quality_issues,
-                        segment_locations,
-                        list(recovery_outcome.semantic_review_results.keys()),
-                        problem="未通过自动检查，复查后采用",
-                        status=(
-                            "本段译文未通过自动检查，但复查确认其意思与原文完全一致；已写入译文，"
-                            "但不会保存到记忆库。"
-                        ),
-                        severity="resolved",
-                        validation_results=recovery_outcome.semantic_review_results,
-                    )
-                # 停止场景同样跳过「需人工复核」标记：这些段落多半是被停止撤下的，
-                # 不是重试穷尽，按失败归因是冤枉；停止说明里的「未完成部分保留原文」
-                # 已经覆盖了它们。
-                if recovery_outcome.unresolved_sources and not stop_withdrew_unresolved:
-                    unresolved_review_sources.update(recovery_outcome.unresolved_sources)
-                    for source in recovery_outcome.unresolved_sources:
-                        _set_review_mark(review_marks, source, MIXED_MARK_UNRESOLVED)
-                    drafted_sources = [
-                        source
-                        for source in recovery_outcome.unresolved_sources
-                        if source in recovery_outcome.draft_translations
-                    ]
-                    kept_source_sources = [
-                        source
-                        for source in recovery_outcome.unresolved_sources
-                        if source not in recovery_outcome.draft_translations
-                    ]
-                    for source in drafted_sources:
-                        objection = recovery_outcome.draft_objections.get(source, "")
-                        _add_quality_issues(
-                            quality_issues,
-                            segment_locations,
-                            [source],
-                            problem="复查未通过" + (f"：{objection}" if objection else ""),
-                            status=(
-                                f"已按复查意见改稿 {self._word_batch.strict_retry_attempts} "
-                                "轮仍未通过；已写入最后一版译文并标出，请按上面的意见核对修改。"
-                            ),
-                            severity="needs_review",
-                            validation_results=recovery_outcome.unresolved_validation_results,
-                        )
-                    for source in drafted_sources:
-                        for label in _iter_source_location_labels(source, segment_locations):
-                            self._log("WARN", f"{label} 复查未通过，已写入最后一版译文，需复核")
-                    _add_quality_issues(
-                        quality_issues,
-                        segment_locations,
-                        kept_source_sources,
-                        problem="重译后仍未获得有效译文",
-                        status=(
-                            f"已自动重译 {self._word_batch.strict_retry_attempts} "
-                            "轮并复查，仍保留原文，需人工复核。"
-                        ),
-                        severity="needs_review",
-                        validation_results=recovery_outcome.unresolved_validation_results,
-                    )
-                    for source in kept_source_sources:
-                        for label in _iter_source_location_labels(source, segment_locations):
-                            self._log("WARN", f"{label} 保留原文，需复核")
-                self._mark_terms_not_applied(
-                    term_session,
+                api_translations, recovery_outcome = self._translate_with_model(
+                    already_target_sources=already_target_sources,
+                    api_call_count=api_call_count,
+                    api_scheduler=api_scheduler,
+                    auto_source_lang=auto_source_lang,
+                    batch_sizer=batch_sizer,
+                    concurrency=concurrency,
+                    context_pack=context_pack,
+                    engine=engine,
+                    file_texts=file_texts,
+                    hits=hits,
+                    identity_fallback_sources=identity_fallback_sources,
                     misses=misses,
-                    translations=api_translations,
-                    skip_sources=unresolved_review_sources | identity_fallback_sources,
+                    mixed_texts=mixed_texts,
+                    model_answered_sources=model_answered_sources,
+                    model_config=model_config,
+                    model_source_results=model_source_results,
+                    model_source_results_lock=model_source_results_lock,
+                    note_stop=_note_stop,
+                    note_stop_without_discarding=_note_stop_without_discarding,
+                    on_recovery_pool=_on_recovery_pool,
+                    phase_total=phase_total,
+                    quality_issues=quality_issues,
+                    recovery_outcome=recovery_outcome,
+                    recovery_review_sources=recovery_review_sources,
+                    review_marks=review_marks,
+                    segment_locations=segment_locations,
+                    settings=settings,
+                    source_lang=source_lang,
+                    strong_retry=strong_retry,
+                    system_prompt=system_prompt,
+                    target_lang=target_lang,
+                    term_session=term_session,
+                    unit_order=unit_order,
+                    unresolved_review_sources=unresolved_review_sources,
+                    word_batch_stats=word_batch_stats,
+                )
+
+                global_translations = {**api_translations, **hits}
+
+                # ── 残留中文体检 + 确定性序号修复（0 API，与 Excel 共用分类器）──
+                # 放在写盘前对最终词典做：能确定修的（序号前缀）直接改词典；
+                # 改不了的走修复阶梯；仍修不上的标记待复核并逐位置写进报告。
+                residual_result, still_needs_review = self._repair_residuals(
+                    engine=engine,
+                    global_translations=global_translations,
+                    phase_total=phase_total,
+                    quality_issues=quality_issues,
+                    review_marks=review_marks,
+                    segment_locations=segment_locations,
+                    target_lang=target_lang,
+                    # 补译遗留原文按翻译的并发设置同时修；本地引擎的并发交给引擎自己。
+                    repair_concurrency=concurrency if not settings_runs_locally(settings) else 1,
+                    document_note=document_profile,
+                    api_scheduler=api_scheduler,
+                )
+
+                # ── 同一句短文字（标题、表头）在别的段落里译法不一致的，按同一译法重译
+                self._unify_short_text_terms(
+                    engine=term_session.wrap(self._inline_mark_engine or engine),
+                    global_translations=global_translations,
+                    system_prompt=system_prompt,
+                    target_lang=target_lang,
+                    source_lang=source_lang,
+                    api_scheduler=api_scheduler,
+                    concurrency=concurrency if not settings_runs_locally(settings) else 1,
+                )
+
+                # ── 大标题、小标题、页眉页脚里含同一个词的几句，请模型复查译法是否一致
+                self._review_title_terms(
+                    engine=engine,
+                    global_translations=global_translations,
+                    segment_locations=segment_locations,
+                    document_note=document_profile,
+                    target_lang=target_lang,
+                    source_lang=source_lang,
+                    api_scheduler=api_scheduler,
+                )
+
+                # ── 全文审校（工作包 4，内部开关 full_review）：按窗口通读译文，只改窗口里看得出的
+                # 指代、连贯、用词不一、漏句多句、标题与正文不一；改动过了把关才采用。
+                self._full_review(
+                    engine=engine,
+                    global_translations=global_translations,
+                    unit_order=unit_order,
+                    segment_locations=segment_locations,
+                    readonly=set(hits),
+                    skip=unresolved_review_sources | identity_fallback_sources | set(review_marks),
+                    term_session=term_session,
+                    document_note=document_profile,
+                    system_prompt=system_prompt,
+                    target_lang=target_lang,
+                    source_lang=source_lang,
+                    api_scheduler=api_scheduler,
+                    concurrency=concurrency if not settings_runs_locally(settings) else 1,
+                    reason_lang=str(getattr(settings, "ui_language", "zh") or "zh"),
+                    quality_issues=quality_issues,
+                )
+
+                # ── 页眉页脚里只差数字的几行（各页页码），按第一页的写法统一（0 API）
+                numbered_fills = _numbered_header_footer_fills(global_translations, segment_locations)
+                if numbered_fills:
+                    global_translations.update(numbered_fills)
+                    self._log_relayed("INFO", f"页眉页脚：{len(numbered_fills)} 行页码已按第一页的写法统一。")
+                else:
+                    logger.info("Word 页眉页脚页码：没有需要统一写法的行")
+
+                # ── 只输出译文时，表格一格里译文行数和原文段数对不上，写回只能保留原文、
+                # 把译文追加在下面（成了双语）。写盘前先把这几格单独重译、要求逐行对应。
+                self._realign_cell_lines(
+                    engine=term_session.wrap(self._inline_mark_engine or engine),
+                    judge_engine=engine,
+                    global_translations=global_translations,
+                    segment_locations=segment_locations,
+                    review_marks=review_marks,
+                    system_prompt=system_prompt,
+                    target_lang=target_lang,
+                    source_lang=source_lang,
+                    api_scheduler=api_scheduler,
+                    concurrency=concurrency if not settings_runs_locally(settings) else 1,
+                    translation_only=settings.word_output.output_translation_only,
+                )
+
+                # ── 文档级标题写法巡检（0 API）：逐段各自都对，全篇混两套写法
+                # 只有聚在一起才看得出来。多数派可确定性改写时直接改词典。
+                heading_majority = self._normalize_heading_style(
+                    global_translations=global_translations,
+                    quality_issues=quality_issues,
+                    segment_locations=segment_locations,
+                    target_lang=target_lang,
+                )
+
+                # ── 排印规则（Q7，内部开关 typography_rules，0 API）：所有改写之后、关键信息核对之前，
+                # 按目标语言把标点和空格归一。记忆库命中的不碰。
+                self._apply_typography(global_translations, target_lang=target_lang, skip=set(hits))
+
+                # ── 关键信息核对（0 API，与 Excel 同一份规则）：放在所有改写之后、
+                # TM 写入之前；对不上的只标需复核，不改译文、不进记忆库。
+                self._check_key_info(
+                    term_session,
+                    global_translations=global_translations,
+                    source_lang=source_lang,
                     review_marks=review_marks,
                     quality_issues=quality_issues,
                     segment_locations=segment_locations,
                     no_tm_sources=recovery_review_sources,
                 )
 
-                elapsed = (datetime.now() - t0).total_seconds()
-                self._log("OK", f"模型翻译完成，共 {len(api_translations)} 处")
-                self._task_logger.global_api_done(returned=len(api_translations), elapsed=elapsed)
-                # TM 写入挪到了残留修复之后（见下）：在这里写会把「修复前」的
-                # 带残留译文存进库，下个文档 TM 命中直接短路，残留就固化了。
+                # ── TM 写入（从 API 返回后挪到这里，与 Excel 同一条规矩）：必须
+                # 存「文件最终译文」——序号修复、修复阶梯、标题归一都改完之后的
+                # 版本；仍带残留的配对由 sanitize_tm_pairs 在入库口拦下。停止信号
+                # 不拦这一步：API 结果已付费拿到，写库是本地操作，跳过只会让
+                # 下次运行整批重新付费。
+                self._store_final_translations_in_tm(
+                    api_translations=api_translations,
+                    auto_source_lang=auto_source_lang,
+                    engine=engine,
+                    global_translations=global_translations,
+                    heading_majority=heading_majority,
+                    lang_pair=lang_pair,
+                    max_len=max_len,
+                    mixed_texts=mixed_texts,
+                    model_source_results=model_source_results,
+                    quality_issues=quality_issues,
+                    recovery_review_sources=recovery_review_sources,
+                    residual_result=residual_result,
+                    target_lang=target_lang,
+                    text_source_candidates=text_source_candidates,
+                    unresolved_review_sources=unresolved_review_sources,
+                )
 
-            global_translations = {**api_translations, **hits}
-
-            # ── 残留中文体检 + 确定性序号修复（0 API，与 Excel 共用分类器）──
-            # 放在写盘前对最终词典做：能确定修的（序号前缀）直接改词典；
-            # 改不了的走修复阶梯；仍修不上的标记待复核并逐位置写进报告。
-            residual_result, still_needs_review = self._repair_residuals(
-                engine=engine,
-                global_translations=global_translations,
-                phase_total=phase_total,
-                quality_issues=quality_issues,
-                review_marks=review_marks,
-                segment_locations=segment_locations,
-                target_lang=target_lang,
-                # 补译遗留原文按翻译的并发设置同时修；本地引擎的并发交给引擎自己。
-                repair_concurrency=concurrency if not settings_runs_locally(settings) else 1,
-                document_note=document_profile,
-                api_scheduler=api_scheduler,
-            )
-
-            # ── 同一句短文字（标题、表头）在别的段落里译法不一致的，按同一译法重译
-            self._unify_short_text_terms(
-                engine=term_session.wrap(self._inline_mark_engine or engine),
-                global_translations=global_translations,
-                system_prompt=system_prompt,
-                target_lang=target_lang,
-                source_lang=source_lang,
-                api_scheduler=api_scheduler,
-                concurrency=concurrency if not settings_runs_locally(settings) else 1,
-            )
-
-            # ── 大标题、小标题、页眉页脚里含同一个词的几句，请模型复查译法是否一致
-            self._review_title_terms(
-                engine=engine,
-                global_translations=global_translations,
-                segment_locations=segment_locations,
-                document_note=document_profile,
-                target_lang=target_lang,
-                source_lang=source_lang,
-                api_scheduler=api_scheduler,
-            )
-
-            # ── 全文审校（工作包 4，内部开关 full_review）：按窗口通读译文，只改窗口里看得出的
-            # 指代、连贯、用词不一、漏句多句、标题与正文不一；改动过了把关才采用。
-            self._full_review(
-                engine=engine,
-                global_translations=global_translations,
-                unit_order=unit_order,
-                segment_locations=segment_locations,
-                readonly=set(hits),
-                skip=unresolved_review_sources | identity_fallback_sources | set(review_marks),
-                term_session=term_session,
-                document_note=document_profile,
-                system_prompt=system_prompt,
-                target_lang=target_lang,
-                source_lang=source_lang,
-                api_scheduler=api_scheduler,
-                concurrency=concurrency if not settings_runs_locally(settings) else 1,
-                reason_lang=str(getattr(settings, "ui_language", "zh") or "zh"),
-                quality_issues=quality_issues,
-            )
-
-            # ── 页眉页脚里只差数字的几行（各页页码），按第一页的写法统一（0 API）
-            numbered_fills = _numbered_header_footer_fills(global_translations, segment_locations)
-            if numbered_fills:
-                global_translations.update(numbered_fills)
-                self._log_relayed("INFO", f"页眉页脚：{len(numbered_fills)} 行页码已按第一页的写法统一。")
-            else:
-                logger.info("Word 页眉页脚页码：没有需要统一写法的行")
-
-            # ── 只输出译文时，表格一格里译文行数和原文段数对不上，写回只能保留原文、
-            # 把译文追加在下面（成了双语）。写盘前先把这几格单独重译、要求逐行对应。
-            self._realign_cell_lines(
-                engine=term_session.wrap(self._inline_mark_engine or engine),
-                judge_engine=engine,
-                global_translations=global_translations,
-                segment_locations=segment_locations,
-                review_marks=review_marks,
-                system_prompt=system_prompt,
-                target_lang=target_lang,
-                source_lang=source_lang,
-                api_scheduler=api_scheduler,
-                concurrency=concurrency if not settings_runs_locally(settings) else 1,
-                translation_only=settings.word_output.output_translation_only,
-            )
-
-            # ── 文档级标题写法巡检（0 API）：逐段各自都对，全篇混两套写法
-            # 只有聚在一起才看得出来。多数派可确定性改写时直接改词典。
-            heading_majority = self._normalize_heading_style(
-                global_translations=global_translations,
-                quality_issues=quality_issues,
-                segment_locations=segment_locations,
-                target_lang=target_lang,
-            )
-
-            # ── 排印规则（Q7，内部开关 typography_rules，0 API）：所有改写之后、关键信息核对之前，
-            # 按目标语言把标点和空格归一。记忆库命中的不碰。
-            self._apply_typography(global_translations, target_lang=target_lang, skip=set(hits))
-
-            # ── 关键信息核对（0 API，与 Excel 同一份规则）：放在所有改写之后、
-            # TM 写入之前；对不上的只标需复核，不改译文、不进记忆库。
-            self._check_key_info(
-                term_session,
-                global_translations=global_translations,
-                source_lang=source_lang,
-                review_marks=review_marks,
-                quality_issues=quality_issues,
-                segment_locations=segment_locations,
-                no_tm_sources=recovery_review_sources,
-            )
-
-            # ── TM 写入（从 API 返回后挪到这里，与 Excel 同一条规矩）：必须
-            # 存「文件最终译文」——序号修复、修复阶梯、标题归一都改完之后的
-            # 版本；仍带残留的配对由 sanitize_tm_pairs 在入库口拦下。停止信号
-            # 不拦这一步：API 结果已付费拿到，写库是本地操作，跳过只会让
-            # 下次运行整批重新付费。
-            self._store_final_translations_in_tm(
-                api_translations=api_translations,
-                auto_source_lang=auto_source_lang,
-                engine=engine,
-                global_translations=global_translations,
-                heading_majority=heading_majority,
-                lang_pair=lang_pair,
-                max_len=max_len,
-                mixed_texts=mixed_texts,
-                model_source_results=model_source_results,
-                quality_issues=quality_issues,
-                recovery_review_sources=recovery_review_sources,
-                residual_result=residual_result,
-                target_lang=target_lang,
-                text_source_candidates=text_source_candidates,
-                unresolved_review_sources=unresolved_review_sources,
-            )
-
-            # 「自动识别场景」下短词在本文档场景里的译法，存成带备注的新词条。
-            term_session.auto_save_short_words(
-                engine,
-                {
-                    source: global_translations.get(source, "")
-                    for source in misses
-                    if source not in recovery_review_sources and source not in unresolved_review_sources
-                },
-                pair_for_text=term_pair_for_text,
-                counts={source: len(segment_locations.get(source) or ()) for source in misses},
-                engine_name=engine.engine_name,
-            )
+                # 「自动识别场景」下短词在本文档场景里的译法，存成带备注的新词条。
+                term_session.auto_save_short_words(
+                    engine,
+                    {
+                        source: global_translations.get(source, "")
+                        for source in misses
+                        if source not in recovery_review_sources and source not in unresolved_review_sources
+                    },
+                    pair_for_text=term_pair_for_text,
+                    counts={source: len(segment_locations.get(source) or ()) for source in misses},
+                    engine_name=engine.engine_name,
+                )
 
             # ── 页眉页脚专用通道：放在 TM 写入之后，正文译文全部定稿之后。
             # 通道产出的是「整行成品」或「接在行尾的一小截」，两种都不是干净的
@@ -2261,6 +1803,622 @@ class WordTaskRunner(TextRunnerSharedMixin, BaseTaskRunner):
                         output_dir=str(output_dir),
                     )
                 )
+
+    def _translate_with_model(
+        self,
+        *,
+        already_target_sources,
+        api_call_count,
+        api_scheduler,
+        auto_source_lang,
+        batch_sizer,
+        concurrency,
+        context_pack,
+        engine,
+        file_texts,
+        hits,
+        identity_fallback_sources,
+        misses,
+        mixed_texts,
+        model_answered_sources,
+        model_config,
+        model_source_results,
+        model_source_results_lock,
+        note_stop,
+        note_stop_without_discarding,
+        on_recovery_pool,
+        phase_total,
+        quality_issues,
+        recovery_outcome,
+        recovery_review_sources,
+        review_marks,
+        segment_locations,
+        settings,
+        source_lang,
+        strong_retry,
+        system_prompt,
+        target_lang,
+        term_session,
+        unit_order,
+        unresolved_review_sources,
+        word_batch_stats,
+    ) -> tuple[dict[str, str], _WordRecoveryOutcome]:
+        """S9：分批送模型（含规则检查、恢复池逐段重译和复查、改稿、拆半重发、限流降并发，R5.1–R5.4、
+        R5.6、R5.7、R5.14、R6.3、R6.4），夹杂多种语言的那一路（R1.4、R6.6、R6.7）和未采用词条的落账
+        （R5.11）。旧流程和统一核心（工作包 5.3）都从这里调，返回模型给的译文和恢复池的结果。
+
+        停止说明经 ``note_stop``（持续限流）、``note_stop_without_discarding``（停止信号）交回
+        ``_run``，只记最早那一次；恢复池一建好就经 ``on_recovery_pool`` 交回，出异常时由 ``_run``
+        收掉它的线程。
+        """
+        api_translations: dict[str, str] = {}
+        if not (misses or mixed_texts) or self._stop_event.is_set():
+            return api_translations, recovery_outcome
+        api_translation_sources = set(misses) | set(mixed_texts)
+        active_translation_paths: list[str | Path] = [
+            self._files[file_index].path
+            for file_index, texts in enumerate(file_texts)
+            if file_index < len(self._files)
+            and any(text in api_translation_sources for text in texts)
+        ]
+        self._file_progress.emit_many(
+            "active", "translate", active_translation_paths
+        )
+        self._queue.put(StatusMsg(phase_desc=f"状态：[阶段 2/{phase_total}] 正在翻译记忆库中没有的内容…"))
+
+        def progress_cb(done, total):
+            self._translate_progress.report("batches", done, max(api_call_count, 1))
+
+        t0 = datetime.now()
+        word_prompt = _build_word_batch_prompt(system_prompt)
+        retry_prompt = _build_word_retry_prompt(system_prompt)
+        retry_batch_settings = self._word_batch.model_copy(
+            update={"max_paragraphs_per_batch": 1}
+        )
+        # 带局部格式的段落换成带标记的原文发出；没有这类段落时不包
+        self._inline_mark_engine = (
+            InlineMarkEngine(engine, self._marked_sources) if self._marked_sources else None
+        )
+        if self._inline_mark_engine is not None:
+            # 超长段落 word_batching 会按句子切块发，每块也带上标记（反馈 #19）
+            self._inline_mark_engine.split_long_sources(
+                lambda text: _split_long_word_text(
+                    text,
+                    split_threshold=self._word_batch.max_chars_per_batch,
+                    part_char_budget=self._word_batch.max_chars_per_batch,
+                )
+            )
+        mark_engine = self._inline_mark_engine or engine
+        # 记忆库词条包在最外层：按原文（不带格式标记）查词、核对和重译。
+        term_engine = term_session.wrap(mark_engine)
+        recovery_pool = _WordRecoveryPool(
+            engine=term_engine,
+            target_lang=target_lang,
+            retry_prompt=retry_prompt,
+            retry_batch_settings=retry_batch_settings,
+            retry_attempts=self._word_batch.strict_retry_attempts,
+            source_lang=source_lang,
+            api_scheduler=api_scheduler,
+            concurrency=concurrency,
+            should_stop=self.stop_requested,
+            # 逐段重译、复查的过程（「正在复查译文意思」「复查通过，采用译文」）PDF 转 Word
+            # 时也要转进 PDF 任务日志，否则只看得到「重译未成功」，看不到后来复查采用了。
+            log_callback=self._log_relayed,
+            status_callback=lambda msg: self._queue.put(msg),
+            progress_callback=lambda done, total: self._translate_progress.report(
+                "recovery", done, total
+            ),
+            source_locations=segment_locations,
+            defer_until_started=True,
+            # 复查时带上前后几段/几格原文：单独一格「pi」离开上下文说不准是什么（反馈 #28）
+            review_contexts=contexts_by_file(segment_locations),
+            strong_retry=strong_retry,
+        )
+        on_recovery_pool(recovery_pool)
+        main_drain_gate = _MainTranslationDrainGate(
+            queue_count=int(bool(misses)) + int(bool(mixed_texts)),
+            on_all_drained=recovery_pool.start,
+        )
+
+        def already_in_target_language(source: str, candidate: str | None) -> bool:
+            # 自动识别时模型报这段就是目标语言、译文又原样返回（英译英文档里的
+            # 英文段落）：不是翻译失败，不该占三轮重试再标需复核。
+            # 译文跟原文不一样也算：模型报这段已经是目标语言，却又「翻」出了别的
+            # 东西（本机实测里一段英文被译成了中文插进英文文档），那份译文一律不用。
+            with model_source_results_lock:
+                model_answered = source in model_answered_sources
+            if model_answered and is_same_han_spelling_in_chinese(source, candidate, target_lang):
+                # 「品名」「数量」中日写法相同，模型原样还回来就是对的，不重翻、不标复核。
+                # 只认模型真给了回答的：请求失败交回的原文不算。
+                return True
+            if not auto_source_lang:
+                return False
+            with model_source_results_lock:
+                reported = list(model_source_results.get(source, ()))
+            target = str(target_lang or "").strip().lower()
+            return bool(reported) and all(
+                str(item.source_lang or "").strip().lower() == target for item in reported
+            )
+
+        def recovery_candidate_cb(source: str, candidate: str) -> None:
+            if self.stop_requested():
+                return
+            with model_source_results_lock:
+                model_answered_sources.add(source)
+            if already_in_target_language(source, candidate):
+                return
+            if _needs_word_translation_retry(
+                source,
+                candidate,
+                source_lang=source_lang,
+                target_lang=target_lang,
+            ):
+                recovery_pool.add_candidate(source, candidate)
+
+        def model_source_result_cb(
+            source: str,
+            result: TranslationLanguageResult,
+        ) -> None:
+            if not auto_source_lang:
+                return
+            with model_source_results_lock:
+                model_source_results.setdefault(source, []).append(result)
+
+        logger.info(
+            "Word 批次策略："
+            f"每批最多 {self._word_batch.max_paragraphs_per_batch} 段，"
+            f"字符预算 {self._word_batch.max_chars_per_batch}，"
+            "长段按字符预算自动拆分，"
+            f"临时故障重发 {self._rate.request_retry} 次，"
+            f"失败严格重试 {self._word_batch.strict_retry_attempts} 轮"
+        )
+        # 逐批日志与 Excel、CAD 共用 core.request_log：开头一行写分几批发送，之后每批
+        # 返回一行，久不返回时说明还在等几批。只有夹杂多种语言的段落时没有批次计划，
+        # 照旧写一行开头。
+        request_log = BatchRequestLog(
+            self._log, unit="处", subject="内容", thread_name="word-translate-wait-log"
+        )
+        if not misses:
+            self._log("INFO", f"开始翻译 {api_call_count} 处内容")
+        normal_api_translations: dict[str, str] = {}
+        mixed_results: dict[str, MixedLanguageResult] = {}
+        mixed_stats = MixedLanguageRunStats()
+
+        rate_limit_note = (
+            "模型服务持续限流，已停止发送请求。已翻译的内容将照常写入文件，"
+            "其余段落保留原文；限流解除后，可使用「继续上次翻译」补译。"
+        )
+
+        def run_normal_main_translation() -> dict[str, str]:
+            # 持续限流但已拿到部分译文：按「停止」收尾，写出已翻部分、留下可续译的
+            # 进度，而不是整批失败、一个文件都不写。一条都没拿到时照旧失败。
+            try:
+                return _run_normal_main_translation()
+            except ApiKeyTemporarilyUnavailableError as exc:
+                partial = getattr(exc, "partial_results", None) or {}
+                if not partial or isinstance(exc, ApiCredentialRejectedError):
+                    raise
+                self._log("WARN", f"{exc}")
+                note_stop(rate_limit_note)
+                self._stop_event.set()
+                return dict(partial)
+
+        def run_mixed_main_translation() -> dict[str, MixedLanguageResult]:
+            try:
+                return _run_mixed_main_translation()
+            except ApiKeyTemporarilyUnavailableError as exc:
+                if not misses or isinstance(exc, ApiCredentialRejectedError):
+                    raise
+                self._log("WARN", f"{exc}")
+                note_stop(rate_limit_note)
+                self._stop_event.set()
+                return {}
+
+        def _run_normal_main_translation() -> dict[str, str]:
+            if not misses:
+                return {}
+            try:
+                results = _send_normal_main_translation()
+            finally:
+                remember_batch_tier(batch_sizer, model_config)
+            # 记忆库没命中、没有夹杂多种语言的内容、也不是补译，这一轮就是整个任务
+            # 的翻译请求。每一段都拆到单段仍失败、没拿到译文时整个任务失败，不再逐段
+            # 重译一遍、写出一份全是原文的文件（core/nothing_translated，与 Excel 相同）。
+            if (
+                not hits
+                and not mixed_texts
+                and not self._untranslated_only
+                and not self.stop_requested()
+                and word_batch_stats.unit_count
+                and len(word_batch_stats.failed_unit_keys) >= word_batch_stats.unit_count
+            ):
+                self.nothing_translated_count = len(misses)
+                self.nothing_translated_reason = word_batch_stats.last_failure_reason
+                raise NothingTranslatedError(
+                    nothing_translated_message(len(misses), word_batch_stats.last_failure_reason)
+                )
+            return results
+
+        def _send_normal_main_translation() -> dict[str, str]:
+            return translate_word_texts(
+                misses,
+                term_engine,
+                target_lang,
+                word_prompt,
+                self._word_batch,
+                concurrency,
+                progress_callback=progress_cb,
+                # Batch retries and temporary single-paragraph fallbacks
+                # are attempts, not final defects. Final unresolved
+                # positions are reported after strict recovery below.
+                error_callback=lambda msg: self._log("INFO", msg),
+                should_stop=self.stop_requested,
+                source_lang=source_lang,
+                stats=word_batch_stats,
+                api_scheduler=api_scheduler,
+                request_category=API_REQUEST_CATEGORY_NORMAL,
+                transient_retries=self._rate.request_retry,
+                candidate_callback=recovery_candidate_cb,
+                report_source_languages=auto_source_lang,
+                source_result_callback=model_source_result_cb,
+                drained_callback=main_drain_gate.queue_drained,
+                request_callback=request_log.on_event,
+                unit_order=unit_order,
+                sizer=batch_sizer,
+                context_pack=context_pack,
+            )
+
+        def _run_mixed_main_translation() -> dict[str, MixedLanguageResult]:
+            if not mixed_texts:
+                return {}
+            self._queue.put(
+                StatusMsg(phase_desc=f"状态：[阶段 2/{phase_total}] 正在翻译夹杂多种语言的内容…")
+            )
+
+            def mixed_progress_cb(done, total):
+                self._translate_progress.report(
+                    "batches",
+                    min(len(misses) + done, max(api_call_count, 1)),
+                    max(api_call_count, 1),
+                )
+
+            return translate_mixed_language_texts(
+                mixed_texts,
+                engine=engine,
+                target_lang=target_lang,
+                system_prompt=system_prompt,
+                source_lang=source_lang,
+                concurrency=concurrency,
+                max_items_per_batch=self._word_batch.max_paragraphs_per_batch,
+                max_chars_per_batch=max(
+                    DEFAULT_MIXED_MAX_BATCH_CHARS,
+                    self._word_batch.max_chars_per_batch,
+                ),
+                retry_attempts=self._word_batch.strict_retry_attempts,
+                progress_callback=mixed_progress_cb,
+                error_callback=lambda msg: self._log("WARN", msg),
+                should_stop=self.stop_requested,
+                api_scheduler=api_scheduler,
+                request_category=API_REQUEST_CATEGORY_NORMAL,
+                stats=mixed_stats,
+                drained_callback=main_drain_gate.queue_drained,
+                translation_only=settings.word_output.output_translation_only,
+            )
+
+        with request_log:
+            if misses and mixed_texts and api_scheduler is not None:
+                with ThreadPoolExecutor(max_workers=2) as main_executor:
+                    normal_future = main_executor.submit(carry_meter(run_normal_main_translation))
+                    mixed_future = main_executor.submit(carry_meter(run_mixed_main_translation))
+                    normal_api_translations = normal_future.result()
+                    mixed_results = mixed_future.result()
+            else:
+                normal_api_translations = run_normal_main_translation()
+                mixed_results = run_mixed_main_translation()
+
+        api_translations.update(normal_api_translations)
+        logger.info(
+            "Word 实际请求："
+            f"{word_batch_stats.batch_count} 批，"
+            f"{word_batch_stats.unit_count} 个请求片段，"
+            f"长段拆分 {word_batch_stats.split_source_count} 段，"
+            f"缩小重试 {word_batch_stats.retry_count} 次"
+            + (
+                f"，本机连接不足退避 {word_batch_stats.local_resource_retry_count} 次"
+                if word_batch_stats.local_resource_retry_count
+                else ""
+            )
+            + (
+                f"，自适应降并发 {word_batch_stats.adaptive_concurrency_reductions} 次，"
+                f"最低并发 {word_batch_stats.adaptive_lowest_concurrency}"
+                if word_batch_stats.adaptive_concurrency_reductions
+                else ""
+            )
+        )
+        # 分几批已在开头的批次计划里写过（core.request_log），这里只补拆小重试的次数。
+        if word_batch_stats.batch_count and word_batch_stats.retry_count:
+            self._log(
+                "INFO",
+                f"共分 {word_batch_stats.batch_count} 批发送，其中 {word_batch_stats.retry_count} 次拆分为更小的批次重试。",
+            )
+        # 停止不再拦在这里：这一批已经付费拿到的译文（含下面 recovery_pool
+        # 还没收官的那部分）要照常走完 TM 写入和阶段 3 写盘，见 fa34578 的
+        # 立场——跳过只会让下次运行整批重新付费。真正决定「有没有东西可写」
+        # 的检查挪到阶段 3 入口（下面 global_translations 算完之后）。
+        note_stop_without_discarding("任务已停止，停止前已获得的译文将照常写入文档并存入记忆库，未完成部分保留原文。")
+
+        if mixed_texts:
+            kept_bilingual = [
+                source
+                for source, result in mixed_results.items()
+                if result.action == MIXED_ACTION_EXISTING_BILINGUAL
+            ]
+            if (
+                kept_bilingual
+                and settings.word_output.output_translation_only
+                and not self._stop_event.is_set()
+            ):
+                # 仅输出译文时，「中文＋外文」的段落原样留着，用户看到的就是没翻；
+                # 模型还会把中文＋英文误判成中译法的「已有双语」（反馈
+                # FB-20261013-UVW95F）。整段当普通段落再翻一遍，不进「已保留原内容」
+                # 那条报告。原文＋译文模式照旧保留原样。
+                mixed_results = {
+                    source: result
+                    for source, result in mixed_results.items()
+                    if source not in kept_bilingual
+                }
+                self._log(
+                    "INFO",
+                    f"仅输出译文：{len(kept_bilingual)} 处已含两种语言的内容改为整体翻成目标语言。",
+                )
+                retranslated = translate_word_texts(
+                    kept_bilingual,
+                    term_engine,
+                    target_lang,
+                    word_prompt,
+                    self._word_batch,
+                    concurrency,
+                    error_callback=lambda msg: self._log("INFO", msg),
+                    should_stop=self.stop_requested,
+                    source_lang=source_lang,
+                    stats=WordBatchRunStats(),
+                    api_scheduler=api_scheduler,
+                    request_category=API_REQUEST_CATEGORY_NORMAL,
+                    transient_retries=self._rate.request_retry,
+                )
+                not_translated = []
+                for source in kept_bilingual:
+                    translation = collapse_echoed_repeat(
+                        str(retranslated.get(source) or "").strip(), source
+                    )
+                    if translation and translation != source.strip():
+                        api_translations[source] = translation
+                    elif not self._stop_event.is_set():
+                        api_translations[source] = source
+                        _set_review_mark(review_marks, source, MIXED_MARK_UNRESOLVED)
+                        not_translated.append(source)
+                _add_quality_issues(
+                    quality_issues,
+                    segment_locations,
+                    not_translated,
+                    problem="已含两种语言的段落未能翻成目标语言",
+                    status="已保留原文并标记需复核。",
+                    severity="needs_review",
+                )
+            leftover_count = sum(1 for result in mixed_results.values() if result.leftover)
+            if leftover_count:
+                self._log(
+                    "WARN",
+                    f"仅输出译文：{leftover_count} 处译文中仍夹带未翻译的外文，已标记需复核。",
+                )
+            _apply_mixed_language_word_results(
+                mixed_results=mixed_results,
+                translations=api_translations,
+                quality_issues=quality_issues,
+                segment_locations=segment_locations,
+                review_marks=review_marks,
+            )
+            self._log(
+                "INFO",
+                (
+                    f"夹杂多种语言的内容 {mixed_stats.input_count} 处："
+                    f"已有双语 {mixed_stats.action_counts.get(MIXED_ACTION_EXISTING_BILINGUAL, 0)} 处，"
+                    f"原文疑似有误 {mixed_stats.action_counts.get(MIXED_ACTION_FOREIGN_NOISE, 0)} 处，"
+                    f"待人工确认 {mixed_stats.action_counts.get(MIXED_ACTION_UNCERTAIN, 0)} 处，"
+                    f"复查后采用 {mixed_stats.semantic_accepted_count} 处"
+                ),
+            )
+
+        already_target_sources.update(
+            source
+            for source in misses
+            if already_in_target_language(source, api_translations.get(source))
+        )
+        for source in already_target_sources:
+            api_translations[source] = source
+        # 模型没报语言、或者报错了语言时的兜底：目标是拼音文字、原文里一个汉字/假名
+        # 都没有，「译文」里却冒出了汉字，那一定不是要的译文。退回原文交给下面的
+        # 严格重试，重试不过就照常标需复核，不会把中文塞进英文文档里。
+        wrong_script = [
+            source
+            for source in misses
+            if source not in already_target_sources
+            and _translation_in_unexpected_cjk(source, api_translations.get(source), target_lang)
+        ]
+        for source in wrong_script:
+            api_translations[source] = source
+        if wrong_script:
+            self._log(
+                "WARN",
+                f"{len(wrong_script)} 处译文不是目标语言（原文不含中文，而译文为中文），已退回原文重试。",
+            )
+        retry_sources = [
+            source
+            for source in misses
+            if source not in already_target_sources
+            and _needs_word_translation_retry(
+                source,
+                api_translations.get(source),
+                source_lang=source_lang,
+                target_lang=target_lang,
+            )
+        ]
+        for source in retry_sources:
+            recovery_pool.add_candidate(source, api_translations.get(source, ""))
+        recovery_outcome = recovery_pool.wait_for_completion()
+        # 同上：恢复池已经按 de71ab7 的规矩做到「停止也能收尾、已接受的
+        # 译文照常交回」，这里不再拦停止，只补记一笔说明（若上面已经记过，
+        # 这里不会覆盖）。
+        note_stop_without_discarding("任务已停止，停止前已获得的译文（含自动重译补上的）将照常写入文档并存入记忆库，未完成部分保留原文。")
+        api_translations.update(recovery_outcome.accepted_translations)
+        # 停止时恢复池是被撤下的：cancel_futures 会把所有还没被接受的候选
+        # 一律塞进 unresolved_sources，池子分不清「试完没成」和「压根没轮到」
+        # （见 _build_outcome）。这批段落不能再做下面的「原文当译文」占位——
+        # 那会让它们混进 global_translations：绕过阶段 3 的空产物闸（零真译
+        # 文也照样写盘）、把进度数字撑大、还挨一顶「重试 N 轮仍失败」的假帽
+        # 子。跳过占位，它们就和没轮到的段落一样缺席词典：写盘保留原文，
+        # 进度计入「保留原文待续译」，续译时会重新排队。
+        stop_withdrew_unresolved = self._stop_event.is_set()
+        if stop_withdrew_unresolved:
+            # 没轮到的批次在 translate_word_texts 合并结果时按「原文」补位
+            # （_merge_unit_results 的缺省值），所以它们其实已经躺在词典里了。
+            # 不摘掉的话，停止说明会报「已译 3000/3000 段，0 段待续译」，
+            # 实际只译了三分之一——用户看到的就是一份「全部翻完」的假账。
+            # 恢复池在停止后不再收候选（add_candidate 直接返回），这批段落
+            # 不会出现在 unresolved_sources 里，只能按 retry_sources 摘。
+            for source in retry_sources:
+                if api_translations.get(source) == source:
+                    api_translations.pop(source, None)
+        else:
+            for source in recovery_outcome.unresolved_sources:
+                draft = recovery_outcome.draft_translations.get(source, "")
+                if draft:
+                    # 复查三轮没通过、但有过一版译文：写入最后一版并标需复核，意见进报告。
+                    # 往往只差一个词，整段写回原文等于让人从零开始译（maple 2026-12-01）。
+                    api_translations[source] = draft
+                    continue
+                api_translations[source] = source
+                identity_fallback_sources.add(source)
+        # 这两类都通过了复核：恢复规则认可、或语义仲裁判定与原文等义。文档里
+        # 不再上底色——底色只留给真正要人工看的东西，见 _WORD_REVIEW_MARK_PRIORITY
+        # 上方的说明。
+        # 但它们仍然不写记忆库：接受的是"这一段可以用"，不是"这条译文可以复用"。
+        recovery_review_sources.update(recovery_outcome.recovery_review_results)
+        recovery_review_sources.update(recovery_outcome.semantic_review_results)
+        # 复查认可的译文（含原样保留的公式、变量「xyz,」、只改了标点的「xyz，」）：
+        # 成品体检里也不算「未译源文」。体检看的是写进文档的那段字，所以记译文。
+        already_target_sources.update(
+            translation
+            for source in recovery_outcome.semantic_review_results
+            if (translation := recovery_outcome.accepted_translations.get(source, "").strip())
+        )
+        standard_fixed_sources = [
+            source
+            for source in recovery_outcome.fixed_sources
+            if (
+                source not in recovery_outcome.recovery_review_results
+                and source not in recovery_outcome.semantic_review_results
+            )
+        ]
+        _add_quality_issues(
+            quality_issues,
+            segment_locations,
+            standard_fixed_sources,
+            problem="首次翻译未获得有效译文",
+            status="已自动单独重译本段并补充译文。",
+            severity="resolved",
+        )
+        if recovery_outcome.recovery_review_results:
+            _add_quality_issues(
+                quality_issues,
+                segment_locations,
+                list(recovery_outcome.recovery_review_results.keys()),
+                problem="重译后的译文按规则自动采用",
+                status=(
+                    "译文主体已通过自动检查，本段已写入译文，建议检查提示的片段。"
+                ),
+                severity="resolved",
+                validation_results=recovery_outcome.recovery_review_results,
+            )
+        if recovery_outcome.semantic_review_results:
+            _add_quality_issues(
+                quality_issues,
+                segment_locations,
+                list(recovery_outcome.semantic_review_results.keys()),
+                problem="未通过自动检查，复查后采用",
+                status=(
+                    "本段译文未通过自动检查，但复查确认其意思与原文完全一致；已写入译文，"
+                    "但不会保存到记忆库。"
+                ),
+                severity="resolved",
+                validation_results=recovery_outcome.semantic_review_results,
+            )
+        # 停止场景同样跳过「需人工复核」标记：这些段落多半是被停止撤下的，
+        # 不是重试穷尽，按失败归因是冤枉；停止说明里的「未完成部分保留原文」
+        # 已经覆盖了它们。
+        if recovery_outcome.unresolved_sources and not stop_withdrew_unresolved:
+            unresolved_review_sources.update(recovery_outcome.unresolved_sources)
+            for source in recovery_outcome.unresolved_sources:
+                _set_review_mark(review_marks, source, MIXED_MARK_UNRESOLVED)
+            drafted_sources = [
+                source
+                for source in recovery_outcome.unresolved_sources
+                if source in recovery_outcome.draft_translations
+            ]
+            kept_source_sources = [
+                source
+                for source in recovery_outcome.unresolved_sources
+                if source not in recovery_outcome.draft_translations
+            ]
+            for source in drafted_sources:
+                objection = recovery_outcome.draft_objections.get(source, "")
+                _add_quality_issues(
+                    quality_issues,
+                    segment_locations,
+                    [source],
+                    problem="复查未通过" + (f"：{objection}" if objection else ""),
+                    status=(
+                        f"已按复查意见改稿 {self._word_batch.strict_retry_attempts} "
+                        "轮仍未通过；已写入最后一版译文并标出，请按上面的意见核对修改。"
+                    ),
+                    severity="needs_review",
+                    validation_results=recovery_outcome.unresolved_validation_results,
+                )
+            for source in drafted_sources:
+                for label in _iter_source_location_labels(source, segment_locations):
+                    self._log("WARN", f"{label} 复查未通过，已写入最后一版译文，需复核")
+            _add_quality_issues(
+                quality_issues,
+                segment_locations,
+                kept_source_sources,
+                problem="重译后仍未获得有效译文",
+                status=(
+                    f"已自动重译 {self._word_batch.strict_retry_attempts} "
+                    "轮并复查，仍保留原文，需人工复核。"
+                ),
+                severity="needs_review",
+                validation_results=recovery_outcome.unresolved_validation_results,
+            )
+            for source in kept_source_sources:
+                for label in _iter_source_location_labels(source, segment_locations):
+                    self._log("WARN", f"{label} 保留原文，需复核")
+        self._mark_terms_not_applied(
+            term_session,
+            misses=misses,
+            translations=api_translations,
+            skip_sources=unresolved_review_sources | identity_fallback_sources,
+            review_marks=review_marks,
+            quality_issues=quality_issues,
+            segment_locations=segment_locations,
+            no_tm_sources=recovery_review_sources,
+        )
+
+        elapsed = (datetime.now() - t0).total_seconds()
+        self._log("OK", f"模型翻译完成，共 {len(api_translations)} 处")
+        self._task_logger.global_api_done(returned=len(api_translations), elapsed=elapsed)
+        # TM 写入挪到了残留修复之后（见下）：在这里写会把「修复前」的
+        # 带残留译文存进库，下个文档 TM 命中直接短路，残留就固化了。
+        return api_translations, recovery_outcome
 
     def _log_relayed(self, level: str, message: str) -> None:
         """写盘前几步修正（译法统一、表格行数、页码）的说明。
@@ -4942,4 +5100,341 @@ def _remember_coverage_unit_locations(
             }
         )
 
+
+def _word_output_mode(word_output) -> str:
+    """Word 的输出方式换成统一核心的说法（仅译文 / 双语对照）。"""
+    from translator_adapter import MODE_BILINGUAL, MODE_TRANSLATION_ONLY
+
+    return MODE_TRANSLATION_ONLY if word_output.output_translation_only else MODE_BILINGUAL
+
+
+class _WordCoreShell:
+    """统一核心（``TaskScopeShell``）眼里的 Word 执行器（工作包 5.3）。
+
+    格式才知道的事（原文先后、各文件的语言、段落出现在哪）和还没搬进核心的几步（送模型和恢复池、
+    残留修复、短句统一用词、标题用词复查、全文审校、页码统一、表格一格对行、标题归一、排印、关键
+    信息核对、存记忆库）都在这里接到执行器原来的方法上，参数和旧流程一样。恢复池记下的几类段落
+    （复查后采用、保留原文、原文占位）和执行器共用同一组集合，写回和收尾照旧读。
+    """
+
+    label = "Word"
+    fmt = "word"
+
+    def __init__(self, runner: WordTaskRunner, job: TaskJob, **task: Any) -> None:
+        self.runner = runner
+        self.job = job
+        self.engine = task["engine"]
+        self.settings = task["settings"]
+        self.target_lang = task["target_lang"]
+        self.source_lang = task["source_lang"]
+        self.auto_source = task["auto_source_lang"]
+        self.lang_pair = task["lang_pair"]
+        self.smart_mode = task["smart_mode"]
+        self.stop_event = runner._stop_event
+        self.phase_total = task["phase_total"]
+        self.concurrency = task["concurrency"]
+        self.max_len = task["max_len"]
+        self.api_scheduler = task["api_scheduler"]
+        self.batch_sizer = task["batch_sizer"]
+        self.model_config = task["model_config"]
+        self.strong_retry = task["strong_retry"]
+        self.process_paths = task["process_paths"]
+        self.file_texts = task["file_texts"]
+        self.segment_locations = task["segment_locations"]
+        self.file_language_preflights = task["file_language_preflights"]
+        self.text_source_candidates = task["text_source_candidates"]
+        self.word_batch_stats = task["word_batch_stats"]
+        self.model_source_results = task["model_source_results"]
+        self.model_source_results_lock = task["model_source_results_lock"]
+        self.model_answered_sources = task["model_answered_sources"]
+        self.already_target_sources = task["already_target_sources"]
+        self.recovery_review_sources = task["recovery_review_sources"]
+        self.identity_fallback_sources = task["identity_fallback_sources"]
+        self.unresolved_review_sources = task["unresolved_review_sources"]
+        self.note_stop = task["note_stop"]
+        self.note_stop_without_discarding = task["note_stop_without_discarding"]
+        self.on_recovery_pool = task["on_recovery_pool"]
+        #: 恢复池的结果（送模型之后才有；没走到时是执行器给的空结果）。
+        self.recovery_outcome: _WordRecoveryOutcome = task["recovery_outcome"]
+        #: 残留体检后仍要人看的段落（写回时用）。
+        self.still_needs_review: Any = set()
+
+    # ── 任务级 ──
+    def log(self, level: str, message: str) -> None:
+        self.runner._log(level, message)
+
+    def status(self, text: str) -> None:
+        self.runner._queue.put(StatusMsg(phase_desc=f"状态：[阶段 2/{self.phase_total}] {text}"))
+
+    def mark(self, source: str, kind: str) -> None:
+        _set_review_mark(self.job.marks, source, kind)
+
+    def _repair_concurrency(self) -> int:
+        # 补译、重译按翻译的并发设置同时发；本地引擎的并发交给引擎自己。
+        return self.concurrency if not settings_runs_locally(self.settings) else 1
+
+    def _marks_engine(self, job: TaskJob):
+        """记忆库词条包在最外层，里面是带段内格式标记的引擎（有这类段落时）。"""
+        return job.term_session.wrap(self.runner._inline_mark_engine or self.engine)
+
+    # ── 格式才知道的事 ──
+    def labels(self, job: TaskJob) -> frozenset[str]:
+        # 取文字时每处出现都记了类型（正文段落、表格格子、页眉页脚……），换成全应用那一张词表的叫法。
+        return frozenset(
+            normalize_label(item.get("kind"))
+            for locations in self.segment_locations.values()
+            for item in locations or ()
+        )
+
+    def build_order(self, job: TaskJob) -> None:
+        runner = self.runner
+        # 有序组批（工作包 2a，内部开关 ordered_batching）：待译段落按文档里的先后排，分批不跨文件、
+        # 尽量不跨章节和表格。上下文包（工作包 3a）：读章节时顺带记下标题路径和表头，每批请求附上。
+        job.context_pack = (
+            ContextPack()
+            if unit_order_enabled() and (context_level() > 0 or skeleton_enabled())
+            else None
+        )
+        runner._context_pack = job.context_pack
+        job.unit_order = (
+            runner._build_unit_order(
+                process_paths=self.process_paths,
+                file_texts=self.file_texts,
+                segment_locations=self.segment_locations,
+                context_pack=job.context_pack,
+            )
+            if unit_order_enabled()
+            else None
+        )
+        if job.context_pack is not None:
+            logger.info(f"[上下文包] Word：{job.context_pack.summary()}")
+
+    def memory_pairs(self, job: TaskJob) -> dict[str, set[str]]:
+        # 记忆库按「文件预检 → 这个文件的文字 → 实际语言对」查，和 Excel 一样：整个任务的词池拿每个
+        # 语言对都去查，zh 文件里的一段会撞上别的原文语言下存的词条（同一串字在两种语言里意思不同）。
+        normal_text_set = set(job.normal)
+        pairs: dict[str, set[str]] = {}
+        if self.auto_source:
+            for file_item, text_set in zip(self.runner._files, self.file_texts):
+                result = self.file_language_preflights.get(str(file_item.path))
+                allowed_pairs = set(result.tm_lang_pairs(self.target_lang)) if result is not None else set()
+                for text in text_set:
+                    if text in normal_text_set and allowed_pairs:
+                        pairs.setdefault(text, set()).update(allowed_pairs)
+        elif self.lang_pair:
+            pairs = {text: {self.lang_pair} for text in job.normal}
+        return pairs
+
+    def open_term_session(self, job: TaskJob):
+        runner = self.runner
+        session = TaskTermSession(
+            self.settings.tm,
+            target_lang=self.target_lang,
+            smart_mode=self.smart_mode,
+            file_paths=runner._term_file_paths or [item.path for item in runner._files],
+            log=runner._log,
+            task_id=runner.task_id,
+        )
+        runner._term_session = session
+        runner._term_pair_for_text = self.term_pair_for_text
+        return session
+
+    def term_pair_for_text(self, text: str) -> str | None:
+        """这段原文存进记忆库时用哪个语言对（R9.6）：只有一个候选就用它，否则按模型报的原文语言。"""
+        pairs = self.job.memory_pairs.get(text) or set()
+        if len(pairs) == 1:
+            return next(iter(pairs))
+        with self.model_source_results_lock:
+            reported = {
+                item.source_lang
+                for item in self.model_source_results.get(text, ())
+                if item.tm_eligible and item.source_lang
+            }
+        if len(reported) == 1:
+            return build_lang_pair(self.target_lang, source_lang=next(iter(reported)))
+        return self.lang_pair or None
+
+    def report_memory(self, job: TaskJob) -> None:
+        runner = self.runner
+        runner._log(
+            "INFO",
+            f"记忆库已有译文 {job.tm_hit_count} 处，需要模型翻译 {len(job.misses)} 处，"
+            f"夹杂多种语言 {len(job.mixed)} 处",
+        )
+        runner._task_logger.global_tm_result(hits=job.tm_hit_count, misses=job.api_call_count)
+        runner._translate_progress.report("batches", 0 if job.api_call_count else 1, max(job.api_call_count, 1))
+
+    # ── 还没搬进核心的几步 ──
+    def translate(self, job: TaskJob) -> None:
+        job.api_translations, self.recovery_outcome = self.runner._translate_with_model(
+            already_target_sources=self.already_target_sources,
+            api_call_count=job.api_call_count,
+            api_scheduler=self.api_scheduler,
+            auto_source_lang=self.auto_source,
+            batch_sizer=self.batch_sizer,
+            concurrency=self.concurrency,
+            context_pack=job.context_pack,
+            engine=self.engine,
+            file_texts=self.file_texts,
+            hits=job.hits,
+            identity_fallback_sources=self.identity_fallback_sources,
+            misses=job.misses,
+            mixed_texts=job.mixed,
+            model_answered_sources=self.model_answered_sources,
+            model_config=self.model_config,
+            model_source_results=self.model_source_results,
+            model_source_results_lock=self.model_source_results_lock,
+            note_stop=self.note_stop,
+            note_stop_without_discarding=self.note_stop_without_discarding,
+            on_recovery_pool=self.on_recovery_pool,
+            phase_total=self.phase_total,
+            quality_issues=job.issues,
+            recovery_outcome=self.recovery_outcome,
+            recovery_review_sources=self.recovery_review_sources,
+            review_marks=job.marks,
+            segment_locations=self.segment_locations,
+            settings=self.settings,
+            source_lang=self.source_lang,
+            strong_retry=self.strong_retry,
+            system_prompt=job.prompt,
+            target_lang=self.target_lang,
+            term_session=job.term_session,
+            unit_order=job.unit_order,
+            unresolved_review_sources=self.unresolved_review_sources,
+            word_batch_stats=self.word_batch_stats,
+        )
+
+    def repair_residuals(self, job: TaskJob):
+        residual_result, self.still_needs_review = self.runner._repair_residuals(
+            engine=self.engine,
+            global_translations=job.translations,
+            phase_total=self.phase_total,
+            quality_issues=job.issues,
+            review_marks=job.marks,
+            segment_locations=self.segment_locations,
+            target_lang=self.target_lang,
+            repair_concurrency=self._repair_concurrency(),
+            document_note=job.profile,
+            api_scheduler=self.api_scheduler,
+        )
+        return residual_result
+
+    def unify_short_terms(self, job: TaskJob) -> None:
+        self.runner._unify_short_text_terms(
+            engine=self._marks_engine(job),
+            global_translations=job.translations,
+            system_prompt=job.prompt,
+            target_lang=self.target_lang,
+            source_lang=self.source_lang,
+            api_scheduler=self.api_scheduler,
+            concurrency=self._repair_concurrency(),
+        )
+
+    def review_title_terms(self, job: TaskJob) -> None:
+        self.runner._review_title_terms(
+            engine=self.engine,
+            global_translations=job.translations,
+            segment_locations=self.segment_locations,
+            document_note=job.profile,
+            target_lang=self.target_lang,
+            source_lang=self.source_lang,
+            api_scheduler=self.api_scheduler,
+        )
+
+    def full_review(self, job: TaskJob) -> None:
+        self.runner._full_review(
+            engine=self.engine,
+            global_translations=job.translations,
+            unit_order=job.unit_order,
+            segment_locations=self.segment_locations,
+            readonly=set(job.hits),
+            skip=self.unresolved_review_sources | self.identity_fallback_sources | set(job.marks),
+            term_session=job.term_session,
+            document_note=job.profile,
+            system_prompt=job.prompt,
+            target_lang=self.target_lang,
+            source_lang=self.source_lang,
+            api_scheduler=self.api_scheduler,
+            concurrency=self._repair_concurrency(),
+            reason_lang=str(getattr(self.settings, "ui_language", "zh") or "zh"),
+            quality_issues=job.issues,
+        )
+
+    def unify_page_numbers(self, job: TaskJob) -> None:
+        numbered_fills = _numbered_header_footer_fills(job.translations, self.segment_locations)
+        if numbered_fills:
+            job.translations.update(numbered_fills)
+            self.runner._log_relayed("INFO", f"页眉页脚：{len(numbered_fills)} 行页码已按第一页的写法统一。")
+        else:
+            logger.info("Word 页眉页脚页码：没有需要统一写法的行")
+
+    def realign_cell_lines(self, job: TaskJob) -> None:
+        self.runner._realign_cell_lines(
+            engine=self._marks_engine(job),
+            judge_engine=self.engine,
+            global_translations=job.translations,
+            segment_locations=self.segment_locations,
+            review_marks=job.marks,
+            system_prompt=job.prompt,
+            target_lang=self.target_lang,
+            source_lang=self.source_lang,
+            api_scheduler=self.api_scheduler,
+            concurrency=self._repair_concurrency(),
+            translation_only=self.settings.word_output.output_translation_only,
+        )
+
+    def heading_style(self, job: TaskJob) -> str | None:
+        return self.runner._normalize_heading_style(
+            global_translations=job.translations,
+            quality_issues=job.issues,
+            segment_locations=self.segment_locations,
+            target_lang=self.target_lang,
+        )
+
+    def typography(self, job: TaskJob) -> None:
+        self.runner._apply_typography(job.translations, target_lang=self.target_lang, skip=set(job.hits))
+
+    def key_info(self, job: TaskJob) -> None:
+        self.runner._check_key_info(
+            job.term_session,
+            global_translations=job.translations,
+            source_lang=self.source_lang,
+            review_marks=job.marks,
+            quality_issues=job.issues,
+            segment_locations=self.segment_locations,
+            no_tm_sources=self.recovery_review_sources,
+        )
+
+    def store_sentences(self, job: TaskJob) -> None:
+        self.runner._store_final_translations_in_tm(
+            api_translations=job.api_translations,
+            auto_source_lang=self.auto_source,
+            engine=self.engine,
+            global_translations=job.translations,
+            heading_majority=job.heading_majority,
+            lang_pair=self.lang_pair,
+            max_len=self.max_len,
+            mixed_texts=job.mixed,
+            model_source_results=self.model_source_results,
+            quality_issues=job.issues,
+            recovery_review_sources=self.recovery_review_sources,
+            residual_result=job.residual,
+            target_lang=self.target_lang,
+            text_source_candidates=self.text_source_candidates,
+            unresolved_review_sources=self.unresolved_review_sources,
+        )
+
+    def short_words(self, job: TaskJob) -> None:
+        skip = self.recovery_review_sources | self.unresolved_review_sources
+        job.term_session.auto_save_short_words(
+            self.engine,
+            {source: job.translations.get(source, "") for source in job.misses if source not in skip},
+            pair_for_text=self.term_pair_for_text,
+            counts={source: len(self.segment_locations.get(source) or ()) for source in job.misses},
+            engine_name=self.engine.engine_name,
+        )
+
+    def place_marks(self, job: TaskJob) -> None:
+        # Word 在写回那一步的入口闸之后补段内格式标记（没有可写的内容时不发请求），登记表不会走到这里。
+        raise AssertionError("Word 的段内格式标记在写回前补，不在统一核心里补")
 

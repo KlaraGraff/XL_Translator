@@ -89,6 +89,9 @@ UNIFIED_CORE_EXTENSIONS = "unified_core_extensions"
 # （core/translation_core/task_flow.py）。假模型下新旧输出逐字节相同（tests/test_task_core_excel.py）；
 # 2026-12-03 尺子 52-off / 52-on（gpt-6-luna，271 题）：留出的一半各方向都「没变差」，默认开。
 UNIFIED_CORE_EXCEL = "unified_core_excel"
+# 工作包 5.3：Word 的翻译阶段（原来的「阶段 2」）也由这条走法驱动，和 Excel 同一份主流程、同一张登记表。
+# 假模型下新旧输出逐字节相同（tests/test_task_core_word.py）；尺子量过不变差前默认关。
+UNIFIED_CORE_WORD = "unified_core_word"
 
 # 排印规则（细则第十一节 Q7，core.typography_rules / core.typography_step）：定稿前按目标语言把标点和空格
 # 归一（法文问号前的不换行空格、中文里的半角标点……），不调模型。统一核心、Excel、Word、PDF 原位替换、

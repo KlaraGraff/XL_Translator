@@ -247,8 +247,13 @@ def test_registry_is_written_in_flow_order_and_ids_are_unique() -> None:
 
 
 def test_no_rule_names_a_file_type() -> None:
-    assert FORMAT_EXCEPTIONS == {}
-    assert all(not rule.when.formats for rule in REGISTRY)
+    # 按文件走的那一段（扩展格式、PPT、文本、字幕）一条都不许写文件类型。
+    assert all(not rule.when.formats for rule in REGISTRY if rule.scope is DedupScope.FILE)
+    # 整个任务去重的那一段：Excel、Word 各有一套写法的几道工序（5.3 原样搬进来，拉齐要各自开关、
+    # 尺子量过）。这张清单钉死在这里：变长要在评审里看得见，每条都要写明原因（细则 10.6）。
+    assert set(FORMAT_EXCEPTIONS) == {"R5.11", "R5.8", "R2.2", "R7.2", "R7.3"}
+    assert all(reason.strip() for reason in FORMAT_EXCEPTIONS.values())
+    assert {rule.id for rule in REGISTRY if rule.when.formats} == set(FORMAT_EXCEPTIONS)
 
 
 def test_typography_is_a_language_direction_rule_and_on_by_default() -> None:
