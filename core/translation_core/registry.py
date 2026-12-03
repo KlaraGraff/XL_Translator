@@ -24,12 +24,14 @@ from core.internal_switches import (
     ALIGN_REVIEW_CONTEXT,
     ALIGN_SKIP_LITERALS,
     ALIGN_STORE_SENTENCES,
+    FULL_REVIEW,
     TYPOGRAPHY_RULES,  # 「排印规则」（细则 13.1，Q7）：各格式共用这一个开关
     is_enabled,
 )
 from core.translation_core import rules_text as T
 from core.translation_core import rules_units as U
-from core.translation_core.hooks import POSITION_HOOK, POSITION_ORDER, Hook, Position
+from core.translation_core import rules_task as K
+from core.translation_core.hooks import POSITION_HOOK, POSITION_ORDER, TASK_POSITION_ORDER, DedupScope, Hook, Position
 from core.typography_rules import pack_for
 from translator_adapter import MODE_TRANSLATION_ONLY, TextUnit
 from translator_adapter.labels import normalize_label
@@ -111,6 +113,9 @@ class Rule:
     when: When = field(default_factory=When)
     origin: str = ""
     tests: tuple[str, ...] = ()
+    #: 登记在哪种走法里（``hooks.DedupScope``）。同一道工序两种走法各有一份实现时登记两行，
+    #: 编号相同；等两份实现合成一份（5.3 Word 接入后逐条看）就并成一行。
+    scope: DedupScope = DedupScope.FILE
 
     @property
     def hook(self) -> Hook:
@@ -240,6 +245,101 @@ REGISTRY: tuple[Rule, ...] = (
         Position.AFTER_WRITE, U.post_write_check, When(switch=ALIGN_POST_WRITE_CHECK),
         origin="扩展格式 2026-12-02 拉齐（PR #423）", tests=("test_aligned_quality_steps",),
     ),
+    # ════ 整个任务去重的走法（task_flow.TaskCoreFlow；5.2 起 Excel） ════
+    # 这一段的实现还是 Excel 执行器原来那几步（经 ``TaskScopeShell`` 调到），顺序和旧流程一字不差；
+    # 同编号的工序和上面按文件走的那份是两套实现（清单里的 ◐），5.3 Word 接入后逐条看能不能合成一份。
+    # ── ① 去重后的原文：走不走专门通道 ──
+    Rule(
+        "R1.4", "mixed_language", "夹杂多种语言的内容分出来单独翻、不用记忆库（含 R6.6、R6.7）",
+        Position.TEXT_ROUTE, K.route_mixed,
+        origin="2026-05-31；Excel 双语、仅译文都分流（按文件走的那份只在仅译文时分）",
+        tests=("test_translation_only_mixed", "test_task_core_excel"), scope=DedupScope.TASK,
+    ),
+    # ── ③ 上下文 ──
+    Rule(
+        "R3.5", "context_pack_memory", "前后文和表头里碰到记忆库已有的，附上它的既定译法",
+        Position.CONTEXT, K.context_learns_memory,
+        origin="工作包 3a（PR #429，细则 6.2）", tests=("test_context_pack", "test_task_core_excel"),
+        scope=DedupScope.TASK,
+    ),
+    # ── ④ 提示词 ──
+    Rule(
+        "R4.9", "order_note", "按原文先后组批时，提示词说明批里的条目是连着的",
+        Position.PROMPT, K.order_note,
+        origin="工作包 2a（PR #425）", tests=("test_unit_order", "test_task_core_excel"), scope=DedupScope.TASK,
+    ),
+    Rule(
+        "R4.10", "context_note", "带前后文时，提示词说明前后文只供参考、不要翻",
+        Position.PROMPT, K.context_note,
+        origin="工作包 3a（PR #429）", tests=("test_context_pack", "test_task_core_excel"), scope=DedupScope.TASK,
+    ),
+    # ── ⑦ 翻译前看全文 ──
+    Rule(
+        "R7.1", "document_terms", "「自动识别场景」时，反复出现的词先请模型定统一译法，随批附上",
+        Position.PREPARE, K.document_terms,
+        origin="2026-10 文档术语（core/document_terms.py）", tests=("test_document_terms", "test_task_core_excel"),
+        scope=DedupScope.TASK,
+    ),
+    # ── ⑤ 收下模型译文 ──
+    Rule(
+        "R5.11", "terms_not_applied", "「始终采用」的词条重译后仍没采用：标需复核，不进记忆库",
+        Position.RECEIVE, K.terms_not_applied,
+        origin="2026-10-13 #67", tests=("test_task_runner_tm_write", "test_task_core_excel"), scope=DedupScope.TASK,
+    ),
+    Rule(
+        "R5.8", "echoes", "译文和原文一样（不分大小写）：标需复核",
+        Position.RECEIVE, K.mark_echoes,
+        origin="2026-10-14 #127", tests=("test_excel_rule_review", "test_task_core_excel"), scope=DedupScope.TASK,
+    ),
+    # ── ⑥ 修复 ──
+    Rule(
+        "R6.2", "residual_repair", "残留体检：序号前缀直接改（R6.1），其余带着残留片段请模型补译，补不上的标需复核",
+        Position.FIX, K.repair_residuals,
+        origin="2026-08-14", tests=("test_repair_ladder_guardrails", "test_audit_stop_visibility", "test_task_core_excel"),
+        scope=DedupScope.TASK,
+    ),
+    # ── ⑦ 全文级 ──
+    Rule(
+        "R7.7", "full_review", "全文审校：按窗口通读成句的译文，只改窗口里看得出的问题，改动过了把关才采用",
+        Position.WHOLE, K.full_review, When(switch=FULL_REVIEW),
+        origin="工作包 4（PR #441，2026-12-03）", tests=("test_full_review", "test_task_core_excel"),
+        scope=DedupScope.TASK,
+    ),
+    Rule(
+        "R7.5", "heading_style", "章节标题写法全篇按多数派归一（不调模型）",
+        Position.WHOLE, K.heading_style,
+        origin="2026-08 残留分类器", tests=("test_step_inventory_gaps", "test_task_core_excel"), scope=DedupScope.TASK,
+    ),
+    Rule(
+        "Q7", "typography", "按目标语言把标点和空格归一，记忆库命中的不碰（所有改写之后、关键信息核对之前），不调模型",
+        Position.WHOLE, K.typography, When(switch=TYPOGRAPHY_RULES, target=_has_typography_pack),
+        origin="细则第十一节 Q7（PR #431、#443）", tests=("test_typography_rules", "test_task_core_excel"),
+        scope=DedupScope.TASK,
+    ),
+    # ── ⑤ 定稿后的检查（必须在所有改写之后） ──
+    Rule(
+        "R5.12", "key_info", "证件号、日期、人名与原文对不上：保留译文、需复核",
+        Position.FINAL_CHECK, K.key_info,
+        origin="2026-10-18 #172", tests=("test_key_info_check", "test_task_core_excel"), scope=DedupScope.TASK,
+    ),
+    # ── ⑨ 进不进记忆库 ──
+    Rule(
+        "R9.1", "store_sentences", "整句最终译文存进记忆库（所有改写之后；入库口拦带残留的 R9.2，不存的 R9.3、R9.4）",
+        Position.MEMORY, K.store_sentences,
+        origin="2026-08；存最终译文 2026-08-14", tests=("test_task_runner_tm_write", "test_task_core_excel"),
+        scope=DedupScope.TASK,
+    ),
+    Rule(
+        "R9.5", "short_words", "「自动识别场景」下短词的本次译法存成带备注的新词条",
+        Position.MEMORY, K.short_words,
+        origin="2026-10 记忆库场景词条", tests=("test_tm_terms", "test_task_core_excel"), scope=DedupScope.TASK,
+    ),
+    # ── ② 补段内格式标记 ──
+    Rule(
+        "R2.2", "place_marks", "段内格式标记没对上的（记忆库套用、另一路翻的、修复改过的），让模型只补标记",
+        Position.UNIT_MARKS, K.place_marks,
+        origin="2026-10-13 #70", tests=("test_xlsx_rich_text", "test_task_core_excel"), scope=DedupScope.TASK,
+    ),
 )
 
 #: 条件里写了文件类型名字的规则 → 为什么只对那种格式成立。这张表变长就是在走回头路（细则 10.6）。
@@ -259,23 +359,25 @@ class StepSheet:
         return [rule.id for rule in self.rules]
 
 
-def step_sheet(facts: TaskFacts, registry: Iterable[Rule] = REGISTRY) -> StepSheet:
-    return StepSheet(tuple(rule for rule in registry if rule.when.holds(facts)))
+def step_sheet(
+    facts: TaskFacts, registry: Iterable[Rule] = REGISTRY, *, scope: DedupScope = DedupScope.FILE
+) -> StepSheet:
+    return StepSheet(tuple(rule for rule in registry if rule.scope is scope and rule.when.holds(facts)))
 
 
 def check_registry(registry: Iterable[Rule] = REGISTRY) -> list[str]:
     """登记表自己的规矩，返回违反的地方（契约测试用）。"""
     problems: list[str] = []
-    seen: set[str] = set()
-    last = -1
+    seen: set[tuple[DedupScope, str]] = set()
+    last: dict[DedupScope, int] = {}
     for rule in registry:
-        if rule.id in seen:
+        if (rule.scope, rule.id) in seen:
             problems.append(f"{rule.id}：编号重复")
-        seen.add(rule.id)
-        order = POSITION_ORDER.index(rule.position)
-        if order < last:
+        seen.add((rule.scope, rule.id))
+        order = TASK_POSITION_ORDER.index(rule.position) if rule.scope is DedupScope.TASK else POSITION_ORDER.index(rule.position)
+        if order < last.get(rule.scope, -1):
             problems.append(f"{rule.id}：位置排在了主流程更后面的规则之后，登记表要按主流程的先后写")
-        last = max(last, order)
+        last[rule.scope] = max(last.get(rule.scope, -1), order)
         if rule.when.formats and rule.id not in FORMAT_EXCEPTIONS:
             problems.append(f"{rule.id}：条件写了文件类型，却没在例外清单里写明原因")
         if not rule.summary or not rule.origin:

@@ -1,0 +1,329 @@
+"""Excel 接进统一核心（工作包 5.2，core/translation_core/task_flow.py）。
+
+最要紧的一条：假模型下，新流程（核心「整个任务去重」的走法）和旧流程（``TaskRunner._run`` 里原来
+那一段）跑同一批表格，输出文件逐字节相同；运行日志、发给模型的每一次请求、结果报告（需复核、
+质量问题）、记忆库也一样（细则 10.3 的验收）。场景覆盖这一段的每道工序：记忆库命中、夹杂多种
+语言、残留修复、原样还回、关键信息、标题归一、段内格式、「自动识别场景」（文档说明、统一译法、
+短词入库）、双语和仅译文、自动识别原文语言、两个文件共用的句子。
+
+另外钉住登记表里这一段的规矩。
+"""
+
+from __future__ import annotations
+
+import json
+import re
+import sqlite3
+import threading
+import zipfile
+from contextlib import ExitStack, contextmanager
+from pathlib import Path
+from typing import Any
+from unittest.mock import MagicMock, patch
+
+from openpyxl import Workbook
+from openpyxl.cell.rich_text import CellRichText, TextBlock
+from openpyxl.cell.text import InlineFont
+
+from core import tm_manager
+from core.api_config_check import ApiConfigCheckResult
+from core.file_scanner import FileItem
+from core.internal_switches import FULL_REVIEW, UNIFIED_CORE_EXCEL, env_name
+from core.task_runner import DoneMsg, LogMsg, TaskRunner
+from core.translation_core.hooks import TASK_POSITION_ORDER, DedupScope, Hook
+from core.translation_core.registry import REGISTRY, TaskFacts, check_registry, step_sheet
+from settings import AppSettings, EngineSettings
+from tests.app_data_isolation import IsolatedAppDataTestCase
+from tests.rate_pins import pinned_surface_rate
+
+_CJK = re.compile(r"[㐀-鿿豈-﫿]")
+
+#: 一份工程清单：标题、表头、带日期编号的、夹杂外文的、反复出现的短词。
+SHEET_A = [
+    ["第一节 总则", None],
+    ["名称", "数量"],
+    ["门", "共3扇"],
+    ["窗户", "2024年5月6日 合同号 HT-2024-001"],
+    ["Door 门", "防火门"],
+    ["第二节 材料", None],
+    ["水泥", "残留测试"],
+    ["原样", "门"],
+    ["第3节 施工", "照抄"],
+]
+SHEET_B = [
+    ["名称", "单价"],
+    ["门", "100元"],
+    ["钢筋", "防火门"],
+    ["是否安装？", "注意：门"],
+]
+
+
+def _answer(text: str) -> str:
+    """假译文：每个汉字换成一个英文词，数字和拉丁字母原样留着（数字核对能过）。"""
+    words = []
+    for ch in text:
+        if _CJK.match(ch):
+            words.append(f"w{ord(ch) % 997}")
+        elif ch.strip():
+            words.append(ch)
+        else:
+            words.append(" ")
+    return re.sub(r"\s+", " ", "".join(f"{w} " if w.startswith("w") else w for w in words)).strip()
+
+
+class _Engine:
+    """确定的假模型：记下每一次请求，答案只由请求内容决定。"""
+
+    engine_name = "core-excel-test/mock"
+
+    def __init__(self) -> None:
+        self.lock = threading.Lock()
+        self.calls: list[tuple[str, Any]] = []
+
+    def _translate(self, text: str) -> str:
+        if text == "残留测试":
+            return "residual 测试"  # 残留原文 → 修复阶梯
+        if text == "原样":
+            return "原样"  # 原样还回
+        if text == "照抄":
+            return "照抄"
+        if "HT-2024-001" in text:
+            return "Window 2024-05-07 HT-2024-001"  # 日期对不上 → 关键信息核对
+        if text.startswith("第") and "节" in text:
+            return _answer(text).replace("w", "Section ", 1)
+        return _answer(text)
+
+    def translate_batch(self, texts, target_lang, system_prompt, source_lang="zh"):
+        with self.lock:
+            self.calls.append(("batch", (tuple(texts), system_prompt)))
+        return {text: self._translate(text) for text in texts}
+
+    def translate_batch_with_sources(self, texts, target_lang, system_prompt, source_lang="auto"):
+        from core.language_preflight import TranslationLanguageResult
+
+        with self.lock:
+            self.calls.append(("batch_sources", (tuple(texts), system_prompt)))
+        return [
+            TranslationLanguageResult(text, self._translate(text), source_lang="zh", target_lang=target_lang)
+            for text in texts
+        ]
+
+    def chat(self, system: str, user: str) -> str:
+        with self.lock:
+            self.calls.append(("chat", (system, user)))
+        try:
+            payload = json.loads(user)
+        except (TypeError, ValueError):
+            payload = None
+        if isinstance(payload, dict) and "items" in payload and str(system).startswith("你是严谨的译审"):
+            # 全文审校：每个窗口改第一条能改的（加个后缀，能看出来改没改上）。
+            first = next((item for item in payload["items"] if not item.get("readonly")), None)
+            changes = [] if first is None else [
+                {"id": first["id"], "type": "用词不一", "reason": "前后不一", "translation": f"{first['translation']} (rev)"}
+            ]
+            return json.dumps({"changes": changes}, ensure_ascii=False)
+        if isinstance(payload, dict) and "items" in payload:
+            return json.dumps(
+                {"results": [{"id": item["id"], "verdict": "uncertain", "reason": "拿不准"} for item in payload["items"]]},
+                ensure_ascii=False,
+            )
+        if "residual" in str(user) or "测试" in str(user):
+            return "residual test"
+        return "工程清单。"
+
+
+def _workbook(path: Path, rows: list[list[Any]], *, rich: bool = False) -> Path:
+    wb = Workbook()
+    ws = wb.active
+    ws.title = "清单"
+    for r, row in enumerate(rows, start=1):
+        for c, value in enumerate(row, start=1):
+            if value is not None:
+                ws.cell(row=r, column=c, value=value)
+    if rich:
+        ws.cell(row=len(rows) + 1, column=1).value = CellRichText(
+            TextBlock(InlineFont(b=True), "重要"), "提示内容"
+        )
+    wb.save(path)
+    return path
+
+
+@contextmanager
+def _switch(on: bool):
+    with patch.dict("os.environ", {env_name(UNIFIED_CORE_EXCEL): "1" if on else "0"}):
+        yield
+
+
+_STAMP = re.compile(rb"\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(\.\d+)?Z?")
+_TASK_ID = re.compile(r"[0-9a-f]{8,}-?[0-9a-f-]*")
+
+
+def _zip_members(path: Path) -> dict[str, bytes]:
+    with zipfile.ZipFile(path) as package:
+        # 写出时间（docProps/core.xml、文件属性）每次不同，比较前抹掉；其余逐字节比。
+        return {name: _STAMP.sub(b"<time>", package.read(name)) for name in package.namelist()}
+
+
+class OldAndNewExcelFlowTests(IsolatedAppDataTestCase):
+    maxDiff = None
+
+    def _run(
+        self, *, core: bool, bilingual: bool, smart: bool, auto: bool, rich: bool, review: bool = False,
+        target: str = "en",
+    ) -> dict[str, Any]:
+        tag = f"{'core' if core else 'old'}-{int(bilingual)}{int(smart)}{int(auto)}{int(rich)}{int(review)}{target}"
+        root = self.app_data_dir.parent / tag / "docs"
+        root.mkdir(parents=True)
+        files = [
+            _workbook(root / "清单A.xlsx", SHEET_A, rich=rich),
+            _workbook(root / "清单B.xlsx", SHEET_B),
+        ]
+        settings = AppSettings(
+            engine=EngineSettings(
+                mode="cloud",
+                cloud_provider="custom_openai",
+                cloud_model="core-excel-test",
+                cloud_base_url="https://example.invalid/v1",
+                concurrency=1,
+                batch_size=4,
+            ),
+            source_lang="auto" if auto else "zh",
+            target_lang=target,
+            excel_domain_preset="无",
+            excel_smart_context=smart,
+        )
+        settings.excel_output.enable_excel_autofit = False
+        settings.excel_output.output_translation_only = not bilingual
+        settings.excel_output.use_custom_output_dir = True
+        settings.excel_output.custom_output_dir = str(root.parent / "out")
+        # 记忆库里已有一条：「名称」整段命中。
+        db_path = root.parent / "tm.db"
+        stack_db = patch.object(tm_manager, "DB_PATH", db_path)
+        stack_db.start()
+        self.addCleanup(stack_db.stop)
+        tm_manager.insert_batch([("名称", "Name")], "zh-en", 200, engine_name="seed")
+        engine = _Engine()
+        runner = TaskRunner(
+            [FileItem(path=path, name=path.stem, size_kb=1.0) for path in files], settings, source_root=root
+        )
+        with ExitStack() as stack, _switch(core):
+            stack.enter_context(patch.dict("os.environ", {env_name(FULL_REVIEW): "1" if review else "0"}))
+            # 全文审校的小测验结果按模型存在应用数据里，新旧两遍共用会让请求次数不同；这里当它已通过。
+            stack.enter_context(patch("core.review_quiz.model_can_review", return_value=(True, {})))
+            stack.enter_context(patch("core.full_review.too_short", return_value=False))
+            stack.enter_context(patch("core.task_runner.TaskLogger", return_value=MagicMock(task_id="core-excel")))
+            stack.enter_context(
+                patch("core.task_runner.check_translation_api_config", return_value=ApiConfigCheckResult(ok=True))
+            )
+            stack.enter_context(patch("core.task_runner.build_engine", return_value=engine))
+            stack.enter_context(patch("core.task_runner.get_system_prompt", return_value="system"))
+            stack.enter_context(patch("core.task_runner.resolve_effective_model_config", return_value=object()))
+            stack.enter_context(
+                patch(
+                    "core.task_runner.resolve_surface_rate",
+                    side_effect=pinned_surface_rate(batch_items=4, concurrency=1),
+                )
+            )
+            runner._run()
+        messages = list(runner._queue.queue)
+        done = [m for m in messages if isinstance(m, DoneMsg)]
+        self.assertEqual(len(done), 1, [m for m in messages if isinstance(m, LogMsg)])
+        result = done[0]
+        outputs = {
+            Path(item["output_path"]).name: _zip_members(Path(item["output_path"]))
+            for item in result.file_results
+            if item.get("output_path")
+        }
+        with sqlite3.connect(db_path) as db:
+            memory = sorted(db.execute("SELECT source_text, target_text, lang_pair, word_type, source_engine, pinned, note, usage, scope, use_count FROM tm_entries").fetchall(), key=repr)
+        stack_db.stop()
+        issues = json.loads(json.dumps(result.issues, ensure_ascii=False, default=str))
+        logs = [(m.level, m.message) for m in messages if isinstance(m, LogMsg)]
+        return {
+            "outputs": outputs,
+            "memory": memory,
+            "issues": issues,
+            "logs": logs,
+            "calls": engine.calls,
+            "kpi": {k: v for k, v in (result.kpi or {}).items() if "sec" not in k and "elapsed" not in k and k != "output_dir"},
+        }
+
+    def _compare(self, **scenario: bool) -> dict[str, Any]:
+        old = self._run(core=False, **scenario)
+        new = self._run(core=True, **scenario)
+        self.assertTrue(old["outputs"], scenario)
+        self.assertEqual(old["outputs"].keys(), new["outputs"].keys(), scenario)
+        for name in old["outputs"]:
+            self.assertEqual(old["outputs"][name], new["outputs"][name], (scenario, name))
+        for key in ("memory", "issues", "kpi"):
+            self.assertEqual(old[key], new[key], (scenario, key))
+        # 送模型那一步里，普通批和夹杂多种语言的那一路同时在跑（旧流程就是这样），两路的日志和
+        # 请求先后不固定；比的是同样的日志、同样的请求一条不多一条不少。
+        for key in ("logs", "calls"):
+            self.assertEqual(sorted(map(repr, old[key])), sorted(map(repr, new[key])), (scenario, key))
+        return new
+
+    def test_bilingual_plain(self) -> None:
+        new = self._compare(bilingual=True, smart=False, auto=False, rich=True)
+        # 场景真的走到了：记忆库命中、残留修复、复核标记、存记忆库。
+        text = json.dumps(new["issues"], ensure_ascii=False)
+        self.assertTrue(new["memory"])
+        self.assertTrue(any(kind == "chat" for kind, _ in new["calls"]))
+        self.assertIn("residual", text)
+
+    def test_translation_only_smart(self) -> None:
+        self._compare(bilingual=False, smart=True, auto=False, rich=False)
+
+    def test_auto_source_smart_rich(self) -> None:
+        self._compare(bilingual=True, smart=True, auto=True, rich=True)
+
+    def test_full_review(self) -> None:
+        new = self._compare(bilingual=True, smart=True, auto=False, rich=True, review=True)
+        # 全文审校真的走到了，而且改动写进了文件。
+        self.assertTrue(any("(rev)".encode() in data for files in new["outputs"].values() for data in files.values()))
+
+    def test_french_typography(self) -> None:
+        new = self._compare(bilingual=True, smart=False, auto=False, rich=True, target="fr")
+        # 排印规则（Q7）真的走到了：法文冒号前换成不换行空格。
+        self.assertTrue(any("\xa0: ".encode() in data for files in new["outputs"].values() for data in files.values()))
+
+    def test_translation_only_auto(self) -> None:
+        self._compare(bilingual=False, smart=False, auto=True, rich=True)
+
+
+# ── 登记表里「整个任务去重」这一段的规矩 ─────────────────────────────────────────
+
+
+def _task_rules():
+    return [rule for rule in REGISTRY if rule.scope is DedupScope.TASK]
+
+
+def test_task_rows_keep_the_registry_rules() -> None:
+    assert check_registry() == []
+    rules = _task_rules()
+    assert rules, "Excel 这一段的工序要登记在表里"
+    assert all(rule.position in TASK_POSITION_ORDER for rule in rules)
+    assert all(not rule.when.formats for rule in rules)
+
+
+def test_task_rows_follow_the_old_excel_order() -> None:
+    ids = [rule.id for rule in _task_rules()]
+    # 旧流程的先后：分流 → 记忆库 → 上下文/提示词 → 统一译法 → 送模型 → 未采用词条、原样还回
+    # → 残留修复 → 全文审校 → 标题归一 → 排印 → 关键信息 → 存记忆库 → 补标记。
+    expected = ["R1.4", "R3.5", "R4.9", "R4.10", "R7.1", "R5.11", "R5.8", "R6.2", "R7.7", "R7.5", "Q7", "R5.12", "R9.1", "R9.5", "R2.2"]
+    assert ids == expected
+    key_info = next(rule for rule in _task_rules() if rule.id == "R5.12")
+    assert key_info.hook is Hook.CHECK
+
+
+def test_task_sheet_only_lists_task_rows() -> None:
+    facts = TaskFacts.of((), target_lang="en", source_lang="zh", mode="bilingual", smart=False)
+    task_ids = step_sheet(facts, scope=DedupScope.TASK).ids()
+    file_ids = step_sheet(facts).ids()
+    assert "R1.14" in file_ids and "R1.14" not in task_ids
+    assert task_ids == [rule.id for rule in _task_rules() if rule.when.holds(facts)]
+    # 全文审校跟着它自己的开关（测试里默认关，应用里默认开）。
+    with patch.dict("os.environ", {env_name(FULL_REVIEW): "1"}):
+        assert "R7.7" in step_sheet(facts, scope=DedupScope.TASK).ids()
+    with patch.dict("os.environ", {env_name(FULL_REVIEW): "0"}):
+        assert "R7.7" not in step_sheet(facts, scope=DedupScope.TASK).ids()

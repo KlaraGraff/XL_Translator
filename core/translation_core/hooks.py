@@ -23,6 +23,15 @@ class Hook(str, Enum):
     MEMORY = "⑨ 进不进记忆库"
 
 
+class DedupScope(str, Enum):
+    """「同一句话只翻一次」的范围，也是主流程的两种走法（细则 10.6 最后一条、清单差异 1）。"""
+
+    #: 每个文件里去重：一个文件走完全程再下一个（扩展格式、PPT、文本、字幕）。
+    FILE = "file"
+    #: 整个任务去重：先取全部文件的文字，统一翻一遍，再逐个写回（Excel，5.2 起；Word 在 5.3）。
+    TASK = "task"
+
+
 class Position(str, Enum):
     """主流程里访问接入点的位置，按主流程的先后排。"""
 
@@ -36,6 +45,8 @@ class Position(str, Enum):
     CONTEXT = "context"
     #: 这个文件的提示词多说哪几句。
     PROMPT = "prompt"
+    #: 翻译前看一遍全部要送模型的文字（反复出现的词先定统一译法）。整个任务去重的走法用。
+    PREPARE = "prepare"
     #: 模型交回的译文，收下之前逐条看一遍。
     RECEIVE = "receive"
     #: 定稿前的修复（改写译文的都在这里，检查都排在它后面）。
@@ -63,6 +74,7 @@ POSITION_HOOK: dict[Position, Hook] = {
     Position.TEXT_ROUTE: Hook.SELECT,
     Position.CONTEXT: Hook.CONTEXT,
     Position.PROMPT: Hook.PROMPT,
+    Position.PREPARE: Hook.WHOLE,
     Position.RECEIVE: Hook.CHECK,
     Position.FIX: Hook.FIX,
     Position.WHOLE: Hook.WHOLE,
@@ -74,8 +86,24 @@ POSITION_HOOK: dict[Position, Hook] = {
     Position.AFTER_WRITE: Hook.CHECK,
 }
 
-#: 主流程访问位置的先后。
+#: 主流程访问位置的先后（按文件走）。
 POSITION_ORDER: tuple[Position, ...] = tuple(Position)
+
+#: 整个任务去重的走法访问位置的先后（``task_flow.TaskCoreFlow``）。和按文件走只差一处：先分专门
+#: 通道、查记忆库，再取上下文和定提示词——上下文要附上记忆库已有的译法（细则 6.2）。每条单元的
+#: 取舍、遮挡和写回在格式那边（Excel 的取文字、写回），这里没有这几个位置。
+TASK_POSITION_ORDER: tuple[Position, ...] = (
+    Position.TEXT_ROUTE,
+    Position.CONTEXT,
+    Position.PROMPT,
+    Position.PREPARE,
+    Position.RECEIVE,
+    Position.FIX,
+    Position.WHOLE,
+    Position.FINAL_CHECK,
+    Position.MEMORY,
+    Position.UNIT_MARKS,
+)
 
 #: 按「每处出现」跑的位置（一条翻译单元一次）；其余按去重后的原文或整个文件跑。
 UNIT_POSITIONS = frozenset({Position.UNIT_SELECT, Position.UNIT_MASK, Position.UNIT_RESTORE})
