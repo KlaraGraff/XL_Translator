@@ -298,7 +298,7 @@ def main(argv: list[str] | None = None) -> int:
     st.add_argument("--fake", action="store_true")
     e4 = sub.add_parser("e4", help="full-review window size and reviewer (E4, tests/quality_bench/e4.py)")
     e4.add_argument("--label", required=True)
-    e4.add_argument("--models", nargs="+", default=["luna", "sol"], choices=["luna", "sol"])
+    e4.add_argument("--models", nargs="+", default=["luna", "sol"], choices=["luna", "sol", "terra", "terra61"])
     e4.add_argument("--sizes", nargs="+", default=["10x3000", "20x6000", "40x12000", "whole"],
                     choices=["10x3000", "20x6000", "40x12000", "whole"])
     e4.add_argument("--variants", type=int, default=11, help="planting rounds per direction")

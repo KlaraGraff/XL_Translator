@@ -27,7 +27,13 @@ from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 SIZES = {"10x3000": (10, 3000, False), "20x6000": (20, 6000, False), "40x12000": (40, 12000, False), "whole": (0, 0, True)}
-MODELS = {"luna": ("gpt-6-luna", "RELAY_LUNA_API_KEY", "translation"), "sol": ("gpt-6.2-sol", "RELAY_SOL_API_KEY", "cleaner")}
+MODELS = {
+    "luna": ("gpt-6-luna", "RELAY_LUNA_API_KEY", "translation"),
+    "sol": ("gpt-6.2-sol", "RELAY_SOL_API_KEY", "cleaner"),
+    # maple 应用里「图像翻译审核模型」常配的 terra（2026-12-03 问能不能拿它做审校）。
+    "terra": ("gpt-5.6-terra", "RELAY_TERRA_API_KEY", "pdf_review"),
+    "terra61": ("gpt-6.1-terra", "RELAY_TERRA_API_KEY", "pdf_review"),
+}
 
 
 class FakeReviewer:
