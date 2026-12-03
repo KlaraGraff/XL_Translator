@@ -28,7 +28,7 @@ from core.mixed_language import (
     translate_mixed_language_texts,
 )
 from core.residual_pipeline import run_residual_pass
-from core.review_context import neighbour_contexts
+from core.review_context import contexts_by_block, sent_blocks
 from core.translation_core.job import FileJob
 from core.translation_core.rules_units import same_text
 from core.translation_core.wording import (
@@ -164,8 +164,12 @@ def translate_mixed(
 
 
 def review_neighbours(job: FileJob) -> None:
-    """R3.2：复查时带前后各 3 条原文（与 Word 同一个取法），按文件里的先后取。"""
-    job.review_contexts = neighbour_contexts(job.texts)
+    """R3.2：复查时带前后各 3 条原文（与 Word 同一个取法），按文件里的先后取。
+
+    格式给了块（协议第 2 版的 ``TextUnit.block``：一页幻灯片、一节）时只在同一块里取，
+    别的幻灯片上的字不当前后文。没给块就是整个文件一块，和以前一样。
+    """
+    job.review_contexts = contexts_by_block(job.texts, sent_blocks(job.units, job.sent))
 
 
 # ── ⑤ 收下模型译文前 ───────────────────────────────────────────────────────

@@ -11,7 +11,9 @@ Translator 负责页面、调用模型、记忆库、重试、复核和进度；
 - 每行一个条目，等号左边是键（不翻译，用作复核清单里的位置），右边是要翻译的值；
 - 以 ``#`` 开头的注释行和空行原样保留，不取出；
 - 键以下划线开头的条目原样保留、不送去翻译（``locked``）；
-- 值里 ``{name}`` 这类占位符必须原样保留（``protected``）。
+- 值里 ``{name}`` 这类占位符必须原样保留（``protected``）；
+- 键的第一段（``app.name`` 的 ``app``）是这个条目所在的块（``block``，协议第 2 版）：模型复查一条时，
+  附带的前后文只从同一块里取。
 
 只能用 Python 标准库和 ``translator_adapter``：不能联网、不能启动其他程序、不能调用模型。
 """
@@ -53,7 +55,8 @@ def extract(path: str) -> list[TextUnit]:
     - ``text``：要翻译的原文；
     - ``context``：复核清单里显示的位置（这里用键名）；
     - ``locked``：True 时不送去翻译，写回时就是原文；
-    - ``protected``：``text`` 里必须原样保留的片段，应用会替模型守住它们。
+    - ``protected``：``text`` 里必须原样保留的片段，应用会替模型守住它们；
+    - ``block``：这段属于文件的哪一部分（这里用键的第一段），同一部分填同一个字符串；不填就是整个文件一块。
     """
     units = []
     for number, line in enumerate(_read_lines(path), start=1):
@@ -68,6 +71,7 @@ def extract(path: str) -> list[TextUnit]:
                 context=key,
                 locked=key.startswith("_"),
                 protected=_PLACEHOLDER.findall(value),
+                block=key.split(".", 1)[0],
             )
         )
     return units

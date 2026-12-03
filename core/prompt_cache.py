@@ -205,30 +205,46 @@ class UsageTotals:
     requests: int = 0
     input_tokens: int = 0
     cached_tokens: int = 0
+    #: 其中读到了命中数的请求；为 0 说明服务不报缓存，不写日志行。
+    reported: int = 0
 
     def minus(self, earlier: UsageTotals) -> UsageTotals:
         return UsageTotals(
             self.requests - earlier.requests,
             self.input_tokens - earlier.input_tokens,
             self.cached_tokens - earlier.cached_tokens,
+            self.reported - earlier.reported,
         )
 
 
 class CacheUsageMeter:
-    """一个任务里所有模型请求读回的用量（只计读得到命中数的请求）。"""
+    """一个任务里所有模型请求读回的用量。
+
+    有的服务（包括 maple 用的中转站）没命中时 usage 里干脆不写命中字段，命中了才写。这种请求
+    以前不计入，日志里的命中率就偏高；现在按「命中 0」计入。服务一次都没报过命中数时
+    （``reported`` 为 0）照旧不写日志行。
+    """
 
     def __init__(self) -> None:
         self._lock = threading.Lock()
         self._totals = UsageTotals()
 
-    def add(self, usage: RequestUsage) -> None:
+    def _add(self, input_tokens: int, cached_tokens: int, reported: int) -> None:
         with self._lock:
             current = self._totals
             self._totals = UsageTotals(
                 current.requests + 1,
-                current.input_tokens + usage.input_tokens,
-                current.cached_tokens + usage.cached_tokens,
+                current.input_tokens + max(0, input_tokens),
+                current.cached_tokens + max(0, cached_tokens),
+                current.reported + reported,
             )
+
+    def add(self, usage: RequestUsage) -> None:
+        self._add(usage.input_tokens, usage.cached_tokens, 1)
+
+    def add_unreported(self, input_tokens: int) -> None:
+        """读得到输入数、读不到命中数的一次请求。"""
+        self._add(input_tokens, 0, 0)
 
     def totals(self) -> UsageTotals:
         with self._lock:
@@ -287,11 +303,15 @@ def record_usage(usage: object) -> None:
             parsed.cached_tokens if parsed is not None else None,
         )
     meter = _METER.get()
-    if meter is None:
+    if meter is None or not isinstance(usage, Mapping):
         return
     parsed = parse_usage(usage)
     if parsed is not None:
         meter.add(parsed)
+        return
+    total = _parse_input_tokens(usage)
+    if total is not None:
+        meter.add_unreported(total)
 
 
 F = TypeVar("F", bound=Callable)
@@ -321,7 +341,7 @@ CACHE_USAGE_TEMPLATE = "模型输入共 {input} tokens，其中缓存命中 {cac
 
 def format_usage_line(totals: UsageTotals) -> str:
     """运行日志里的一行；没有读到用量时返回空字符串。"""
-    if totals.requests <= 0 or totals.input_tokens <= 0:
+    if totals.reported <= 0 or totals.input_tokens <= 0:
         return ""
     percent = round(totals.cached_tokens * 100 / totals.input_tokens)
     return CACHE_USAGE_TEMPLATE.format(

@@ -1,6 +1,10 @@
 """统一翻译核心：整个任务去重的走法（工作包 5.2 起 Excel 用，5.3 起 Word）。
 
-按文件走的那份在 ``pipeline.py``（``CoreFlow``）。这一份管 Excel 原来的「阶段 2」：格式先取完全部
+Word 和 Excel 走同一份主流程、同一张登记表：两边共有的工序是同一行，只有一边有的（Word 的短句统一
+用词、标题用词复查、页码统一、表格一格对行）按类型标签或例外清单挑出来。页眉页脚专用通道要按文件
+里的行和位置拼回去，属于格式那边（细则 10.7），在 ``translate`` 交回之后由 Word 执行器自己做。
+
+按文件走的那份在 ``pipeline.py``（``CoreFlow``）。这一份管 Excel、Word 原来的「阶段 2」：格式先取完全部
 文件的文字（S2、S3、S5、S6 在执行器里），相同内容整个任务只翻一次，这里从上到下走一遍，再交回
 格式逐个写回（S12）。没有登记成规则的几步是骨架（S 编号），写在流程里：
 
@@ -8,9 +12,10 @@
     → ⑦翻译前看全文 → 分批送模型(S9) → ⑤收下 → ⑥修复 → ⑦全文级 → ⑤定稿后检查
     → ⑨记忆库 → ②补段内格式标记
 
-每到一个位置就把本次工序单里登记在那里的规则按登记表的顺序跑一遍。顺序和 Excel 旧流程一字
-不差：内部开关 ``unified_core_excel`` 开着走这里，关着走 ``TaskRunner._run`` 里原来那一段，假模型
-下两边输出逐字节相同（``tests/test_task_core_excel.py``）。
+每到一个位置就把本次工序单里登记在那里的规则按登记表的顺序跑一遍。顺序和两种格式的旧流程一字
+不差：内部开关 ``unified_core_excel`` / ``unified_core_word`` 开着走这里，关着走 ``TaskRunner._run`` /
+``WordTaskRunner._run`` 里原来那一段，假模型下两边输出逐字节相同（``tests/test_task_core_excel.py``、
+``tests/test_task_core_word.py``）。
 """
 
 from __future__ import annotations
@@ -31,15 +36,17 @@ class TaskCoreFlow:
         self.shell = shell
         self.mode = mode
 
-    def sheet(self) -> StepSheet:
-        """本次工序单。条件只看语言方向、输出方式、场景和内部开关（这一段还没有逐条的标签）。"""
+    def sheet(self, job: TaskJob) -> StepSheet:
+        """本次工序单。条件看语言方向、输出方式、场景、内部开关和格式报的类型标签（整个任务有哪些）；
+        例外清单里的几条按格式的名字挑（``registry.FORMAT_EXCEPTIONS``）。"""
         shell = self.shell
-        facts = TaskFacts.of(
-            (),
+        facts = TaskFacts(
             target_lang=shell.target_lang,
             source_lang=shell.source_lang,
             mode=self.mode,
             smart=bool(shell.smart_mode),
+            labels=shell.labels(job),
+            fmt=shell.fmt,
         )
         sheet = step_sheet(facts, scope=DedupScope.TASK)
         logger.info(f"[{shell.label}] 本次工序单（{len(sheet.rules)} 道）：{'、'.join(sheet.ids())}")
@@ -54,7 +61,7 @@ class TaskCoreFlow:
     def translate(self, job: TaskJob) -> None:
         """记忆库 + 模型翻译 + 修复 + 检查 + 存记忆库，最终译文在 ``job.translations``。"""
         shell = self.shell
-        sheet = self.sheet()
+        sheet = self.sheet(job)
 
         # S2：格式给原文的先后和分块（有序组批的先后表、上下文包的位置和表头）
         shell.build_order(job)

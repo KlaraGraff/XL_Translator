@@ -1,57 +1,60 @@
-"""Regenerate the app icons from the in-app 文A brand mark.
+"""Regenerate the bundle icons from the「倒影」artwork SVGs.
 
-The Dock/taskbar icon and the mark in the window's top-left corner have to be
-the same thing, so both are generated from one description instead of being
-drawn twice.  The source of truth is ``.brand-mark`` in
-``ui/src/styles/app.css``: a rounded square filled with a 135° gradient from
-``#6b7dff`` to ``#4353cc``, carrying a white bold 文A.
+Sources (drawn by ``scripts/app_icon/reflection_mark.py``):
 
-Run from the repository root::
+* ``assets/branding/app-icon.svg``       – the full drawing, 48px and up;
+* ``assets/branding/app-icon-small.svg`` – the bolder drawing for 16–32px.
 
-    ./.venv/bin/python3 scripts/generate_app_icons.py
+The 26px mark in the app's sidebar (``ui/src/assets/brand-mark.svg``) is the
+small drawing too, so the Dock icon and the mark in the window are one thing.
+
+Run from the repository root (only Pillow is needed, on any OS)::
+
+    python3 scripts/generate_app_icons.py
 
 It rewrites every file listed under ``bundle.icon`` in
-``src-tauri/tauri.conf.json``.  ``icon.icns`` is assembled with macOS'
-``iconutil`` and is therefore only refreshed when running on macOS; the PNG and
-ICO outputs are produced everywhere.
+``src-tauri/tauri.conf.json`` plus ``assets/branding/app-icon.png``.
+
+Shapes:
+
+* macOS (``icon.icns``): Apple's grid – a 824px continuous-corner square
+  centred on a 1024px canvas, with the soft shadow macOS icons carry; sizes
+  below 48px use the small drawing.
+* Windows and the PNGs (``icon.ico``, ``*.png``): the same rounded square with a
+  little air around it, small drawing at 16–32px so the taskbar and file
+  lists stay legible.
+
+The SVGs only use filled polygons (``M x,y L … Z``) and one luminance mask, so
+they are rasterised here with Pillow instead of pulling in an SVG library.
 """
 
 from __future__ import annotations
 
-import shutil
-import subprocess
-import sys
-import tempfile
+import re
+import xml.etree.ElementTree as ET
 from pathlib import Path
 
-from PIL import Image, ImageDraw, ImageFont
+from PIL import Image, ImageChops, ImageDraw, ImageFilter
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
 ICONS_DIR = REPO_ROOT / "src-tauri" / "icons"
+BRANDING_DIR = REPO_ROOT / "assets" / "branding"
+FULL_SVG = BRANDING_DIR / "app-icon.svg"
+SMALL_SVG = BRANDING_DIR / "app-icon-small.svg"
 
-MARK_TEXT = "文A"
-GRADIENT_START = (0x6B, 0x7D, 0xFF)
-GRADIENT_END = (0x43, 0x53, 0xCC)
-
-# All three ratios come from ``.brand-mark``: a 27px box with an 8px radius and
-# 12px text.  Keeping them as ratios is what makes the 32px and the 1024px
-# renders read as the same mark.
-CORNER_RADIUS_RATIO = 8 / 27
-FONT_SIZE_RATIO = 12 / 27
-# The mark itself sits edge to edge inside the app window; an app icon needs a
-# little air around it or it looks oversized next to its Dock neighbours.
-MARGIN_RATIO = 0.06
-# Corners and gradient are drawn at 4x and downsampled: the rounded corners of a
-# 32px icon are otherwise visibly stepped.
+SVG_NS = "{http://www.w3.org/2000/svg}"
+CANVAS = 1024
+# Drawn at 4x of the target (at least 1024) and downsampled.
 SUPERSAMPLE = 4
+SMALL_MAX = 32
 
-# Candidate CJK faces, heaviest usable weight first.  The mark is font-weight
-# 700, and a light 文 next to a bold A looks like a rendering bug.
-FONT_CANDIDATES: tuple[tuple[str, int], ...] = (
-    ("/System/Library/Fonts/PingFang.ttc", 4),
-    ("/System/Library/Fonts/Hiragino Sans GB.ttc", 2),
-    ("/System/Library/Fonts/Supplemental/Songti.ttc", 1),
-)
+# macOS: Apple's 1024 template puts the 824px body at 100px from each edge.
+MAC_INSET = 100 / 1024
+# Windows / PNG: a little air so it doesn't look oversized next to neighbours;
+# at 16–32px every pixel counts, so the plate nearly fills the square.
+PLATE_INSET = 0.06
+SMALL_PLATE_INSET = 1 / 32
+SUPERELLIPSE_N = 5
 
 PNG_OUTPUTS = {
     "32x32.png": 32,
@@ -59,85 +62,109 @@ PNG_OUTPUTS = {
     "128x128@2x.png": 256,
     "icon.png": 512,
 }
-ICO_SIZES = (16, 32, 48, 64, 128, 256)
+ICO_SIZES = (16, 24, 32, 48, 64, 128, 256)
 ICNS_SIZES = (16, 32, 64, 128, 256, 512, 1024)
 
 
-def _load_font(size: int) -> ImageFont.FreeTypeFont:
-    for path, index in FONT_CANDIDATES:
-        if not Path(path).exists():
-            continue
-        try:
-            return ImageFont.truetype(path, size, index=index)
-        except OSError:
-            continue
-    raise SystemExit(
-        "找不到可用的中文字体，无法绘制「文A」。请在 macOS 上运行，或把可用字体加进 FONT_CANDIDATES。"
+def _parse_points(d: str) -> list[tuple[float, float]]:
+    if re.search(r"[^MLZ0-9.,\s-]", d):
+        raise SystemExit(
+            "图标 SVG 只支持 M/L/Z 组成的多边形，请用 reflection_mark.py 重新生成。"
+        )
+    nums = [float(v) for v in re.findall(r"-?\d+(?:\.\d+)?", d)]
+    return list(zip(nums[0::2], nums[1::2]))
+
+
+def _hex(colour: str) -> tuple[int, int, int, int]:
+    colour = colour.lstrip("#")
+    return int(colour[0:2], 16), int(colour[2:4], 16), int(colour[4:6], 16), 255
+
+
+def render_artwork(svg: Path, size: int) -> Image.Image:
+    """The full-bleed square artwork (background + strokes), no plate shape."""
+    root = ET.parse(svg).getroot()
+    work = max(size * SUPERSAMPLE, CANVAS)
+    unit = work / CANVAS
+    background = root.find(f"{SVG_NS}rect[@id='background']")
+    artwork = root.find(f"{SVG_NS}g[@id='artwork']")
+    if background is None or artwork is None:
+        raise SystemExit(
+            f"{svg} 缺少 background 或 artwork，请用 reflection_mark.py 重新生成。"
+        )
+    a, _, _, d, e, f = (
+        float(v)
+        for v in re.findall(
+            r"-?[\d.]+", artwork.get("transform", "matrix(1 0 0 1 0 0)")
+        )
     )
 
+    def place(points: list[tuple[float, float]]) -> list[tuple[float, float]]:
+        return [((a * x + e) * unit, (d * y + f) * unit) for x, y in points]
 
-def _gradient(size: int) -> Image.Image:
-    """Paint the CSS ``linear-gradient(135deg, …)``: top-left to bottom-right."""
-    gradient = Image.new("RGB", (size, size))
-    pixels = gradient.load()
-    span = max(1, (size - 1) * 2)
-    for y in range(size):
-        for x in range(size):
-            ratio = (x + y) / span
-            pixels[x, y] = tuple(
-                round(start + (end - start) * ratio)
-                for start, end in zip(GRADIENT_START, GRADIENT_END)
-            )
-    return gradient
+    image = Image.new("RGBA", (work, work), _hex(background.get("fill", "#ffffff")))
+    strokes = Image.new("RGBA", (work, work), (0, 0, 0, 0))
+    draw = ImageDraw.Draw(strokes)
+    for group in artwork.findall(f"{SVG_NS}g"):
+        fill = _hex(group.get("fill", "#000000"))
+        for path in group.findall(f"{SVG_NS}path"):
+            draw.polygon(place(_parse_points(path.get("d", ""))), fill=fill)
+
+    mask_el = root.find(f".//{SVG_NS}mask")
+    if mask_el is not None and artwork.get("mask"):
+        keep = Image.new("L", (work, work), 255)
+        cut = ImageDraw.Draw(keep)
+        for path in mask_el.findall(f"{SVG_NS}path"):
+            cut.polygon(place(_parse_points(path.get("d", ""))), fill=0)
+        strokes.putalpha(ImageChops.multiply(strokes.getchannel("A"), keep))
+
+    image.alpha_composite(strokes)
+    return image
 
 
-def render_icon(size: int) -> Image.Image:
-    work = size * SUPERSAMPLE
-    margin = round(work * MARGIN_RATIO)
-    side = work - margin * 2
-    radius = round(side * CORNER_RADIUS_RATIO)
+def _superellipse(work: int, inset: float) -> Image.Image:
+    import math
 
     mask = Image.new("L", (work, work), 0)
-    ImageDraw.Draw(mask).rounded_rectangle(
-        (margin, margin, margin + side - 1, margin + side - 1),
-        radius=radius,
-        fill=255,
-    )
-    canvas = Image.new("RGBA", (work, work), (0, 0, 0, 0))
-    canvas.paste(_gradient(work), (0, 0), mask)
-
-    font = _load_font(round(side * FONT_SIZE_RATIO))
-    draw = ImageDraw.Draw(canvas)
-    # anchor="mm" centres on the glyph ink box, which is what visually centres
-    # 文A; the text bounding box would leave it sitting low.
-    draw.text(
-        (work / 2, work / 2),
-        MARK_TEXT,
-        font=font,
-        fill=(255, 255, 255, 255),
-        anchor="mm",
-    )
-    return canvas.resize((size, size), Image.LANCZOS)
-
-
-def _write_icns(destination: Path) -> bool:
-    if sys.platform != "darwin" or shutil.which("iconutil") is None:
-        print("跳过 icon.icns：需要 macOS 的 iconutil。")
-        return False
-    with tempfile.TemporaryDirectory() as tmp:
-        iconset = Path(tmp) / "icon.iconset"
-        iconset.mkdir()
-        for size in ICNS_SIZES:
-            image = render_icon(size)
-            if size <= 512:
-                image.save(iconset / f"icon_{size}x{size}.png")
-            if size >= 32:
-                image.save(iconset / f"icon_{size // 2}x{size // 2}@2x.png")
-        subprocess.run(
-            ["iconutil", "-c", "icns", str(iconset), "-o", str(destination)],
-            check=True,
+    centre, radius = work / 2, work / 2 - work * inset
+    points = []
+    for i in range(720):
+        t = i / 720 * 2 * math.pi
+        ct, st = math.cos(t), math.sin(t)
+        points.append(
+            (
+                centre + radius * math.copysign(abs(ct) ** (2 / SUPERELLIPSE_N), ct),
+                centre + radius * math.copysign(abs(st) ** (2 / SUPERELLIPSE_N), st),
+            )
         )
-    return True
+    ImageDraw.Draw(mask).polygon(points, fill=255)
+    return mask
+
+
+def render_icon(size: int, *, mac: bool = False) -> Image.Image:
+    small = size <= SMALL_MAX
+    art = render_artwork(SMALL_SVG if small else FULL_SVG, size)
+    work = art.width
+    if mac:
+        inset = MAC_INSET
+    else:
+        inset = SMALL_PLATE_INSET if small else PLATE_INSET
+    plate = _superellipse(work, inset)
+    # Scale the artwork into the plate so the drawing keeps its proportions.
+    body = round(work * (1 - 2 * inset))
+    pad = (work - body) // 2
+    shaped = Image.new("RGBA", (work, work), (0, 0, 0, 0))
+    shaped.paste(art.resize((body, body), Image.LANCZOS), (pad, pad))
+    shaped.putalpha(ImageChops.multiply(shaped.getchannel("A"), plate))
+
+    canvas = Image.new("RGBA", (work, work), (0, 0, 0, 0))
+    if mac and not small:
+        # The soft drop shadow of Apple's template: ~28% black, offset down.
+        shadow = Image.new("RGBA", (work, work), (0, 0, 0, 0))
+        shadow.putalpha(plate.point(lambda v: v * 72 // 255))
+        shadow = shadow.filter(ImageFilter.GaussianBlur(work * 10 / 1024))
+        canvas.alpha_composite(shadow, (0, round(work * 10 / 1024)))
+    canvas.alpha_composite(shaped)
+    return canvas.resize((size, size), Image.LANCZOS)
 
 
 def main() -> None:
@@ -146,15 +173,20 @@ def main() -> None:
         render_icon(size).save(ICONS_DIR / name)
         print(f"已写出 {name}（{size}×{size}）")
 
-    largest = render_icon(max(ICO_SIZES))
-    largest.save(
-        ICONS_DIR / "icon.ico",
-        sizes=[(size, size) for size in ICO_SIZES],
-    )
-    print("已写出 icon.ico")
+    render_icon(512).save(BRANDING_DIR / "app-icon.png")
+    print("已写出 assets/branding/app-icon.png")
 
-    if _write_icns(ICONS_DIR / "icon.icns"):
-        print("已写出 icon.icns")
+    ico = [render_icon(size) for size in ICO_SIZES]
+    ico[-1].save(
+        ICONS_DIR / "icon.ico",
+        sizes=[(s, s) for s in ICO_SIZES],
+        append_images=ico[:-1],
+    )
+    print("已写出 icon.ico（" + "、".join(str(s) for s in ICO_SIZES) + "）")
+
+    icns = [render_icon(size, mac=True) for size in ICNS_SIZES]
+    icns[-1].save(ICONS_DIR / "icon.icns", append_images=icns[:-1])
+    print("已写出 icon.icns（" + "、".join(str(s) for s in ICNS_SIZES) + "）")
 
 
 if __name__ == "__main__":

@@ -24,7 +24,6 @@ from core.pdf_vector.common import fitz
 from core.pdf_vector.fonts import find_cjk_font
 from core.pdf_vector.writeback import line_ground, mend_line, sample_color, text_colour
 
-_FONT = Path("/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf")
 
 GROUND = (255, 255, 255)
 HIGHLIGHT = (199, 199, 199)
@@ -35,14 +34,14 @@ PHOTO_BOX = (40, 560, 700, 860)
 LINES = (
     ("Les semelles sont coulées", 60, 80, (17, 27, 33)),
     ("Plan de coffrage niveau 2", 60, 300, (60, 60, 60)),     # on the gray bar
-    ("Il faut vérifier le ferraillage", 60, 402, (17, 27, 33)),  # paragraph on the gray block
+    ("Il faut bien vérifier le ferraillage", 60, 402, (17, 27, 33)),  # paragraph on the gray block
     ("avant demain matin.", 60, 448, (17, 27, 33)),
     ("Photo du chantier", 80, 790, (255, 255, 255)),          # on the photo
 )
-SQUIGGLED = {"Il faut vérifier le ferraillage", "avant demain matin.", "Les semelles sont coulées"}
+SQUIGGLED = {"Il faut bien vérifier le ferraillage", "avant demain matin.", "Les semelles sont coulées"}
 ZH = {"Les semelles sont coulées": "基础底板（已浇筑）", "Plan de coffrage niveau 2": "2层模板图",
-      "Il faut vérifier le ferraillage avant demain matin.": "明天上午之前要检查钢筋。",
-      "Il faut vérifier le ferraillage": "要检查钢筋", "avant demain matin.": "明天上午之前。",
+      "Il faut bien vérifier le ferraillage avant demain matin.": "明天上午之前要检查钢筋。",
+      "Il faut bien vérifier le ferraillage": "要检查钢筋", "avant demain matin.": "明天上午之前。",
       "Photo du chantier": "工地照片"}
 
 
@@ -53,8 +52,8 @@ def _squiggle(d, x0, x1, y):
 
 
 def _font(size=34):
-    if _FONT.exists():
-        return ImageFont.truetype(str(_FONT), size)
+    """Pillow 自带的字体，各系统一样宽。以前用 Linux 的 DejaVu，macOS 上没有就换成这款，
+    原文变窄，段落框跟着变窄，译文折成两行，同一个测试只在 Mac 上失败。"""
     return ImageFont.load_default(size)
 
 

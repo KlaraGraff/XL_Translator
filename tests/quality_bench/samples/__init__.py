@@ -57,6 +57,8 @@ def format_docs():
         joined("fr-c-pptx", "CCTP / CCAP – Bâche de stockage et réseaux", [fr_c.doc_c1(), fr_c.doc_c2()], "pptx"),
         as_format(zh_a.doc_a2(), "txt"), as_format(fr_a.doc_a2(), "txt"),
         as_format(zh_d.doc_d1(), "dxf"), as_format(fr_d.doc_d1(), "dxf"),
+        # PDF 原位替换（5.4 起）：不在 formats 组里，--docs pdf 才跑（见 __main__._select）。
+        as_format(zh_d.doc_d1(), "pdf"), as_format(fr_d.doc_d1(), "pdf"),
     ]
     for doc in docs:
         doc.validate()

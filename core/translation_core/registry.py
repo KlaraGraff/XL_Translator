@@ -19,6 +19,7 @@ from dataclasses import dataclass, field
 from typing import Any
 
 from core.internal_switches import (
+    ALIGN_CAD_KEY_INFO,
     ALIGN_POST_WRITE_CHECK,
     ALIGN_RESIDUAL_REPAIR,
     ALIGN_REVIEW_CONTEXT,
@@ -31,10 +32,12 @@ from core.internal_switches import (
 from core.translation_core import rules_text as T
 from core.translation_core import rules_units as U
 from core.translation_core import rules_task as K
-from core.translation_core.hooks import POSITION_HOOK, POSITION_ORDER, TASK_POSITION_ORDER, DedupScope, Hook, Position
+from core.translation_core import rules_page as P
+from core.translation_core import rules_drawing as D
+from core.translation_core.hooks import POSITION_HOOK, SCOPE_POSITION_ORDER, DedupScope, Hook, Position
 from core.typography_rules import pack_for
 from translator_adapter import MODE_TRANSLATION_ONLY, TextUnit
-from translator_adapter.labels import normalize_label
+from translator_adapter.labels import HEADER_FOOTER, TABLE_CELL, normalize_label
 
 #: 约束的名字（细则 10.7：约束由格式声明、由核心执行）。
 CONSTRAINT_LOCKED = "locked"
@@ -52,6 +55,8 @@ class TaskFacts:
     smart: bool
     labels: frozenset[str] = frozenset()
     constraints: frozenset[str] = frozenset()
+    #: 格式的名字（``"excel"``、``"word"``）。条件里只有登记在 :data:`FORMAT_EXCEPTIONS` 的规则能用它。
+    fmt: str = ""
 
     @classmethod
     def of(cls, units: Iterable[TextUnit], *, target_lang: str, source_lang: str, mode: str, smart: bool) -> TaskFacts:
@@ -100,6 +105,8 @@ class When:
             return False
         if self.target is not None and not self.target(facts.target_lang):
             return False
+        if self.formats and facts.fmt not in self.formats:
+            return False
         return True
 
 
@@ -127,6 +134,10 @@ def _has_typography_pack(target_lang: str) -> bool:
 
 
 _ALWAYS = When()
+
+#: 只在例外清单里用（:data:`FORMAT_EXCEPTIONS`）。
+_EXCEL = frozenset({"excel"})
+_WORD = frozenset({"word"})
 
 #: 登记表。同一位置内按这里的先后跑；位置之间按主流程（``hooks.POSITION_ORDER``）。
 REGISTRY: tuple[Rule, ...] = (
@@ -283,12 +294,12 @@ REGISTRY: tuple[Rule, ...] = (
     # ── ⑤ 收下模型译文 ──
     Rule(
         "R5.11", "terms_not_applied", "「始终采用」的词条重译后仍没采用：标需复核，不进记忆库",
-        Position.RECEIVE, K.terms_not_applied,
+        Position.RECEIVE, K.terms_not_applied, When(formats=_EXCEL),
         origin="2026-10-13 #67", tests=("test_task_runner_tm_write", "test_task_core_excel"), scope=DedupScope.TASK,
     ),
     Rule(
         "R5.8", "echoes", "译文和原文一样（不分大小写）：标需复核",
-        Position.RECEIVE, K.mark_echoes,
+        Position.RECEIVE, K.mark_echoes, When(formats=_EXCEL),
         origin="2026-10-14 #127", tests=("test_excel_rule_review", "test_task_core_excel"), scope=DedupScope.TASK,
     ),
     # ── ⑥ 修复 ──
@@ -300,9 +311,37 @@ REGISTRY: tuple[Rule, ...] = (
     ),
     # ── ⑦ 全文级 ──
     Rule(
+        "R7.2", "unify_short_terms", "同一句短文字（标题、表头）在别的段落里译法不一：按同一译法重译那几段",
+        Position.WHOLE, K.unify_short_terms, When(formats=_WORD),
+        origin="2026-10-27 #237", tests=("test_word_resume", "test_phase5_word_contracts", "test_task_core_word"),
+        scope=DedupScope.TASK,
+    ),
+    Rule(
+        "R7.3", "review_title_terms", "标题、页眉页脚里含同一个词的几句：请模型复查译法是否一致，改动过了把关才采用",
+        Position.WHOLE, K.review_title_terms, When(formats=_WORD),
+        origin="2026-10-27", tests=("test_word_title_terms", "test_phase5_word_contracts", "test_task_core_word"),
+        scope=DedupScope.TASK,
+    ),
+    Rule(
         "R7.7", "full_review", "全文审校：按窗口通读成句的译文，只改窗口里看得出的问题，改动过了把关才采用",
         Position.WHOLE, K.full_review, When(switch=FULL_REVIEW),
         origin="工作包 4（PR #441，2026-12-03）", tests=("test_full_review", "test_task_core_excel"),
+        scope=DedupScope.TASK,
+    ),
+    Rule(
+        "R7.4", "unify_page_numbers", "页眉页脚里只差页码的几行：按第一页的写法统一（不调模型）",
+        Position.WHOLE, K.unify_page_numbers, When(labels=frozenset({HEADER_FOOTER})),
+        origin="2026-10-27 #238", tests=("test_word_numbered_footers", "test_word_resume", "test_task_core_word"),
+        scope=DedupScope.TASK,
+    ),
+    Rule(
+        # 清单里算 ⑥ 修复；位置排在全文级这几步之后、标题归一之前，是 Word 旧流程的先后（这几步改完的
+        # 译文才看行数），所以登记在 ⑦ 这个位置上。
+        "R6.8", "realign_cell_lines", "仅译文时，表格一格的译文行数和原文段数对不上：单独重译、要求逐行对应；"
+        "仍对不上的请模型复查，意思一致的整格写译文",
+        Position.WHOLE, K.realign_cell_lines,
+        When(modes=frozenset({MODE_TRANSLATION_ONLY}), labels=frozenset({TABLE_CELL})),
+        origin="2026-10-27 #237", tests=("test_word_cell_line_realign", "test_word_resume", "test_task_core_word"),
         scope=DedupScope.TASK,
     ),
     Rule(
@@ -337,13 +376,127 @@ REGISTRY: tuple[Rule, ...] = (
     # ── ② 补段内格式标记 ──
     Rule(
         "R2.2", "place_marks", "段内格式标记没对上的（记忆库套用、另一路翻的、修复改过的），让模型只补标记",
-        Position.UNIT_MARKS, K.place_marks,
+        Position.UNIT_MARKS, K.place_marks, When(formats=_EXCEL),
         origin="2026-10-13 #70", tests=("test_xlsx_rich_text", "test_task_core_excel"), scope=DedupScope.TASK,
+    ),
+    # ════ 每页去重的走法（page_flow.PageCoreFlow；5.4 起 PDF 原位替换） ════
+    # 实现原样从 core/pdf_vector/classify.py 搬过来（rules_page），顺序和旧流程一字不差。取字后逐行的取舍
+    # （OCR 分数、编号代码、固定术语）和写回在格式那边（细则 10.7）。同编号的工序和上面两份是各自的写法。
+    # ── ④ 附加要求 ──
+    Rule(
+        "P4.1", "literal_rules", "字面值（人名地名、示例数据、日期、代码）不许改，和段落重排同一条规矩",
+        Position.PROMPT, P.literal_rules,
+        origin="2026-11 ICAO 样本（core/babeldoc_component.py LITERAL_RULES）", tests=("test_pdf_inplace_graphics_nearby", "test_page_core_pdf"),
+        scope=DedupScope.PAGE,
+    ),
+    # ── ③ 上下文 ──
+    Rule(
+        "P3.1", "page_neighbours", "短文字附上它在页面上和相邻文字连起来的样子，只供理解",
+        Position.CONTEXT, P.neighbours,
+        origin="2026-11「Xtra」被译成「额外」（core/pdf_vector/neighbours.py）", tests=("test_pdf_vector", "test_page_core_pdf"),
+        scope=DedupScope.PAGE,
+    ),
+    # ── ⑤ 收下、核对 ──
+    Rule(
+        "R5.8", "page_receive", "逐行收下：没拿到译文、复查没确认的列复核；模型原样还回的保留原文；复查采用、最后一版写回",
+        Position.RECEIVE, P.receive,
+        origin="2026-10 原位替换；复查结果 2026-12-01", tests=("test_pdf_inplace_languages", "test_page_core_pdf"),
+        scope=DedupScope.PAGE,
+    ),
+    Rule(
+        "R5.9", "page_numbers", "数字、比较符号（< > ≤ ≥ = ±）和原文对不上：保留原文、列复核",
+        Position.RECEIVE, P.numbers_and_operators,
+        origin="2026-10 原位替换", tests=("test_pdf_inplace", "test_page_core_pdf"), scope=DedupScope.PAGE,
+    ),
+    Rule(
+        "R5.11", "terms_not_applied", "「始终采用」的词条重译后仍没采用：照样写回、列复核",
+        Position.RECEIVE, P.terms_not_applied,
+        origin="2026-10-13 #67", tests=("test_term_memory_paths", "test_page_core_pdf"), scope=DedupScope.PAGE,
+    ),
+    # ── ⑥ 修复 ──
+    Rule(
+        "Q7", "typography", "按目标语言把标点和空格归一，只动这次模型译的，不调模型",
+        Position.FIX, P.typography, When(switch=TYPOGRAPHY_RULES, target=_has_typography_pack),
+        origin="细则第十一节 Q7（PR #443）", tests=("test_typography_step", "test_page_core_pdf"), scope=DedupScope.PAGE,
+    ),
+    # ── ⑨ 进不进记忆库 ──
+    Rule(
+        "R9.5", "short_words", "这一页学到的短词存进记忆库（OCR 认出来的、复查采用的、最后一版的不存）",
+        Position.MEMORY, P.short_words,
+        origin="2026-10 记忆库场景词条", tests=("test_term_memory_paths", "test_page_core_pdf"), scope=DedupScope.PAGE,
+    ),
+    # ════ 每张图纸去重的走法（drawing_flow.DrawingCoreFlow；5.5 起 CAD） ════
+    # 实现是图纸执行器（core/cad_translation.py CadTranslationPipeline）上原来那几段抽成的方法，旧流程调同一个
+    # 方法，先后一字不差。取字、逐条定翻不翻（编号轴号、已是目标语言、锁定的图块图层）、写回和缩字在格式那边。
+    # ── ③ 上下文 ──
+    Rule(
+        "R3.2", "review_neighbours", "复查时带前后各 3 条文字（按图纸里文字实体的先后）",
+        Position.CONTEXT, D.review_neighbours, When(switch=ALIGN_REVIEW_CONTEXT),
+        origin="反馈 #28；CAD 2026-12-02 拉齐（PR #423）", tests=("test_aligned_quality_steps", "test_drawing_core_cad"),
+        scope=DedupScope.DRAWING,
+    ),
+    # ── ⑤ 收下、核对 ──
+    Rule(
+        "R5.9", "drawing_receive", "逐条收下：数字对不上、有乱码的不用；复查没确认的、接口放弃的记原因；复查看过的只查硬伤",
+        Position.RECEIVE, D.receive,
+        origin="反馈 #23；复查 2026-10-31 #258；「未获得译文」2026-12-03 #440",
+        tests=("test_cad_translation", "test_drawing_core_cad"), scope=DedupScope.DRAWING,
+    ),
+    Rule(
+        "R5.6", "confirm_language", "程序拿不准语种的请模型翻并回报语种：已是目标语言的保留原文、不标复核",
+        Position.RECEIVE, D.confirm_language,
+        origin="2026-10-12 #28", tests=("test_cad_language", "test_drawing_core_cad"), scope=DedupScope.DRAWING,
+    ),
+    # ── ⑥ 修复 ──
+    Rule(
+        "R6.2", "residual_repair", "译文里还夹着原文的，带着残留片段请模型补译（补译后也要过图纸的数字检查）",
+        Position.FIX, D.repair_residuals, When(switch=ALIGN_RESIDUAL_REPAIR),
+        origin="CAD 2026-12-02 拉齐（PR #423）", tests=("test_aligned_quality_steps", "test_drawing_core_cad"),
+        scope=DedupScope.DRAWING,
+    ),
+    Rule(
+        "Q7", "typography", "按目标语言把标点和空格归一，只动这次模型译的；SHX 字体加普通空格，不调模型",
+        Position.FIX, D.typography, When(switch=TYPOGRAPHY_RULES, target=_has_typography_pack),
+        origin="细则第十一节 Q7（PR #443）", tests=("test_typography_step", "test_drawing_core_cad"),
+        scope=DedupScope.DRAWING,
+    ),
+    # ── ⑤ 定稿后的检查 ──
+    Rule(
+        "R5.12", "key_info", "证件号、日期、人名与原文对不上：照常写进图纸、标需复核",
+        Position.FINAL_CHECK, D.key_info, When(switch=ALIGN_CAD_KEY_INFO),
+        origin="CAD 2026-12-02 拉齐（PR #423）", tests=("test_aligned_quality_steps", "test_drawing_core_cad"),
+        scope=DedupScope.DRAWING,
+    ),
+    Rule(
+        "R5.11", "terms_not_applied", "「始终采用」的词条重译后仍没采用：照常写进图纸、标需复核",
+        Position.FINAL_CHECK, D.terms_not_applied,
+        origin="2026-10-13 #67", tests=("test_cad_translation", "test_drawing_core_cad"), scope=DedupScope.DRAWING,
+    ),
+    # ── ⑨ 进不进记忆库 ──
+    Rule(
+        "R9.3", "close_memory_session", "收尾记忆库会话：自动存短词（R9.5），复查后采用、写最后一版的不当标准译法",
+        Position.MEMORY, D.close_memory,
+        origin="2026-10-13 #67", tests=("test_cad_translation", "test_drawing_core_cad"), scope=DedupScope.DRAWING,
+    ),
+    Rule(
+        "R9.1", "store_sentences", "整句最终译文存进记忆库（需复核的、复查后才采用的、保留原文的不存）",
+        Position.MEMORY, D.store_sentences, When(switch=ALIGN_STORE_SENTENCES),
+        origin="CAD 2026-12-02 拉齐（PR #423）", tests=("test_aligned_quality_steps", "test_drawing_core_cad"),
+        scope=DedupScope.DRAWING,
     ),
 )
 
 #: 条件里写了文件类型名字的规则 → 为什么只对那种格式成立。这张表变长就是在走回头路（细则 10.6）。
-FORMAT_EXCEPTIONS: dict[str, str] = {}
+#: 现在这几条都是「整个任务去重」那一段里 Excel、Word 各有一套写法的工序（清单里的 ◐）：5.3 把两边
+#: 原样搬进同一张表，顺序和输出一字不差；拉齐（一种格式的写法用到另一种上）会改那种格式的译文，
+#: 要各自开关、尺子量过再开（细则 10.6 质量把关），不在搬家这一步做。
+FORMAT_EXCEPTIONS: dict[str, str] = {
+    "R5.11": "Excel 在收下译文后统一落账；Word 在送模型那一步（S9）里落账，要跳过恢复池已保留原文的段落",
+    "R5.8": "Excel 把原样还回的标需复核；Word 由送模型那一步的恢复池重译、复查，不在这里标",
+    "R2.2": "Excel 在这里补段内格式标记；Word 在写回那一步的入口闸之后补（没有可写的内容时不发请求）",
+    "R7.2": "短句统一用词只有 Word 有（#237）；拉齐到 Excel 要单独开关、尺子量过",
+    "R7.3": "标题用词复查靠 Word 的标题判断（段落样式、句末标点）；Excel 没有标题这一说",
+}
 
 
 @dataclass(frozen=True)
@@ -374,7 +527,11 @@ def check_registry(registry: Iterable[Rule] = REGISTRY) -> list[str]:
         if (rule.scope, rule.id) in seen:
             problems.append(f"{rule.id}：编号重复")
         seen.add((rule.scope, rule.id))
-        order = TASK_POSITION_ORDER.index(rule.position) if rule.scope is DedupScope.TASK else POSITION_ORDER.index(rule.position)
+        positions = SCOPE_POSITION_ORDER[rule.scope]
+        if rule.position not in positions:
+            problems.append(f"{rule.id}：这种走法里没有「{rule.position.value}」这个位置")
+            continue
+        order = positions.index(rule.position)
         if order < last.get(rule.scope, -1):
             problems.append(f"{rule.id}：位置排在了主流程更后面的规则之后，登记表要按主流程的先后写")
         last[rule.scope] = max(last.get(rule.scope, -1), order)

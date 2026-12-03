@@ -89,7 +89,8 @@ def _select(names: list[str] | None):
         if "new" in names:  # the samples added on 2026-12-03 (尺子加固)
             names = [*names, *(d.id for d in NEW_DOCS())]
         docs = [d for d in docs if d.id in names or d.group in names] + [
-            d for d in format_docs() if d.id in names or d.fmt in names or "formats" in names
+            d for d in format_docs()
+            if d.id in names or d.fmt in names or ("formats" in names and d.fmt != "pdf")
         ] + [d for d in xlong_docs() if d.id in names or "xlong" in names]
         if not docs:
             raise SystemExit(f"no sample matches {names}")
@@ -102,7 +103,10 @@ def _one_run(args, label: str, conn: dict) -> dict:
         from tests.quality_bench.fake_model import FakeModelServer
 
         with FakeModelServer() as server:
-            run = run_bench(docs, label=label, model="fake-model", cleaner="", base_url=server.base_url,
+            # QUALITY_BENCH_FAKE_MODEL / _CLEANER：假模型也可以叫 gpt-…，这样请求带上和真跑一样的缓存标识、清洗模型那几道工序也走一遍
+            # （量提示词缓存前缀用，配合 QUALITY_BENCH_CAPTURE）。
+            run = run_bench(docs, label=label, model=os.environ.get("QUALITY_BENCH_FAKE_MODEL", "").strip() or "fake-model",
+                            cleaner=os.environ.get("QUALITY_BENCH_FAKE_CLEANER", "").strip(), base_url=server.base_url,
                             api_key="sk-fake", workers=args.workers, fake=True)
     else:
         run = run_bench(docs, label=label, model=conn["model"], cleaner=conn["judge"], base_url=conn["base_url"],
@@ -310,7 +314,7 @@ def main(argv: list[str] | None = None) -> int:
         p.add_argument("--label", required=True)
         p.add_argument("--fake", action="store_true")
         p.add_argument("--docs", nargs="*",
-                       help="only these sample ids or groups; new = the 2026-12-03 samples; formats / pptx / txt / dxf = the other file types; xlong = the long Q3 sample")
+                       help="only these sample ids or groups; new = the 2026-12-03 samples; formats / pptx / txt / dxf = the other file types; pdf = the PDF in-place samples (not in formats); xlong = the long Q3 sample")
         p.add_argument("--workers", type=int, default=4, help="documents translated at once")
         p.add_argument("--concurrency", type=int, default=0, help="app requests at once per document (default: app)")
     j = sub.add_parser("e0-judge", help="judge and measure the fluctuation of an e0 whose runs are stored")

@@ -136,3 +136,27 @@ def place_marks(job: TaskJob) -> None:
     """R2.2：限流时不再为补标记发请求，这些格的译文写成一个片段，原文格式照样保留。"""
     if not job.rate_limited:
         job.shell.place_marks(job)
+
+
+# ── Word 先有的几步（工作包 5.3）：实现还在 Word 执行器里，经 ``job.shell`` 调到 ──────────
+
+
+def unify_short_terms(job: TaskJob) -> None:
+    """R7.2：同一句短文字（标题、表头）在别的段落里译法不一的，按同一译法重译那几段。"""
+    job.shell.unify_short_terms(job)
+
+
+def review_title_terms(job: TaskJob) -> None:
+    """R7.3：标题、页眉页脚里含同一个词的几句，请模型复查译法是否一致；改动过了把关才采用。"""
+    job.shell.review_title_terms(job)
+
+
+def unify_page_numbers(job: TaskJob) -> None:
+    """R7.4：页眉页脚里只差页码的几行（各页页码），按第一页的写法统一，不调模型。"""
+    job.shell.unify_page_numbers(job)
+
+
+def realign_cell_lines(job: TaskJob) -> None:
+    """R6.8：仅译文时表格一格的译文行数和原文段数对不上，写回只能保留原文、追加译文（成了双语）。
+    写回前先单独重译、要求逐行对应；仍对不上的请模型复查意思，一致的整格写译文。"""
+    job.shell.realign_cell_lines(job)

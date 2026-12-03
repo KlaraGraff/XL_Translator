@@ -302,7 +302,7 @@ def test_claude_engine_marks_fixed_part_and_falls_back_when_rejected() -> None:
             assert blocks[0]["cache_control"] == {"type": "ephemeral"}
             assert blocks[0]["text"].startswith("规则\n\n")
             assert blocks[1] == {"type": "text", "text": "本批词条"}
-            assert meter.totals() == UsageTotals(1, 950, 900)
+            assert meter.totals() == UsageTotals(1, 950, 900, 1)
         else:
             assert len(bodies) == 2
             assert isinstance(bodies[1]["system"], str) and _no_marks(bodies[1]["system"])
@@ -325,8 +325,24 @@ def test_parse_usage_reads_each_providers_field() -> None:
 
 
 def test_usage_line_wording() -> None:
-    assert format_usage_line(UsageTotals(3, 12340, 8200)) == "模型输入共 12,340 tokens，其中缓存命中 8,200（66%）"
+    assert format_usage_line(UsageTotals(3, 12340, 8200, 3)) == "模型输入共 12,340 tokens，其中缓存命中 8,200（66%）"
     assert format_usage_line(UsageTotals()) == ""
+    # 只有读不到命中数的请求（服务不报缓存）：不写。
+    assert format_usage_line(UsageTotals(2, 1600, 0, 0)) == ""
+
+
+def test_meter_counts_misses_that_omit_the_cache_field() -> None:
+    """中转站没命中时 usage 里不写 prompt_tokens_details（2026-12-03 探针实测）：按命中 0 算进总数。"""
+    from core.prompt_cache import record_usage
+
+    with usage_metering() as meter:
+        record_usage({"prompt_tokens": 2558, "completion_tokens": 16})
+        record_usage({"prompt_tokens": 2558, "completion_tokens": 15, "prompt_tokens_details": {"cached_tokens": 2432}})
+    assert meter.totals() == UsageTotals(2, 5116, 2432, 1)
+    assert format_usage_line(meter.totals()) == "模型输入共 5,116 tokens，其中缓存命中 2,432（48%）"
+    with usage_metering() as meter:
+        record_usage({"prompt_tokens": 800, "completion_tokens": 10})
+    assert format_usage_line(meter.totals()) == ""
 
 
 def test_meter_reaches_pool_threads_and_request_log_writes_one_line() -> None:

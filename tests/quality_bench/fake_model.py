@@ -11,8 +11,10 @@ from __future__ import annotations
 
 import hashlib
 import json
+import os
 import re
 import threading
+import time
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from typing import Self
 
@@ -67,6 +69,20 @@ def _answer(system: str, user: str) -> str:
     return "{}"
 
 
+_CAPTURE_LOCK = threading.Lock()
+
+
+def _capture(body: dict) -> None:
+    """QUALITY_BENCH_CAPTURE=文件：把收到的每个请求体（模型、消息、缓存标识）追加一行，量提示词缓存前缀用。"""
+    path = os.environ.get("QUALITY_BENCH_CAPTURE", "").strip()
+    if not path:
+        return
+    row = {key: body.get(key) for key in ("model", "messages", "prompt_cache_key", "instructions", "input")}
+    row["at"] = time.time()
+    with _CAPTURE_LOCK, open(path, "a", encoding="utf-8") as stream:
+        stream.write(json.dumps(row, ensure_ascii=False) + "\n")
+
+
 class _Handler(BaseHTTPRequestHandler):
     def log_message(self, *args) -> None:
         return
@@ -86,6 +102,7 @@ class _Handler(BaseHTTPRequestHandler):
         user = "\n".join(str(m.get("content") or "") for m in messages if m.get("role") == "user")
         text = _answer(system, user)
         self.server.calls += 1  # type: ignore[attr-defined]
+        _capture(body)
         if body.get("stream"):
             self._send_stream(body, system, user, text)
             return

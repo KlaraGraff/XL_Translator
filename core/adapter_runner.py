@@ -88,7 +88,7 @@ from core.nothing_translated import NothingTranslatedError
 from core.request_log import BatchRequestLog
 from core.request_progress import BATCH_EVENT_DONE
 from core.residual_pipeline import run_residual_pass
-from core.review_context import neighbour_contexts
+from core.review_context import contexts_by_block, sent_blocks
 from core.runner_base import BaseTaskRunner
 from core.user_facing_errors import user_facing_reason
 from core.task_runner_messages import DoneMsg, ErrorMsg, LogMsg, ProgressMsg, StoppedMsg
@@ -856,8 +856,10 @@ class AdapterTaskRunner(BaseTaskRunner):
             request_log.on_event(event)
             self._count_requests(event)
 
-        # 复查时带前后各 3 条原文（R3.2，与 Word 同一个取法）：按文件里的先后取。
-        review_contexts = neighbour_contexts(texts) if is_enabled(ALIGN_REVIEW_CONTEXT) else None
+        # 复查时带前后各 3 条原文（R3.2，与 Word 同一个取法）：按文件里的先后取，格式给了块时只在同一块里取。
+        review_contexts = (
+            contexts_by_block(texts, sent_blocks(plan.units, plan.sent)) if is_enabled(ALIGN_REVIEW_CONTEXT) else None
+        )
 
         def model_translate(batch: list[str], offset: int, *, fail_if_nothing_translated: bool = False) -> dict[str, str]:
             return service.translate(
