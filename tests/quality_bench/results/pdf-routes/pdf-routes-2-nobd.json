@@ -1,0 +1,444 @@
+{
+ "label": "pdf-routes-2-nobd",
+ "pages_per_sample": 10,
+ "babeldoc": false,
+ "model": "gpt-6-luna",
+ "samples": [
+  {
+   "name": "readme-paper",
+   "direction": "en-zh",
+   "source": "tests/quality_bench/readme_samples/paper.pdf",
+   "pages": 2,
+   "routes": {
+    "word_tried": 2
+   },
+   "notes": [
+    {
+     "page": 1,
+     "route": "word_tried",
+     "note": "经 Word 重新排版没通过检查（数字和原文对不上、文字叠在一起），改用原位替换",
+     "babeldoc": ""
+    },
+    {
+     "page": 2,
+     "route": "word_tried",
+     "note": "转回后一页变成了几页，改用原位替换",
+     "babeldoc": ""
+    }
+   ],
+   "elapsed_sec": 149.8
+  },
+  {
+   "name": "lecture-math",
+   "direction": "en-zh",
+   "source": "agent/testing/samples/fb28-general/math.pdf",
+   "pages": 6,
+   "routes": {
+    "word_tried": 6
+   },
+   "notes": [
+    {
+     "page": 1,
+     "route": "word_tried",
+     "note": "经 Word 重新排版没通过检查（数字和原文对不上、文字叠在一起）；原位替换也没通过检查（公式里的横线和字错开了），用了问题最少的原位替换",
+     "babeldoc": ""
+    },
+    {
+     "page": 2,
+     "route": "word_tried",
+     "note": "经 Word 重新排版没通过检查（数字和原文对不上、文字叠在一起、边框和细线没了），改用原位替换",
+     "babeldoc": ""
+    },
+    {
+     "page": 3,
+     "route": "word_tried",
+     "note": "经 Word 重新排版没通过检查（数字和原文对不上、文字叠在一起），改用原位替换",
+     "babeldoc": ""
+    },
+    {
+     "page": 4,
+     "route": "word_tried",
+     "note": "经 Word 重新排版没通过检查（数字和原文对不上、文字叠在一起、边框和细线没了），改用原位替换",
+     "babeldoc": ""
+    },
+    {
+     "page": 5,
+     "route": "word_tried",
+     "note": "经 Word 重新排版没通过检查（数字和原文对不上、文字叠在一起）；原位替换也没通过检查（列表被并成了一段），用了问题最少的原位替换",
+     "babeldoc": ""
+    },
+    {
+     "page": 6,
+     "route": "word_tried",
+     "note": "经 Word 重新排版没通过检查（数字和原文对不上、文字叠在一起、边框和细线没了），改用原位替换",
+     "babeldoc": ""
+    }
+   ],
+   "elapsed_sec": 315.9
+  },
+  {
+   "name": "lecture-code",
+   "direction": "en-zh",
+   "source": "agent/testing/samples/fb28-general/code.pdf",
+   "pages": 5,
+   "routes": {
+    "word_tried": 4,
+    "word": 1
+   },
+   "notes": [
+    {
+     "page": 1,
+     "route": "word_tried",
+     "note": "经 Word 重新排版没通过检查（文字叠在一起、边框和细线没了），改用原位替换",
+     "babeldoc": ""
+    },
+    {
+     "page": 2,
+     "route": "word_tried",
+     "note": "经 Word 重新排版没通过检查（文字叠在一起、边框和细线没了）；原位替换也没通过检查（字缩得太小），用了问题最少的原位替换",
+     "babeldoc": ""
+    },
+    {
+     "page": 3,
+     "route": "word_tried",
+     "note": "经 Word 重新排版没通过检查（文字叠在一起、边框和细线没了），改用原位替换",
+     "babeldoc": ""
+    },
+    {
+     "page": 4,
+     "route": "word",
+     "note": "",
+     "babeldoc": ""
+    },
+    {
+     "page": 5,
+     "route": "word_tried",
+     "note": "经 Word 重新排版没通过检查（文字叠在一起、边框和细线没了），改用原位替换",
+     "babeldoc": ""
+    }
+   ],
+   "elapsed_sec": 249.0
+  },
+  {
+   "name": "arxiv-attention",
+   "direction": "en-zh",
+   "source": "https://arxiv.org/pdf/1706.03762",
+   "pages": 10,
+   "routes": {
+    "word_tried": 8,
+    "word": 2
+   },
+   "notes": [
+    {
+     "page": 1,
+     "route": "word_tried",
+     "note": "经 Word 重新排版没通过检查（数字和原文对不上、图或框线丢了），改用原位替换",
+     "babeldoc": ""
+    },
+    {
+     "page": 2,
+     "route": "word_tried",
+     "note": "经 Word 重新排版没通过检查（数字和原文对不上、文字叠在一起、上下标被排成了正文大小），改用原位替换",
+     "babeldoc": ""
+    },
+    {
+     "page": 3,
+     "route": "word_tried",
+     "note": "经 Word 重新排版没通过检查（文字叠在一起），改用原位替换",
+     "babeldoc": ""
+    },
+    {
+     "page": 4,
+     "route": "word_tried",
+     "note": "经 Word 重新排版没通过检查（文字叠在一起、上下标被排成了正文大小），改用原位替换",
+     "babeldoc": ""
+    },
+    {
+     "page": 5,
+     "route": "word",
+     "note": "经 Word 重新排版没通过检查（文字叠在一起、上下标被排成了正文大小）；原位替换也没通过检查（有段落没有翻译、公式里的横线和字错开了），用了问题最少的经 Word 重新排版结果",
+     "babeldoc": ""
+    },
+    {
+     "page": 6,
+     "route": "word",
+     "note": "经 Word 重新排版没通过检查（文字叠在一起）；原位替换也没通过检查（有段落没有翻译），用了问题最少的经 Word 重新排版结果",
+     "babeldoc": ""
+    },
+    {
+     "page": 7,
+     "route": "word_tried",
+     "note": "经 Word 重新排版没通过检查（数字和原文对不上、文字叠在一起）；原位替换也没通过检查（数字和原文对不上），用了问题最少的原位替换",
+     "babeldoc": ""
+    },
+    {
+     "page": 8,
+     "route": "word_tried",
+     "note": "经 Word 重新排版没通过检查（文字叠在一起、图或框线丢了），改用原位替换",
+     "babeldoc": ""
+    },
+    {
+     "page": 9,
+     "route": "word_tried",
+     "note": "经 Word 重新排版没通过检查（数字和原文对不上、文字叠在一起、上下标被排成了正文大小），改用原位替换",
+     "babeldoc": ""
+    },
+    {
+     "page": 10,
+     "route": "word_tried",
+     "note": "经 Word 重新排版没通过检查（数字和原文对不上），改用原位替换",
+     "babeldoc": ""
+    }
+   ],
+   "elapsed_sec": 384.8
+  },
+  {
+   "name": "arxiv-resnet",
+   "direction": "en-zh",
+   "source": "https://arxiv.org/pdf/1512.03385",
+   "pages": 10,
+   "routes": {
+    "word": 2,
+    "word_tried": 8
+   },
+   "notes": [
+    {
+     "page": 1,
+     "route": "word",
+     "note": "经 Word 重新排版没通过检查（数字和原文对不上、上下标被排成了正文大小）；原位替换也没通过检查（数字和原文对不上、字缩得太小、有段落没有翻译），用了问题最少的经 Word 重新排版结果",
+     "babeldoc": ""
+    },
+    {
+     "page": 2,
+     "route": "word_tried",
+     "note": "经 Word 重新排版没通过检查（数字和原文对不上、文字叠在一起、有段落没有翻译）；原位替换也没通过检查（字缩得太小），用了问题最少的原位替换",
+     "babeldoc": ""
+    },
+    {
+     "page": 3,
+     "route": "word_tried",
+     "note": "经 Word 重新排版没通过检查（数字和原文对不上、上下标被排成了正文大小）；原位替换也没通过检查（字缩得太小），用了问题最少的原位替换",
+     "babeldoc": ""
+    },
+    {
+     "page": 4,
+     "route": "word",
+     "note": "经 Word 重新排版没通过检查（数字和原文对不上、字缩得太小）；原位替换也没通过检查（数字和原文对不上、字缩得太小），用了问题最少的经 Word 重新排版结果",
+     "babeldoc": ""
+    },
+    {
+     "page": 5,
+     "route": "word_tried",
+     "note": "经 Word 重新排版没通过检查（数字和原文对不上、文字叠在一起）；原位替换也没通过检查（数字和原文对不上、字缩得太小），用了问题最少的原位替换",
+     "babeldoc": ""
+    },
+    {
+     "page": 6,
+     "route": "word_tried",
+     "note": "经 Word 重新排版没通过检查（数字和原文对不上、列表被并成了一段、译文明显比原文少）；原位替换也没通过检查（数字和原文对不上、字缩得太小），用了问题最少的原位替换",
+     "babeldoc": ""
+    },
+    {
+     "page": 7,
+     "route": "word_tried",
+     "note": "经 Word 重新排版没通过检查（数字和原文对不上、文字叠在一起、图或框线丢了）；原位替换也没通过检查（字缩得太小、文字叠在一起），用了问题最少的原位替换",
+     "babeldoc": ""
+    },
+    {
+     "page": 8,
+     "route": "word_tried",
+     "note": "经 Word 重新排版没通过检查（数字和原文对不上、字缩得太小、上下标被排成了正文大小）；原位替换也没通过检查（字缩得太小、上下标被排成了正文大小），用了问题最少的原位替换",
+     "babeldoc": ""
+    },
+    {
+     "page": 9,
+     "route": "word_tried",
+     "note": "转回后一页变成了几页，改用原位替换",
+     "babeldoc": ""
+    },
+    {
+     "page": 10,
+     "route": "word_tried",
+     "note": "经 Word 重新排版没通过检查（数字和原文对不上、文字叠在一起、有段落没有翻译），改用原位替换",
+     "babeldoc": ""
+    }
+   ],
+   "elapsed_sec": 601.6
+  },
+  {
+   "name": "icao-9303-p3",
+   "direction": "en-zh",
+   "source": "https://www.icao.int/publications/Documents/9303_p3_cons_en.pdf",
+   "error": "HTTPError: HTTP Error 404: Not Found",
+   "elapsed_sec": 0.2
+  },
+  {
+   "name": "bench-zh-a1",
+   "direction": "zh-en",
+   "source": "bench:zh-a1",
+   "pages": 2,
+   "routes": {
+    "word": 2
+   },
+   "notes": [
+    {
+     "page": 1,
+     "route": "word",
+     "note": "经 Word 重新排版没通过检查（数字和原文对不上）；原位替换也没通过检查（数字和原文对不上、字缩得太小），用了问题最少的经 Word 重新排版结果",
+     "babeldoc": ""
+    },
+    {
+     "page": 2,
+     "route": "word",
+     "note": "",
+     "babeldoc": ""
+    }
+   ],
+   "elapsed_sec": 71.5
+  },
+  {
+   "name": "bench-zh-c1",
+   "direction": "zh-en",
+   "source": "bench:zh-c1",
+   "pages": 2,
+   "routes": {
+    "word": 2
+   },
+   "notes": [
+    {
+     "page": 1,
+     "route": "word",
+     "note": "",
+     "babeldoc": ""
+    },
+    {
+     "page": 2,
+     "route": "word",
+     "note": "",
+     "babeldoc": ""
+    }
+   ],
+   "elapsed_sec": 40.8
+  },
+  {
+   "name": "bench-zh-l1",
+   "direction": "zh-en",
+   "source": "bench:zh-l1",
+   "pages": 6,
+   "routes": {
+    "word": 6
+   },
+   "notes": [
+    {
+     "page": 1,
+     "route": "word",
+     "note": "经 Word 重新排版没通过检查（数字和原文对不上）；原位替换也没通过检查（数字和原文对不上、字缩得太小），用了问题最少的经 Word 重新排版结果",
+     "babeldoc": ""
+    },
+    {
+     "page": 2,
+     "route": "word",
+     "note": "经 Word 重新排版没通过检查（数字和原文对不上）；原位替换也没通过检查（数字和原文对不上、字缩得太小），用了问题最少的经 Word 重新排版结果",
+     "babeldoc": ""
+    },
+    {
+     "page": 3,
+     "route": "word",
+     "note": "经 Word 重新排版没通过检查（数字和原文对不上）；原位替换也没通过检查（数字和原文对不上、字缩得太小），用了问题最少的经 Word 重新排版结果",
+     "babeldoc": ""
+    },
+    {
+     "page": 4,
+     "route": "word",
+     "note": "经 Word 重新排版没通过检查（数字和原文对不上）；原位替换也没通过检查（数字和原文对不上、字缩得太小），用了问题最少的经 Word 重新排版结果",
+     "babeldoc": ""
+    },
+    {
+     "page": 5,
+     "route": "word",
+     "note": "经 Word 重新排版没通过检查（数字和原文对不上）；原位替换也没通过检查（数字和原文对不上、字缩得太小），用了问题最少的经 Word 重新排版结果",
+     "babeldoc": ""
+    },
+    {
+     "page": 6,
+     "route": "word",
+     "note": "",
+     "babeldoc": ""
+    }
+   ],
+   "elapsed_sec": 210.0
+  },
+  {
+   "name": "bench-fr-a1",
+   "direction": "fr-zh",
+   "source": "bench:fr-a1",
+   "pages": 2,
+   "routes": {
+    "word": 2
+   },
+   "notes": [
+    {
+     "page": 1,
+     "route": "word",
+     "note": "",
+     "babeldoc": ""
+    },
+    {
+     "page": 2,
+     "route": "word",
+     "note": "",
+     "babeldoc": ""
+    }
+   ],
+   "elapsed_sec": 43.8
+  },
+  {
+   "name": "bench-fr-c1",
+   "direction": "fr-zh",
+   "source": "bench:fr-c1",
+   "pages": 2,
+   "routes": {
+    "word": 2
+   },
+   "notes": [
+    {
+     "page": 1,
+     "route": "word",
+     "note": "",
+     "babeldoc": ""
+    },
+    {
+     "page": 2,
+     "route": "word",
+     "note": "",
+     "babeldoc": ""
+    }
+   ],
+   "elapsed_sec": 49.8
+  },
+  {
+   "name": "bench-en-c1",
+   "direction": "en-zh",
+   "source": "bench:en-c1",
+   "pages": 2,
+   "routes": {
+    "word": 2
+   },
+   "notes": [
+    {
+     "page": 1,
+     "route": "word",
+     "note": "",
+     "babeldoc": ""
+    },
+    {
+     "page": 2,
+     "route": "word",
+     "note": "",
+     "babeldoc": ""
+    }
+   ],
+   "elapsed_sec": 44.2
+  }
+ ]
+}
