@@ -84,29 +84,33 @@ Cloud threads cannot reach maple's Mac, so there is no local-machine tier.
 - CI caches follow "CI download caching" below. A new cache is accepted after two runs where the second hits the cache, with
   both times in the PR.
 
-maple's Mac as a runner (maple, 2026-12-04; shared with Moments and Lantern. Lantern's repository holds the guard scripts and
-`mac-ci-turn` (`KlaraGraff/lantern`, `docs/guide/mac-runner.md`, `scripts/mac-runner/`) and announces every change to these
-rules; this repository keeps its own copies and never waits on Lantern):
-- Where a macOS job runs is decided only by the route copied from Lantern, never by other switches or speed tests of our
-  own: a `mac-route` job (`uses: ./.github/workflows/mac-route.yml`, `permissions: actions: read`,
-  `want: ${{ vars.MAC_RUNNER }}`, `label: xl-translator-mac`) and `runs-on` taken from its `runs-on` output. The Mac is used
-  when `MAC_RUNNER` is `self` and this repository's health probe (`mac-health.yml`, a download from GitHub every 15 minutes
-  on our own runner) passed within the hour; otherwise GitHub's Mac, and back automatically once the Mac is healthy.
-  `MAC_RUNNER=hosted` forces GitHub. Fork PRs always use GitHub. Where we pin a hosted version (macos-15 like the release
-  build, macos-26 for actool), the job keeps the pin when the route says GitHub.
-- `mac-route.yml` and `mac-health.yml` are copies of Lantern's (PR #245, commit 572916c, 2026-12-04). Do not reference
-  Lantern's workflows across repositories. When Lantern announces a change to the shared rules (guard, `mac-ci-turn`,
-  concurrency, route or probe), copy it over then; until such a notice, our copies are the rules here.
-- The Mac's guard runs one job at a time by default (exclusive): anything that opens a window, drives the UI or Finder,
-  or measures time. Plain builds and tests that open no window get a job id starting with `shared-` (keep the check
-  name with `name:`); up to 2 of those share the Mac. The job id is the only thing the guard sees (a job's env does not
-  reach it). One runner per repository, so this repository still runs one job at a time there.
-- `timeout-minutes` counts the wait in the Mac's queue too: at least 60 for any job that can land on the Mac.
-- Formal releases (tag pushes, `release.yml`) always build on GitHub's Mac; the route only applies to test packages.
-- Anything run by hand on that Mac (a local verification, a timing, a session the owner starts) takes its turn with
-  `mac-ci-turn <command>` (waits until the Mac is free, goes ahead of queued CI jobs, releases it when done;
-  `mac-ci-turn --wait 600 <command>` gives up after 10 minutes with exit code 75). Do not wait for "no Runner.Worker
-  process" instead: a queued job keeps that process alive, so the wait never ends. Do not edit the guard scripts here.
+maple's Mac as a runner (maple, 2026-12-04, "two lanes"; shared with Moments and Lantern. The scripts on the Mac
+(`/usr/local/libexec/maple-mac-ci/`, `/tmp/maple-mac-ci.d`) are maintained only by Lantern's runner thread: never edit
+them or install another runner here; ask that thread for rule changes, which then apply to all three repositories):
+- This repository has two runners on the Mac. Build lane `xl-translator-mac-build`: builds, unit tests, checks that open
+  no window (up to 2 such jobs on the whole Mac). Window lane `xl-translator-mac-window` (the old label
+  `xl-translator-mac` is also this lane): real windows, UI tests, Finder (1 at a time, beside 1 build-lane job). The guard
+  on the Mac enforces this by label; jobs declare nothing else (`shared-` job ids no longer matter, existing ones stay).
+  Repositories take turns on each lane. Concurrency drops to 1 while maple uses the Mac or it is busy or hot.
+- The guard sets build parallelism to half the cores (`CARGO_BUILD_JOBS`, `MAKEFLAGS`, `CMAKE_BUILD_PARALLEL_LEVEL`,
+  `MAPLE_MAC_CORES`). `xcodebuild` does not read these: pass `-jobs "${MAPLE_MAC_CORES:-4}"` (on 12-04 two full-core jobs
+  overheated the Mac into forced sleep).
+- This repository is public, so GitHub's Macs are free for it. Where a macOS job runs is decided by our `mac-route` job
+  (`uses: ./.github/workflows/mac-route.yml`, `permissions: actions: read`, `want: ${{ vars.MAC_RUNNER }}`, `label:` the
+  lane) and `runs-on` taken from its `runs-on` output: the Mac when `MAC_RUNNER` is `self` and this repository's health
+  probe (`mac-health.yml`, every 15 minutes on the build lane) passed within the hour, otherwise GitHub's Mac.
+  `MAC_RUNNER=hosted` forces GitHub; fork PRs always use GitHub. Where we pin a hosted version (macos-15 like the release
+  build, macos-26 for actool), the job keeps the pin when the route says GitHub. The route and probe were copied from
+  Lantern (PR #245, commit 572916c); copy Lantern's changes only when it announces them.
+- Every workflow a PR triggers has `concurrency` with `cancel-in-progress: true` on the branch, so pushes do not pile up
+  in the Mac's queue.
+- `timeout-minutes` counts the wait in the Mac's queue too: at least 60 for any job that can land on the Mac. Keep
+  window-lane jobs under 30 minutes (another repository's window job waits for them); split longer ones.
+- Formal releases (tag pushes, `release.yml`) always build on GitHub's Mac.
+- Anything heavy run by hand on that Mac (a local verification, a script, a simulator) takes a place with
+  `mac-ci-turn <command>` (ahead of queued CI jobs, released when done; `--wait 600` gives up after 10 minutes with exit
+  code 75); a timing that needs the whole Mac uses `mac-ci-turn --alone <command>`. Do not wait for "no Runner.Worker
+  process" instead: a queued job keeps that process alive, so the wait never ends.
 - While maple uses the Mac: no pop-ups, nothing that takes the foreground, none of maple's real data.
   `/Users/Shared/MomentsLab` and the `momentsowner` / `momentspartner` accounts belong to Moments; leave them alone.
   Retina screenshots are 4–7 MB each: shrink them before uploading.

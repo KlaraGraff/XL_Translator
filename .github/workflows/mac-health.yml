@@ -6,12 +6,13 @@
 #
 # Copied from KlaraGraff/lantern (PR #245, commit 572916c) on 2026-12-04 so
 # this repository does not depend on Lantern's progress (maple, 2026-12-04).
-# Runs on this repository's own runner, a few minutes after Lantern's probe
-# so the two never download at the same moment. About 25 MB a day.
+# Runs on this repository's build-lane runner (xl-translator-mac-build), the
+# lane our windowless jobs use, a few minutes after Lantern's probe so the two
+# never download at the same moment. About 25 MB a day.
 #
 # The job id `mac-health` is known to the Mac's guard: it takes no place in
 # the queue, so it runs beside whatever job has the Mac. It uses no actions,
-# so it needs no download to start. While this repository's one runner is
+# so it needs no download to start. While that runner is
 # busy with a long job the probe waits; after an hour without a result new
 # jobs go to GitHub's Macs, which is what a busy Mac should mean anyway.
 #
@@ -34,7 +35,7 @@ concurrency:
 jobs:
   mac-health:
     name: probe
-    runs-on: [self-hosted, macOS, ARM64, xl-translator-mac]
+    runs-on: [self-hosted, macOS, ARM64, xl-translator-mac-build]
     timeout-minutes: 10
     steps:
       - name: Download from GitHub at a usable speed
