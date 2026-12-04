@@ -1,8 +1,8 @@
 """Excel 接进统一核心（工作包 5.2，core/translation_core/task_flow.py）。
 
-最要紧的一条：假模型下，新流程（核心「整个任务去重」的走法）和旧流程（``TaskRunner._run`` 里原来
-那一段）跑同一批表格，输出文件逐字节相同；运行日志、发给模型的每一次请求、结果报告（需复核、
-质量问题）、记忆库也一样（细则 10.3 的验收）。场景覆盖这一段的每道工序：记忆库命中、夹杂多种
+接入时（5.2）假模型下新流程（核心「整个任务去重」的走法）和旧流程（``TaskRunner._run`` 里原来那一段）
+跑同一批表格，输出文件、运行日志、发给模型的每一次请求、结果报告、记忆库逐字节相同（细则 10.3 的验收）。
+旧流程在 5.6 删掉了；这里留下这些场景，钉住每道工序都还走得到、同样的输入两遍逐字节相同。场景覆盖：记忆库命中、夹杂多种
 语言、残留修复、原样还回、关键信息、标题归一、段内格式、「自动识别场景」（文档说明、统一译法、
 短词入库）、双语和仅译文、自动识别原文语言、两个文件共用的句子。
 
@@ -16,7 +16,7 @@ import re
 import sqlite3
 import threading
 import zipfile
-from contextlib import ExitStack, contextmanager
+from contextlib import ExitStack
 from pathlib import Path
 from typing import Any
 from unittest.mock import MagicMock, patch
@@ -28,7 +28,7 @@ from openpyxl.cell.text import InlineFont
 from core import tm_manager
 from core.api_config_check import ApiConfigCheckResult
 from core.file_scanner import FileItem
-from core.internal_switches import FULL_REVIEW, UNIFIED_CORE_EXCEL, env_name
+from core.internal_switches import FULL_REVIEW, env_name
 from core.task_runner import DoneMsg, LogMsg, TaskRunner
 from core.translation_core.hooks import TASK_POSITION_ORDER, DedupScope, Hook
 from core.translation_core.registry import FORMAT_EXCEPTIONS, REGISTRY, TaskFacts, check_registry, step_sheet
@@ -148,12 +148,6 @@ def _workbook(path: Path, rows: list[list[Any]], *, rich: bool = False) -> Path:
     return path
 
 
-@contextmanager
-def _switch(on: bool):
-    with patch.dict("os.environ", {env_name(UNIFIED_CORE_EXCEL): "1" if on else "0"}):
-        yield
-
-
 _STAMP = re.compile(rb"\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(\.\d+)?Z?")
 _TASK_ID = re.compile(r"[0-9a-f]{8,}-?[0-9a-f-]*")
 
@@ -164,14 +158,14 @@ def _zip_members(path: Path) -> dict[str, bytes]:
         return {name: _STAMP.sub(b"<time>", package.read(name)) for name in package.namelist()}
 
 
-class OldAndNewExcelFlowTests(IsolatedAppDataTestCase):
+class ExcelCoreFlowTests(IsolatedAppDataTestCase):
     maxDiff = None
 
     def _run(
-        self, *, core: bool, bilingual: bool, smart: bool, auto: bool, rich: bool, review: bool = False,
+        self, *, run: str, bilingual: bool, smart: bool, auto: bool, rich: bool, review: bool = False,
         target: str = "en",
     ) -> dict[str, Any]:
-        tag = f"{'core' if core else 'old'}-{int(bilingual)}{int(smart)}{int(auto)}{int(rich)}{int(review)}{target}"
+        tag = f"{run}-{int(bilingual)}{int(smart)}{int(auto)}{int(rich)}{int(review)}{target}"
         root = self.app_data_dir.parent / tag / "docs"
         root.mkdir(parents=True)
         files = [
@@ -206,9 +200,9 @@ class OldAndNewExcelFlowTests(IsolatedAppDataTestCase):
         runner = TaskRunner(
             [FileItem(path=path, name=path.stem, size_kb=1.0) for path in files], settings, source_root=root
         )
-        with ExitStack() as stack, _switch(core):
+        with ExitStack() as stack:
             stack.enter_context(patch.dict("os.environ", {env_name(FULL_REVIEW): "1" if review else "0"}))
-            # 全文审校的小测验结果按模型存在应用数据里，新旧两遍共用会让请求次数不同；这里当它已通过。
+            # 全文审校的小测验结果按模型存在应用数据里，两遍共用会让请求次数不同；这里当它已通过。
             stack.enter_context(patch("core.review_quiz.model_can_review", return_value=(True, {})))
             stack.enter_context(patch("core.full_review.too_short", return_value=False))
             stack.enter_context(patch("core.task_runner.TaskLogger", return_value=MagicMock(task_id="core-excel")))
@@ -249,15 +243,16 @@ class OldAndNewExcelFlowTests(IsolatedAppDataTestCase):
         }
 
     def _compare(self, **scenario: bool) -> dict[str, Any]:
-        old = self._run(core=False, **scenario)
-        new = self._run(core=True, **scenario)
+        """同一场景跑两遍：两遍逐字节相同（假模型是确定性的），返回第一遍。"""
+        old = self._run(run="first", **scenario)
+        new = self._run(run="second", **scenario)
         self.assertTrue(old["outputs"], scenario)
         self.assertEqual(old["outputs"].keys(), new["outputs"].keys(), scenario)
         for name in old["outputs"]:
             self.assertEqual(old["outputs"][name], new["outputs"][name], (scenario, name))
         for key in ("memory", "issues", "kpi"):
             self.assertEqual(old[key], new[key], (scenario, key))
-        # 送模型那一步里，普通批和夹杂多种语言的那一路同时在跑（旧流程就是这样），两路的日志和
+        # 送模型那一步里，普通批和夹杂多种语言的那一路同时在跑，两路的日志和
         # 请求先后不固定；比的是同样的日志、同样的请求一条不多一条不少。
         for key in ("logs", "calls"):
             self.assertEqual(sorted(map(repr, old[key])), sorted(map(repr, new[key])), (scenario, key))

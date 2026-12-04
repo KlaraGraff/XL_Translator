@@ -12,10 +12,8 @@ Word 和 Excel 走同一份主流程、同一张登记表：两边共有的工�
     → ⑦翻译前看全文 → 分批送模型(S9) → ⑤收下 → ⑥修复 → ⑦全文级 → ⑤定稿后检查
     → ⑨记忆库 → ②补段内格式标记
 
-每到一个位置就把本次工序单里登记在那里的规则按登记表的顺序跑一遍。顺序和两种格式的旧流程一字
-不差：内部开关 ``unified_core_excel`` / ``unified_core_word`` 开着走这里，关着走 ``TaskRunner._run`` /
-``WordTaskRunner._run`` 里原来那一段，假模型下两边输出逐字节相同（``tests/test_task_core_excel.py``、
-``tests/test_task_core_word.py``）。
+每到一个位置就把本次工序单里登记在那里的规则按登记表的顺序跑一遍。顺序和接入前 ``TaskRunner._run`` /
+``WordTaskRunner._run`` 里原来那一段一字不差（当时假模型下输出逐字节相同）；那两段在工作包 5.6 删掉了。
 """
 
 from __future__ import annotations
