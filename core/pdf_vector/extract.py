@@ -162,13 +162,13 @@ def _join_spread_lines(pieces, drawings):
         box = _union([b for _c, b, _s in inked])
         return box, _body_size(inked), inked[0][2].get("color")
 
-    info = [ext(p) if rot == 0 else None for p, rot, _vx, _vy in pieces]
-    ends = Counter((round(e[0].x0), round(e[0].x1)) for e in info if e)
+    info = {i: ext(p) for i, (p, rot, _vx, _vy) in enumerate(pieces) if rot == 0}
+    ends = Counter((round(e[0].x0), round(e[0].x1)) for e in info.values())
 
     def column(x0, x1) -> bool:
         return sum(n for (a, b), n in ends.items() if abs(a - x0) <= 1 and abs(b - x1) <= 1) >= 2
 
-    order = sorted((i for i, e in enumerate(info) if e), key=lambda i: info[i][0].x0)
+    order = sorted(info, key=lambda i: info[i][0].x0)
     chains: list[list[int]] = []
     for i in order:
         box, size, colour = info[i]
@@ -183,6 +183,7 @@ def _join_spread_lines(pieces, drawings):
         else:
             chains.append([i])
     joined: dict[int, list] = {}
+    dropped: set[int] = set()
     for chain in chains:
         if len(chain) < 3:
             continue
@@ -200,15 +201,11 @@ def _join_spread_lines(pieces, drawings):
                 merged.append((" ", fitz.Rect(merged[-1][1]), merged[-1][2]))
             merged.extend(pieces[i][0])
         joined[chain[0]] = merged
-        for i in chain[1:]:
-            joined[i] = None
+        dropped.update(chain[1:])
     out = []
     for i, (piece, rot, vx, vy) in enumerate(pieces):
-        if i in joined:
-            if joined[i] is not None:
-                out.append((joined[i], rot, vx, vy))
-            continue
-        out.append((piece, rot, vx, vy))
+        if i not in dropped:
+            out.append((joined.get(i, piece), rot, vx, vy))
     return out
 
 
