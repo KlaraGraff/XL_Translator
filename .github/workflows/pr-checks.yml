@@ -12,11 +12,6 @@ on:
     branches:
       - main
   workflow_dispatch:
-    inputs:
-      self_hosted_mac:
-        description: "三个 Mac 安装/代理检查改在 maple 的 Mac 上跑（要仓库变量 MAC_RUNNER=self）。默认用 GitHub Mac：这几项要真下载几百 MB，家里网速下要 40 分钟以上"
-        type: boolean
-        default: false
 
 permissions:
   contents: read
@@ -237,19 +232,34 @@ jobs:
           path: ui-text-fit-report
           if-no-files-found: ignore
 
+  # 三个手动 Mac 检查走 maple 的 Mac 还是 GitHub 的 Mac：用本仓库的 mac-route.yml（从 Lantern 复制）
+  # （三个项目共用那台 Mac，规则见 AGENTS.md「maple's Mac as a runner」）。仓库变量
+  # MAC_RUNNER=self 且那台 Mac 最近一小时测速通过才走它，否则走 GitHub。
+  # 走 GitHub 时这里仍用 macos-15（和发布构建机同一版）。这三项都不开窗口，作业 id 以
+  # shared- 开头，可以和别的仓库的普通作业同时在那台 Mac 上跑；name 保持原来的检查名。
+  mac-route:
+    if: github.event_name == 'workflow_dispatch'
+    permissions:
+      actions: read
+    uses: ./.github/workflows/mac-route.yml
+    with:
+      want: ${{ vars.MAC_RUNNER }}
+      label: xl-translator-mac
+
   # 「图纸转换工具」一键安装要从 ODA 官网真下载、在 macOS / Windows 上真解包和转换，
   # 依赖外部网站，不放进每个 PR 的必跑检查：改了 core/oda_component_install.py 时
   # 手动触发本工作流（Run workflow，选对应分支）跑一遍。
-  oda-install:
+  shared-oda-install:
+    needs: mac-route
     name: ODA one-click install (${{ matrix.os }})
     if: github.event_name == 'workflow_dispatch'
     strategy:
       fail-fast: false
       matrix:
         os: [macos-15, windows-latest]
-    # 走 maple 的 Mac 时：整台 Mac 一次只跑一个任务，排队时间也算进超时，所以多给 60 分钟。
-    runs-on: ${{ matrix.os == 'macos-15' && fromJSON(vars.MAC_RUNNER == 'self' && github.event_name == 'workflow_dispatch' && inputs.self_hosted_mac && '["self-hosted","macOS","ARM64","xl-translator-mac"]' || '"macos-15"') || matrix.os }}
-    timeout-minutes: ${{ matrix.os == 'macos-15' && vars.MAC_RUNNER == 'self' && github.event_name == 'workflow_dispatch' && inputs.self_hosted_mac && 90 || 30 }}
+    # Mac 这一格在哪台 Mac 上跑由 mac-route 定；排队时间也算进超时，所以 Mac 上给足。
+    runs-on: ${{ matrix.os == 'macos-15' && (contains(needs.mac-route.outputs.runs-on, 'self-hosted') && fromJSON(needs.mac-route.outputs.runs-on) || 'macos-15') || matrix.os }}
+    timeout-minutes: ${{ matrix.os == 'macos-15' && 90 || 30 }}
     steps:
       - uses: actions/checkout@v6.0.3
       - uses: ./.github/actions/setup-python-311
@@ -269,16 +279,17 @@ jobs:
   # core/ppocr_component_install.py、core/babeldoc_component*.py 时跑一遍。
   # Windows 上模拟一台「干净」的电脑：系统目录里没有 VC++ 运行库，数据目录带中文和空格
   # （英文系统的代码页写不出这几个字）。
-  component-install:
+  shared-component-install:
+    needs: mac-route
     name: PDF / OCR one-click install (${{ matrix.os }})
     if: github.event_name == 'workflow_dispatch'
     strategy:
       fail-fast: false
       matrix:
         os: [macos-15, windows-latest]
-    # 走 maple 的 Mac 时：整台 Mac 一次只跑一个任务，排队时间也算进超时，所以多给 60 分钟。
-    runs-on: ${{ matrix.os == 'macos-15' && fromJSON(vars.MAC_RUNNER == 'self' && github.event_name == 'workflow_dispatch' && inputs.self_hosted_mac && '["self-hosted","macOS","ARM64","xl-translator-mac"]' || '"macos-15"') || matrix.os }}
-    timeout-minutes: ${{ matrix.os == 'macos-15' && vars.MAC_RUNNER == 'self' && github.event_name == 'workflow_dispatch' && inputs.self_hosted_mac && 105 || 45 }}
+    # Mac 这一格在哪台 Mac 上跑由 mac-route 定；排队时间也算进超时，所以 Mac 上给足。
+    runs-on: ${{ matrix.os == 'macos-15' && (contains(needs.mac-route.outputs.runs-on, 'self-hosted') && fromJSON(needs.mac-route.outputs.runs-on) || 'macos-15') || matrix.os }}
+    timeout-minutes: ${{ matrix.os == 'macos-15' && 120 || 45 }}
     steps:
       - uses: actions/checkout@v6.0.3
       - uses: ./.github/actions/setup-python-311
@@ -308,16 +319,17 @@ jobs:
   # 翻译、反馈、组件下载照样能发请求，而且确实经过代理。全在本机 127.0.0.1 上，不依赖外部网站；
   # 要改 Windows 当前用户的代理设置（跑完改回），所以只在手动触发时跑。改了 core/system_proxy.py
   # 或新加了发网络请求的地方时手动触发一遍。
-  socks-proxy:
+  shared-socks-proxy:
+    needs: mac-route
     name: SOCKS system proxy (${{ matrix.os }})
     if: github.event_name == 'workflow_dispatch'
     strategy:
       fail-fast: false
       matrix:
         os: [macos-15, windows-latest]
-    # 走 maple 的 Mac 时：整台 Mac 一次只跑一个任务，排队时间也算进超时，所以多给 60 分钟。
-    runs-on: ${{ matrix.os == 'macos-15' && fromJSON(vars.MAC_RUNNER == 'self' && github.event_name == 'workflow_dispatch' && inputs.self_hosted_mac && '["self-hosted","macOS","ARM64","xl-translator-mac"]' || '"macos-15"') || matrix.os }}
-    timeout-minutes: ${{ matrix.os == 'macos-15' && vars.MAC_RUNNER == 'self' && github.event_name == 'workflow_dispatch' && inputs.self_hosted_mac && 75 || 15 }}
+    # Mac 这一格在哪台 Mac 上跑由 mac-route 定；排队时间也算进超时，所以 Mac 上给足。
+    runs-on: ${{ matrix.os == 'macos-15' && (contains(needs.mac-route.outputs.runs-on, 'self-hosted') && fromJSON(needs.mac-route.outputs.runs-on) || 'macos-15') || matrix.os }}
+    timeout-minutes: ${{ matrix.os == 'macos-15' && 75 || 15 }}
     steps:
       - uses: actions/checkout@v6.0.3
       - uses: ./.github/actions/setup-python-311
