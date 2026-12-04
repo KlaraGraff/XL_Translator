@@ -75,7 +75,7 @@ def repair_residuals(
     log: Log = _no_log,
     label: str = "",
 ) -> ResidualRepairResult:
-    """残留体检 + 确定性序号修复 + 修复阶梯（与 Excel ``_repair_residuals`` 同一套）。
+    """残留体检 + 确定性序号修复 + 修复阶梯（与 Excel、Word 的 ``rules_task.run_residual_repair`` 同一套阶梯）。
 
     ``engine`` 不能对话（``chat``）或为空时只做确定性修复，其余照旧标需复核。
     """

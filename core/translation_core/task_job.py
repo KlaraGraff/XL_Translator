@@ -72,8 +72,19 @@ class TaskScopeShell(Protocol):
     def translate(self, job: TaskJob) -> None:
         """S9：送模型。结果写进 ``job.api_translations``、``job.normal_api_translations``、``job.language_results``。"""
 
-    def repair_residuals(self, job: TaskJob) -> Any:
-        """R6.2：残留体检和修复阶梯，返回 ``ResidualPassResult``。"""
+    def progress(self, stage: str, done: int, total: int) -> None:
+        """这一段的进度（R6.2 补译是 ``"repair"``）。"""
+
+    def repair_concurrency(self) -> int:
+        """补译同时发几条（本地引擎交给引擎自己，给 1）。"""
+        ...
+
+    @property
+    def scheduler(self) -> Any:
+        """全局请求调度（补译和别的任务共用并发额度）。"""
+
+    def report_residuals(self, job: TaskJob, outcome: Any) -> None:
+        """R6.2 跑完的结果（``rules_task.ResidualRepairOutcome``）怎么写进需复核清单。"""
 
     def full_review(self, job: TaskJob) -> None:
         """R7.7：全文审校（工作包 4），采用的改动写回 ``job.translations``。"""
