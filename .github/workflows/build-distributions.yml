@@ -12,6 +12,13 @@ on:
         required: false
         default: false
         type: boolean
+      self_hosted_mac:
+        # 测试包默认在 GitHub 的 Mac 上打。勾上且仓库变量 MAC_RUNNER=self 时才去 maple 的 Mac：
+        # 12-04 实测那边网络慢，下载 PowerShell 7 分钟、上传安装包卡住，反而更慢，所以只留作试验。
+        description: "Build the test package on maple's Mac (needs MAC_RUNNER=self)"
+        required: false
+        default: false
+        type: boolean
   push:
     tags:
       - "v*"
@@ -118,11 +125,11 @@ jobs:
   macos:
     name: macOS ${{ matrix.architecture }} native DMG
     needs: validate-release
-    # 只有手动跑的测试包（没勾 release）在 MAC_RUNNER=self 时走 maple 的 Mac（自建运行器）；
+    # 只有手动跑的测试包（没勾 release、勾了 self_hosted_mac）在 MAC_RUNNER=self 时走 maple 的 Mac；
     # tag 推送和 release.yml 触发的正式发布一律用 GitHub 的 Mac，产物不依赖那台机器。
     # 整台 Mac 一次只跑一个任务，排队时间算进超时，所以走自建运行器时给 120 分钟。
-    runs-on: ${{ fromJSON(vars.MAC_RUNNER == 'self' && github.event_name == 'workflow_dispatch' && !inputs.release && needs.validate-release.outputs.formal_release != '1' && needs.validate-release.outputs.temporary_signing != '1' && '["self-hosted","macOS","ARM64","xl-translator-mac"]' || format('"{0}"', matrix.runner)) }}
-    timeout-minutes: ${{ vars.MAC_RUNNER == 'self' && github.event_name == 'workflow_dispatch' && !inputs.release && needs.validate-release.outputs.formal_release != '1' && needs.validate-release.outputs.temporary_signing != '1' && 120 || 60 }}
+    runs-on: ${{ fromJSON(vars.MAC_RUNNER == 'self' && github.event_name == 'workflow_dispatch' && !inputs.release && inputs.self_hosted_mac && needs.validate-release.outputs.formal_release != '1' && needs.validate-release.outputs.temporary_signing != '1' && '["self-hosted","macOS","ARM64","xl-translator-mac"]' || format('"{0}"', matrix.runner)) }}
+    timeout-minutes: ${{ vars.MAC_RUNNER == 'self' && github.event_name == 'workflow_dispatch' && !inputs.release && inputs.self_hosted_mac && needs.validate-release.outputs.formal_release != '1' && needs.validate-release.outputs.temporary_signing != '1' && 120 || 60 }}
     strategy:
       fail-fast: false
       matrix:
