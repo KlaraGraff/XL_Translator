@@ -1,8 +1,8 @@
 """工作包 5.5：CAD 每张图纸的翻译由统一核心「每张图纸去重」的走法驱动。
 
-假模型下，内部开关 ``unified_core_cad`` 开、关两条流程：写出的图纸、译文对照表（manifest / report / 摘要）、
-返回的结果、运行日志和进度、送给模型的请求（条目、术语表、附带参数）、记忆库里存下的东西都逐字节相同。
-场景覆盖旧流程里每一个分支：记忆库和术语表整段套用（含数字对不上不用的）、复查采用、写最后一版、复查没确认、
+接入时（5.5）假模型下新旧两条流程写出的图纸、译文对照表（manifest / report / 摘要）、返回的结果、运行日志
+和进度、送给模型的请求、记忆库里存下的东西都逐字节相同；旧流程在 5.6 删掉了，这里留下各个场景，钉住每个
+分支都还走得到、同样的输入两遍结果逐字节相同：记忆库和术语表整段套用（含数字对不上不用的）、复查采用、写最后一版、复查没确认、
 接口放弃（未获得译文）、数字对不上、请模型确认语种（保留原文、照译、没答上）、「始终采用」的词条没采用、
 残留补译（补好、补不好）、关键信息对不上、整句存记忆库、文档说明、复查前后文、法文排印、双语输出、
 请求全部失败（有记忆库译文时照样出图、一条都没有时整张图失败）、没有要送模型的。
@@ -28,7 +28,6 @@ from core.internal_switches import (
     ALIGN_REVIEW_CONTEXT,
     ALIGN_STORE_SENTENCES,
     TYPOGRAPHY_RULES,
-    UNIFIED_CORE_CAD,
     env_name,
 )
 from core.nothing_translated import NothingTranslatedError
@@ -169,13 +168,13 @@ class DrawingFlowEquivalenceTests(unittest.TestCase):
         tm_manager.insert_manual_entry_detailed("béton armé", "钢筋混凝土", "fr-zh")
         tm_manager.insert_manual_entry_detailed("Coupe A-A", "A-A 剖面", "fr-zh")
 
-    def _run(self, on: bool, model_factory, *, drawing: str, options: CadPipelineOptions, memory: str = "term",
+    def _run(self, model_factory, *, drawing: str, options: CadPipelineOptions, memory: str = "term",
              language=None, steps_reply: str | None = None, profile=None, glossary=None,
              switch_values: dict | None = None) -> dict:
         self._fresh_tm()
         model = model_factory()
         lang_model = language() if language is not None else None
-        work = self.root / ("on" if on else "off")
+        work = self.root / "work"
         if work.exists():
             import shutil
 
@@ -215,7 +214,7 @@ class DrawingFlowEquivalenceTests(unittest.TestCase):
         )
         error = ""
         result = None
-        with switches(**{UNIFIED_CORE_CAD: on, **ON_ALL, **(switch_values or {})}):
+        with switches(**{**ON_ALL, **(switch_values or {})}):
             try:
                 result = pipeline.translate_file(source, work / "plan_out.dxf", options=options, glossary=glossary)
             except Exception as exc:  # noqa: BLE001 - the failure itself is compared
@@ -258,13 +257,14 @@ class DrawingFlowEquivalenceTests(unittest.TestCase):
             )
         return out
 
-    def assertSame(self, factory, **kwargs) -> dict:
-        old = self._run(False, factory, **kwargs)
-        new = self._run(True, factory, **kwargs)
-        self.assertEqual(old.keys(), new.keys())
-        for key in old:
-            self.assertEqual(old[key], new[key], key)
-        return new
+    def assertRuns(self, factory, **kwargs) -> dict:
+        """跑一遍；同样的输入再跑一遍结果逐字节相同（假模型是确定性的）。"""
+        first = self._run(factory, **kwargs)
+        second = self._run(factory, **kwargs)
+        self.assertEqual(first.keys(), second.keys())
+        for key in first:
+            self.assertEqual(first[key], second[key], key)
+        return first
 
     @staticmethod
     def _units(out: dict) -> dict[str, dict]:
@@ -272,7 +272,7 @@ class DrawingFlowEquivalenceTests(unittest.TestCase):
 
     def test_every_branch_with_memory_session_and_quality_steps(self) -> None:
         repaired = json.dumps({"repaired": "上层楼板"})
-        out = self.assertSame(
+        out = self.assertRuns(
             lambda: FakeModel(ANSWERS_FR_ZH, accepted={"Escalier de secours"}, drafts={"Local technique"},
                               rejected={"Gaine technique"}, dropped={"Sortie de secours"}),
             drawing=_dxf(*TEXTS_FR), options=CadPipelineOptions(source_lang="fr", target_lang="zh"),
@@ -281,7 +281,7 @@ class DrawingFlowEquivalenceTests(unittest.TestCase):
         )
         self.assertEqual(out["error"], "")
         units = self._units(out)
-        # 场景真的走到了各个分支（防止假模型写错、两边都没走到）
+        # 场景真的走到了各个分支（防止假模型写错、没走到）
         self.assertEqual(units["Coupe A-A"]["translation"], "A-A 剖面")                      # 记忆库
         self.assertEqual(units["Niveau R+1"]["translation"], "R+1 楼层")                         # 术语表
         self.assertEqual(units["Poutre 30x60"]["status"], "unresolved")
@@ -300,19 +300,19 @@ class DrawingFlowEquivalenceTests(unittest.TestCase):
                    "消防水泵房": "Local des pompes incendie"}
         drawing = _dxf("安装设备说明", "配电箱", "消防水泵房", "配电箱")
         options = CadPipelineOptions(source_lang="zh", target_lang="fr")
-        good = self.assertSame(lambda: FakeModel(answers), drawing=drawing, options=options,
+        good = self.assertRuns(lambda: FakeModel(answers), drawing=drawing, options=options,
                                steps_reply=json.dumps({"repaired": "Instructions d'installation de l'équipement"}))
         self.assertTrue(good["repair_requests"])
         self.assertTrue(self._units(good)["安装设备说明"]["translation"].endswith("l'équipement"))
         self.assertIn("配电箱", good["stored_sentences"])
-        bad = self.assertSame(lambda: FakeModel(answers), drawing=drawing, options=options,
+        bad = self.assertRuns(lambda: FakeModel(answers), drawing=drawing, options=options,
                               steps_reply=json.dumps({"repaired": "还是中文"}))
         self.assertEqual(self._units(bad)["安装设备说明"]["status"], "review")
         self.assertNotIn("安装设备说明", bad["stored_sentences"])
 
     def test_memory_lookup_without_a_session_and_all_switches_off(self) -> None:
         off = {name: False for name in ON_ALL}
-        out = self.assertSame(lambda: FakeModel(ANSWERS_FR_ZH), drawing=_dxf(*TEXTS_FR),
+        out = self.assertRuns(lambda: FakeModel(ANSWERS_FR_ZH), drawing=_dxf(*TEXTS_FR),
                               options=CadPipelineOptions(source_lang="fr", target_lang="zh"), memory="lookup",
                               steps_reply="", switch_values=off)
         units = self._units(out)
@@ -322,12 +322,12 @@ class DrawingFlowEquivalenceTests(unittest.TestCase):
         self.assertEqual(out["repair_requests"], 0)
 
     def test_key_info_without_a_memory_session(self) -> None:
-        out = self.assertSame(lambda: FakeModel(ANSWERS_FR_ZH), drawing=_dxf(*TEXTS_FR),
+        out = self.assertRuns(lambda: FakeModel(ANSWERS_FR_ZH), drawing=_dxf(*TEXTS_FR),
                               options=CadPipelineOptions(source_lang="fr", target_lang="zh"), memory="none")
         self.assertEqual(self._units(out)["passeport n° ED2914389"]["status"], "review")
 
     def test_uncertain_language_route(self) -> None:
-        out = self.assertSame(
+        out = self.assertRuns(
             lambda: FakeModel({"PLAN DE MASSE": "SITE PLAN"}),
             language=lambda: LanguageModel({"SCALE 1:100": ("SCALE 1:100", "en"), "Section B": ("SECTION B", "fr"),
                                             "Vue en plan": ("Plan view 3", "fr")}),
@@ -342,7 +342,7 @@ class DrawingFlowEquivalenceTests(unittest.TestCase):
                    "钢筋混凝土墙": "Mur en béton armé", "第一行\\P第二行": "Ligne une\\PLigne deux"}
         for mode in ("translation_only", "source_first"):
             for typography in (True, False):
-                out = self.assertSame(
+                out = self.assertRuns(
                     lambda: FakeModel(answers),
                     drawing=_dxf("设备基坑", "说明：", "注意!", mtext=("钢筋混凝土墙", "第一行\\P第二行")),
                     options=CadPipelineOptions(source_lang="zh", target_lang="fr", display_mode=mode), memory="none",
@@ -352,17 +352,17 @@ class DrawingFlowEquivalenceTests(unittest.TestCase):
 
     def test_every_request_fails(self) -> None:
         # 有记忆库给的译文：照样出图，其余未获得译文
-        out = self.assertSame(lambda: FakeModel(ANSWERS_FR_ZH, fail=True), drawing=_dxf(*TEXTS_FR),
+        out = self.assertRuns(lambda: FakeModel(ANSWERS_FR_ZH, fail=True), drawing=_dxf(*TEXTS_FR),
                               options=CadPipelineOptions(source_lang="fr", target_lang="zh"))
         self.assertEqual(out["error"], "")
         self.assertEqual(self._units(out)["Dalle pleine"]["reason"], "未获得译文")
         # 一条都没有：整张图失败
-        out = self.assertSame(lambda: FakeModel(ANSWERS_FR_ZH, fail=True), drawing=_dxf("Dalle pleine"),
+        out = self.assertRuns(lambda: FakeModel(ANSWERS_FR_ZH, fail=True), drawing=_dxf("Dalle pleine"),
                               options=CadPipelineOptions(source_lang="fr", target_lang="zh"), memory="none")
         self.assertIn("NothingTranslatedError", out["error"])
 
     def test_nothing_to_send(self) -> None:
-        out = self.assertSame(lambda: FakeModel({}), drawing=_dxf("Coupe A-A", "12.50"),
+        out = self.assertRuns(lambda: FakeModel({}), drawing=_dxf("Coupe A-A", "12.50"),
                               options=CadPipelineOptions(source_lang="fr", target_lang="zh"))
         self.assertEqual(json.loads(out["calls"]), [])
         self.assertIn("无需调用模型", out["progress"])

@@ -1,8 +1,8 @@
 """统一翻译核心（core/translation_core，工作包 5.1）。
 
-最要紧的一条：PPT、文本、字幕三种格式在假模型下，新流程（统一核心）和旧流程
-（``AdapterTaskRunner`` 自己那一份）的输出文件逐字节相同，需复核清单、结果、记忆库、
-发给模型的请求和日志也一样（细则 10.3 的验收）。另外钉住登记表的规矩、本次工序单、
+接入时（5.1）PPT、文本、字幕三种格式在假模型下，新流程（统一核心）和旧流程（``AdapterTaskRunner``
+自己那一份）的输出文件、需复核清单、结果、记忆库、发给模型的请求和日志逐字节相同（细则 10.3 的验收）。
+旧流程在 5.6 删掉了；这里留下这些场景，钉住每种格式都写得出、同样的输入两遍逐字节相同。另外钉住登记表的规矩、本次工序单、
 排印规则（Q7）作为第一条语言方向规则：开关关着什么都不变，开着才改。
 """
 
@@ -25,14 +25,7 @@ from api.surfaces.base import RunnerRequest
 from api.task_contracts import TaskOptions
 from core import tm_manager
 from core.format_adapter import BUNDLED_ADAPTERS_DIR, InProcessAdapterHost, load_manifest
-from core.internal_switches import (
-    ALIGN_RESIDUAL_REPAIR,
-    UNIFIED_CORE_EXTENSIONS,
-    UNIFIED_CORE_PPTX,
-    UNIFIED_CORE_SUBTITLE,
-    UNIFIED_CORE_TEXT,
-    env_name,
-)
+from core.internal_switches import ALIGN_RESIDUAL_REPAIR, env_name
 from core.task_runner_messages import DoneMsg, LogMsg
 from core.translation_core.hooks import POSITION_HOOK, Hook, Position
 from core.translation_core.pipeline import CoreFlow, DedupScope
@@ -50,7 +43,6 @@ from tests.test_adapter_runner import FakeEngine, _drain, _item
 from translator_adapter import MODE_BILINGUAL, MODE_TRANSLATION_ONLY, TextUnit
 
 ROOT = Path(__file__).resolve().parents[1]
-CORE_SWITCHES = (UNIFIED_CORE_PPTX, UNIFIED_CORE_TEXT, UNIFIED_CORE_SUBTITLE, UNIFIED_CORE_EXTENSIONS)
 _CJK = re.compile(r"[㐀-鿿豈-﫿]")
 
 
@@ -62,7 +54,7 @@ def switches(**values: bool):
 
 
 class _Engine(FakeEngine):
-    """确定性的假模型：同样的输入永远同样的回答，这样新旧两条流程可以逐字节比。
+    """确定性的假模型：同样的输入永远同样的回答，这样两遍可以逐字节比。
 
     中文换成 x、前面加 FR；带「原样」的原文原样还回（走「模型原样还回原文」那条路）；
     带「问」的句子末尾加一个半角问号（排印规则那条测试用）。仅译文模式下夹杂多种语言的内容走
@@ -108,8 +100,8 @@ _SCENARIOS = (
 )
 
 
-class OldAndNewFlowTests(IsolatedAppDataTestCase):
-    """假模型下新旧两条流程逐字节相同。"""
+class CoreFlowFormatTests(IsolatedAppDataTestCase):
+    """假模型下每种格式都写得出，两遍逐字节相同。"""
 
     def setUp(self) -> None:
         super().setUp()
@@ -119,7 +111,7 @@ class OldAndNewFlowTests(IsolatedAppDataTestCase):
         patcher.start()
         self.addCleanup(patcher.stop)
 
-    def _run(self, key: str, *, source_lang: str, bilingual: bool, smart: bool, core: bool) -> dict[str, Any]:
+    def _run(self, key: str, *, source_lang: str, bilingual: bool, smart: bool) -> dict[str, Any]:
         tm_manager.discard_database()
         tm_manager.init_db()
         shutil.rmtree(self.source, ignore_errors=True)
@@ -139,9 +131,7 @@ class OldAndNewFlowTests(IsolatedAppDataTestCase):
         settings.extensions[key] = ExtensionSettings(smart_context=smart)
         engine = _Engine()
         options = {BILINGUAL_OPTION_KEY: True} if bilingual else {}
-        with switches(**{name: core for name in CORE_SWITCHES}), patch(
-            "core.engine_dispatcher.build_role_engine", return_value=engine
-        ):
+        with patch("core.engine_dispatcher.build_role_engine", return_value=engine):
             runner = surface.build_runner(
                 RunnerRequest(
                     files=[_item(self.source / sample.name) for sample in samples],
@@ -193,23 +183,23 @@ class OldAndNewFlowTests(IsolatedAppDataTestCase):
 
     @switches(**{TYPOGRAPHY_RULES: False})
     def test_three_formats_byte_for_byte(self) -> None:
-        # 排印规则（Q7）只有新流程有（旧流程留作回退，5.6 删），比新旧时关掉它；开着的样子见下一条。
+        # 排印规则（Q7）关着比；开着的样子见下一条。
         for key in _FORMATS:
             for name, source_lang, bilingual, smart in _SCENARIOS:
                 with self.subTest(format=key, scenario=name):
-                    old = self._run(key, source_lang=source_lang, bilingual=bilingual, smart=smart, core=False)
-                    new = self._run(key, source_lang=source_lang, bilingual=bilingual, smart=smart, core=True)
-                    assert old["outputs"], "样例应当写出文件"
-                    assert any(result["translated_count"] for result in old["results"])
-                    for part in old:
-                        assert new[part] == old[part], f"{key} {name}：{part} 新旧不一样"
+                    first = self._run(key, source_lang=source_lang, bilingual=bilingual, smart=smart)
+                    second = self._run(key, source_lang=source_lang, bilingual=bilingual, smart=smart)
+                    assert first["outputs"], "样例应当写出文件"
+                    assert any(result["translated_count"] for result in first["results"])
+                    for part in first:
+                        assert second[part] == first[part], f"{key} {name}：{part} 两遍不一样"
 
     def test_typography_switch_changes_only_when_on(self) -> None:
-        """排印规则开关关着，新流程和旧流程一样；开着（默认）时法文问号前多了不换行空格，其余照旧。"""
+        """排印规则开关开着（默认）时法文问号前多了不换行空格，其余和关着一样。"""
         with switches(**{TYPOGRAPHY_RULES: False}):
-            off = self._run("text", source_lang="zh", bilingual=False, smart=False, core=True)
+            off = self._run("text", source_lang="zh", bilingual=False, smart=False)
         with switches(**{TYPOGRAPHY_RULES: True}):
-            on = self._run("text", source_lang="zh", bilingual=False, smart=False, core=True)
+            on = self._run("text", source_lang="zh", bilingual=False, smart=False)
         changed = [name for name in off["outputs"] if off["outputs"][name] != on["outputs"][name]]
         assert changed, "样例里有法文冒号、问号前该放空格的地方，开关开着时应当改到"
 

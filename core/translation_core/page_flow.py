@@ -8,9 +8,8 @@ PDF 原位替换一页一页走：格式（``core.pdf_vector``）读出这一页
     → 分批送模型(S9，含页面自己的数字、比较符号检查交给模型复查，原样还回的再问一次)
     → ⑤收下、核对 → ⑥修复 → ⑨进记忆库
 
-每到一个位置就把本次工序单里登记在那里的规则按登记表的顺序跑一遍。顺序和旧流程（``classify.py``
-里 ``_translate_rows`` 那一段）一字不差：内部开关 ``unified_core_pdf_inplace`` 开着走这里，关着走旧的，
-假模型下两边每一行、写出的 PDF 逐字节相同（``tests/test_page_core_pdf.py``）。
+每到一个位置就把本次工序单里登记在那里的规则按登记表的顺序跑一遍。顺序和接入前 ``classify.py`` 里
+``_translate_rows`` 那一段一字不差（当时假模型下每一行、写出的 PDF 逐字节相同）；那一段在工作包 5.6 删掉了。
 """
 
 from __future__ import annotations
