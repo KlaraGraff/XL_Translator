@@ -11,8 +11,12 @@
 from __future__ import annotations
 
 import threading
+from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, field
-from typing import Any, Protocol
+from typing import TYPE_CHECKING, Any, Protocol
+
+if TYPE_CHECKING:
+    from core.key_info_check import KeyInfoIssue
 
 
 class TaskScopeShell(Protocol):
@@ -80,8 +84,8 @@ class TaskScopeShell(Protocol):
     def typography(self, job: TaskJob) -> None:
         """Q7：排印规则（core.typography_step）。"""
 
-    def key_info(self, job: TaskJob) -> None:
-        """R5.12：关键信息核对。"""
+    def record_key_info(self, job: TaskJob, found: Mapping[str, Sequence[KeyInfoIssue]]) -> None:
+        """R5.12：核对出来对不上的（判断在核心）怎么写进需复核清单。"""
 
     def store_sentences(self, job: TaskJob) -> None:
         """R9.1：整句最终译文存进记忆库。"""
