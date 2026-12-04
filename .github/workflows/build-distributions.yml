@@ -172,8 +172,9 @@ jobs:
           cache-dependency-path: ui/package-lock.json
       - uses: dtolnay/rust-toolchain@stable
       # 手动跑的测试包才用 cargo 缓存；正式发布（tag）照旧从头编译，发版产物不受缓存影响。
+      # maple 的 Mac 上不用 rust-cache：它会设 CARGO_INCREMENTAL=0，反而关掉本机保留的增量编译。
       - uses: Swatinem/rust-cache@v2
-        if: needs.validate-release.outputs.formal_release != '1' && needs.validate-release.outputs.temporary_signing != '1'
+        if: needs.validate-release.outputs.formal_release != '1' && needs.validate-release.outputs.temporary_signing != '1' && runner.environment == 'github-hosted'
         with:
           workspaces: src-tauri
           # 自建运行器的工作目录会保留，增量编译靠它；只在 GitHub 的机器上保存（并清理）缓存。
@@ -215,6 +216,23 @@ jobs:
             echo "XL_TRANSLATOR_MACOS_CODESIGN_IDENTITY=$identity"
             echo "XL_TRANSLATOR_MACOS_NOTARY_PROFILE=$profile"
           } >> "$GITHUB_ENV"
+      # quality_gate.ps1 要 PowerShell：GitHub 的 Mac 自带；maple 的 Mac（macci 不能 sudo/brew）
+      # 没有时把官方压缩包解到家目录，不要 sudo。
+      - name: PowerShell on the self-hosted Mac
+        if: runner.environment != 'github-hosted'
+        shell: bash
+        run: |
+          set -euo pipefail
+          if command -v pwsh >/dev/null 2>&1; then pwsh --version; exit 0; fi
+          version=7.4.6
+          dir="$HOME/.local/powershell-$version"
+          if [ ! -x "$dir/pwsh" ]; then
+            rm -rf "$dir" && mkdir -p "$dir"
+            curl -fsSL "https://github.com/PowerShell/PowerShell/releases/download/v$version/powershell-$version-osx-arm64.tar.gz" | tar xz -C "$dir"
+            chmod +x "$dir/pwsh"
+          fi
+          echo "$dir" >> "$GITHUB_PATH"
+          "$dir/pwsh" --version
       - name: Install macOS release dependencies
         run: |
           PYTHON_BIN=./.venv/bin/python3 bash ./scripts/install_macos_dependencies.sh
