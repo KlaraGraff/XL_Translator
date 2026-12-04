@@ -69,8 +69,8 @@ _EXCERPT = 12
 _ITEM_NUMBER_RE = re.compile(
     r"^\s*(（\s*\d+\s*）|\(\s*\d+\s*\)|[一二三四五六七八九十百]+、|\d+(?:\.\d+)*(?=[、.．\s]|$))"
 )
-# 先放图框右边，再上、下、左。
-_OUTSIDE_SIDES = ("right", "above", "below", "left")
+# 先放图框下边，再右、左、上（maple 2026-12-04 定的顺序）。
+_OUTSIDE_SIDES = ("below", "right", "left", "above")
 # 不按坐标点算占地方的实体：文字另按估算的框算；构造线（无限长）不算。
 _POINT_SKIP = frozenset({"TEXT", "MTEXT", "ATTRIB", "ATTDEF", "SEQEND", "VIEWPORT", "XLINE", "RAY"})
 # 这些组码是方向、相对位置（向量），不是图上的点。填充的第一个 10/20 是标高点（0,0）。

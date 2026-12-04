@@ -105,13 +105,14 @@ def test_english_goes_under_its_own_chinese_when_there_is_room(tmp_path):
 def test_english_that_does_not_fit_goes_outside_the_frame_with_a_title_and_reference(tmp_path):
     result, output, messages = _run(tmp_path, *_crowded())
 
-    assert [item["side"] for item in result.bilingual_outside] == ["right"]
+    # 先试图框下边（maple 2026-12-04 定的顺序：下、右、左、上）。
+    assert [item["side"] for item in result.bilingual_outside] == ["below"]
     assert not result.bilingual_omitted
     pieces = [text for text in _mtexts(output) if "Design notes" in text[2] or "英文译文" in text[2]]
     assert pieces, _mtexts(output)
     x, y, raw = pieces[0]
-    # 图框右边，离开一段，顶和图框顶对齐。
-    assert x > 400 and y == 200
+    # 图框下边，离开一段，左边和图框左边对齐。
+    assert x == 0 and y < 0
     # 标题、对应中文都是中文后面跟英文（maple 2026-12-04）。
     assert "设计说明英文译文 English Translation of Design Notes" in raw
     assert "【对应中文 Chinese ref.：设计说明 ～ 三】" in raw
@@ -127,7 +128,7 @@ def test_outside_labels_follow_the_target_language_through_the_translator(tmp_pa
     labels = {"设计说明译文": "Traduction des notes de conception", "对应中文": "Réf. chinoise"}
     result, output, _messages = _run(tmp_path, *_crowded(), target_lang="fr", words=FRENCH, labels=labels)
 
-    assert [item["side"] for item in result.bilingual_outside] == ["right"]
+    assert [item["side"] for item in result.bilingual_outside] == ["below"]
     raw = "".join(text[2] for text in _mtexts(output) if "译文" in text[2] or "robinets" in text[2])
     assert "设计说明法文译文 Traduction des notes de conception" in raw
     assert "【对应中文 Réf. chinoise：设计说明 ～ 三】" in raw
@@ -138,18 +139,35 @@ def test_outside_labels_follow_the_target_language_through_the_translator(tmp_pa
 def test_outside_labels_stay_chinese_when_the_translator_does_not_translate_them(tmp_path):
     result, output, _messages = _run(tmp_path, *_crowded(), target_lang="fr", words=FRENCH)
 
-    assert [item["side"] for item in result.bilingual_outside] == ["right"]
+    assert [item["side"] for item in result.bilingual_outside] == ["below"]
     raw = "".join(text[2] for text in _mtexts(output) if "译文" in text[2] or "robinets" in text[2])
     assert "设计说明法文译文" in raw and "设计说明法文译文 " not in raw
     assert "【对应中文：设计说明 ～ 三】" in raw
 
 
-def test_outside_block_moves_above_when_the_right_side_is_taken(tmp_path):
-    result, output, _messages = _run(tmp_path, *_crowded(), *_text("C1", "右边另一张图", x=420, y=100))
+def test_outside_block_moves_right_when_the_space_below_is_taken(tmp_path):
+    result, output, _messages = _run(tmp_path, *_crowded(), *_text("C1", "下边另一张图", x=20, y=-50))
 
-    assert [item["side"] for item in result.bilingual_outside] == ["above"]
+    assert [item["side"] for item in result.bilingual_outside] == ["right"]
     pieces = [text for text in _mtexts(output) if "英文译文" in text[2]]
     x, y, _raw = pieces[0]
+    # 图框右边，离开一段，顶和图框顶对齐。
+    assert x > 400 and y == 200
+
+
+def test_outside_block_tries_left_then_above_last(tmp_path):
+    below_and_right = (*_text("C1", "下边另一张图", x=20, y=-50), *_text("C2", "右边另一张图", x=420, y=100))
+    result, output, _messages = _run(tmp_path, *_crowded(), *below_and_right)
+    assert [item["side"] for item in result.bilingual_outside] == ["left"]
+    x, y, _raw = next(text for text in _mtexts(output) if "英文译文" in text[2])
+    assert x < 0 and y == 200
+
+    (tmp_path / "above").mkdir()
+    result, output, _messages = _run(
+        tmp_path / "above", *_crowded(), *below_and_right, *_text("C3", "左边另一张图", x=-60, y=100),
+    )
+    assert [item["side"] for item in result.bilingual_outside] == ["above"]
+    x, y, _raw = next(text for text in _mtexts(output) if "英文译文" in text[2])
     assert x == 0 and y > 200
 
 
