@@ -126,6 +126,7 @@
   "原文摘录": {"en": "Source excerpt", "fr": "Extrait source"},
   "问题": {"en": "Issue", "fr": "Problème"},
   "处理": {"en": "Action", "fr": "Traitement"},
+  "问题与处理": {"en": "Issue & action", "fr": "Problème et traitement"},
   "仅显示前 50 处，共 {0} 处。完整清单见运行日志与诊断包。": {"en": "Showing the first 50 of {0} locations. The full list is in the activity log and diagnostic package.", "fr": "Affichage des 50 premiers emplacements sur {0}. La liste complète figure dans le journal d'activité et le paquet de diagnostic."},
   "本次未将复核标记写入输出文件，因此无法定位到单元格。如需定位，请在开始翻译前开启「标记需复核内容」。": {"en": "Review marks were not written to the output files, so individual cells cannot be located. To locate them, turn on “Mark content needing review” before starting the translation.", "fr": "Les repères de vérification n'ont pas été écrits dans les fichiers de sortie : impossible de localiser chaque cellule. Pour cela, activez « Signaler le contenu à vérifier » avant de lancer la traduction."},
   "生成的文件": {"en": "Generated files", "fr": "Fichiers générés"},
