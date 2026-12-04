@@ -127,6 +127,8 @@ if [[ ! -x "$SIDECAR_PATH" ]]; then
 fi
 echo "[INFO] Sidecar restored with $(find "$SIDECAR_BUNDLED_DIR" -type l | wc -l | tr -d ' ') symlinks intact."
 
+"$PYTHON_BIN" scripts/app_icon/verify_macos_app_icon.py "$APP_PATH"
+
 "$PYTHON_BIN" scripts/verify_macos_minimum_version.py \
   "$APP_PATH" \
   --declared "$MINIMUM_MACOS_VERSION" \

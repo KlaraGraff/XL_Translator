@@ -234,6 +234,15 @@ jobs:
         run: ./.venv/bin/python3 scripts/inject_embedded_key.py
       - name: Confirm the embedded key is no longer the dev fallback
         run: ./.venv/bin/python3 scripts/verify_release_metadata.py --require-embedded-key
+      # 图标：Tauri 用 Xcode 26 的 actool 把 icons/Translator.icon 编成
+      # Assets.car（macOS 26 的玻璃图标）；默认 Xcode 低于 26 时它会悄悄跳过。
+      - name: Use Xcode 26 for the macOS 26 app icon
+        shell: bash
+        run: |
+          set -euo pipefail
+          xcode="$(ls -d /Applications/Xcode_26*.app | sort -V | tail -n 1)"
+          sudo xcode-select -s "$xcode"
+          xcrun actool --version --output-format human-readable-text
       - name: Build, scan, sign, notarize, and verify the macOS DMG
         env:
           # The key is withheld unless this run is a formal release, which is
