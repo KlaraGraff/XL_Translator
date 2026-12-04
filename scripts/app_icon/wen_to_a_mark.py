@@ -44,6 +44,10 @@ ICON_DOC = REPO_ROOT / "src-tauri" / "icons" / "Translator.icon"
 PALETTES = {
     "light": {"bg": "#EEF1F6", "wen": "#101828", "a": "#2563EB", "arrow": "#2563EB"},
     "dark": {"bg": "#12161D", "wen": "#E8EBF1", "a": "#4D84F5", "arrow": "#4D84F5"},
+    # Tinted appearance: macOS colours the icon by the layers' brightness, so
+    # the strokes must be light (the dark ink of「文」all but vanished when
+    # left to the system; maple 2026-12-04).
+    "tinted": {"bg": "#1C1C1E", "wen": "#FFFFFF", "a": "#FFFFFF", "arrow": "#D9D9D9"},
 }
 LAYERS = ("wen", "a", "arrow")
 # Liquid Glass on macOS 26: glass edges, a soft neutral shadow and a little
@@ -245,8 +249,8 @@ def _srgb(hex_colour: str) -> str:
 def icon_json() -> dict:
     """``icon.json`` of the Icon Composer document.
 
-    Light and dark colours are explicit; tinted and clear appearances are left
-    to the system, which derives them from the layer shapes.  ``GLASS`` holds
+    Light, dark and tinted colours are explicit; the clear appearance is left
+    to the system, which derives it from the layer shapes.  ``GLASS`` holds
     the Liquid Glass settings for the letters.
     """
     layers = []
@@ -262,6 +266,10 @@ def icon_json() -> dict:
                         "appearance": "dark",
                         "value": {"solid": _srgb(PALETTES["dark"][name])},
                     },
+                    {
+                        "appearance": "tinted",
+                        "value": {"solid": _srgb(PALETTES["tinted"][name])},
+                    },
                 ],
             }
         )
@@ -269,6 +277,10 @@ def icon_json() -> dict:
         "fill-specializations": [
             {"value": {"solid": _srgb(PALETTES["light"]["bg"])}},
             {"appearance": "dark", "value": {"solid": _srgb(PALETTES["dark"]["bg"])}},
+            {
+                "appearance": "tinted",
+                "value": {"solid": _srgb(PALETTES["tinted"]["bg"])},
+            },
         ],
         "groups": [{"layers": layers, **GLASS}],
         "supported-platforms": {"squares": ["macOS"]},
