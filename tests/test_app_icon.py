@@ -37,7 +37,7 @@ def test_icon_composer_document_is_complete():
     for name in names:
         assert (ICON_DOC / "Assets" / name).is_file(), name
     appearances = {s.get("appearance") for s in doc["fill-specializations"]}
-    assert appearances == {None, "dark"}
+    assert appearances == {None, "dark", "tinted"}
 
 
 def test_window_mark_is_the_small_drawing():
