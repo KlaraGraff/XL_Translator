@@ -1175,7 +1175,7 @@ class WordTaskResultContractTests(IsolatedAppDataTestCase):
                 )
                 stack.enter_context(
                     patch(
-                        "core.word_task_runner.sanitize_tm_pairs",
+                        "core.translation_core.rules_memory.sanitize_tm_pairs",
                         side_effect=spy_sanitize,
                     )
                 )

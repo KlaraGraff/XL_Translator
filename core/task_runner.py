@@ -118,6 +118,7 @@ from core.tm_hygiene import sanitize_tm_pairs, tm_hygiene_log_lines
 from engines.base_engine import engine_supports_chat
 from core.translation_protocol import should_store_translation_in_tm
 from core.internal_switches import ALIGN_POST_WRITE_CHECK, is_enabled
+from core.translation_core.rules_memory import final_text, store_pairs, write_memory_safely
 from core.translation_core.rules_task import ResidualRepairOutcome
 from core.translation_core.task_flow import TaskCoreFlow
 from core.translation_core.task_job import TaskJob
@@ -3463,15 +3464,7 @@ class TaskRunner(TextRunnerSharedMixin, BaseTaskRunner):
         raise straight out of the worker thread and take the whole task with
         it, so any failure here becomes a warning plus a result note instead.
         """
-        try:
-            return self._write_api_results_to_tm(**kwargs), None
-        except Exception as tm_error:  # noqa: BLE001 - never lose finished work
-            logger.warning(f"记忆库写入失败原始错误：{tm_error!r}")
-            message = (
-                "记忆库写入失败。本次译文不受影响，但该批译文未保存到记忆库："
-                + user_facing_reason(tm_error, fallback="记忆库暂时无法写入。")
-            )
-            return 0, message
+        return write_memory_safely(lambda: self._write_api_results_to_tm(**kwargs))
 
     def _write_api_results_to_tm(
         self,
@@ -3500,8 +3493,7 @@ class TaskRunner(TextRunnerSharedMixin, BaseTaskRunner):
         self._retire_stale_terms()
 
         def _final_text(source_text: str, fallback: str) -> str:
-            value = finals.get(source_text)
-            return value if isinstance(value, str) and value.strip() else fallback
+            return final_text(finals, source_text, fallback)
 
         if auto_source_lang:
             # The model-reported item source language is the final gate.
@@ -3556,24 +3548,19 @@ class TaskRunner(TextRunnerSharedMixin, BaseTaskRunner):
                 task_id=self.task_id,
             )
 
-        new_pairs = [
-            (k, _final_text(k, v))
-            for k, v in normal_api_translations.items()
-            if should_store_translation_in_tm(k, _final_text(k, v)) and not self._smart_skips_tm(k)
-        ]
-        hygiene = sanitize_tm_pairs(
-            new_pairs,
+        return store_pairs(
+            [
+                (k, _final_text(k, v))
+                for k, v in normal_api_translations.items()
+                if should_store_translation_in_tm(k, _final_text(k, v)) and not self._smart_skips_tm(k)
+            ],
+            lang_pair=lang_pair,
             target_lang=target_lang,
             convention=convention,
             heading_majority=heading_majority,
-        )
-        self._log_tm_hygiene(hygiene)
-        return tm_manager.insert_batch(
-            list(hygiene.pairs),
-            lang_pair,
-            max_len,
-            engine_name,
-            sync_reverse=False,
+            max_len=max_len,
+            engine_name=engine_name,
+            log=self._log,
         )
 
     def _smart_skips_tm(self, source_text: str) -> bool:
