@@ -22,6 +22,7 @@ import tempfile
 import threading
 import time
 import unicodedata
+from collections import Counter
 from collections.abc import Callable, Iterable, Mapping, Sequence
 from dataclasses import asdict, dataclass, field, replace
 from pathlib import Path
@@ -729,6 +730,10 @@ class CadTranslationStats:
     locked_texts: int = 0
     # 双语显示时新增的译文文字条数（单行文字的译文另起一行）。
     bilingual_added: int = 0
+    # 写完读回来逐段核对，和写进去的对不上（少了字、整段不见）的文字条数。
+    content_lost: int = 0
+    # 按设置该存的 DWG 版本（如 ACAD2007）存了会丢字、改存成 2018 时，记下原来要存的版本。
+    output_version_fallback: str = ""
     # 改用兼容字体写回的译文条数。
     restyled: int = 0
     # 译文未采用记忆库「始终采用」词条设定译法（重译后仍不符）、标记需复核的条数。
@@ -766,6 +771,8 @@ class CadTranslationResult:
     # 译文已写入、但关键信息对不上或补译后仍夹着原文的文字：{source, translation, kind, problem, reason}，需复核。
     # kind 是 key_info（R5.12）或 residual（R6.2）。
     quality_review: list[dict[str, str]] = field(default_factory=list)
+    # 写完读回来和写进去对不上的文字：{source, written_chars, found_chars}，需复核。
+    content_lost: list[dict[str, Any]] = field(default_factory=list)
 
 
 @dataclass(frozen=True)
@@ -1852,6 +1859,64 @@ def scan_replacement_characters(records: Sequence[DxfRecord]) -> list[str]:
     return [record.value for record in records if any(char in record.value for char in REPLACEMENT_CHARS)]
 
 
+def _read_output_units(path: Path, options: CadPipelineOptions) -> tuple[list[DxfRecord], list[CadTextUnit]]:
+    """读回写好的图纸，按和写之前同一个取法取出各段文字。"""
+    records = _read_dxf_records(path, read_only=True)
+    units = extract_cad_text_units(
+        records,
+        include_block_text=options.include_block_text,
+        locked_blocks=options.locked_blocks,
+        locked_layers=options.locked_layers,
+    )
+    return records, units
+
+
+def _summary_excerpt(text: str, limit: int = 60) -> str:
+    flat = " ".join(str(text).split()).replace("|", "\\|")
+    return flat if len(flat) <= limit else flat[:limit] + "……"
+
+
+def _content_key(text: str) -> str:
+    # 读回来时转换工具可能改动空格、换行（制表、段尾空格），只比字。
+    return "".join(str(text).split())
+
+
+def _shared_ends(left: str, right: str) -> int:
+    prefix = len(os.path.commonprefix([left, right]))
+    suffix = len(os.path.commonprefix([left[prefix:][::-1], right[prefix:][::-1]]))
+    return prefix + suffix
+
+
+def lost_texts(written: Sequence[str], found: Sequence[str]) -> list[dict[str, Any]]:
+    """写进图纸的文字里，读回来找不到一模一样的那些（少了字、整段不见）。
+
+    按去掉空白后的内容逐段配对（同样的文字出现几次就要找回几次）。每段找不回的，
+    在读回来多出的文字里找开头结尾最像的一段，记下写进去和读回来各有多少字，
+    报告里能看出是「2530 个字只剩 1447 个」还是整段不见。
+    """
+    remaining = Counter(_content_key(text) for text in found)
+    missing: list[str] = []
+    for text in written:
+        key = _content_key(text)
+        if remaining[key] > 0:
+            remaining[key] -= 1
+        else:
+            missing.append(text)
+    if not missing:
+        return []
+    extras = [key for key, count in remaining.items() for _ in range(count)]
+    lost: list[dict[str, Any]] = []
+    for text in missing:
+        key = _content_key(text)
+        best = max(extras, key=lambda other: _shared_ends(key, other), default="")
+        lost.append({
+            "source": text,
+            "written_chars": len(key),
+            "found_chars": len(best) if best and _shared_ends(key, best) else 0,
+        })
+    return lost
+
+
 def _select_candidates(
     units: Sequence[CadTextUnit],
     options: CadPipelineOptions,
@@ -2072,6 +2137,35 @@ class CadTranslationPipeline:
         convert(source, destination)
         seconds = f"{time.monotonic() - began:.1f}"
         self._emit(stage, done, total, finished.format(seconds))
+
+    def _save_dwg(self, translated_dxf: Path, staged: Path, version: str | None) -> None:
+        """把写好译文的 DXF 存成 DWG；``version`` 为 None 时存默认的 2018 格式。"""
+        converter = self.converter
+        if converter is None:
+            raise CadPipelineError("翻译 DWG 需要先连接图纸转换工具。")
+        self._convert(
+            "write",
+            converter.dxf_to_dwg if version is None
+            else lambda src, dst: converter.dxf_to_dwg(src, dst, version=version),
+            translated_dxf,
+            staged,
+            started="正在将译文转换回 DWG 图纸",
+            finished="已转换回 DWG 图纸，用时 {0} 秒",
+        )
+
+    def _read_back_dwg(self, staged: Path, verification_dxf: Path) -> None:
+        """读回刚生成的 DWG 核对文字：转换完成算校验阶段的一半，检查做完才到头。"""
+        if self.converter is None:
+            raise CadPipelineError("翻译 DWG 需要先连接图纸转换工具。")
+        self._convert(
+            "verify",
+            self.converter.dwg_to_dxf,
+            staged,
+            verification_dxf,
+            started="正在重新读取译文图纸以进行校验",
+            finished="已重新读取译文图纸，用时 {0} 秒",
+            total=2,
+        )
 
     def _call_with_some_translated(
         self, translations: Mapping[str, str], texts: list[str], glossary: Mapping[str, str], **kwargs: Any
@@ -2514,60 +2608,72 @@ class CadTranslationPipeline:
             if options.keep_work_dxf:
                 shutil.copy2(translated_dxf, persisted_work_dxf)
             staged_output = temp_root / f"{source.stem}_staged{output.suffix.lower()}"
-            if output.suffix.lower() == ".dwg":
+            is_dwg = output.suffix.lower() == ".dwg"
+            output_version: str | None = None
+            # 写进去的每段文字（和读回时同一个取法）：写完读回来逐段核对，少了字的列进报告。
+            written_texts = [
+                unit.plain_text
+                for unit in extract_cad_text_units(
+                    records,
+                    include_block_text=options.include_block_text,
+                    locked_blocks=options.locked_blocks,
+                    locked_layers=options.locked_layers,
+                )
+            ] if options.verify_roundtrip else []
+            if is_dwg:
                 if self.converter is None:
                     raise CadPipelineError("翻译 DWG 需要先连接图纸转换工具。")
-                converter = self.converter
                 output_version = resolve_output_version(source, options.output_version)
                 if output_version is not None:
                     self._emit("write", 0, 1, f"译文图纸将保存为 AutoCAD {output_version[4:]} 格式")
-                self._convert(
-                    "write",
-                    converter.dxf_to_dwg if output_version is None
-                    else lambda src, dst: converter.dxf_to_dwg(src, dst, version=output_version),
-                    translated_dxf,
-                    staged_output,
-                    started="正在将译文转换回 DWG 图纸",
-                    finished="已转换回 DWG 图纸，用时 {0} 秒",
-                )
+                self._save_dwg(translated_dxf, staged_output, output_version)
             else:
                 shutil.copy2(translated_dxf, staged_output)
             timings["write"] = round(time.perf_counter() - write_started, 4)
             self._emit("write", 1, 1, "译文已写入图纸")
             verification_dxf = translated_dxf
             self._check_stop()
-            if output.suffix.lower() == ".dwg" and options.verify_roundtrip:
-                if self.converter is None:
-                    raise CadPipelineError("翻译 DWG 需要先连接图纸转换工具。")
+            if is_dwg and options.verify_roundtrip:
                 verification_dxf = temp_root / f"{source.stem}_verify.dxf"
-                # 读回刚生成的 DWG 核对文字：转换完成算校验阶段的一半，检查做完才到头。
-                self._convert(
-                    "verify",
-                    self.converter.dwg_to_dxf,
-                    staged_output,
-                    verification_dxf,
-                    started="正在重新读取译文图纸以进行校验",
-                    finished="已重新读取译文图纸，用时 {0} 秒",
-                    total=2,
-                )
+                self._read_back_dwg(staged_output, verification_dxf)
+            content_lost: list[dict[str, Any]] = []
             if options.verify_roundtrip:
                 self._check_stop()
                 # 译文已经写进文件，往下只核对读回来的那一份：先放掉内存里这一份（job 里
                 # 也引用着同一个列表，所以清空而不是 del），大图纸不必同时装着两份。
                 records.clear()
-                output_records = _read_dxf_records(verification_dxf, read_only=True)
-                output_units = extract_cad_text_units(
-                    output_records,
-                    include_block_text=options.include_block_text,
-                    locked_blocks=options.locked_blocks,
-                    locked_layers=options.locked_layers,
-                )
+                output_records, output_units = _read_output_units(verification_dxf, options)
+                content_lost = lost_texts(written_texts, [unit.plain_text for unit in output_units])
+                if content_lost and is_dwg and output_version is not None:
+                    # 转换工具从 DXF 往 2018 以前的格式（2007、2010、2013 都试过）存分栏的多行文字时，
+                    # 会截掉一大段；2018 格式一字不少。存老格式丢了字，就改存 2018 再核对一遍。
+                    self._emit(
+                        "verify", 1, 2,
+                        f"存成 AutoCAD {output_version[4:]} 格式后读回核对，有 {len(content_lost)} 段文字不完整，"
+                        "改存为 AutoCAD 2018 格式",
+                        level="WARN",
+                    )
+                    stats.output_version_fallback = output_version
+                    output_version = None
+                    output_records, output_units = [], []
+                    staged_output = temp_root / f"{source.stem}_staged_2018{output.suffix.lower()}"
+                    self._save_dwg(translated_dxf, staged_output, None)
+                    verification_dxf = temp_root / f"{source.stem}_verify_2018.dxf"
+                    self._read_back_dwg(staged_output, verification_dxf)
+                    output_records, output_units = _read_output_units(verification_dxf, options)
+                    content_lost = lost_texts(written_texts, [unit.plain_text for unit in output_units])
+                stats.content_lost = len(content_lost)
+                if content_lost:
+                    self._emit(
+                        "verify", 1, 2,
+                        f"写入后读回核对，有 {len(content_lost)} 段文字和写进去的不一致（可能丢字），已列入报告，请复核",
+                        level="WARN",
+                    )
                 if options.check_entity_counts and len(output_units) != len(units) + stats.bilingual_added + stats.layout_wrapped:
                     raise CadPipelineError("写入译文后，图纸中的文字数量与原图不一致，为安全起见，未生成译文图纸。")
             else:
-                output_records = records
-                output_units = extract_cad_text_units(
-                    output_records,
+                output_records, output_units = records, extract_cad_text_units(
+                    records,
                     include_block_text=options.include_block_text,
                     locked_blocks=options.locked_blocks,
                     locked_layers=options.locked_layers,
@@ -2666,6 +2772,11 @@ class CadTranslationPipeline:
                 "timings": timings,
                 "units": unit_reports,
                 "layout_overflow": layout_unresolved,
+                # 实际存成的 DWG 版本（None：DXF，或默认的 2018）；按设置该存的老版本会丢字、改存 2018 时
+                # output_version_fallback 是原来要存的版本。
+                "output_version": (output_version or DWG_DEFAULT_OUTPUT) if is_dwg else None,
+                "output_version_fallback": stats.output_version_fallback,
+                "content_lost": content_lost,
                 "summary": str(summary_path),
                 "unsupported_features": unsupported_features,
             }
@@ -2683,7 +2794,19 @@ class CadTranslationPipeline:
                     if _count_kind(quality_review, "key_info")
                     else []
                 ),
-                f"- 缩到最小字号比例仍与相邻文字重叠或超出图框：{stats.layout_unresolved} 处", "",
+                f"- 缩到最小字号比例仍与相邻文字重叠或超出图框：{stats.layout_unresolved} 处",
+                f"- 写入后读回核对，和写进去的不一致（可能丢字）：{len(content_lost)} 处",
+                *(
+                    [f"- 存成 AutoCAD {stats.output_version_fallback[4:]} 格式会丢字（分栏的多行文字），已改存为 AutoCAD 2018 格式，"
+                     "AutoCAD 2017 及更早的版本打不开"]
+                    if stats.output_version_fallback
+                    else []
+                ),
+                *(
+                    f"  - 写入 {item['written_chars']} 字、读回 {item['found_chars']} 字：{_summary_excerpt(item['source'])}"
+                    for item in content_lost
+                ),
+                "",
                 "| 编号 | 原文 | 译文 | 状态 | 原因 |", "|---|---|---|---|---|",
             ]
             for item in unit_reports:
@@ -2723,6 +2846,7 @@ class CadTranslationPipeline:
                     for text, (kind, detail) in quality_review.items()
                     if text in translations
                 ],
+                content_lost=content_lost,
             )
 
     # ── 翻译这一段（工作包 5.5：旧流程和统一核心共用下面这些方法，先后一字不差） ──────────

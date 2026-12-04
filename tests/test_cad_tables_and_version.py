@@ -197,14 +197,15 @@ def test_output_version_setting_overrides_the_source(tmp_path):
 
 
 class VersionConverter:
-    """把任何 DWG 都「转」成同一份 DXF，记下写回时要的版本。"""
+    """把原图「转」成给定的 DXF、写好的译文图纸原样读回，记下写回时要的版本。"""
 
     def __init__(self, dxf: str):
         self.dxf = dxf
         self.versions: list[str | None] = []
 
     def dwg_to_dxf(self, source, destination):
-        destination.write_text(self.dxf, encoding="utf-8")
+        text = Path(source).read_text(encoding="utf-8") if "_staged" in Path(source).name else self.dxf
+        destination.write_text(text, encoding="utf-8")
         return destination
 
     def dxf_to_dwg(self, source, destination, version=None):
@@ -307,3 +308,78 @@ def test_text_split_by_an_inline_font_change_is_translated_as_one_phrase(tmp_pat
         translation_font="original",
     )
     assert _field(_entities(output, "MTEXT")[0], 1) == "{\\fSimSun|b0;Vue en plan}{\\fSimHei|b0;}\\PNote"
+
+
+# ── 写完读回逐段核对；老版本丢字时改存 2018 ─────────────────────────────
+
+
+class LossyConverter:
+    """存 2018 以前的版本（或 ``always`` 时任何版本）会把一段译文截短，模拟转换工具丢分栏文字。"""
+
+    def __init__(self, dxf: str, *, always: bool = False):
+        self.dxf = dxf
+        self.always = always
+        self.versions: list[str | None] = []
+
+    def dwg_to_dxf(self, source, destination):
+        # 原图：给出图纸；写好的译文图纸：原样读回。
+        text = Path(source).read_text(encoding="utf-8") if "_staged" in Path(source).name else self.dxf
+        destination.write_text(text, encoding="utf-8")
+        return destination
+
+    def dxf_to_dwg(self, source, destination, version=None):
+        self.versions.append(version)
+        text = Path(source).read_text(encoding="utf-8")
+        if version is not None or self.always:
+            text = text.replace("Wall demolition plan", "Wall demol")
+        destination.write_text(text, encoding="utf-8")
+        return destination
+
+
+def _lossy_run(tmp_path, converter):
+    pipeline = CadTranslationPipeline(
+        converter=converter,
+        translator=lambda texts, glossary: {"墙体拆除图": "Wall demolition plan"},
+    )
+    output = tmp_path / "out" / "out.dwg"
+    result = pipeline.translate_file(_dwg(tmp_path, "AC1021"), output, options=CadPipelineOptions(target_lang="en"))
+    return result, output
+
+
+def test_text_lost_in_an_old_dwg_version_is_saved_as_2018_instead(tmp_path):
+    import json
+
+    converter = LossyConverter(_drawing(*_text("20", "墙体拆除图"), *_text("21", "设备")))
+    result, output = _lossy_run(tmp_path, converter)
+    # 先按原图存 2007，读回少了字，改存 2018 再核对一遍
+    assert converter.versions == ["ACAD2007", None]
+    assert result.stats.output_version_fallback == "ACAD2007"
+    assert result.content_lost == [] and result.stats.content_lost == 0
+    assert "Wall demolition plan" in output.read_text(encoding="utf-8")
+    manifest = json.loads(result.manifest.read_text(encoding="utf-8"))
+    assert manifest["output_version"] == "ACAD2018"
+    assert manifest["output_version_fallback"] == "ACAD2007"
+    assert "已改存为 AutoCAD 2018 格式" in result.summary.read_text(encoding="utf-8")
+
+
+def test_text_still_lost_after_writing_is_listed_for_review(tmp_path):
+    converter = LossyConverter(_drawing(*_text("20", "墙体拆除图"), *_text("21", "设备")), always=True)
+    result, _output = _lossy_run(tmp_path, converter)
+    assert result.content_lost == [
+        {"source": "Wall demolition plan", "written_chars": len("Walldemolitionplan"), "found_chars": len("Walldemol")},
+    ]
+    assert result.stats.content_lost == 1
+    summary = result.summary.read_text(encoding="utf-8")
+    assert "和写进去的不一致（可能丢字）：1 处" in summary
+    assert "写入 18 字、读回 9 字：Wall demolition plan" in summary
+
+
+def test_lost_texts_matches_by_content_and_counts_repeats():
+    from core.cad_translation import lost_texts
+
+    # 只差空白不算丢；同样的文字写了两次就要读回两次
+    assert lost_texts(["设计 说明", "A"], ["设计说明", "A"]) == []
+    assert lost_texts(["A", "A"], ["A"]) == [{"source": "A", "written_chars": 1, "found_chars": 0}]
+    assert lost_texts(["一二三四五六"], ["一二三", "别的"]) == [
+        {"source": "一二三四五六", "written_chars": 6, "found_chars": 3},
+    ]

@@ -747,6 +747,7 @@ class CadTaskRunner(BaseTaskRunner):
                     or stats.unsupported_entities
                     or stats.unknown_entity_count
                     or stats.layout_unresolved
+                    or getattr(stats, "content_lost", 0)
                     else "succeeded",
                     "stats": {
                         "candidate_entities": stats.candidate_entities,
@@ -762,6 +763,7 @@ class CadTaskRunner(BaseTaskRunner):
                         "unknown_entity_count": stats.unknown_entity_count,
                         "layout_fitted": stats.layout_fitted,
                         "layout_unresolved": stats.layout_unresolved,
+                        "content_lost": getattr(stats, "content_lost", 0),
                         "term_not_applied": getattr(stats, "term_not_applied", 0),
                     },
                     "unresolved": result.unresolved,
@@ -823,6 +825,26 @@ class CadTaskRunner(BaseTaskRunner):
                     issues.append({"file": source.name, "severity": "needs_review", "reason": "residual_foreign_text", "count": stats.residual_foreign_text_count, "problem": f"有 {stats.residual_foreign_text_count} 处译文中仍夹有未翻译的原文"})
                 if stats.layout_unresolved:
                     issues.append({"file": source.name, "severity": "needs_review", "reason": "layout_overflow", "count": stats.layout_unresolved, "problem": f"有 {stats.layout_unresolved} 处译文已缩到最小字号比例，仍与相邻文字重叠或超出图框，请复核"})
+                for entry in getattr(result, "content_lost", None) or ():
+                    # 写完读回来和写进去的对不上：转换工具丢了字，逐段列给用户核对。
+                    issues.append({
+                        "file": source.name,
+                        "source": entry.get("source", ""),
+                        "reason": "content_lost",
+                        "severity": "needs_review",
+                        "problem": "写入图纸后读回核对，这段文字不完整（可能丢字）",
+                        "status": f"写入 {entry.get('written_chars', 0)} 字，读回 {entry.get('found_chars', 0)} 字",
+                    })
+                fallback = getattr(stats, "output_version_fallback", "")
+                if fallback:
+                    issues.append({
+                        "file": source.name,
+                        "reason": "output_version_fallback",
+                        "severity": "resolved",
+                        "problem": f"存成 AutoCAD {fallback[4:]} 格式会丢字（分栏的多行文字），已改存为 AutoCAD 2018 格式；"
+                                   "AutoCAD 2017 及更早的版本打不开",
+                    })
+                    self._log("WARN", f"{source.name}：存成 AutoCAD {fallback[4:]} 格式会丢字，已改存为 AutoCAD 2018 格式")
                 if stats.unsupported_entities or stats.unknown_entity_count:
                     issues.append({"file": source.name, "severity": "needs_review", "reason": "unsupported_entities", "count": stats.unsupported_entities + stats.unknown_entity_count, "problem": f"有 {stats.unsupported_entities + stats.unknown_entity_count} 处图纸内容的类型暂不支持翻译，已保持原样"})
                 self._file_progress.emit(source, "generated", "verify", completed=1, total=1, result=file_result)
