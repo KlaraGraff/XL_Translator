@@ -94,7 +94,6 @@ from core.grid_context import grid_context_block
 from core import typography_step
 from core.translation_core.drawing_job import DrawingJob
 from core.key_info_check import REVIEW_PROBLEM as KEY_INFO_PROBLEM
-from core.review_context import neighbour_contexts
 from core.cad_language import (
     NON_LATIN_SCRIPT_RE as _NON_LATIN_SCRIPT_RE,
     TARGET as _LANG_TARGET,
@@ -3193,10 +3192,6 @@ class CadTranslationPipeline:
         )
         job.remaining = [text for text in remaining if text not in translations]
 
-    def _drawing_review_contexts(self, job: DrawingJob) -> None:
-        """R3.2：复查时带前后各 3 条文字，按图纸里文字实体的先后取，与 Word 同一个取法。"""
-        self._review_contexts = neighbour_contexts(job.texts)
-
     def _drawing_route(self, job: DrawingJob) -> None:
         """S5：程序拿不准语种的，交给会回报语种的翻译器；其余走普通翻译。"""
         job.checked = (
@@ -3382,27 +3377,6 @@ class CadTranslationPipeline:
             if text in job.translations:
                 job.term_review[text] = self._term_session.not_applied_detail(text)
         job.stats.term_not_applied = len(job.term_review)
-
-    def _drawing_close_memory(self, job: DrawingJob) -> None:
-        """R9.3：收尾记忆库会话，模型新译的短词在「自动识别场景」下自动保存（R9.5）；
-        复查后采用、写最后一版的不当标准译法。"""
-        if self._term_session is None:
-            return
-        translations = job.translations
-        self._term_stage = "translate"
-        occurrences: dict[str, int] = {}
-        for unit in job.candidates:
-            for run in unit.runs or (CadTextRun(0, len(unit.plain_text), unit.plain_text),):
-                occurrences[run.text] = occurrences.get(run.text, 0) + 1
-        self.term_memory.close(
-            self._term_session,
-            {
-                text: translations[text]
-                for text in job.remaining
-                if text in translations and text not in job.review_accepted and text not in job.review_drafts
-            },
-            counts=occurrences,
-        )
 
     def _drawing_store_sentences(self, job: DrawingJob) -> None:
         """R9.1：整句最终译文存进记忆库（R9.2 入库口照样拦），下次翻同一张图直接复用。"""

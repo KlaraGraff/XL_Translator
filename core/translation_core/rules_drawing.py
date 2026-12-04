@@ -13,14 +13,19 @@ from __future__ import annotations
 from core.internal_switches import ALIGN_CAD_KEY_INFO, is_enabled
 from core.key_info_check import REVIEW_PROBLEM as KEY_INFO_PROBLEM
 from core.key_info_check import find_key_info_issues, review_detail
+from core.review_context import neighbour_contexts
 from core.translation_core.drawing_job import DrawingJob
+from core.translation_core.rules_memory import final_for_session
 
 # ── ③ 上下文 ──
 
 
 def review_neighbours(job: DrawingJob) -> None:
-    """R3.2：复查时带前后各 3 条文字（按图纸里文字实体的先后取）。"""
-    job.shell._drawing_review_contexts(job)
+    """R3.2：复查时带前后各 3 条文字（按图纸里文字实体的先后取）。
+
+    取法和按文件走、Word 是同一份（``core.review_context``）；图纸不分块，整张图一块。
+    """
+    job.shell._review_contexts = neighbour_contexts(job.texts)
 
 
 # ── ⑤ 收下模型译文 ──
@@ -87,8 +92,21 @@ def terms_not_applied(job: DrawingJob) -> None:
 
 
 def close_memory(job: DrawingJob) -> None:
-    """R9.3：收尾记忆库会话，自动存短词（R9.5）。"""
-    job.shell._drawing_close_memory(job)
+    """R9.3：收尾记忆库会话，模型新译的短词在「自动识别场景」下自动保存（R9.5）。
+
+    交给会话的译文和按文件走的是同一个挑法（:func:`rules_memory.final_for_session`）；
+    次数按图纸里每段文字（MTEXT 按格式分开的每一截）出现几次数。
+    """
+    shell = job.shell
+    session = shell._term_session
+    if session is None:
+        return
+    shell._term_stage = "translate"
+    occurrences: dict[str, int] = {}
+    for unit in job.candidates:
+        for text in [run.text for run in unit.runs] if unit.runs else [unit.plain_text]:
+            occurrences[text] = occurrences.get(text, 0) + 1
+    shell.term_memory.close(session, final_for_session(job), counts=occurrences)
 
 
 def store_sentences(job: DrawingJob) -> None:
