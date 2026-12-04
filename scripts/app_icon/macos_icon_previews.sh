@@ -123,3 +123,9 @@ PLIST
 printf '#!/bin/sh\n' > "$APP/Contents/MacOS/Probe"; chmod +x "$APP/Contents/MacOS/Probe"
 swift "$ROOT/scripts/app_icon/render_app_icon.swift" "$APP" "$OUT/finder-$(sw_vers -productVersion).png" 512
 ls -l "$OUT"
+
+# Artifacts are not reachable from every reviewer's network; the renders are
+# also printed into the log (tar.gz, base64) between these markers.
+echo "-----BEGIN ICON PREVIEWS-----"
+tar -C "$OUT" -czf - $(cd "$OUT" && ls *.png) | base64
+echo "-----END ICON PREVIEWS-----"
