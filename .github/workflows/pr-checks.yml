@@ -242,8 +242,9 @@ jobs:
       fail-fast: false
       matrix:
         os: [macos-15, windows-latest]
-    runs-on: ${{ matrix.os }}
-    timeout-minutes: 30
+    # 走 maple 的 Mac 时：整台 Mac 一次只跑一个任务，排队时间也算进超时，所以多给 60 分钟。
+    runs-on: ${{ matrix.os == 'macos-15' && fromJSON(vars.MAC_RUNNER == 'self' && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) && '["self-hosted","macOS","ARM64","xl-translator-mac"]' || '"macos-15"') || matrix.os }}
+    timeout-minutes: ${{ matrix.os == 'macos-15' && vars.MAC_RUNNER == 'self' && 90 || 30 }}
     steps:
       - uses: actions/checkout@v6.0.3
       - uses: actions/setup-python@v6.2.0
@@ -272,8 +273,9 @@ jobs:
       fail-fast: false
       matrix:
         os: [macos-15, windows-latest]
-    runs-on: ${{ matrix.os }}
-    timeout-minutes: 45
+    # 走 maple 的 Mac 时：整台 Mac 一次只跑一个任务，排队时间也算进超时，所以多给 60 分钟。
+    runs-on: ${{ matrix.os == 'macos-15' && fromJSON(vars.MAC_RUNNER == 'self' && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) && '["self-hosted","macOS","ARM64","xl-translator-mac"]' || '"macos-15"') || matrix.os }}
+    timeout-minutes: ${{ matrix.os == 'macos-15' && vars.MAC_RUNNER == 'self' && 105 || 45 }}
     steps:
       - uses: actions/checkout@v6.0.3
       - uses: actions/setup-python@v6.2.0
@@ -312,8 +314,9 @@ jobs:
       fail-fast: false
       matrix:
         os: [macos-15, windows-latest]
-    runs-on: ${{ matrix.os }}
-    timeout-minutes: 15
+    # 走 maple 的 Mac 时：整台 Mac 一次只跑一个任务，排队时间也算进超时，所以多给 60 分钟。
+    runs-on: ${{ matrix.os == 'macos-15' && fromJSON(vars.MAC_RUNNER == 'self' && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) && '["self-hosted","macOS","ARM64","xl-translator-mac"]' || '"macos-15"') || matrix.os }}
+    timeout-minutes: ${{ matrix.os == 'macos-15' && vars.MAC_RUNNER == 'self' && 75 || 15 }}
     steps:
       - uses: actions/checkout@v6.0.3
       - uses: actions/setup-python@v6.2.0
