@@ -45,7 +45,7 @@
 
 ![Word 论文双语对照](docs/images/readme/result-paper-word.png)
 
-**学术论文（PDF，英译中）**：双栏排版不变，公式、插图留在原位置，正文、标题和表格文字译成中文。
+**学术论文（PDF，英译中）**：双栏排版不变，行内和行间公式原样保留，正文按原版面重排成中文。
 
 ![PDF 论文原文与译文](docs/images/readme/result-paper-pdf.png)
 

@@ -45,7 +45,7 @@ All of these are output files translated by a real model, with no manual edits. 
 
 ![Word paper, bilingual](docs/images/readme/result-paper-word.png)
 
-**Research paper (PDF, English to Chinese)**: two-column layout unchanged; equations and figures stay in place; body text, headings and table text translated.
+**Research paper (PDF, English to Chinese)**: two-column layout unchanged; inline and display equations kept; text reflowed on the original pages.
 
 ![PDF paper, original and translation](docs/images/readme/result-paper-pdf.png)
 
