@@ -748,6 +748,7 @@ class CadTaskRunner(BaseTaskRunner):
                     or stats.unknown_entity_count
                     or stats.layout_unresolved
                     or getattr(stats, "content_lost", 0)
+                    or getattr(stats, "bilingual_omitted", 0)
                     else "succeeded",
                     "stats": {
                         "candidate_entities": stats.candidate_entities,
@@ -834,6 +835,28 @@ class CadTaskRunner(BaseTaskRunner):
                         "severity": "needs_review",
                         "problem": "写入图纸后读回核对，这段文字不完整（可能丢字）",
                         "status": f"写入 {entry.get('written_chars', 0)} 字，读回 {entry.get('found_chars', 0)} 字",
+                    })
+                outside = getattr(result, "bilingual_outside", None) or []
+                if outside:
+                    # 原位放不下的说明英文放到了图框外：写进了图纸，报告里说一句打印时要注意。
+                    title = outside[0].get("title") or "设计说明译文"
+                    issues.append({
+                        "file": source.name,
+                        "reason": "bilingual_outside_frame",
+                        "severity": "resolved",
+                        "count": len(outside),
+                        "problem": f"{len(outside)} 段分栏说明的英文在原位放不下，已按顺序放到图框外新开的「{title}」里，"
+                                   "每段前标了对应的中文；只打印图框内时这块打不出来",
+                    })
+                    self._log("WARN", f"{source.name}：{len(outside)} 段分栏说明的英文放到了图框外，只打印图框内时这块打不出来")
+                for entry in getattr(result, "bilingual_omitted", None) or ():
+                    issues.append({
+                        "file": source.name,
+                        "source": entry.get("source", ""),
+                        "reason": "bilingual_omitted",
+                        "severity": "needs_review",
+                        "problem": "分栏说明的英文在原位放不下，图框外也没有空地，未写进图纸",
+                        "status": entry.get("translation", ""),
                     })
                 fallback = getattr(stats, "output_version_fallback", "")
                 if fallback:

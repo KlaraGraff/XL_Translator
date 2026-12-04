@@ -1,0 +1,230 @@
+"""CAD 分栏说明（带「分栏」的多行文字）双语：英文单独成段排在中文后面；放不下放到图框外；存老版本前拆栏。
+
+样图都是自造的：一个 400×200 的图框，里面一段分 4 栏的说明（栏宽 80、栏间距 10、栏高 170）。
+"""
+from __future__ import annotations
+
+from core.cad_columns import (
+    _entity_points,
+    _reference,
+    column_mtext_count,
+    mtext_columns,
+    split_columns,
+)
+from core.cad_translation import _parse_dxf, _plain_text
+from tests.test_cad_bilingual_list import _line
+from tests.test_cad_new_features import _drawing, _entities, _field, _text, _translate
+
+LEFT, TOP = 10.0, 190.0
+WIDTH, GUTTER, COLUMN_HEIGHT = 80.0, 10.0, 170.0
+NOTES = ["设计说明", "一、本说明适用于自造样图", "二、管道采用钢管", "三、阀门采用闸阀"]
+ENGLISH = {
+    "设计说明": "Design notes",
+    "一、本说明适用于自造样图": "I. These notes apply to a self-made sample drawing.",
+    "二、管道采用钢管": "II. Pipes are steel pipes.",
+    "三、阀门采用闸阀": "III. Valves are gate valves.",
+}
+
+
+def _column_mtext(handle, paragraphs, *, x=LEFT, y=TOP, extents=12.0, count=4):
+    """分栏的多行文字：AutoCAD 2018 式，分栏设置在 ``101 Embedded Object`` 后面。"""
+    return (
+        (0, "MTEXT"), (5, handle), (330, "1F"), (100, "AcDbEntity"), (8, "NOTES"), (100, "AcDbMText"),
+        (10, str(x)), (20, str(y)), (30, "0"), (40, "2.5"), (41, str(WIDTH)), (46, str(COLUMN_HEIGHT)),
+        (71, "1"), (72, "5"), (1, "\\P".join(paragraphs)), (7, "Standard"),
+        (101, "Embedded Object"), (70, "1"), (10, "1"), (20, "0"), (30, "0"),
+        (11, str(x)), (21, str(y)), (31, "0"), (40, str(WIDTH)), (41, str(COLUMN_HEIGHT)),
+        (42, str(WIDTH)), (43, str(extents)), (71, "1"), (72, str(count)), (44, str(WIDTH)), (45, str(GUTTER)),
+        (73, "0"), (74, "0"),
+    )
+
+
+def _frame():
+    return (
+        *_line("A1", 0, 0, 400, 0), *_line("A2", 400, 0, 400, 200),
+        *_line("A3", 400, 200, 0, 200), *_line("A4", 0, 200, 0, 0),
+    )
+
+
+def _crowded():
+    """说明四周挤满：第一栏中文下面紧接着一行字，后面三栏顶上各有一行字。"""
+    return (
+        *_text("B1", "下面的另一段文字", x=LEFT, y=TOP - 16),
+        *(
+            record for index in range(1, 4)
+            for record in _text(f"B{index + 2}", "另一段文字", x=LEFT + index * (WIDTH + GUTTER), y=TOP - 2)
+        ),
+    )
+
+
+def _run(tmp_path, *extra, notes=NOTES):
+    drawing = _drawing(*_frame(), *_column_mtext("30", notes), *extra)
+    translations = {**ENGLISH, "\n".join(notes): "\n".join(ENGLISH[note] for note in notes)}
+    return _translate(
+        tmp_path, drawing, translations, source_lang="zh", target_lang="en",
+        display_mode="source_first", fit_layout=True, fit_default_scale=0.7, fit_min_scale=0.4,
+    )
+
+
+def _mtexts(path):
+    """输出里每段多行文字：``(x, y, 内容)``。"""
+    out = []
+    for body in _entities(path, "MTEXT"):
+        main = []
+        for record in body:
+            if record.code == 101:
+                break
+            main.append(record)
+        raw = "".join(record.value for record in main if record.code in {3, 1})
+        out.append((float(_field(main, 10)), float(_field(main, 20)), raw))
+    return out
+
+
+def test_english_goes_under_its_own_chinese_when_there_is_room(tmp_path):
+    result, output, _messages = _run(tmp_path)
+
+    texts = _mtexts(output)
+    chinese = [text for text in texts if "设计说明" in text[2]]
+    assert len(chinese) == 1 and "Design" not in chinese[0][2]
+    english = [text for text in texts if "Design notes" in text[2]]
+    assert len(english) == 1
+    x, y, _raw = english[0]
+    # 排在中文这一栏、中文下面，图框里面。
+    assert x == LEFT and y < TOP
+    assert not result.bilingual_outside and not result.bilingual_omitted
+
+
+def test_english_that_does_not_fit_goes_outside_the_frame_with_a_title_and_reference(tmp_path):
+    result, output, messages = _run(tmp_path, *_crowded())
+
+    assert [item["side"] for item in result.bilingual_outside] == ["right"]
+    assert not result.bilingual_omitted
+    pieces = [text for text in _mtexts(output) if "Design notes" in text[2] or "英文译文" in text[2]]
+    assert pieces, _mtexts(output)
+    x, y, raw = pieces[0]
+    # 图框右边，离开一段，顶和图框顶对齐。
+    assert x > 400 and y == 200
+    assert "设计说明英文译文" in raw
+    assert "【对应中文：设计说明 至 三】" in raw
+    assert "Valves are gate valves" in "".join(piece[2] for piece in pieces)
+    # 中文那段一个字不动。
+    assert any(raw == "\\P".join(NOTES) for _x, _y, raw in _mtexts(output))
+    assert any("图框外" in message and "打不出来" in message for message in messages)
+    summary = result.summary.read_text(encoding="utf-8")
+    assert "只打印图框内时这块打不出来" in summary
+
+
+def test_outside_block_moves_above_when_the_right_side_is_taken(tmp_path):
+    result, output, _messages = _run(tmp_path, *_crowded(), *_text("C1", "右边另一张图", x=420, y=100))
+
+    assert [item["side"] for item in result.bilingual_outside] == ["above"]
+    pieces = [text for text in _mtexts(output) if "英文译文" in text[2]]
+    x, y, _raw = pieces[0]
+    assert x == 0 and y > 200
+
+
+def test_english_is_left_out_and_reported_when_no_side_is_free(tmp_path):
+    blockers = (
+        *_text("C1", "右边另一张图", x=420, y=100),
+        *_text("C2", "上边另一张图", x=20, y=250),
+        *_text("C3", "下边另一张图", x=20, y=-50),
+        *_text("C4", "左边另一张图", x=-60, y=100),
+    )
+    result, output, _messages = _run(tmp_path, *_crowded(), *blockers)
+
+    assert not result.bilingual_outside
+    assert len(result.bilingual_omitted) == 1
+    assert not any("Design notes" in raw for _x, _y, raw in _mtexts(output))
+
+
+def test_reference_names_the_first_words_and_the_last_item_number():
+    source = "设   计   说   明\n一、工程概况\n   1.2 本工程为自造样图\n6.4.1 灭火器\n（3）末条说明"
+    assert _reference(source) == "【对应中文：设计说明 至 （3）】"
+    assert _reference("废。报废原则详见规范第十条，应制作标识\n七、排水系统\n15、末条") == "【对应中文：废。报废原则详见规范第十… 至 15】"
+    assert _reference("没有条目号的一段话") == "【对应中文：没有条目号的一段话】"
+
+
+def test_hatch_elevation_point_and_ellipse_axis_are_not_taken_as_drawn_points():
+    records = _parse_dxf(_drawing(
+        (0, "HATCH"), (5, "40"), (330, "1F"), (100, "AcDbEntity"), (8, "0"), (100, "AcDbHatch"),
+        (10, "0"), (20, "0"), (30, "0"), (2, "SOLID"), (70, "1"), (71, "0"), (91, "1"), (92, "2"),
+        (72, "1"), (73, "1"), (93, "2"), (10, "500"), (20, "500"), (42, "0"), (10, "510"), (20, "510"), (42, "0"),
+        (0, "ELLIPSE"), (5, "41"), (330, "1F"), (100, "AcDbEntity"), (8, "0"), (100, "AcDbEllipse"),
+        (10, "1000"), (20, "1000"), (30, "0"), (11, "10"), (21, "0"), (31, "0"), (40, "0.5"),
+    ))
+    points = _entity_points(records)["0"]
+    assert (0.0, 0.0) not in points and (10.0, 0.0) not in points
+    assert (500.0, 500.0) in points
+    assert (990.0, 990.0) in points and (1010.0, 1010.0) in points
+
+
+def test_column_text_is_split_into_one_plain_text_per_column_when_parts_match():
+    records = _parse_dxf(_drawing(*_column_mtext("30", ["第一栏的字", "第二栏的字"])))
+    assert column_mtext_count(records) == 1
+    handles = iter(["300", "301"])
+    split, added = split_columns(
+        records,
+        {"30": [(LEFT, TOP, "第一栏的字"), (LEFT + WIDTH + GUTTER, TOP, "第二栏的字")]},
+        _plain_text,
+        new_handle=lambda: next(handles),
+    )
+    assert (split, added) == (1, 1)
+    bodies = [body for body in _entities_from(records, "MTEXT")]
+    assert len(bodies) == 2
+    assert all(mtext_columns(body) is None for body in bodies)
+    assert [(_field(body, 5), _field(body, 10), _field(body, 1)) for body in bodies] == [
+        ("30", "10", "第一栏的字"), ("300", "100", "第二栏的字"),
+    ]
+
+
+def test_column_text_is_left_alone_when_parts_do_not_match():
+    records = _parse_dxf(_drawing(*_column_mtext("30", ["第一栏的字", "第二栏的字"])))
+    split, added = split_columns(
+        records, {"30": [(LEFT, TOP, "别的字")]}, _plain_text, new_handle=lambda: "300",
+    )
+    assert (split, added) == (0, 0)
+    assert column_mtext_count(records) == 1
+
+
+def _entities_from(records, kind):
+    out = []
+    current = None
+    for record in records:
+        if record.code == 0:
+            current = [] if record.value == kind else None
+            if current is not None:
+                out.append(current)
+        elif current is not None:
+            current.append(record)
+    return out
+
+
+def test_2007_column_parts_are_read_in_the_order_the_main_text_links_them(tmp_path):
+    """2007 格式：第一栏是主段，扩展数据按顺序列着后面几栏（各是一段多行文字）的句柄。"""
+    from core.cad_translation import read_column_parts
+    from tests.test_cad_new_features import _dxf
+
+    def mtext(handle, x, raw, xdata=()):
+        return (
+            (0, "MTEXT"), (5, handle), (100, "AcDbEntity"), (8, "0"), (100, "AcDbMText"),
+            (10, str(x)), (20, "190"), (30, "0"), (40, "2.5"), (1, raw), *xdata,
+        )
+
+    path = tmp_path / "columns2007.dxf"
+    path.write_text(_dxf(
+        (0, "SECTION"), (2, "ENTITIES"),
+        *mtext("30", 10, "第一栏的字", (
+            (1001, "ACAD"), (1000, "ACAD_MTEXT_COLUMN_INFO_BEGIN"), (1070, "75"), (1070, "1"),
+            (1000, "ACAD_MTEXT_COLUMN_INFO_END"),
+            (1000, "ACAD_MTEXT_COLUMNS_BEGIN"), (1070, "47"), (1070, "3"), (1005, "3B"), (1005, "3A"),
+            (1000, "ACAD_MTEXT_COLUMNS_END"),
+        )),
+        *mtext("3A", 190, "第三栏的字"),
+        *mtext("3B", 100, "第二栏的字"),
+        *mtext("40", 300, "不分栏的字"),
+        (0, "ENDSEC"), (0, "EOF"),
+    ), encoding="utf-8")
+
+    assert read_column_parts(path) == {
+        "30": [(10.0, 190.0, "第一栏的字"), (100.0, 190.0, "第二栏的字"), (190.0, 190.0, "第三栏的字")],
+    }
