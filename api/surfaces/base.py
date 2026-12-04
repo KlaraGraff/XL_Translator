@@ -13,6 +13,7 @@ The three methods without a usable default are ``scan``,
 
 from __future__ import annotations
 
+import inspect
 from collections.abc import Iterable, Mapping
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -26,6 +27,7 @@ from api.task_contracts import (
 )
 from core.api_config_check import check_translation_api_config
 from core.format_adapter import format_number_value, parse_number_value
+from core.source_stats import ScanBudget
 from settings import AppSettings
 
 
@@ -282,14 +284,39 @@ class Surface:
         """Files under ``root`` this surface can translate."""
         raise NotImplementedError
 
-    def scan_sources(self, root: Path, request: Any) -> Any:
+    def scan_sources(self, root: Path, request: Any, budget: ScanBudget | None = None) -> Any:
         """Scan for the page's file list (``/api/sources/scan``).
 
         Returns a scan result with ``items``, ``skipped``, ``summary`` and
         ``risk``; ``request`` is the ``ScanRequest``.  Results for several
         roots are merged by the route.
+
+        读取的共用规则（core/source_stats.py）：读取只列文件、看大小，按文件内容增长的
+        打开 / 解析 / 计数只在 ``budget`` 允许时做，其余的项带 ``counts_pending``，由界面
+        随后逐个调 ``/api/sources/inspect`` 去数（有进度、可停止）。``budget`` 为 ``None``
+        时每个文件都现数（逐个统计就是这样调的）。
         """
         raise NotImplementedError
+
+    def inspect_source(self, path: Path, request: Any) -> Any:
+        """数一个文件（``/api/sources/inspect``）并记进读取用的记忆里。
+
+        返回和 ``scan_sources`` 同样的结果对象：数出来在 ``items``，读不了在 ``skipped``。
+        """
+        result = scan_with_budget(self, path, request, None)
+        budget = self.scan_budget()
+        if budget is not None and result.items:
+            budget.remember(path, result.items[0])
+        return result
+
+    def scan_budget(self, *, list_only: bool = False) -> ScanBudget | None:
+        """这个页面读取时的 ``ScanBudget``；``None`` 表示读取里每个文件都现数
+        （只有数起来和文件大小无关、一直很快的页面才这样，如 PDF 只读页数）。
+
+        同一个 budget 会传给这次读取的每个根目录，时间预算是整次读取共用的。
+        ``list_only``：点开始时只用记住的结果，一个都不现数。
+        """
+        return None
 
     def scan_response(self, request: Any, roots: list[Path]) -> dict[str, Any] | None:
         """A complete ``/api/sources/scan`` response, for a page whose list
@@ -320,6 +347,18 @@ class Surface:
 
     def build_runner(self, request: RunnerRequest) -> Runner:
         raise NotImplementedError
+
+
+def scan_with_budget(surface: Surface, root: Path, request: Any, budget: ScanBudget | None) -> Any:
+    """调 ``surface.scan_sources``；早先写的页面只收 ``(root, request)``，就不给 budget
+    （它们照旧每个文件都现数）。"""
+    try:
+        parameters = inspect.signature(surface.scan_sources).parameters
+    except (TypeError, ValueError):
+        parameters = {}
+    if "budget" in parameters:
+        return surface.scan_sources(root, request, budget)
+    return surface.scan_sources(root, request)
 
 
 def require_target_lang(value: str | None, page_name: str) -> None:

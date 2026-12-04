@@ -18,6 +18,7 @@ from api.surfaces.base import (
 )
 from api.task_contracts import REASON_NEEDS_CONFIRMATION, Runner, TaskInputError, TaskOptions
 from core.word_converter import SUPPORTED_WORD_SUFFIXES, get_local_word_automation_availability
+from core.source_stats import ScanBudget
 from settings import AppSettings
 
 
@@ -49,14 +50,20 @@ class WordSurface(Surface):
     phase_names = (PHASE_READ, PHASE_TRANSLATE, PHASE_WRITE)
 
     def scan(self, root: Path, options: TaskOptions, *, selected_paths=None) -> list[Any]:
-        from core.word_document import scan_word_path  # 用到时再加载（工作包 1.9）
+        from core.word_document import scan_word_path, word_scan_budget  # 用到时再加载（工作包 1.9）
 
-        return scan_word_path(root)
+        # 点开始时只列文件（数过的直接用记住的结果），任务自己会读每份文档。
+        return scan_word_path(root, budget=word_scan_budget(list_only=True))
 
-    def scan_sources(self, root: Path, request: Any) -> Any:
+    def scan_sources(self, root: Path, request: Any, budget: ScanBudget | None = None) -> Any:
         from core.word_document import scan_word_sources  # 用到时再加载（工作包 1.9）
 
-        return scan_word_sources(root)
+        return scan_word_sources(root, budget=budget)
+
+    def scan_budget(self, *, list_only: bool = False) -> ScanBudget | None:
+        from core.word_document import word_scan_budget  # 用到时再加载（工作包 1.9）
+
+        return word_scan_budget(list_only=list_only)
 
     def validate_preflight(
         self, *, files: list[Any], settings: AppSettings, options: TaskOptions

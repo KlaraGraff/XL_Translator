@@ -617,6 +617,15 @@ class InProcessAdapterHost:
             return self._call(name, str(path), dict(options))
         return self._call(name, str(path))
 
+    def scan_later_extensions(self) -> frozenset[str]:
+        """读取时不要现数的扩展名（适配器模块可选的 ``SCAN_LATER_EXTENSIONS``）。
+
+        例如旧版 .ppt 要先调 PowerPoint / LibreOffice 转换，一份几秒到几十秒，放在读取
+        里会让整页一直「读取中」；它们留给逐个统计。小写、带点。
+        """
+        raw = getattr(self._load(), "SCAN_LATER_EXTENSIONS", ()) or ()
+        return frozenset("." + str(item).lower().lstrip(".") for item in raw)
+
     def scan(self, path: Path, options: Mapping[str, Any] | None = None) -> ScanItem:
         if callable(getattr(self._load(), "scan", None)):
             return _coerce(self._call_with_options("scan", path, options), ScanItem, "scan")

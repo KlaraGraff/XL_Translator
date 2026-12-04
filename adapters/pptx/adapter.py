@@ -102,6 +102,10 @@ def _output_path(source: str, out_path: str) -> str:
     return str(target)
 
 
+# 旧版文件要先转换（一份几秒到几十秒）：应用读取文件夹时不现数，留给逐个统计。
+SCAN_LATER_EXTENSIONS = (".ppt", ".pps")
+
+
 def scan(path: str, options: Mapping[str, Any] | None = None) -> ScanItem:
     readable, note = _readable(path)
     try:
