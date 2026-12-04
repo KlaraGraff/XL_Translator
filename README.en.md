@@ -68,6 +68,23 @@ All of these are output files translated by a real model, with no manual edits. 
   <img src="docs/images/readme/flow-en.png" width="100%" alt="Pipeline: read, prepare context, translate, check each line, repair, full review, write back">
 </p>
 
+## My rules
+
+Write your own requirements as rules, and every translation follows them without you repeating them:
+
+- **Keep original**: model numbers, grades, codes and the like stay untranslated and are not flagged as untranslated.
+- **Protect fragment**: fixed patterns inside a sentence (such as `KX-####`) are kept as is while the rest is translated.
+- **Extra instruction**: add guidance for certain content, for example how to write equipment names.
+- **Check**: the translation must contain, or must not contain, given text; failures are retranslated and then marked for review.
+- **Skip review**: content you have confirmed is no longer marked for review.
+
+Each rule can be limited to language pairs and file types, and before saving it is tested against built-in samples to catch rules that match too widely. Rules export to an `.xltrules` file you can share; drop it onto the window to import.
+
+| | |
+|---|---|
+| ![My rules](docs/images/readme/app-rules.png) | ![New rule](docs/images/readme/app-rules-edit.png) |
+| Rule list: status, scope and hits in the last task | New rule: try it on a sample sentence before saving |
+
 ## Models
 
 Enter the provider, model name and API key under Settings → Models, then test the connection.

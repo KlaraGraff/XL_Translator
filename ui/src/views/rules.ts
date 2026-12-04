@@ -143,6 +143,8 @@ async function loadChoices(): Promise<void> {
       for (const name of Object.keys(domain.custom_prompts ?? {})) if (name.trim()) names.add(name.trim());
     }
     presetNames = [...names].sort();
+    // 适用范围一列要显示语言名称，读到后重画一次。
+    if (mounted && data) render();
   } catch {
     // 选项读不出只影响编辑窗口里的下拉，规则照常可编辑（留空即全部）。
   }

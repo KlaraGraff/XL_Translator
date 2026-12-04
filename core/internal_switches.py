@@ -132,8 +132,8 @@ GRID_CONTEXT = "grid_context"
 # 提示词，按攒批验证规则先默认关，跟下一批全样本尺子一起量。
 CONTEXT_COLUMN_STRICT = "context_column_strict"
 # 我的规则（工作包 6.1，细则 10.8，core.user_rules）：用户自己加的保留原文、保护片段、附加要求、核对、
-# 免于复核。没有用户规则时译文逐字节不变；有规则时按用户的意思改译文。新功能，按攒批验证规则先默认关，
-# 批测（带示范规则包跑尺子）不变差再开。关着时界面上不显示「我的规则」。
+# 免于复核。没有用户规则时译文逐字节不变；有规则时按用户的意思改译文。maple 2026-12-04 定合并后直接
+# 默认开（没有规则时开关开、关输出相同，五种格式已对过）。关着时界面上不显示「我的规则」。
 USER_RULES = "user_rules"
 
 _DEFAULTS: dict[str, bool] = {
@@ -174,7 +174,7 @@ _DEFAULTS: dict[str, bool] = {
     PDF_REFLOW_GLUED_WORDS: True,
     GRID_CONTEXT: True,
     CONTEXT_COLUMN_STRICT: True,
-    USER_RULES: False,
+    USER_RULES: True,
 }
 
 _TRUE = {"1", "true", "on", "yes"}
