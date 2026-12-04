@@ -2277,7 +2277,8 @@ class CadTranslationPipeline:
         try:
             self._convert(
                 "write",
-                lambda src, dst: converter.dwg_to_dxf(src, dst, version="ACAD2007"),
+                # 上面按签名查过支持 version；协议里没写这个参数（旧的转换器没有）。
+                lambda src, dst: converter.dwg_to_dxf(src, dst, version="ACAD2007"),  # pyright: ignore[reportCallIssue]
                 source,
                 legacy_dxf,
                 started="正在读取原图里分栏说明的分栏",
