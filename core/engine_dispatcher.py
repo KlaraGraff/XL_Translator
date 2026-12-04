@@ -2067,7 +2067,7 @@ def _apply_quality_filter(
                 soft.add(src)
         if not problem:
             continue
-        if not can_review or hard_failure(results[src]):
+        if not can_review or hard_failure(results[src], src):
             reset(src, problem)
             continue
         failures.append(RuleFailure(src, results[src], problem))

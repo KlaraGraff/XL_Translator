@@ -22,6 +22,7 @@ import tempfile
 import threading
 import time
 import unicodedata
+from collections import Counter
 from collections.abc import Callable, Iterable, Mapping, Sequence
 from dataclasses import asdict, dataclass, field, replace
 from pathlib import Path
@@ -34,6 +35,13 @@ from core.output_metadata import is_translation_output
 from core.cad_cache import CadDxfCache
 from core.source_stats import SOURCE_STATS_MEMO
 from core.cad_list_layout import fit_bilingual_lists
+from core.cad_columns import (
+    ColumnTranslation,
+    column_mtext_count,
+    mtext_columns,
+    place_column_translations,
+    split_columns,
+)
 from core.cad_layout import (
     FitSettings,
     fit_added_lines,
@@ -60,7 +68,7 @@ from core.cad_writeback import (
     compatible_font,
     ensure_app_id,
     ensure_translation_style,
-    has_cjk,
+    needs_big_font,
     marker_records,
     replace_cell_values,
     restore_previous_run,
@@ -99,7 +107,8 @@ from core.cad_language import (
 from core.request_log import TICK_SECONDS, WAIT_LOG_SECONDS, BatchRequestLog
 from core.nothing_translated import NothingTranslatedError
 from core.request_progress import InFlightRequestTracker
-from core.translation_review import number_problem
+from core.translation_review import REPLACEMENT_CHARS, has_garbled_chars, number_problem
+from core.language_registry import get_target_lang_display
 
 # 摘要表格给人看；manifest / report 里仍存内部状态码。
 _UNIT_STATUS_LABELS = {"translated": "已翻译", "unresolved": "未译出", "kept": "已是目标语言", "review": "需复核"}
@@ -165,9 +174,6 @@ _DXF_MBCS_RE = re.compile(r"\\M\+([1-5])([0-9A-Fa-f]{4})")
 _DXF_MBCS_CODECS = {"1": "cp932", "2": "cp950", "3": "cp949", "4": "cp1361", "5": "gbk"}
 # 两种转义合在一起：MTEXT 切分时它们都属于正文，不是格式命令。
 _DXF_CHAR_ESCAPE_RE = re.compile(r"\\U\+[0-9A-Fa-f]{4}|\\M\+[1-5][0-9A-Fa-f]{4}")
-_REPLACEMENT_CHARS = frozenset({"�", "�", "□"})
-
-
 class CadPipelineError(RuntimeError):
     """A recoverable CAD pipeline error with a user-facing message."""
 
@@ -732,6 +738,16 @@ class CadTranslationStats:
     locked_texts: int = 0
     # 双语显示时新增的译文文字条数（单行文字的译文另起一行）。
     bilingual_added: int = 0
+    # 写完读回来逐段核对，和写进去的对不上（少了字、整段不见）的文字条数。
+    content_lost: int = 0
+    # 存 2018 以前的 DWG 前，分栏的多行文字按原图的分栏拆成每栏一段：新增的段数。
+    column_pieces_added: int = 0
+    # 分栏说明的英文原位缩到最小比例仍放不下、放到图框外「设计说明英文译文」里的条数。
+    bilingual_outside: int = 0
+    # 分栏说明的英文原位放不下、图框外也没有空地，没写进图纸的条数（整段英文列在报告里）。
+    bilingual_omitted: int = 0
+    # 按设置该存的 DWG 版本（如 ACAD2007）存了会丢字、改存成 2018 时，记下原来要存的版本。
+    output_version_fallback: str = ""
     # 改用兼容字体写回的译文条数。
     restyled: int = 0
     # 译文未采用记忆库「始终采用」词条设定译法（重译后仍不符）、标记需复核的条数。
@@ -769,6 +785,12 @@ class CadTranslationResult:
     # 译文已写入、但关键信息对不上或补译后仍夹着原文的文字：{source, translation, kind, problem, reason}，需复核。
     # kind 是 key_info（R5.12）或 residual（R6.2）。
     quality_review: list[dict[str, str]] = field(default_factory=list)
+    # 写完读回来和写进去对不上的文字：{source, written_chars, found_chars}，需复核。
+    content_lost: list[dict[str, Any]] = field(default_factory=list)
+    # 分栏说明的英文原位放不下、放到图框外的：{source, translation, entity, side}。
+    bilingual_outside: list[dict[str, Any]] = field(default_factory=list)
+    # 分栏说明的英文原位、图框外都放不下，没写进图纸的：{source, translation, entity, omitted}，需复核。
+    bilingual_omitted: list[dict[str, Any]] = field(default_factory=list)
 
 
 @dataclass(frozen=True)
@@ -1432,7 +1454,7 @@ def _valid_translation(source: str, target: str, *, check_rules: bool = True) ->
     value = str(target or "").strip()
     if not value:
         return False, "译文为空"
-    if any(char in value for char in _REPLACEMENT_CHARS):
+    if has_garbled_chars(value, source):
         return False, "译文中有乱码"
     if check_rules and cad_rule_problem(source, value):
         return False, "译文中的数字与原文不一致"
@@ -1852,7 +1874,144 @@ def apply_table_cells(
 
 
 def scan_replacement_characters(records: Sequence[DxfRecord]) -> list[str]:
-    return [record.value for record in records if any(char in record.value for char in _REPLACEMENT_CHARS)]
+    return [record.value for record in records if any(char in record.value for char in REPLACEMENT_CHARS)]
+
+
+def read_column_parts(path: Path) -> dict[str, list[tuple[float, float, str]]]:
+    """2007 格式的 DXF 里每段分栏多行文字：主段句柄（大写）→ 各栏 ``(x, y, 内容)``。
+
+    2007 格式里分栏文字第一栏是主段，后面每栏各是一段多行文字，主段的扩展数据
+    ``ACAD_MTEXT_COLUMNS_BEGIN`` 后面按顺序列着它们的句柄。只留多行文字，整份图纸不进内存。
+    """
+    entities: dict[str, tuple[float, float, str, list[str], bool]] = {}
+    encoding = _detect_dxf_encoding(path)
+    with path.open(encoding=encoding, errors="replace", newline=None) as stream:
+        body: list[tuple[int, str]] | None = None
+
+        def flush() -> None:
+            if not body:
+                return
+            fields: dict[int, str] = {}
+            texts: list[str] = []
+            linked: list[str] = []
+            has_columns = in_columns = False
+            in_xdata = False
+            for code, value in body:
+                if code >= 1000:
+                    in_xdata = True
+                    if code == 1000 and value.strip() == "ACAD_MTEXT_COLUMN_INFO_BEGIN":
+                        has_columns = True
+                    elif code == 1000 and value.strip() == "ACAD_MTEXT_COLUMNS_BEGIN":
+                        in_columns = True
+                    elif code == 1000 and value.strip() == "ACAD_MTEXT_COLUMNS_END":
+                        in_columns = False
+                    elif code == 1005 and in_columns:
+                        linked.append(value.strip().upper())
+                    continue
+                if in_xdata:
+                    continue
+                if code in {1, 3}:
+                    texts.append(value)
+                else:
+                    fields.setdefault(code, value)
+            handle = str(fields.get(5, "")).strip().upper()
+            if handle:
+                entities[handle] = (
+                    _float_value(fields.get(10)), _float_value(fields.get(20)), "".join(texts), linked, has_columns,
+                )
+
+        while True:
+            code_line = stream.readline()
+            if not code_line:
+                break
+            value = stream.readline().rstrip("\r\n")
+            try:
+                code = int(code_line.strip())
+            except ValueError:
+                continue
+            if code == 0:
+                flush()
+                body = [] if value.strip() == "MTEXT" else None
+            elif body is not None:
+                body.append((code, value))
+        flush()
+    parts: dict[str, list[tuple[float, float, str]]] = {}
+    for handle, (x, y, raw, linked, has_columns) in entities.items():
+        if not has_columns:
+            continue
+        pieces = [(x, y, raw)]
+        for other in linked:
+            if other not in entities:
+                break
+            pieces.append(entities[other][:3])
+        else:
+            parts[handle] = pieces
+    return parts
+
+
+def _float_value(value: str | None) -> float:
+    try:
+        return float(str(value).strip())
+    except (TypeError, ValueError):
+        return 0.0
+
+
+def _read_output_units(path: Path, options: CadPipelineOptions) -> tuple[list[DxfRecord], list[CadTextUnit]]:
+    """读回写好的图纸，按和写之前同一个取法取出各段文字。"""
+    records = _read_dxf_records(path, read_only=True)
+    units = extract_cad_text_units(
+        records,
+        include_block_text=options.include_block_text,
+        locked_blocks=options.locked_blocks,
+        locked_layers=options.locked_layers,
+    )
+    return records, units
+
+
+def _summary_excerpt(text: str, limit: int = 60) -> str:
+    flat = " ".join(str(text).split()).replace("|", "\\|")
+    return flat if len(flat) <= limit else flat[:limit] + "……"
+
+
+def _content_key(text: str) -> str:
+    # 读回来时转换工具可能改动空格、换行（制表、段尾空格），只比字。
+    return "".join(str(text).split())
+
+
+def _shared_ends(left: str, right: str) -> int:
+    prefix = len(os.path.commonprefix([left, right]))
+    suffix = len(os.path.commonprefix([left[prefix:][::-1], right[prefix:][::-1]]))
+    return prefix + suffix
+
+
+def lost_texts(written: Sequence[str], found: Sequence[str]) -> list[dict[str, Any]]:
+    """写进图纸的文字里，读回来找不到一模一样的那些（少了字、整段不见）。
+
+    按去掉空白后的内容逐段配对（同样的文字出现几次就要找回几次）。每段找不回的，
+    在读回来多出的文字里找开头结尾最像的一段，记下写进去和读回来各有多少字，
+    报告里能看出是「2530 个字只剩 1447 个」还是整段不见。
+    """
+    remaining = Counter(_content_key(text) for text in found)
+    missing: list[str] = []
+    for text in written:
+        key = _content_key(text)
+        if remaining[key] > 0:
+            remaining[key] -= 1
+        else:
+            missing.append(text)
+    if not missing:
+        return []
+    extras = [key for key, count in remaining.items() for _ in range(count)]
+    lost: list[dict[str, Any]] = []
+    for text in missing:
+        key = _content_key(text)
+        best = max(extras, key=lambda other: _shared_ends(key, other), default="")
+        lost.append({
+            "source": text,
+            "written_chars": len(key),
+            "found_chars": len(best) if best and _shared_ends(key, best) else 0,
+        })
+    return lost
 
 
 def _select_candidates(
@@ -2075,6 +2234,84 @@ class CadTranslationPipeline:
         convert(source, destination)
         seconds = f"{time.monotonic() - began:.1f}"
         self._emit(stage, done, total, finished.format(seconds))
+
+    def _save_dwg(self, translated_dxf: Path, staged: Path, version: str | None) -> None:
+        """把写好译文的 DXF 存成 DWG；``version`` 为 None 时存默认的 2018 格式。"""
+        converter = self.converter
+        if converter is None:
+            raise CadPipelineError("翻译 DWG 需要先连接图纸转换工具。")
+        self._convert(
+            "write",
+            converter.dxf_to_dwg if version is None
+            else lambda src, dst: converter.dxf_to_dwg(src, dst, version=version),
+            translated_dxf,
+            staged,
+            started="正在将译文转换回 DWG 图纸",
+            finished="已转换回 DWG 图纸，用时 {0} 秒",
+        )
+
+    def _split_columns(
+        self,
+        source: Path,
+        records: list[DxfRecord],
+        handles: HandleAllocator,
+        stats: CadTranslationStats,
+        output_version: str,
+        temp_root: Path,
+    ) -> None:
+        """存 2018 以前的 DWG 前，把分栏的多行文字按原图里 AutoCAD 排好的分栏拆成每栏一段。
+
+        每栏各是哪些字只有原图里存着：让转换工具把原图另存一份 2007 格式的 DXF（那里每栏
+        是单独一段）读出来。转换工具不支持指定版本、转换失败时不拆，写完读回的核对会改存 2018。
+        """
+        converter = self.converter
+        if converter is None:
+            return
+        try:
+            supports_version = "version" in inspect.signature(converter.dwg_to_dxf).parameters
+        except (TypeError, ValueError):
+            supports_version = False
+        if not supports_version:
+            return
+        legacy_dxf = temp_root / f"{source.stem}_columns_2007.dxf"
+        try:
+            self._convert(
+                "write",
+                # 上面按签名查过支持 version；协议里没写这个参数（旧的转换器没有）。
+                lambda src, dst: converter.dwg_to_dxf(src, dst, version="ACAD2007"),  # pyright: ignore[reportCallIssue]
+                source,
+                legacy_dxf,
+                started="正在读取原图里分栏说明的分栏",
+                finished="已读取原图的分栏，用时 {0} 秒",
+            )
+            parts = read_column_parts(legacy_dxf)
+        except (CadPipelineError, OSError, UnicodeError) as exc:
+            logger.warning(f"[CAD] 读取原图的分栏失败，不拆栏：{exc}")
+            return
+        finally:
+            legacy_dxf.unlink(missing_ok=True)
+        split, added = split_columns(records, parts, _plain_text, new_handle=handles.next)
+        handles.finish()
+        stats.column_pieces_added += added
+        if split:
+            self._emit(
+                "write", 0, 1,
+                f"{split} 段分栏说明已按原图的分栏拆成每栏一段（存 AutoCAD {output_version[4:]} 格式时分栏文字会丢字）",
+            )
+
+    def _read_back_dwg(self, staged: Path, verification_dxf: Path) -> None:
+        """读回刚生成的 DWG 核对文字：转换完成算校验阶段的一半，检查做完才到头。"""
+        if self.converter is None:
+            raise CadPipelineError("翻译 DWG 需要先连接图纸转换工具。")
+        self._convert(
+            "verify",
+            self.converter.dwg_to_dxf,
+            staged,
+            verification_dxf,
+            started="正在重新读取译文图纸以进行校验",
+            finished="已重新读取译文图纸，用时 {0} 秒",
+            total=2,
+        )
 
     def _call_with_some_translated(
         self, translations: Mapping[str, str], texts: list[str], glossary: Mapping[str, str], **kwargs: Any
@@ -2360,6 +2597,9 @@ class CadTranslationPipeline:
             cell_sources: dict[int, str] = {}
             # 双语新增的译文行 → (它的原文实体, 是否在原文下方)，按对象认。
             added_lines: dict[int, int] = {}
+            below = options.display_mode == "source_first"
+            # 改成双语的分栏说明 → 它的英文，按对象认。
+            column_pending: dict[int, ColumnTranslation] = {}
             for unit in reversed(candidates):
                 fully = bool(unit.runs) and all(
                     run.text in written or run.text in unchanged
@@ -2376,17 +2616,29 @@ class CadTranslationPipeline:
                 if not changed_unit:
                     continue
                 start = _entity_start(records, unit.record_indices[0])
+                if (
+                    bilingual and below and unit.entity_type == "MTEXT"
+                    and mtext_columns(records[start + 1:_entity_end(records, start)]) is not None
+                ):
+                    # 分栏的说明：中文一个字不动，英文单独成段，排版时排在中文后面的空处
+                    # （见 core.cad_columns）。以前接在中文最后，流进下一段说明的位置压着别人。
+                    column_pending[id(records[start])] = ColumnTranslation(
+                        _assemble_runs(records, unit, written, escape=escape_unicode),
+                        unit.plain_text,
+                        _translated_plain(unit, written),
+                    )
+                    continue
                 if unit.entity_type == "MTEXT":
                     cell_sources[id(records[start])] = unit.plain_text
                 if bilingual:
                     added = _write_bilingual(
                         records, unit, written, start,
-                        below=options.display_mode == "source_first",
+                        below=below,
                         handles=handles,
-                        # SHX 西文字体没有汉字：译文里还留着中文（专有名词、没译出的词）时，
-                        # 这一行沿用原文样式，否则显示成一串问号。
+                        # SHX 西文字体没有汉字：译文里还留着中文（专有名词、没译出的词）或原文的
+                        # 勾选框 □ 这类符号时，这一行沿用原文样式，否则显示成一串问号。
                         style=style_name if fully and (
-                            font in _CJK_TRANSLATION_FONTS or not has_cjk(written.get(unit.plain_text, ""))
+                            font in _CJK_TRANSLATION_FONTS or not needs_big_font(written.get(unit.plain_text, ""))
                         ) else None,
                         can_mark=can_mark,
                         escape=escape_unicode,
@@ -2404,7 +2656,7 @@ class CadTranslationPipeline:
                     style_name is not None
                     and fully
                     and unit.entity_type in {"TEXT", "ATTRIB", "ATTDEF", "MTEXT"}
-                    and (font in _CJK_TRANSLATION_FONTS or not has_cjk(_translated_plain(unit, written)))
+                    and (font in _CJK_TRANSLATION_FONTS or not needs_big_font(_translated_plain(unit, written)))
                 )
                 _replace_unit_runs(records, unit, written, escape=escape_unicode, strip_shx_fonts=restyle)
                 if restyle:
@@ -2419,12 +2671,50 @@ class CadTranslationPipeline:
             handles.finish()
             layout_unresolved: list[dict[str, str]] = []
             layout_wrapped: list[dict[str, str]] = []
+            bilingual_omitted: list[dict[str, Any]] = []
+            bilingual_outside: list[dict[str, Any]] = []
+            if column_pending:
+                numbers = {id(record): number for number, record in enumerate(r for r in records if r.code == 0)}
+                pieces, fitted = place_column_translations(
+                    records,
+                    {numbers[key]: item for key, item in column_pending.items() if key in numbers},
+                    _plain_text,
+                    bilingual_scale=_BILINGUAL_SCALE,
+                    settings=FitSettings(options.fit_default_scale, options.fit_min_scale) if options.fit_layout else None,
+                    new_handle=handles.next,
+                    marker=lambda head: marker_records(head, MARK_ADDED) if can_mark else [],
+                    unresolved=bilingual_omitted,
+                    outside=bilingual_outside,
+                    title=f"设计说明{get_target_lang_display(options.target_lang)}译文",
+                    encode=lambda text: _encode_dxf_text(text, multiline=False, escape=escape_unicode),
+                )
+                handles.finish()
+                stats.bilingual_added += pieces
+                stats.layout_fitted += fitted
+                stats.bilingual_outside = len(bilingual_outside)
+                stats.bilingual_omitted = len(bilingual_omitted)
+                if fitted:
+                    self._emit("write", 0, 1, f"{fitted} 段分栏说明的英文排在中文后面的空处放不下，已按缩字设置缩小")
+                if bilingual_outside:
+                    self._emit(
+                        "write", 0, 1,
+                        f"{len(bilingual_outside)} 段分栏说明的英文在原位缩到最小比例仍放不下，已按顺序放到图框外"
+                        f"新开的「设计说明{get_target_lang_display(options.target_lang)}译文」里，"
+                        "每段前标了对应的中文；只打印图框内时这块打不出来",
+                        level="WARN",
+                    )
+                if bilingual_omitted:
+                    self._emit(
+                        "write", 0, 1,
+                        f"{len(bilingual_omitted)} 段分栏说明的英文在原位放不下，图框外也没有空地，"
+                        "为不盖住别的文字未写进图纸，整段英文已列入报告",
+                        level="WARN",
+                    )
             if options.fit_layout:
                 # 单行文字的译文伸出去会压到同一行紧挨着的另一段文字（「设备基坑：」后面的
                 # 「2830X1700mm」），或伸出图框：这些译文按能用的空间缩小字宽/字高。
                 # 实体按 0 记录对象认：双语新增的文字会让后面实体的序号整体后移。
                 ordinals = {id(record): number for number, record in enumerate(r for r in records if r.code == 0)}
-                below = options.display_mode == "source_first"
                 # 缩字前的字高（按对象认）：最后同一列译文统一字高时，按原字高判断是不是一列。
                 heights = text_heights(records, _plain_text)
                 heights_before = {key: heights[number] for key, number in ordinals.items() if number in heights}
@@ -2509,6 +2799,11 @@ class CadTranslationPipeline:
                         level="WARN",
                     )
             sync_start_points(records, signatures_before, _plain_text)
+            is_dwg = output.suffix.lower() == ".dwg"
+            output_version = resolve_output_version(source, options.output_version) if is_dwg else None
+            if output_version is not None and source.suffix.lower() == ".dwg" and column_mtext_count(records):
+                # 存 2018 以前的格式：转换工具会截掉分栏文字，先按原图的分栏拆成每栏一段。
+                self._split_columns(source, records, handles, stats, output_version, temp_root)
             write_started = time.perf_counter()
             translated_dxf = temp_root / f"{source.stem}_translated.dxf"
             _write_dxf_records(translated_dxf, records, dxf_encoding)
@@ -2517,60 +2812,70 @@ class CadTranslationPipeline:
             if options.keep_work_dxf:
                 shutil.copy2(translated_dxf, persisted_work_dxf)
             staged_output = temp_root / f"{source.stem}_staged{output.suffix.lower()}"
-            if output.suffix.lower() == ".dwg":
+            # 写进去的每段文字（和读回时同一个取法）：写完读回来逐段核对，少了字的列进报告。
+            written_texts = [
+                unit.plain_text
+                for unit in extract_cad_text_units(
+                    records,
+                    include_block_text=options.include_block_text,
+                    locked_blocks=options.locked_blocks,
+                    locked_layers=options.locked_layers,
+                )
+            ] if options.verify_roundtrip else []
+            if is_dwg:
                 if self.converter is None:
                     raise CadPipelineError("翻译 DWG 需要先连接图纸转换工具。")
-                converter = self.converter
-                output_version = resolve_output_version(source, options.output_version)
                 if output_version is not None:
                     self._emit("write", 0, 1, f"译文图纸将保存为 AutoCAD {output_version[4:]} 格式")
-                self._convert(
-                    "write",
-                    converter.dxf_to_dwg if output_version is None
-                    else lambda src, dst: converter.dxf_to_dwg(src, dst, version=output_version),
-                    translated_dxf,
-                    staged_output,
-                    started="正在将译文转换回 DWG 图纸",
-                    finished="已转换回 DWG 图纸，用时 {0} 秒",
-                )
+                self._save_dwg(translated_dxf, staged_output, output_version)
             else:
                 shutil.copy2(translated_dxf, staged_output)
             timings["write"] = round(time.perf_counter() - write_started, 4)
             self._emit("write", 1, 1, "译文已写入图纸")
             verification_dxf = translated_dxf
             self._check_stop()
-            if output.suffix.lower() == ".dwg" and options.verify_roundtrip:
-                if self.converter is None:
-                    raise CadPipelineError("翻译 DWG 需要先连接图纸转换工具。")
+            if is_dwg and options.verify_roundtrip:
                 verification_dxf = temp_root / f"{source.stem}_verify.dxf"
-                # 读回刚生成的 DWG 核对文字：转换完成算校验阶段的一半，检查做完才到头。
-                self._convert(
-                    "verify",
-                    self.converter.dwg_to_dxf,
-                    staged_output,
-                    verification_dxf,
-                    started="正在重新读取译文图纸以进行校验",
-                    finished="已重新读取译文图纸，用时 {0} 秒",
-                    total=2,
-                )
+                self._read_back_dwg(staged_output, verification_dxf)
+            content_lost: list[dict[str, Any]] = []
             if options.verify_roundtrip:
                 self._check_stop()
                 # 译文已经写进文件，往下只核对读回来的那一份：先放掉内存里这一份（job 里
                 # 也引用着同一个列表，所以清空而不是 del），大图纸不必同时装着两份。
                 records.clear()
-                output_records = _read_dxf_records(verification_dxf, read_only=True)
-                output_units = extract_cad_text_units(
-                    output_records,
-                    include_block_text=options.include_block_text,
-                    locked_blocks=options.locked_blocks,
-                    locked_layers=options.locked_layers,
-                )
-                if options.check_entity_counts and len(output_units) != len(units) + stats.bilingual_added + stats.layout_wrapped:
+                output_records, output_units = _read_output_units(verification_dxf, options)
+                content_lost = lost_texts(written_texts, [unit.plain_text for unit in output_units])
+                if content_lost and is_dwg and output_version is not None:
+                    # 转换工具从 DXF 往 2018 以前的格式（2007、2010、2013 都试过）存分栏的多行文字时，
+                    # 会截掉一大段；2018 格式一字不少。存老格式丢了字，就改存 2018 再核对一遍。
+                    self._emit(
+                        "verify", 1, 2,
+                        f"存成 AutoCAD {output_version[4:]} 格式后读回核对，有 {len(content_lost)} 段文字不完整，"
+                        "改存为 AutoCAD 2018 格式",
+                        level="WARN",
+                    )
+                    stats.output_version_fallback = output_version
+                    output_version = None
+                    output_records, output_units = [], []
+                    staged_output = temp_root / f"{source.stem}_staged_2018{output.suffix.lower()}"
+                    self._save_dwg(translated_dxf, staged_output, None)
+                    verification_dxf = temp_root / f"{source.stem}_verify_2018.dxf"
+                    self._read_back_dwg(staged_output, verification_dxf)
+                    output_records, output_units = _read_output_units(verification_dxf, options)
+                    content_lost = lost_texts(written_texts, [unit.plain_text for unit in output_units])
+                stats.content_lost = len(content_lost)
+                if content_lost:
+                    self._emit(
+                        "verify", 1, 2,
+                        f"写入后读回核对，有 {len(content_lost)} 段文字和写进去的不一致（可能丢字），已列入报告，请复核",
+                        level="WARN",
+                    )
+                expected_units = len(units) + stats.bilingual_added + stats.layout_wrapped + stats.column_pieces_added
+                if options.check_entity_counts and len(output_units) != expected_units:
                     raise CadPipelineError("写入译文后，图纸中的文字数量与原图不一致，为安全起见，未生成译文图纸。")
             else:
-                output_records = records
-                output_units = extract_cad_text_units(
-                    output_records,
+                output_records, output_units = records, extract_cad_text_units(
+                    records,
                     include_block_text=options.include_block_text,
                     locked_blocks=options.locked_blocks,
                     locked_layers=options.locked_layers,
@@ -2611,13 +2916,11 @@ class CadTranslationPipeline:
                     if _is_residual_foreign_text(unit.plain_text, options.target_lang)
                     and unit.plain_text.strip() not in flagged
                 )
-            translated_targets = {str(value).strip() for value in written.values() if value}
-            replacements = [
-                unit.plain_text
-                for unit in output_units
-                if unit.plain_text in translated_targets
-                and any(char in unit.plain_text for char in _REPLACEMENT_CHARS)
-            ]
+            # 只数原文没有的乱码字符：原文自带的勾选框 □ 照抄进译文不算
+            garbled_targets = {
+                str(value).strip() for key, value in written.items() if value and has_garbled_chars(value, key)
+            }
+            replacements = [unit.plain_text for unit in output_units if unit.plain_text in garbled_targets]
             stats.replacement_characters = len(replacements) if options.scan_replacement_chars else 0
             # ODA is allowed to normalize DXF record ordering and auxiliary
             # tables during a DWG round trip. Entity/text counts are the
@@ -2671,6 +2974,14 @@ class CadTranslationPipeline:
                 "timings": timings,
                 "units": unit_reports,
                 "layout_overflow": layout_unresolved,
+                # 实际存成的 DWG 版本（None：DXF，或默认的 2018）；按设置该存的老版本会丢字、改存 2018 时
+                # output_version_fallback 是原来要存的版本。
+                "output_version": (output_version or DWG_DEFAULT_OUTPUT) if is_dwg else None,
+                "output_version_fallback": stats.output_version_fallback,
+                "content_lost": content_lost,
+                # 分栏说明后面没有空处、英文缩到最小仍放不下没写进图纸的：整段原文和英文。
+                "bilingual_outside": bilingual_outside,
+                "bilingual_omitted": bilingual_omitted,
                 "summary": str(summary_path),
                 "unsupported_features": unsupported_features,
             }
@@ -2688,7 +2999,32 @@ class CadTranslationPipeline:
                     if _count_kind(quality_review, "key_info")
                     else []
                 ),
-                f"- 缩到最小字号比例仍与相邻文字重叠或超出图框：{stats.layout_unresolved} 处", "",
+                f"- 缩到最小字号比例仍与相邻文字重叠或超出图框：{stats.layout_unresolved} 处",
+                f"- 写入后读回核对，和写进去的不一致（可能丢字）：{len(content_lost)} 处",
+                *(
+                    [(f"- 存成 AutoCAD {stats.output_version_fallback[4:]} 格式会丢字（分栏的多行文字），已改存为 AutoCAD 2018 格式，"
+                      "AutoCAD 2017 及更早的版本打不开")]
+                    if stats.output_version_fallback
+                    else []
+                ),
+                *(
+                    f"  - 写入 {item['written_chars']} 字、读回 {item['found_chars']} 字：{_summary_excerpt(item['source'])}"
+                    for item in content_lost
+                ),
+                *(
+                    [(f"- 分栏说明的英文在原位放不下，已放到图框外新开的「设计说明{get_target_lang_display(options.target_lang)}译文」里："
+                      f"{len(bilingual_outside)} 段（每段前标了对应的中文；只打印图框内时这块打不出来）")]
+                    if bilingual_outside
+                    else []
+                ),
+                *(f"  - {_summary_excerpt(item['source'])}" for item in bilingual_outside),
+                *(
+                    [f"- 分栏说明的英文在原位放不下、图框外也没有空地，未写进图纸：{len(bilingual_omitted)} 处（英文见下表）"]
+                    if bilingual_omitted
+                    else []
+                ),
+                *(f"  - {_summary_excerpt(item['source'])}" for item in bilingual_omitted),
+                "",
                 "| 编号 | 原文 | 译文 | 状态 | 原因 |", "|---|---|---|---|---|",
             ]
             for item in unit_reports:
@@ -2728,6 +3064,9 @@ class CadTranslationPipeline:
                     for text, (kind, detail) in quality_review.items()
                     if text in translations
                 ],
+                content_lost=content_lost,
+                bilingual_outside=bilingual_outside,
+                bilingual_omitted=bilingual_omitted,
             )
 
     # ── 翻译这一段（工作包 5.5：旧流程和统一核心共用下面这些方法，先后一字不差） ──────────
@@ -3310,8 +3649,8 @@ class SubprocessCadConverter:
             shutil.copy2(produced, destination)
         return destination
 
-    def dwg_to_dxf(self, source: Path, destination: Path) -> Path:
-        return self._run(source, destination, "DXF")
+    def dwg_to_dxf(self, source: Path, destination: Path, version: str = DWG_DEFAULT_OUTPUT) -> Path:
+        return self._run(source, destination, "DXF", version)
 
     def dxf_to_dwg(self, source: Path, destination: Path, version: str = DWG_DEFAULT_OUTPUT) -> Path:
         return self._run(source, destination, "DWG", version)

@@ -20,6 +20,8 @@ from core.translation_review import (
     ReviewItem,
     RuleFailure,
     build_review_batches,
+    hard_failure,
+    has_garbled_chars,
     review_and_repair,
     review_translations,
 )
@@ -104,6 +106,22 @@ def test_cad_still_rejects_a_changed_number():
     # 复查判过意思一致的只查硬伤
     assert _valid_translation("Room 101", "房间102", check_rules=False) == (True, "")
     assert _valid_translation("Room 101", "房间�", check_rules=False)[0] is False
+
+
+def test_checkbox_copied_from_the_source_is_not_garbled():
+    """原文本来有的勾选框「□」照抄进译文不算乱码（设计说明里「□有 □无」一类的段落以前整段未译出）。"""
+    source = "□有 □无设置水箱。水箱容积为 30, 分为 2 格。"
+    translation = "□ With □ Without water tank. The tank volume is 30, divided into 2 compartments."
+    assert has_garbled_chars(translation, source) is False
+    assert hard_failure(translation, source) == ""
+    assert _valid_translation(source, translation) == (True, "")
+    assert _valid_translation("□有 □无", "□ Yes □ No") == (True, "")
+    # 原文没有的、比原文多出来的仍是乱码
+    assert hard_failure("□ Yes □ No □", "□有 □无") == "译文中有乱码"
+    assert _valid_translation("有无", "□ Yes □ No")[0] is False
+    assert _valid_translation("□有", "□ Yes �")[0] is False
+    # 原文没有 □ 的：有就算乱码
+    assert hard_failure("□ Yes", "是") == "译文中有乱码"
 
 
 @pytest.mark.parametrize(
