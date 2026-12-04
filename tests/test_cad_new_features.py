@@ -425,6 +425,69 @@ def test_scan_counts_a_dwg_from_the_cache_and_lists_others_as_pending(tmp_path):
     assert summaries["pending.dwg"].counts_pending
 
 
+def test_scan_leaves_large_drawings_to_the_per_drawing_count_and_remembers_it(tmp_path, monkeypatch):
+    """大图纸不在扫描里解析（那是一次没有进度的请求，界面会一直停在「读取中」）。
+
+    逐张统计数过之后，同样的语言对重扫直接用记下的数；换了目标语言就重新等统计。
+    """
+    import core.cad_translation as cad
+
+    monkeypatch.setattr(cad, "SCAN_PARSE_MAX_BYTES", 64)
+    drawing = tmp_path / "big.dxf"
+    drawing.write_text(_framed_drawing(), encoding="utf-8")
+    converted = tmp_path / "big.dwg"
+    converted.write_text(_framed_drawing(), encoding="utf-8")
+    cache = CadDxfCache(tmp_path / "cache")
+    cache.store(converted, drawing)
+    fr = CadPipelineOptions(target_lang="fr")
+
+    def parse_forbidden(text):
+        raise AssertionError("scan must not parse a large drawing")
+
+    with monkeypatch.context() as patch:
+        patch.setattr(cad, "_parse_dxf", parse_forbidden)
+        for path in (drawing, converted):
+            summary = scan_cad_file(path, converter_available=True, options=fr, cache=cache)
+            assert summary.counts_pending and summary.text_entity_count is None
+            assert not summary.needs_conversion
+
+    for path in (drawing, converted):
+        inspected = inspect_cad_file(path, converter=None, cache=cache, options=fr).summary
+        with monkeypatch.context() as patch:
+            patch.setattr(cad, "_parse_dxf", parse_forbidden)
+            again = scan_cad_file(path, converter_available=True, options=fr, cache=cache)
+            assert not again.counts_pending
+            assert (again.text_entity_count, again.candidate_count) == (inspected.text_entity_count, inspected.candidate_count)
+            assert again.path == path and again.format == path.suffix.lstrip(".")
+            assert scan_cad_file(path, converter_available=True, options=CadPipelineOptions(target_lang="de"), cache=cache).counts_pending
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "",
+        "0\nEOF\n",
+        "0\nEOF",
+        "0\r\nEOF\r\n",
+        "0\r\nEOF\r",
+        "  0\n\n 10\n1.5\r\n",
+        "0\nA\x0bB\x85C\rD\n0\nEOF\n",
+    ],
+)
+def test_dxf_parser_keeps_every_line_and_line_ending(text):
+    from core.cad_translation import _serialize_dxf
+
+    assert _serialize_dxf(_parse_dxf(text)) == text
+
+
+@pytest.mark.parametrize("text", ["0\n", "0\nEOF\n0\n", "0\nEOF\n\n", "x\nEOF\n", "0"])
+def test_dxf_parser_rejects_unpaired_or_invalid_lines(text):
+    from core.cad_translation import CadPipelineError
+
+    with pytest.raises(CadPipelineError):
+        _parse_dxf(text)
+
+
 def test_bilingual_line_in_a_tight_table_shrinks_into_the_gap_above_the_next_row(tmp_path):
     drawing = _drawing(
         *_text("20", "木门", x=0, y=100),

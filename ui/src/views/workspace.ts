@@ -4152,6 +4152,8 @@ function buildResumeDismissBar(surface: Surface, st: SurfaceState): HTMLElement 
  * 只有序号仍等于最新一次的响应才允许写回状态。
  */
 const scanTokens = new Map<Surface, number>();
+/** 读取（扫描）最多等这么久：后台卡住时界面不能一直停在「读取中」，开始按钮也一直灰着。 */
+const SCAN_TIMEOUT_MS = 5 * 60_000;
 /** 有扫描在飞时置灰「扫描」「浏览」，避免用户连点又多造一个在途请求。 */
 const scanBusy = new Set<Surface>();
 /** 这一页最近弹的「已扫描到」提示；离开这一页时收掉（unmountWorkspace）。 */
@@ -4196,7 +4198,7 @@ export async function runScan(surface: Surface, preferredResumeDir?: string, bac
     const c = await getClient();
     const payload = scanPayload(surface, st, path);
     if (preferredResumeDir) payload.preferred_resume_dir = preferredResumeDir;
-    const response = await c.request<JsonObject>("/api/sources/scan", { method: "POST", body: JSON.stringify(payload) });
+    const response = await c.request<JsonObject>("/api/sources/scan", { method: "POST", body: JSON.stringify(payload), timeoutMs: SCAN_TIMEOUT_MS });
     if (token !== scanTokens.get(surface)) return; // 已被更晚的扫描取代，这份结果一个字都不能落地
     const result = record(response.result) && Object.keys(record(response.result)).length ? record(response.result) : response;
     const items = Array.isArray(result.items) ? (result.items as FileItem[]) : [];
@@ -4260,7 +4262,10 @@ export async function runScan(surface: Surface, preferredResumeDir?: string, bac
     st.scanSummary = {};
     st.selected = new Set();
     resetResumeState(st);
-    showToast({ message: redactedText((error as Error)?.message, t("扫描失败。")), error: true });
+    const message = apiErrorReason(error) === "timeout"
+      ? t("读取超过 5 分钟仍没有结果，已停止等待。可以点「重新读取」再试；文件很多时，分几批选择。")
+      : redactedText((error as Error)?.message, t("扫描失败。"));
+    showToast({ message, error: true });
   } finally {
     if (token === scanTokens.get(surface)) {
       scanBusy.delete(surface);
