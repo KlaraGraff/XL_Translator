@@ -1,10 +1,11 @@
 """整个任务去重的走法里登记的规则（工作包 5.2，Excel）。
 
 每个函数收一个 :class:`~core.translation_core.task_job.TaskJob`，读写它的字段。只要翻译单元的
-几步写在这里；残留修复、标题归一、关键信息核对、存记忆库、补标记这几步的实现暂时还在 Excel
-执行器里（``core/task_runner.py`` 同名的方法），经 ``job.shell`` 调到，顺序由登记表定。它们搬进
-核心、和按文件走的那份（``rules_text``）合成一份，留到 5.3 Word 接入时一并做：Word 也有自己的
-一份，三份对齐了再合，免得合两次。
+几步写在这里；残留修复、标题归一、存记忆库、补标记这几步的实现暂时还在 Excel、Word
+执行器里（``core/task_runner.py``、``core/word_task_runner.py`` 的 ``_ExcelCoreShell`` / ``_WordCoreShell``），
+经 ``job.shell`` 调到，顺序由登记表定。代码结构审查（2026-12-04）之后一道一道搬进核心、和别的走法
+合成一份：判断写在核心里只此一份，执行器只留「怎么写进需复核清单」这类格式自己的事。已搬：R5.12
+关键信息核对（判断在 ``key_info_check.find_key_info_issues``）。
 """
 
 from __future__ import annotations
@@ -118,8 +119,14 @@ def typography(job: TaskJob) -> None:
 
 
 def key_info(job: TaskJob) -> None:
-    """R5.12：放在所有改写之后、存记忆库之前；对不上的只标需复核，不改译文、不进记忆库。"""
-    job.shell.key_info(job)
+    """R5.12：放在所有改写之后、存记忆库之前；对不上的只标需复核，不改译文、不进记忆库。
+
+    判断只有一份（``key_info_check.find_key_info_issues``，经记忆库会话带上设定过译法的人名）；
+    怎么写进需复核清单是格式的事（Excel 按格汇总成一行，Word 逐个位置列出）。
+    """
+    found = job.term_session.check_key_info(job.translations, source_lang=job.shell.source_lang)
+    if found:
+        job.shell.record_key_info(job, found)
 
 
 def store_sentences(job: TaskJob) -> None:

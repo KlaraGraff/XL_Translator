@@ -14,6 +14,7 @@ from typing import Any
 
 from core.aligned_quality_steps import ServiceQualitySteps, residual_reason
 from core.document_profile import is_context_sensitive
+from core.key_info_check import review_detail
 from core.language_preflight import AUTO_SOURCE_LANG
 from core.mixed_language import (
     DEFAULT_MIXED_MAX_BATCH_CHARS,
@@ -291,8 +292,8 @@ def key_info(job: FileJob) -> None:
     if session is None:
         return
     final = {text: job.translations[text] for text in job.texts if text in job.translations}
-    for text in session.check_key_info(final, source_lang=job.shell.source_lang):
-        job.add_reason(text, f"{REASON_KEY_INFO}：{session.key_info_detail(text)}")
+    for text, issues in session.check_key_info(final, source_lang=job.shell.source_lang).items():
+        job.add_reason(text, f"{REASON_KEY_INFO}：{review_detail(issues)}")
 
 
 # ── ⑨ 进不进记忆库 ─────────────────────────────────────────────────────────

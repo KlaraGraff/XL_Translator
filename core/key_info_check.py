@@ -32,6 +32,8 @@ from collections.abc import Iterable, Mapping, Sequence
 from dataclasses import dataclass
 from functools import lru_cache
 
+from loguru import logger
+
 KIND_ID = "id"
 KIND_DATE = "date"
 KIND_NAME_SPELLING = "name_spelling"
@@ -430,6 +432,37 @@ def check_key_info(
         if _is_chinese_target(target_lang) and _name_key(name) not in fixed:
             issues += _check_pinyin_name(name, tgt)
     return list(dict.fromkeys(issues))
+
+
+def find_key_info_issues(
+    translations: Mapping[str, str],
+    *,
+    source_lang: str = "",
+    target_lang: str = "",
+    fixed_names: Iterable[str] = (),
+    skip: Iterable[str] = (),
+) -> dict[str, list[KeyInfoIssue]]:
+    """R5.12 的判断，各种格式只此一份：逐条核对最终译文，返回对不上的 {原文: 对不上的几处}。
+
+    ``skip`` 是已另有复核记录的原文。一条核对出错只跳过这一条（写日志），不影响整份文件。
+    有记忆库会话时经 ``TaskTermSession.check_key_info`` 调到这里（带上用户设定过译法的人名）。
+    """
+    skipped = set(skip)
+    fixed = tuple(fixed_names)
+    found: dict[str, list[KeyInfoIssue]] = {}
+    for source, translation in translations.items():
+        if source in skipped:
+            continue
+        try:
+            issues = check_key_info(
+                source, translation, source_lang=source_lang, target_lang=target_lang, fixed_names=fixed
+            )
+        except Exception as exc:  # noqa: BLE001 - a check never fails a translated file
+            logger.warning(f"关键信息核对出错，跳过这一条：{exc!r}")
+            continue
+        if issues:
+            found[source] = issues
+    return found
 
 
 def review_detail(issues: Iterable[KeyInfoIssue]) -> str:

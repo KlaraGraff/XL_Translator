@@ -16,6 +16,7 @@ from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass
 from datetime import datetime
 from pathlib import Path
+from collections.abc import Mapping, Sequence
 from typing import Any, Callable, Iterable
 
 from loguru import logger
@@ -68,6 +69,7 @@ from core.document_profile import (
 )
 from core.document_terms import _LATIN_STOP, _cjk_ok
 from core.key_info_check import REVIEW_PROBLEM as KEY_INFO_PROBLEM
+from core.key_info_check import KeyInfoIssue, review_detail
 from core.term_session import TaskTermSession
 from core.translation_review import ReviewItem, review_translations
 from core.language_registry import (
@@ -3374,20 +3376,17 @@ class WordTaskRunner(TextRunnerSharedMixin, BaseTaskRunner):
         if changed:
             self._log_relayed("INFO", typography_step.log_line(len(changed)))
 
-    def _check_key_info(
+    def _record_key_info(
         self,
-        term_session: TaskTermSession,
+        found: Mapping[str, Sequence[KeyInfoIssue]],
         *,
-        global_translations: dict[str, str],
-        source_lang: str,
         review_marks: dict[str, str],
         quality_issues: list[dict],
         segment_locations: dict[str, list[dict]],
         no_tm_sources: set[str],
     ) -> None:
-        """证件号、日期、人名与原文对不上的段落：标记需复核、逐位置写明原因、不进记忆库。"""
-        found = term_session.check_key_info(global_translations, source_lang=source_lang)
-        for source in found:
+        """R5.12 核对出来的段落（判断在 ``rules_task.key_info``）：标记需复核、逐位置写明原因、不进记忆库。"""
+        for source, issues in found.items():
             no_tm_sources.add(source)
             _set_review_mark(review_marks, source, MIXED_MARK_UNRESOLVED)
             _add_quality_issues(
@@ -3395,7 +3394,7 @@ class WordTaskRunner(TextRunnerSharedMixin, BaseTaskRunner):
                 segment_locations,
                 [source],
                 problem=KEY_INFO_PROBLEM,
-                status=term_session.key_info_detail(source),
+                status=review_detail(issues),
                 severity="needs_review",
             )
 
@@ -5097,11 +5096,9 @@ class _WordCoreShell:
     def typography(self, job: TaskJob) -> None:
         self.runner._apply_typography(job.translations, target_lang=self.target_lang, skip=set(job.hits))
 
-    def key_info(self, job: TaskJob) -> None:
-        self.runner._check_key_info(
-            job.term_session,
-            global_translations=job.translations,
-            source_lang=self.source_lang,
+    def record_key_info(self, job: TaskJob, found: Mapping[str, Sequence[KeyInfoIssue]]) -> None:
+        self.runner._record_key_info(
+            found,
             review_marks=job.marks,
             quality_issues=job.issues,
             segment_locations=self.segment_locations,
