@@ -1053,7 +1053,7 @@ def test_text_pages_use_paragraph_reflow_and_failing_pages_go_to_word(tmp_path):
     assert fake.calls[1]["work_dir"] != fake.calls[0]["work_dir"]
     call = fake.calls[0]
     assert call["pages"] == [1, 2] and call["lang_out"] == "zh" and call["workers"] == 3
-    assert call["glossary"] == [("passport", "护照")] and call["custom_prompt"] == component.LITERAL_RULES
+    assert call["glossary"] == [("passport", "护照")] and call["custom_prompt"] == component.reflow_rules()
     # 翻译走我们的引擎：系统消息是我们的规则，用户消息是 BabelDOC 拼好的提示词
     assert chats == [("SYSTEM", "Translate: Hello")] * 2 and call["reply"] == "你好"
     first, second = _sorted_pages(record)
@@ -1072,9 +1072,10 @@ def test_text_pages_use_paragraph_reflow_and_failing_pages_go_to_word(tmp_path):
 
 
 def test_glued_words_hint_rides_on_the_reflow_prompt_only_when_switched_on(tmp_path, monkeypatch):
-    # README 样本论文第 2 页：BabelDOC 读出「3.2days」「at3.0」，模型照「原样抄」留在译文里（开关默认关，等批测）
+    # README 样本论文第 2 页：BabelDOC 读出「3.2days」「at3.0」，模型照「原样抄」留在译文里（开关 12-04 批测后默认开）
     from core.internal_switches import PDF_REFLOW_GLUED_WORDS, env_name
 
+    monkeypatch.setenv(env_name(PDF_REFLOW_GLUED_WORDS), "0")
     assert component.reflow_rules() == component.LITERAL_RULES
     monkeypatch.setenv(env_name(PDF_REFLOW_GLUED_WORDS), "1")
     assert component.reflow_rules() == f"{component.LITERAL_RULES} {component.GLUED_WORDS_RULES}"
