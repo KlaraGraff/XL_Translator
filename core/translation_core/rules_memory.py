@@ -11,10 +11,14 @@ from typing import Protocol
 
 
 class _FinalJob(Protocol):
-    translations: Mapping[str, str]
-    remaining: Collection[str]
-    review_accepted: Collection[str]
-    review_drafts: Collection[str]
+    @property
+    def translations(self) -> Mapping[str, str]: ...
+    @property
+    def remaining(self) -> Collection[str]: ...
+    @property
+    def review_accepted(self) -> Collection[str]: ...
+    @property
+    def review_drafts(self) -> Collection[str]: ...
 
 
 def final_for_session(job: _FinalJob) -> dict[str, str]:
