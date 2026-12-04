@@ -27,6 +27,7 @@ const TRANSLATE_ITEMS: SideItemDef[] = localized(() => ([
 const RESOURCE_ITEMS: SideItemDef[] = localized(() => ([
   { id: "tasks", label: t("任务"), icon: "tasks" },
   { id: "library", label: t("记忆库"), icon: "book" },
+  { id: "rules", label: t("我的规则"), icon: "rules" },
   { id: "extensions", label: t("扩展"), icon: "blocks" },
 ]));
 
@@ -216,6 +217,17 @@ export function setTranslateSideItems(items: TranslateSideItem[]): void {
   if (current) highlightSideItem(current.id);
 }
 
+/** 「我的规则」一项：后端说这项功能可用（内部开关打开）时才显示。 */
+export function setRulesSideItemVisible(visible: boolean): void {
+  const el = sideItemEls?.get("rules");
+  if (!el) return;
+  const next = visible ? "" : "none";
+  if (el.style.display === next) return;
+  el.style.display = next;
+  const current = currentView();
+  if (current) highlightSideItem(current.id);
+}
+
 /** 构建并挂载整个应用外壳到 root（通常是 #app）。只应调用一次。 */
 export function mountShell(root: HTMLElement): ShellHandle {
   root.innerHTML = "";
@@ -271,6 +283,8 @@ export function mountShell(root: HTMLElement): ShellHandle {
   for (const def of RESOURCE_ITEMS) {
     const itemEl = buildSideItem(def);
     itemMap.set(def.id, itemEl);
+    // 「我的规则」在内部开关打开前不显示（setRulesSideItemVisible）。
+    if (def.id === "rules") itemEl.style.display = "none";
     if (def.id === "tasks") {
       const badge = document.createElement("span");
       badge.className = "side-badge";

@@ -1,0 +1,466 @@
+{
+  "# 表示一位数字，@ 表示一个字母，* 表示任意字符。": {
+    "en": "# stands for one digit, @ for one letter, * for any characters.",
+    "fr": "# représente un chiffre, @ une lettre, * des caractères quelconques."
+  },
+  "Translator 规则包": {
+    "en": "Translator rule pack",
+    "fr": "Pack de règles Translator"
+  },
+  "{0} 处不符合，已标记需复核": {
+    "en": "{0} did not comply and were marked for review",
+    "fr": "{0} non conformes, marqués à vérifier"
+  },
+  "{0} 处未保持不变，已标记需复核": {
+    "en": "{0} were not kept unchanged and were marked for review",
+    "fr": "{0} non conservés à l'identique, marqués à vérifier"
+  },
+  "{0} 导入": {
+    "en": "imported {0}",
+    "fr": "importé le {0}"
+  },
+  "{0} 批": {
+    "en": "{0} {0|batch|batches}",
+    "fr": "{0} {0|lot|lots}"
+  },
+  "{0}，本次任务已停用该规则": {
+    "en": "{0}; rule disabled for this task",
+    "fr": "{0} ; règle désactivée pour cette tâche"
+  },
+  "「{0}」不是有效的规则包：{1}": {
+    "en": "“{0}” is not a valid rule pack: {1}",
+    "fr": "« {0} » n'est pas un pack de règles valide : {1}"
+  },
+  "上次任务": {
+    "en": "Last task",
+    "fr": "Dernière tâche"
+  },
+  "不因指定检查标记需复核": {
+    "en": "Not marked for review by the chosen checks",
+    "fr": "Pas marqué à vérifier pour les contrôles choisis"
+  },
+  "不符合时的提示": {
+    "en": "Hint when not met",
+    "fr": "Indication en cas de non-conformité"
+  },
+  "仍然保存": {
+    "en": "Save anyway",
+    "fr": "Enregistrer quand même"
+  },
+  "例如 KX-####": {
+    "en": "e.g. KX-####",
+    "fr": "p. ex. KX-####"
+  },
+  "保护片段": {
+    "en": "Protect fragment",
+    "fr": "Protéger un fragment"
+  },
+  "免于以下检查": {
+    "en": "Exempt from these checks",
+    "fr": "Exempter de ces contrôles"
+  },
+  "免于复核": {
+    "en": "Exempt from review",
+    "fr": "Exempter de vérification"
+  },
+  "全部文件类型": {
+    "en": "All file types",
+    "fr": "Tous les types de fichiers"
+  },
+  "删除规则「{0}」？": {
+    "en": "Delete rule “{0}”?",
+    "fr": "Supprimer la règle « {0} » ?"
+  },
+  "删除规则包": {
+    "en": "Delete rule pack",
+    "fr": "Supprimer le pack"
+  },
+  "删除规则包「{0}」？": {
+    "en": "Delete rule pack “{0}”?",
+    "fr": "Supprimer le pack « {0} » ?"
+  },
+  "匹配 {0} 处：{1}": {
+    "en": "{0} {0|match|matches}: {1}",
+    "fr": "{0} {0|correspondance|correspondances} : {1}"
+  },
+  "匹配内容": {
+    "en": "Match",
+    "fr": "Correspondance"
+  },
+  "匹配内容有误。": {
+    "en": "The match is invalid.",
+    "fr": "La correspondance n'est pas valide."
+  },
+  "匹配方式": {
+    "en": "Match type",
+    "fr": "Type de correspondance"
+  },
+  "匹配的片段保持不变，其余正常翻译": {
+    "en": "Matched fragments stay unchanged; the rest is translated",
+    "fr": "Les fragments trouvés restent inchangés ; le reste est traduit"
+  },
+  "可选，留空时自动生成": {
+    "en": "Optional; generated automatically if empty",
+    "fr": "Facultatif ; généré automatiquement si vide"
+  },
+  "命中": {
+    "en": "Matches",
+    "fr": "Occurrences"
+  },
+  "命中 {0} 处": {
+    "en": "{0} {0|match|matches}",
+    "fr": "{0} {0|occurrence|occurrences}"
+  },
+  "命中 {0} 处，{1} 处需复核": {
+    "en": "{0} {0|match|matches}, {1} to review",
+    "fr": "{0} {0|occurrence|occurrences}, {1} à vérifier"
+  },
+  "命中时向模型附加一条要求": {
+    "en": "Adds an instruction for the model when matched",
+    "fr": "Ajoute une consigne pour le modèle en cas de correspondance"
+  },
+  "在此包中新建规则": {
+    "en": "New rule in this pack",
+    "fr": "Nouvelle règle dans ce pack"
+  },
+  "均保持不变": {
+    "en": "All kept unchanged",
+    "fr": "Tous conservés à l'identique"
+  },
+  "均已保留原文": {
+    "en": "All kept as source text",
+    "fr": "Tous conservés en langue source"
+  },
+  "均已通过": {
+    "en": "All passed",
+    "fr": "Tous conformes"
+  },
+  "多条规则同时命中时，依次按保留原文、保护片段、核对、免于复核处理；同类规则按列表顺序处理。": {
+    "en": "When several rules match, they apply in this order: keep source, protect fragment, check, exempt from review; rules of the same type follow the list order.",
+    "fr": "Lorsque plusieurs règles s'appliquent, l'ordre est : conserver la source, protéger un fragment, contrôler, exempter ; les règles d'un même type suivent l'ordre de la liste."
+  },
+  "字幕": {
+    "en": "Subtitles",
+    "fr": "Sous-titres"
+  },
+  "完全相同": {
+    "en": "Exact",
+    "fr": "Identique"
+  },
+  "导入的规则包默认不启用。请逐条检查后再启用。": {
+    "en": "Imported rule packs are disabled by default. Review each rule before enabling.",
+    "fr": "Les packs importés sont désactivés par défaut. Vérifiez chaque règle avant de les activer."
+  },
+  "导入规则包": {
+    "en": "Import rule pack",
+    "fr": "Importer un pack de règles"
+  },
+  "导出规则包": {
+    "en": "Export rule pack",
+    "fr": "Exporter le pack"
+  },
+  "将删除其中的 {0} 条规则，此操作不可撤销。": {
+    "en": "Its {0} rules will be deleted. This cannot be undone.",
+    "fr": "Ses {0} règles seront supprimées. Cette action est irréversible."
+  },
+  "将导入以下 {0} 条规则。导入后默认不启用，请检查后再启用。": {
+    "en": "The following {0} rules will be imported. They are disabled by default; review them before enabling.",
+    "fr": "Les {0} règles suivantes seront importées. Elles sont désactivées par défaut ; vérifiez-les avant de les activer."
+  },
+  "尚无规则": {
+    "en": "No rules yet",
+    "fr": "Aucune règle"
+  },
+  "已启用": {
+    "en": "Enabled",
+    "fr": "Activé"
+  },
+  "已启用 {0} 条": {
+    "en": "{0} enabled",
+    "fr": "{0} {0|activée|activées}"
+  },
+  "已导入 {0} 条规则，默认不启用。": {
+    "en": "Imported {0} {0|rule|rules}, disabled by default.",
+    "fr": "{0} {0|règle importée|règles importées}, {0|désactivée|désactivées} par défaut."
+  },
+  "已有同名规则包时，作为新的规则包导入，不覆盖原有规则。": {
+    "en": "If a pack with the same name exists, this is imported as a new pack; existing rules are not overwritten.",
+    "fr": "Si un pack du même nom existe, celui-ci est importé comme nouveau pack ; les règles existantes ne sont pas remplacées."
+  },
+  "已附加到提示词": {
+    "en": "Added to the prompt",
+    "fr": "Ajoutée au prompt"
+  },
+  "应用于 {0} 批": {
+    "en": "Applied to {0} {0|batch|batches}",
+    "fr": "Appliquée à {0} {0|lot|lots}"
+  },
+  "我的规则": {
+    "en": "My rules",
+    "fr": "Mes règles"
+  },
+  "我的规则 {0} 条": {
+    "en": "{0} of my rules",
+    "fr": "{0} de mes règles"
+  },
+  "按您设定的规则处理特定写法，仅在本机生效。": {
+    "en": "Handles specific patterns by your rules. Applies on this computer only.",
+    "fr": "Traite certaines écritures selon vos règles. S'applique sur cet ordinateur uniquement."
+  },
+  "按正则表达式匹配。不支持嵌套重复和反向引用。": {
+    "en": "Matches a regular expression. Nested repeats and backreferences are not supported.",
+    "fr": "Correspondance par expression régulière. Les répétitions imbriquées et les références arrière ne sont pas prises en charge."
+  },
+  "搜索规则名称或匹配内容…": {
+    "en": "Search rule names or matches…",
+    "fr": "Rechercher un nom ou une correspondance…"
+  },
+  "整段文字不翻译": {
+    "en": "The whole segment is not translated",
+    "fr": "Le segment entier n'est pas traduit"
+  },
+  "整段文字与这段内容完全相同才匹配。": {
+    "en": "Matches only when the whole segment is exactly this text.",
+    "fr": "Correspond uniquement si le segment entier est exactement ce texte."
+  },
+  "文件 · {0}": {
+    "en": "File · {0}",
+    "fr": "Fichier · {0}"
+  },
+  "文字中出现这段内容即匹配。": {
+    "en": "Matches when the text contains this.",
+    "fr": "Correspond si le texte contient ceci."
+  },
+  "文本": {
+    "en": "Text",
+    "fr": "Texte"
+  },
+  "新建规则": {
+    "en": "New rule",
+    "fr": "Nouvelle règle"
+  },
+  "新建规则包": {
+    "en": "New rule pack",
+    "fr": "Nouveau pack de règles"
+  },
+  "新建规则，或导入规则包（.xltrules）。": {
+    "en": "Create a rule or import a rule pack (.xltrules).",
+    "fr": "Créez une règle ou importez un pack de règles (.xltrules)."
+  },
+  "未匹配。": {
+    "en": "No match.",
+    "fr": "Aucune correspondance."
+  },
+  "未启用": {
+    "en": "Disabled",
+    "fr": "Désactivé"
+  },
+  "未启用规则": {
+    "en": "No rules enabled",
+    "fr": "Aucune règle activée"
+  },
+  "未命中": {
+    "en": "No match",
+    "fr": "Aucune occurrence"
+  },
+  "未因此标记需复核": {
+    "en": "Not marked for review",
+    "fr": "Non marqué à vérifier"
+  },
+  "未设置时适用于所有任务": {
+    "en": "Applies to all tasks if not set",
+    "fr": "S'applique à toutes les tâches si non défini"
+  },
+  "本次使用": {
+    "en": "Use this time",
+    "fr": "Utiliser cette fois"
+  },
+  "本次使用 {0} 条规则。未启用的规则包不在此列出。": {
+    "en": "{0} {0|rule|rules} used this time. Disabled rule packs are not listed.",
+    "fr": "{0} {0|règle utilisée|règles utilisées} cette fois. Les packs désactivés ne sont pas listés."
+  },
+  "本次使用我的规则": {
+    "en": "Use my rules this time",
+    "fr": "Utiliser mes règles cette fois"
+  },
+  "术语和固定译法请在「记忆库」中设置。": {
+    "en": "Set terms and fixed translations in Memory.",
+    "fr": "Définissez les termes et traductions fixes dans la Mémoire."
+  },
+  "核对": {
+    "en": "Check",
+    "fr": "Contrôle"
+  },
+  "核对内容": {
+    "en": "Check for",
+    "fr": "À contrôler"
+  },
+  "核对方式": {
+    "en": "Check type",
+    "fr": "Type de contrôle"
+  },
+  "格式匹配": {
+    "en": "Pattern",
+    "fr": "Motif"
+  },
+  "正则表达式": {
+    "en": "Regular expression",
+    "fr": "Expression régulière"
+  },
+  "正在读取规则…": {
+    "en": "Loading rules…",
+    "fr": "Chargement des règles…"
+  },
+  "此操作不可撤销。": {
+    "en": "This cannot be undone.",
+    "fr": "Cette action est irréversible."
+  },
+  "此规则包中没有规则。": {
+    "en": "This pack has no rules.",
+    "fr": "Ce pack ne contient aucune règle."
+  },
+  "残留原文": {
+    "en": "Leftover source text",
+    "fr": "Texte source résiduel"
+  },
+  "每行一段示例文字": {
+    "en": "One sample per line",
+    "fr": "Un exemple par ligne"
+  },
+  "测试至少匹配 1 处后方可保存。": {
+    "en": "The test must find at least 1 match before saving.",
+    "fr": "Le test doit trouver au moins 1 correspondance avant l'enregistrement."
+  },
+  "确定": {
+    "en": "OK",
+    "fr": "OK"
+  },
+  "管理 ↗": {
+    "en": "Manage ↗",
+    "fr": "Gérer ↗"
+  },
+  "编辑规则": {
+    "en": "Edit rule",
+    "fr": "Modifier la règle"
+  },
+  "翻译后核对，不符合时标记需复核": {
+    "en": "Checked after translation; marked for review if not met",
+    "fr": "Contrôlé après traduction ; marqué à vérifier en cas d'écart"
+  },
+  "范围过大时，大量文字会按此规则处理，可能遗漏需要复核的内容。建议改用「完全相同」，或填写更具体的匹配内容。": {
+    "en": "A rule this broad affects a lot of text and may hide content that needs review. Use “Exact” or a more specific match.",
+    "fr": "Une règle aussi large touche beaucoup de texte et peut masquer du contenu à vérifier. Utilisez « Identique » ou une correspondance plus précise."
+  },
+  "补充要求「{0}」": {
+    "en": "instructions “{0}”",
+    "fr": "consignes « {0} »"
+  },
+  "要附加的要求，例如：表头使用名词短语，不加句号": {
+    "en": "Instruction to add, e.g. use noun phrases for headers, no full stop",
+    "fr": "Consigne à ajouter, p. ex. utiliser des groupes nominaux pour les en-têtes, sans point final"
+  },
+  "规则": {
+    "en": "Rule",
+    "fr": "Règle"
+  },
+  "规则保存失败：{0}": {
+    "en": "Could not save rules: {0}",
+    "fr": "Échec de l'enregistrement des règles : {0}"
+  },
+  "规则包": {
+    "en": "Rule pack",
+    "fr": "Pack de règles"
+  },
+  "规则匹配范围过大": {
+    "en": "Rule matches too much",
+    "fr": "Règle trop large"
+  },
+  "规则名称": {
+    "en": "Rule name",
+    "fr": "Nom de la règle"
+  },
+  "规则文件已损坏，已备份到 {0} 并新建空规则库。": {
+    "en": "The rules file was damaged. It was backed up to {0} and an empty rule library was created.",
+    "fr": "Le fichier de règles était endommagé. Il a été sauvegardé dans {0} et une bibliothèque vide a été créée."
+  },
+  "规则用于指定特定写法的处理方式，不影响文件读写和模型配置。": {
+    "en": "Rules set how specific patterns are handled. They do not affect file handling or model settings.",
+    "fr": "Les règles définissent le traitement de certaines écritures. Elles n'affectent ni les fichiers ni la configuration des modèles."
+  },
+  "规则类型": {
+    "en": "Rule type",
+    "fr": "Type de règle"
+  },
+  "规则读取失败": {
+    "en": "Could not load rules",
+    "fr": "Impossible de charger les règles"
+  },
+  "译成 {0}": {
+    "en": "into {0}",
+    "fr": "vers {0}"
+  },
+  "译文中不应出现": {
+    "en": "Must not appear in translation",
+    "fr": "Ne doit pas figurer dans la traduction"
+  },
+  "译文中应出现": {
+    "en": "Must appear in translation",
+    "fr": "Doit figurer dans la traduction"
+  },
+  "该规则在内置的 {0} 条样本中匹配 {1} 条（{2}%）。": {
+    "en": "This rule matches {1} of {0} built-in samples ({2}%).",
+    "fr": "Cette règle correspond à {1} des {0} exemples intégrés ({2} %)."
+  },
+  "该规则的匹配内容过短，几乎所有文字都会匹配。": {
+    "en": "The match is too short; almost any text would match.",
+    "fr": "La correspondance est trop courte ; presque tout texte correspondrait."
+  },
+  "请填写匹配内容。": {
+    "en": "Enter a match.",
+    "fr": "Saisissez une correspondance."
+  },
+  "输入示例文字后显示匹配结果。": {
+    "en": "Enter sample text to see the matches.",
+    "fr": "Saisissez un exemple pour voir les correspondances."
+  },
+  "输入示例文字，查看匹配结果": {
+    "en": "Enter sample text to see the matches",
+    "fr": "Saisissez un exemple pour voir les correspondances"
+  },
+  "返回修改": {
+    "en": "Go back and edit",
+    "fr": "Revenir et modifier"
+  },
+  "适用范围": {
+    "en": "Applies to",
+    "fr": "S'applique à"
+  },
+  "重命名": {
+    "en": "Rename",
+    "fr": "Renommer"
+  },
+  "重命名规则包": {
+    "en": "Rename rule pack",
+    "fr": "Renommer le pack"
+  },
+  "附加要求": {
+    "en": "Add instruction",
+    "fr": "Ajouter une consigne"
+  },
+  "；不因「{0}」标记需复核": {
+    "en": "; not marked for review for “{0}”",
+    "fr": " ; pas marqué à vérifier pour « {0} »"
+  },
+  "；要求：": {
+    "en": "; instruction: ",
+    "fr": " ; consigne : "
+  },
+  "；译文中不应出现": {
+    "en": "; must not appear in translation:",
+    "fr": " ; ne doit pas figurer dans la traduction :"
+  },
+  "；译文中应出现": {
+    "en": "; must appear in translation:",
+    "fr": " ; doit figurer dans la traduction :"
+  }
+}

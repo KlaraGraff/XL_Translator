@@ -165,6 +165,8 @@ class TaskStartRequest(BaseModel):
     allow_known_review_failure: bool = False
     # 审核模型不能识别图片时「本次不审核，直接开始」（见 TaskOptions）。
     allow_skip_pdf_review: bool = False
+    # 翻译页「我的规则 · 本次使用」：关掉时这一次任务不用用户规则，规则本身不动（工作包 6.1）。
+    use_user_rules: bool = True
     # 缺「PDF 处理组件」时「仍然开始」（见 TaskOptions，已不再放行）。
     allow_missing_pdf_component: bool = False
     # 缺「PDF 处理组件」时「用图像翻译继续」：这一次全部用图像翻译（见 TaskOptions）。

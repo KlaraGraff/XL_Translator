@@ -321,7 +321,7 @@ def carry_meter(fn: F) -> F:
     """把当前线程的计数器和账本（core.call_ledger）带进线程池里的 ``fn``（线程不继承 ContextVar）。"""
     meter = _METER.get()
     ledger_values = call_ledger.capture()
-    if meter is None and not call_ledger.has_carried_values(ledger_values):
+    if meter is None and not call_ledger.carries_anything(ledger_values):
         return fn
 
     @wraps(fn)

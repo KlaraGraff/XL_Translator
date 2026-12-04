@@ -1,0 +1,122 @@
+{
+  "运行超时": {
+    "en": "Timed out",
+    "fr": "Délai dépassé"
+  },
+  "运行出错（{0}）": {
+    "en": "Failed ({0})",
+    "fr": "Erreur ({0})"
+  },
+  "免于复核的检查项无法识别。": {
+    "en": "The exempted check is not recognized.",
+    "fr": "Le contrôle exempté n'est pas reconnu."
+  },
+  "匹配方式无法识别。": {
+    "en": "The match type is not recognized.",
+    "fr": "Le type de correspondance n'est pas reconnu."
+  },
+  "核对要求无法识别。": {
+    "en": "The check type is not recognized.",
+    "fr": "Le type de contrôle n'est pas reconnu."
+  },
+  "格式匹配不能只有 *。": {
+    "en": "A pattern cannot be only *.",
+    "fr": "Un motif ne peut pas être uniquement *."
+  },
+  "正则表达式不支持反向引用。": {
+    "en": "Backreferences are not supported in regular expressions.",
+    "fr": "Les références arrière ne sont pas prises en charge."
+  },
+  "正则表达式里有嵌套的重复（如 (a+)+），可能运行过慢，请改写。": {
+    "en": "The regular expression has nested repeats (such as (a+)+) and may run too slowly. Please rewrite it.",
+    "fr": "L'expression régulière contient des répétitions imbriquées (comme (a+)+) et risque d'être trop lente. Veuillez la réécrire."
+  },
+  "没有可导出的规则包。": {
+    "en": "There are no rule packs to export.",
+    "fr": "Aucun pack de règles à exporter."
+  },
+  "规则包文件的版本号无法识别。": {
+    "en": "The rule pack file version is not recognized.",
+    "fr": "La version du fichier de pack n'est pas reconnue."
+  },
+  "规则包文件里没有规则包。": {
+    "en": "The file contains no rule packs.",
+    "fr": "Le fichier ne contient aucun pack de règles."
+  },
+  "规则库内容无法识别。": {
+    "en": "The rule library content is not recognized.",
+    "fr": "Le contenu de la bibliothèque de règles n'est pas reconnu."
+  },
+  "规则类型无法识别。": {
+    "en": "The rule type is not recognized.",
+    "fr": "Le type de règle n'est pas reconnu."
+  },
+  "请填写匹配内容。": {
+    "en": "Enter a match.",
+    "fr": "Saisissez une correspondance."
+  },
+  "请填写要附加的要求。": {
+    "en": "Enter the instruction to add.",
+    "fr": "Saisissez la consigne à ajouter."
+  },
+  "请填写规则包名称。": {
+    "en": "Enter a rule pack name.",
+    "fr": "Saisissez un nom de pack."
+  },
+  "请选择免于哪项检查。": {
+    "en": "Choose which check to exempt.",
+    "fr": "Choisissez le contrôle à exempter."
+  },
+  "这不是规则包文件。": {
+    "en": "This is not a rule pack file.",
+    "fr": "Ce n'est pas un fichier de pack de règles."
+  },
+  "一个规则包最多 {0} 条规则。": {
+    "en": "A rule pack can hold at most {0} rules.",
+    "fr": "Un pack peut contenir au plus {0} règles."
+  },
+  "匹配内容不能超过 {0} 个字符。": {
+    "en": "The match cannot exceed {0} {0|character|characters}.",
+    "fr": "La correspondance ne peut pas dépasser {0} {0|caractère|caractères}."
+  },
+  "提示不能超过 {0} 个字符。": {
+    "en": "The hint cannot exceed {0} {0|character|characters}.",
+    "fr": "L'indication ne peut pas dépasser {0} {0|caractère|caractères}."
+  },
+  "最多 {0} 个规则包。": {
+    "en": "At most {0} rule packs.",
+    "fr": "{0} packs de règles au maximum."
+  },
+  "正则表达式有误（第 {0} 个字符附近）。": {
+    "en": "The regular expression is invalid (near character {0}).",
+    "fr": "L'expression régulière n'est pas valide (vers le caractère {0})."
+  },
+  "规则包名称不能超过 {0} 个字符。": {
+    "en": "The rule pack name cannot exceed {0} {0|character|characters}.",
+    "fr": "Le nom du pack ne peut pas dépasser {0} {0|caractère|caractères}."
+  },
+  "规则名称不能超过 {0} 个字符。": {
+    "en": "The rule name cannot exceed {0} {0|character|characters}.",
+    "fr": "Le nom de la règle ne peut pas dépasser {0} {0|caractère|caractères}."
+  },
+  "附加要求不能超过 {0} 个字符。": {
+    "en": "The instruction cannot exceed {0} {0|character|characters}.",
+    "fr": "La consigne ne peut pas dépasser {0} {0|caractère|caractères}."
+  },
+  "匹配耗时过长，请简化匹配内容。": {
+    "en": "Matching took too long. Please simplify the match.",
+    "fr": "La recherche a pris trop de temps. Simplifiez la correspondance."
+  },
+  "「{0}」：{1}": {
+    "en": "“{0}”: {1}",
+    "fr": "« {0} » : {1}"
+  },
+  "受保护片段未原样保留（我的规则「{0}」）": {
+    "en": "Protected fragment not kept unchanged (my rule “{0}”)",
+    "fr": "Fragment protégé non conservé (ma règle « {0} »)"
+  },
+  "译文不符合规则「{0}」": {
+    "en": "Translation does not meet rule “{0}”",
+    "fr": "La traduction ne respecte pas la règle « {0} »"
+  }
+}

@@ -36,6 +36,7 @@ import { openCadReview } from "./cad-review";
 import { refreshTermsAdvancedMode, renderTermsSection, resetTermsEntryCache } from "./task-terms";
 import { createTaskFeedbackButton } from "../task-feedback";
 import { renderFullReviewSection } from "./tasks-full-review";
+import { renderUserRulesSection } from "./tasks-user-rules";
 import { invoke } from "@tauri-apps/api/core";
 import { fileProgressLabel, fileProgressTone, reduceFileProgress, type FileProgress } from "../file-progress";
 import { fmtNum, isChineseLocale, localeTag, t, tx, localized } from "../i18n";
@@ -2430,6 +2431,7 @@ function renderDetail(): void {
   }
 
   renderFullReviewSection(task, detailRootEl);
+  renderUserRulesSection(task, detailRootEl);
 
   const files = fileRows(task);
   if (files.length) {

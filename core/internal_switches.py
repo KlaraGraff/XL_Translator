@@ -131,6 +131,10 @@ GRID_CONTEXT = "grid_context"
 # 上下文包：整批都在同一列才说「本批所在的列」，否则逐条说（core.context_pack）。会改 Excel/Word 的
 # 提示词，按攒批验证规则先默认关，跟下一批全样本尺子一起量。
 CONTEXT_COLUMN_STRICT = "context_column_strict"
+# 我的规则（工作包 6.1，细则 10.8，core.user_rules）：用户自己加的保留原文、保护片段、附加要求、核对、
+# 免于复核。没有用户规则时译文逐字节不变；有规则时按用户的意思改译文。新功能，按攒批验证规则先默认关，
+# 批测（带示范规则包跑尺子）不变差再开。关着时界面上不显示「我的规则」。
+USER_RULES = "user_rules"
 
 _DEFAULTS: dict[str, bool] = {
     CONCURRENCY_RECOVERY: True,
@@ -170,6 +174,7 @@ _DEFAULTS: dict[str, bool] = {
     PDF_REFLOW_GLUED_WORDS: True,
     GRID_CONTEXT: True,
     CONTEXT_COLUMN_STRICT: True,
+    USER_RULES: False,
 }
 
 _TRUE = {"1", "true", "on", "yes"}

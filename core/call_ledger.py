@@ -50,6 +50,8 @@ from urllib.parse import urlsplit
 
 from loguru import logger
 
+from core.user_rules.active import ACTIVE_RULES
+
 LEDGER_FILENAME = "ledger.jsonl"
 _SERIALS = itertools.count(1)
 SCHEMA_VERSION = 1
@@ -526,7 +528,8 @@ _SLOT: ContextVar[tuple[float, int] | None] = ContextVar("call_ledger_slot", def
 # 这个线程最近记下的那次调用（编号），回答在引擎外面才解析失败时用它补记作废。
 _LAST_ROW: ContextVar[_Row | None] = ContextVar("call_ledger_last_row", default=None)
 
-_CARRIED = (_LEDGER, _PURPOSE)
+# 「我的规则」（core.user_rules）随任务走，和账本一起带进工作线程。
+_CARRIED = (_LEDGER, _PURPOSE, ACTIVE_RULES)
 
 
 def current_ledger() -> CallLedger | None:
@@ -562,18 +565,21 @@ def capture() -> tuple[Any, ...]:
 
 @contextmanager
 def restored(values: tuple[Any, ...]) -> Iterator[None]:
-    ledger, purpose = values
-    ledger_token = _LEDGER.set(ledger)
-    purpose_token = _PURPOSE.set(purpose)
+    tokens = [(var, var.set(value)) for var, value in zip(_CARRIED, values, strict=False)]
     try:
         yield
     finally:
-        _PURPOSE.reset(purpose_token)
-        _LEDGER.reset(ledger_token)
+        for var, token in reversed(tokens):
+            var.reset(token)  # pyright: ignore[reportArgumentType] 每个变量还回它自己的 token
 
 
 def has_carried_values(values: tuple[Any, ...]) -> bool:
     return values[0] is not None
+
+
+def carries_anything(values: tuple[Any, ...]) -> bool:
+    """有没有要带进工作线程的东西（账本或这次任务的「我的规则」）。"""
+    return any(value is not None and value != "" for value in values)
 
 
 @contextmanager

@@ -15,9 +15,10 @@ export const CONFIG_SUFFIX_KINDS: Record<string, ConfigKind> = {
   xltprompt: "document",
   xltmem: "tm_full",
   xltpair: "tm_pair",
+  xltrules: "rules",
 };
 
-type ConfigKind = "model" | "document" | "tm_full" | "tm_pair";
+type ConfigKind = "model" | "document" | "tm_full" | "tm_pair" | "rules";
 
 interface ConfigFileInfo {
   path: string;
@@ -60,6 +61,7 @@ function kindLabel(kind: ConfigKind | ""): string {
     case "document": return t("翻译参数或提示词");
     case "tm_full": return t("完整记忆库备份");
     case "tm_pair": return t("记忆库（单个语言对）");
+    case "rules": return t("规则包");
     default: return t("未知内容");
   }
 }
@@ -112,6 +114,16 @@ async function openPreview(item: ConfigFileInfo & { payload: JsonObject }): Prom
       else await models.previewDocumentConfigImport(name, payload);
     } catch (error) {
       showToast({ message: `${failure}${t("：")}${error instanceof Error ? error.message : String(error)}`, error: true });
+    }
+    return;
+  }
+  if (item.kind === "rules") {
+    const rules = await import("./views/rules");
+    goTo("rules");
+    try {
+      await rules.previewRulesImport(name, payload);
+    } catch (error) {
+      showToast({ message: t("无法读取导入文件：{0}", error instanceof Error ? error.message : String(error)), error: true });
     }
     return;
   }

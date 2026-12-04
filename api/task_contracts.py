@@ -90,6 +90,8 @@ class TaskOptions:
     allow_known_review_failure: bool = False
     # 「本次不审核，直接开始」：这一次任务关掉逐页审核，设置里的开关不动。
     allow_skip_pdf_review: bool = False
+    # 「我的规则 · 本次使用」：关掉时这一次任务不用用户规则（core.user_rules）。
+    use_user_rules: bool = True
     # 旧的「仍然开始」：要用组件的页改用保底方式。不再放行（maple 2026-12-03）；字段留着，
     # 旧界面传来也不报错。
     allow_missing_pdf_component: bool = False

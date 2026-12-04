@@ -27,6 +27,7 @@ from core.pdf_models import PdfPageActionError
 from core.task_logger import redact_absolute_paths, sanitize_task_log_message
 from core.path_utils import normalize_user_path
 from core.surface_settings import surface_setting
+from core.user_rules.session import activate as activate_rules, deactivate as deactivate_rules
 from core.task_resources import ScheduledTaskLease, TaskResourceRegistry
 from core.task_history import (
     MAX_TASK_LOG_LINES,
@@ -117,6 +118,8 @@ class ApiTask:
     task_snapshot: dict[str, object] = field(default_factory=dict)
     # 「翻译」页一键开始的一批任务共用的输出文件夹；单独开始的任务为空。
     batch_output_dir: str = ""
+    #: 这次任务的「我的规则」（core.user_rules.session.RuleSession）；结束时把命中情况写进结果。
+    user_rules: Any = None
     file_progress: dict[str, dict[str, Any]] = field(default_factory=dict)
     # Used only to match runner results before sanitization; never serialized.
     file_sources: dict[str, str] = field(default_factory=dict)
@@ -751,6 +754,13 @@ class TranslationTaskManager:
                 messages.get(reason, "任务未能开始，请稍后重新点击开始。"), reason=reason
             )
         lease = attempted.lease
+        # 「我的规则」在任务开始时取定（之后改规则不影响这次任务），随任务线程走（core.user_rules.active）。
+        rule_session = (
+            _start_rule_session(prepared.settings, prepared.surface, prepared.options)
+            if spec.requires_source
+            else None
+        )
+        rules_token = activate_rules(rule_session)
         try:
             api_schedulers = {
                 role: lease.scheduler_for(group)
@@ -789,6 +799,7 @@ class TranslationTaskManager:
                 group_capacities=dict(prepared.group_capacities),
                 task_snapshot=prepared.task_snapshot,
                 batch_output_dir=str(prepared.options.batch_output_dir or ""),
+                user_rules=rule_session,
             )
             source = Path(prepared.source_path)
             source_root = source if source.is_dir() else source.parent
@@ -847,6 +858,8 @@ class TranslationTaskManager:
                     # Terminal flag and terminal event must be visible together.
                     self._append_event(task, "error", task.result)
             raise
+        finally:
+            deactivate_rules(rules_token)
 
     def _batch_dir_in_use(self, task: ApiTask) -> bool:
         if not task.batch_output_dir:
@@ -2031,6 +2044,13 @@ class TranslationTaskManager:
             if task.terminal:
                 return
             result = self._complete_file_progress(task, result, state)
+            if task.user_rules is not None:
+                # 任务详情「我的规则」一节：每条规则命中几次（不带规则内容）。
+                rows = task.user_rules.report()
+                result = {**result, "user_rules": rows}
+                from core.user_rules.store import record_last_hits
+
+                record_last_hits(rows)
             if state in {"error", "stopped"} and not self._batch_dir_in_use(task):
                 # 完成态不动：PDF 完成后还能单页重跑，会往同一个目录里写。同一批里别的
                 # 任务还在往这个文件夹写时也不动（它可能还没写出第一个文件）。
@@ -2696,3 +2716,22 @@ def _log_threads_still_running(tasks: list[Any]) -> None:
             continue
         stack = "".join(traceback.format_list(frames[-12:]))
         logger.warning(f"关闭时任务未在时限内停下，线程 {names.get(ident, ident)} 停在：\n{stack}")
+
+
+def _start_rule_session(settings: AppSettings, surface: str, options: TaskOptions) -> Any:
+    """任务开始时取定「我的规则」：按这个页面的目标语言、补充要求挑出适用的规则。出错不影响开始任务。"""
+    try:
+        from core.user_rules.session import start_session
+
+        if surface == "pdf":
+            target_lang = str(getattr(settings.pdf, "target_lang", "") or settings.target_lang or "")
+            preset = str(getattr(settings.pdf, "domain_preset", "") or "")
+        else:
+            target_lang = str(surface_setting(settings, surface, "target_lang", settings.target_lang) or "")
+            preset = str(surface_setting(settings, surface, "domain_preset", "") or "")
+        return start_session(
+            target_lang=target_lang, surface=surface, preset=preset, use=bool(getattr(options, "use_user_rules", True))
+        )
+    except Exception:  # noqa: BLE001 - 用户规则不能让任务开始不了
+        logger.opt(exception=True).warning("我的规则：取规则失败，本次任务不用")
+        return None

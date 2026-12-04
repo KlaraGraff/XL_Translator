@@ -1,7 +1,7 @@
 """拖进窗口的配置文件：按后缀认类型、读出内容，交给界面弹和导入按钮相同的预览。
 
 只看后缀和内容，不看文件名：文件名谁都能改，后缀是我们导出时定的，内容里还有 ``type``
-等字段兜底。五种配置各有一个后缀；以前导出的 ``.json`` 没有专属后缀，只能按内容认。
+等字段兜底。几种配置各有一个后缀；以前导出的 ``.json`` 没有专属后缀，只能按内容认。
 
 内容格式和以前完全一样（仍是 JSON），换的只是后缀，所以旧版本只要导入框肯选这个后缀
 就能读。模型配置的 ``.xltcfg`` 从 9.2.5 起导入框就接受，其余几种只在本版及以后。
@@ -18,12 +18,14 @@ from loguru import logger
 
 from core.document_config import DOCUMENT_CONFIG_EXPORT_TYPE
 from core.model_config import MODEL_CONFIG_EXPORT_TYPE
+from core.user_rules.model import FORMAT_NAME as RULES_FORMAT
 
 # 内容类型。翻译参数和提示词是同一种内容（提示词文件只带其中几项），导入走同一条路。
 KIND_MODEL = "model"
 KIND_DOCUMENT = "document"
 KIND_TM_FULL = "tm_full"
 KIND_TM_PAIR = "tm_pair"
+KIND_RULES = "rules"  # 我的规则的规则包
 
 # 后缀（小写、不带点）→ 应有的内容类型。界面 ui/src/config-drop.ts 有同一张表，
 # 用来在拖入时先把配置文件挑出来；两边改一处必须改另一处（tests/test_config_file_detect.py 会比对）。
@@ -33,6 +35,7 @@ CONFIG_SUFFIX_KINDS: dict[str, str] = {
     "xltprompt": KIND_DOCUMENT,
     "xltmem": KIND_TM_FULL,
     "xltpair": KIND_TM_PAIR,
+    "xltrules": KIND_RULES,
 }
 # 旧版导出的后缀：没有专属后缀，只能按内容认。
 LEGACY_SUFFIX = "json"
@@ -89,6 +92,8 @@ def detect_content_kind(payload: Any) -> str:
         return KIND_MODEL
     if kind == DOCUMENT_CONFIG_EXPORT_TYPE:
         return KIND_DOCUMENT
+    if payload.get("format") == RULES_FORMAT:
+        return KIND_RULES
     if payload.get("format_version") == TM_FULL_FORMAT:
         return KIND_TM_FULL
     if _own_tm_entries(payload):
