@@ -1,7 +1,8 @@
 // 应用内「反馈」的中转站，部署在 Cloudflare Workers（部署流程见
 // .github/workflows/feedback-relay.yml）。
 //
-// 应用把用户勾选的内容打成一个 ZIP 发过来；这里做三件事：
+// 应用把用户勾选的内容打成一个 ZIP 发过来；这里做三件事（Moments 的「发送诊断」另走一条，
+// 见 handleMomentsDiagnostics）：
 //   1. 把 ZIP 存进 KV（FEEDBACK 绑定），最长保存 90 天；
 //   2. 在私有仓库（FEEDBACK_REPO）里开一条 issue，正文是用户写的话和一个带签名、
 //      90 天内有效的下载链接，GitHub 会按仓库的关注设置发邮件提醒；
@@ -159,6 +160,8 @@ async function handleFeedback(request, env, url, ctx) {
   } catch {
     return json({ error: "bad_request" }, 400);
   }
+  if (meta && meta.app === MOMENTS_APP) return await handleMomentsDiagnostics(form, meta, env);
+
   const category = Object.hasOwn(CATEGORY_LABELS, meta.category) ? meta.category : "";
   const description = typeof meta.description === "string" ? meta.description.trim() : "";
   const contact = typeof meta.contact === "string" ? meta.contact.trim() : "";
@@ -198,6 +201,63 @@ async function handleFeedback(request, env, url, ctx) {
   if (ctx) ctx.waitUntil(wake);
   else await wake;
   return json({ ok: true, id });
+}
+
+// Moments（另一个应用）的「发送诊断」也走这个中转站，进同一个反馈仓库（2026-12-03 定：
+// 刚开始问题不多，不单独建仓库）。和本应用的反馈分开处理：
+//   - 诊断是 App 先给用户看过的一段纯文本（同步状态、版本、系统、错误码），直接写进 issue 正文，
+//     不存附件包、不发下载链接；
+//   - issue 打「Moments」标签、标题以 [Moments] 开头；
+//   - 不叫醒本应用的「每日反馈分拣」：那个 Claude 只管 Translator，分拣规则里跳过 Moments。
+const MOMENTS_APP = "moments";
+export const MOMENTS_LABEL = "Moments";
+const MAX_DIAGNOSTICS_CHARS = 60000;
+
+async function handleMomentsDiagnostics(form, meta, env) {
+  const diagnostics = form.get("diagnostics");
+  const text = typeof diagnostics === "string" ? diagnostics.replace(/\r\n/g, "\n") : "";
+  const note = typeof meta.description === "string" ? meta.description.trim() : "";
+  if (!text.trim() || text.length > MAX_DIAGNOSTICS_CHARS || note.length > MAX_DESCRIPTION_CHARS) {
+    return json({ error: "bad_request" }, 400);
+  }
+  const id = feedbackId(new Date());
+  const githubApi = env.GITHUB_API || "https://api.github.com";
+  const issue = await fetch(`${githubApi}/repos/${env.FEEDBACK_REPO}/issues`, {
+    method: "POST",
+    headers: { ...githubHeaders(env), "Content-Type": "application/json" },
+    body: JSON.stringify({
+      title: momentsTitle(id, meta),
+      body: momentsBody({ id, meta, note, diagnostics: text }),
+      labels: [MOMENTS_LABEL],
+    }),
+  });
+  if (!issue.ok) {
+    console.error("github issue failed", issue.status);
+    return json({ error: "upstream" }, 502);
+  }
+  return json({ ok: true, id });
+}
+
+export function momentsTitle(id, meta) {
+  const system = neutralize(String((meta && meta.platform) || "").trim().split(/\s+/)[0] || "未知系统").slice(0, 20);
+  const version = neutralize(String((meta && meta.app_version) || "").trim().split(/\s+/)[0] || "未知版本").slice(0, 20);
+  return `[Moments] 诊断 · ${system} · ${version} · ${id}`;
+}
+
+export function momentsBody({ id, meta, note, diagnostics }) {
+  const parts = [
+    `**编号**：${id}`,
+    `**应用**：Moments`,
+    `**版本**：${neutralize(String(meta.app_version || "未知"))} · ${neutralize(String(meta.platform || "未知系统"))} · 界面语言 ${neutralize(String(meta.ui_language || "未知"))}`,
+  ];
+  if (note) {
+    parts.push("", "### 说明", "", note.split(/\r?\n/).map((line) => `> ${neutralize(line)}`).join("\n"));
+  }
+  // 代码块里的 @ 和 # 不会提醒人或关联 issue；围栏比正文里最长的一串反引号多一个，正文关不掉它。
+  const longest = Math.max(0, ...(diagnostics.match(/`+/g) || []).map((run) => run.length));
+  const fence = "`".repeat(Math.max(3, longest + 1));
+  parts.push("", "### 诊断", "", `${fence}text`, diagnostics.replace(/\n+$/, ""), fence);
+  return parts.join("\n");
 }
 
 async function handleDownload(env, url) {
