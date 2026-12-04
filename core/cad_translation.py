@@ -60,7 +60,7 @@ from core.cad_writeback import (
     compatible_font,
     ensure_app_id,
     ensure_translation_style,
-    has_cjk,
+    needs_big_font,
     marker_records,
     replace_cell_values,
     restore_previous_run,
@@ -99,7 +99,7 @@ from core.cad_language import (
 from core.request_log import TICK_SECONDS, WAIT_LOG_SECONDS, BatchRequestLog
 from core.nothing_translated import NothingTranslatedError
 from core.request_progress import InFlightRequestTracker
-from core.translation_review import number_problem
+from core.translation_review import REPLACEMENT_CHARS, has_garbled_chars, number_problem
 
 # 摘要表格给人看；manifest / report 里仍存内部状态码。
 _UNIT_STATUS_LABELS = {"translated": "已翻译", "unresolved": "未译出", "kept": "已是目标语言", "review": "需复核"}
@@ -165,9 +165,6 @@ _DXF_MBCS_RE = re.compile(r"\\M\+([1-5])([0-9A-Fa-f]{4})")
 _DXF_MBCS_CODECS = {"1": "cp932", "2": "cp950", "3": "cp949", "4": "cp1361", "5": "gbk"}
 # 两种转义合在一起：MTEXT 切分时它们都属于正文，不是格式命令。
 _DXF_CHAR_ESCAPE_RE = re.compile(r"\\U\+[0-9A-Fa-f]{4}|\\M\+[1-5][0-9A-Fa-f]{4}")
-_REPLACEMENT_CHARS = frozenset({"�", "�", "□"})
-
-
 class CadPipelineError(RuntimeError):
     """A recoverable CAD pipeline error with a user-facing message."""
 
@@ -1432,7 +1429,7 @@ def _valid_translation(source: str, target: str, *, check_rules: bool = True) ->
     value = str(target or "").strip()
     if not value:
         return False, "译文为空"
-    if any(char in value for char in _REPLACEMENT_CHARS):
+    if has_garbled_chars(value, source):
         return False, "译文中有乱码"
     if check_rules and cad_rule_problem(source, value):
         return False, "译文中的数字与原文不一致"
@@ -1852,7 +1849,7 @@ def apply_table_cells(
 
 
 def scan_replacement_characters(records: Sequence[DxfRecord]) -> list[str]:
-    return [record.value for record in records if any(char in record.value for char in _REPLACEMENT_CHARS)]
+    return [record.value for record in records if any(char in record.value for char in REPLACEMENT_CHARS)]
 
 
 def _select_candidates(
@@ -2383,10 +2380,10 @@ class CadTranslationPipeline:
                         records, unit, written, start,
                         below=options.display_mode == "source_first",
                         handles=handles,
-                        # SHX 西文字体没有汉字：译文里还留着中文（专有名词、没译出的词）时，
-                        # 这一行沿用原文样式，否则显示成一串问号。
+                        # SHX 西文字体没有汉字：译文里还留着中文（专有名词、没译出的词）或原文的
+                        # 勾选框 □ 这类符号时，这一行沿用原文样式，否则显示成一串问号。
                         style=style_name if fully and (
-                            font in _CJK_TRANSLATION_FONTS or not has_cjk(written.get(unit.plain_text, ""))
+                            font in _CJK_TRANSLATION_FONTS or not needs_big_font(written.get(unit.plain_text, ""))
                         ) else None,
                         can_mark=can_mark,
                         escape=escape_unicode,
@@ -2404,7 +2401,7 @@ class CadTranslationPipeline:
                     style_name is not None
                     and fully
                     and unit.entity_type in {"TEXT", "ATTRIB", "ATTDEF", "MTEXT"}
-                    and (font in _CJK_TRANSLATION_FONTS or not has_cjk(_translated_plain(unit, written)))
+                    and (font in _CJK_TRANSLATION_FONTS or not needs_big_font(_translated_plain(unit, written)))
                 )
                 _replace_unit_runs(records, unit, written, escape=escape_unicode, strip_shx_fonts=restyle)
                 if restyle:
@@ -2611,13 +2608,11 @@ class CadTranslationPipeline:
                     if _is_residual_foreign_text(unit.plain_text, options.target_lang)
                     and unit.plain_text.strip() not in flagged
                 )
-            translated_targets = {str(value).strip() for value in written.values() if value}
-            replacements = [
-                unit.plain_text
-                for unit in output_units
-                if unit.plain_text in translated_targets
-                and any(char in unit.plain_text for char in _REPLACEMENT_CHARS)
-            ]
+            # 只数原文没有的乱码字符：原文自带的勾选框 □ 照抄进译文不算
+            garbled_targets = {
+                str(value).strip() for key, value in written.items() if value and has_garbled_chars(value, key)
+            }
+            replacements = [unit.plain_text for unit in output_units if unit.plain_text in garbled_targets]
             stats.replacement_characters = len(replacements) if options.scan_replacement_chars else 0
             # ODA is allowed to normalize DXF record ordering and auxiliary
             # tables during a DWG round trip. Entity/text counts are the
