@@ -228,7 +228,7 @@ export function mountShell(root: HTMLElement): ShellHandle {
   brand.className = "brand";
   const brandMark = document.createElement("span");
   brandMark.className = "brand-mark";
-  // 和 Dock / 任务栏图标同一张画（scripts/app_icon/reflection_mark.py 生成的小尺寸版）。
+  // 和 Dock / 任务栏图标同一张画（scripts/app_icon/wen_to_a_mark.py 生成的小尺寸版）。
   const brandMarkImg = document.createElement("img");
   // new URL(…, import.meta.url)：Vite 打包时换成资源地址；Node 下跑测试也不会去加载 .svg。
   brandMarkImg.src = new URL("./assets/brand-mark.svg", import.meta.url).href;
