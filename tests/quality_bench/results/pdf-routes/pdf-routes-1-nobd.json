@@ -1,0 +1,441 @@
+{
+ "label": "pdf-routes-1-nobd",
+ "pages_per_sample": 10,
+ "babeldoc": false,
+ "model": "gpt-6-luna",
+ "samples": [
+  {
+   "name": "readme-paper",
+   "direction": "en-zh",
+   "source": "tests/quality_bench/readme_samples/paper.pdf",
+   "pages": 2,
+   "routes": {
+    "word_tried": 2
+   },
+   "notes": [
+    {
+     "page": 1,
+     "route": "word_tried",
+     "note": "未安装「PDF 处理组件」，改用原位替换",
+     "babeldoc": ""
+    },
+    {
+     "page": 2,
+     "route": "word_tried",
+     "note": "未安装「PDF 处理组件」，改用原位替换",
+     "babeldoc": ""
+    }
+   ],
+   "elapsed_sec": 37.2
+  },
+  {
+   "name": "lecture-math",
+   "direction": "en-zh",
+   "source": "agent/testing/samples/fb28-general/math.pdf",
+   "pages": 6,
+   "routes": {
+    "word_tried": 6
+   },
+   "notes": [
+    {
+     "page": 1,
+     "route": "word_tried",
+     "note": "未安装「PDF 处理组件」，改用原位替换",
+     "babeldoc": ""
+    },
+    {
+     "page": 2,
+     "route": "word_tried",
+     "note": "未安装「PDF 处理组件」，改用原位替换",
+     "babeldoc": ""
+    },
+    {
+     "page": 3,
+     "route": "word_tried",
+     "note": "未安装「PDF 处理组件」，改用原位替换",
+     "babeldoc": ""
+    },
+    {
+     "page": 4,
+     "route": "word_tried",
+     "note": "未安装「PDF 处理组件」，改用原位替换",
+     "babeldoc": ""
+    },
+    {
+     "page": 5,
+     "route": "word_tried",
+     "note": "未安装「PDF 处理组件」，改用原位替换",
+     "babeldoc": ""
+    },
+    {
+     "page": 6,
+     "route": "word_tried",
+     "note": "未安装「PDF 处理组件」，改用原位替换",
+     "babeldoc": ""
+    }
+   ],
+   "elapsed_sec": 246.1
+  },
+  {
+   "name": "lecture-code",
+   "direction": "en-zh",
+   "source": "agent/testing/samples/fb28-general/code.pdf",
+   "pages": 5,
+   "routes": {
+    "word_tried": 5
+   },
+   "notes": [
+    {
+     "page": 1,
+     "route": "word_tried",
+     "note": "未安装「PDF 处理组件」，改用原位替换",
+     "babeldoc": ""
+    },
+    {
+     "page": 2,
+     "route": "word_tried",
+     "note": "未安装「PDF 处理组件」，改用原位替换",
+     "babeldoc": ""
+    },
+    {
+     "page": 3,
+     "route": "word_tried",
+     "note": "未安装「PDF 处理组件」，改用原位替换",
+     "babeldoc": ""
+    },
+    {
+     "page": 4,
+     "route": "word_tried",
+     "note": "未安装「PDF 处理组件」，改用原位替换",
+     "babeldoc": ""
+    },
+    {
+     "page": 5,
+     "route": "word_tried",
+     "note": "未安装「PDF 处理组件」，改用原位替换",
+     "babeldoc": ""
+    }
+   ],
+   "elapsed_sec": 224.0
+  },
+  {
+   "name": "arxiv-attention",
+   "direction": "en-zh",
+   "source": "https://arxiv.org/pdf/1706.03762",
+   "pages": 10,
+   "routes": {
+    "word_tried": 10
+   },
+   "notes": [
+    {
+     "page": 1,
+     "route": "word_tried",
+     "note": "未安装「PDF 处理组件」，改用原位替换",
+     "babeldoc": ""
+    },
+    {
+     "page": 2,
+     "route": "word_tried",
+     "note": "未安装「PDF 处理组件」，改用原位替换",
+     "babeldoc": ""
+    },
+    {
+     "page": 3,
+     "route": "word_tried",
+     "note": "未安装「PDF 处理组件」，改用原位替换",
+     "babeldoc": ""
+    },
+    {
+     "page": 4,
+     "route": "word_tried",
+     "note": "未安装「PDF 处理组件」，改用原位替换",
+     "babeldoc": ""
+    },
+    {
+     "page": 5,
+     "route": "word_tried",
+     "note": "未安装「PDF 处理组件」，改用原位替换",
+     "babeldoc": ""
+    },
+    {
+     "page": 6,
+     "route": "word_tried",
+     "note": "未安装「PDF 处理组件」，改用原位替换",
+     "babeldoc": ""
+    },
+    {
+     "page": 7,
+     "route": "word_tried",
+     "note": "未安装「PDF 处理组件」，改用原位替换",
+     "babeldoc": ""
+    },
+    {
+     "page": 8,
+     "route": "word_tried",
+     "note": "未安装「PDF 处理组件」，改用原位替换",
+     "babeldoc": ""
+    },
+    {
+     "page": 9,
+     "route": "word_tried",
+     "note": "未安装「PDF 处理组件」，改用原位替换",
+     "babeldoc": ""
+    },
+    {
+     "page": 10,
+     "route": "word_tried",
+     "note": "未安装「PDF 处理组件」，改用原位替换",
+     "babeldoc": ""
+    }
+   ],
+   "elapsed_sec": 247.3
+  },
+  {
+   "name": "arxiv-resnet",
+   "direction": "en-zh",
+   "source": "https://arxiv.org/pdf/1512.03385",
+   "pages": 10,
+   "routes": {
+    "word_tried": 10
+   },
+   "notes": [
+    {
+     "page": 1,
+     "route": "word_tried",
+     "note": "未安装「PDF 处理组件」，改用原位替换",
+     "babeldoc": ""
+    },
+    {
+     "page": 2,
+     "route": "word_tried",
+     "note": "未安装「PDF 处理组件」，改用原位替换",
+     "babeldoc": ""
+    },
+    {
+     "page": 3,
+     "route": "word_tried",
+     "note": "未安装「PDF 处理组件」，改用原位替换",
+     "babeldoc": ""
+    },
+    {
+     "page": 4,
+     "route": "word_tried",
+     "note": "未安装「PDF 处理组件」，改用原位替换",
+     "babeldoc": ""
+    },
+    {
+     "page": 5,
+     "route": "word_tried",
+     "note": "未安装「PDF 处理组件」，改用原位替换",
+     "babeldoc": ""
+    },
+    {
+     "page": 6,
+     "route": "word_tried",
+     "note": "未安装「PDF 处理组件」，改用原位替换",
+     "babeldoc": ""
+    },
+    {
+     "page": 7,
+     "route": "word_tried",
+     "note": "未安装「PDF 处理组件」，改用原位替换",
+     "babeldoc": ""
+    },
+    {
+     "page": 8,
+     "route": "word_tried",
+     "note": "未安装「PDF 处理组件」，改用原位替换",
+     "babeldoc": ""
+    },
+    {
+     "page": 9,
+     "route": "word_tried",
+     "note": "未安装「PDF 处理组件」，改用原位替换",
+     "babeldoc": ""
+    },
+    {
+     "page": 10,
+     "route": "word_tried",
+     "note": "未安装「PDF 处理组件」，改用原位替换",
+     "babeldoc": ""
+    }
+   ],
+   "elapsed_sec": 394.1
+  },
+  {
+   "name": "icao-9303-p3",
+   "direction": "en-zh",
+   "source": "https://www.icao.int/publications/Documents/9303_p3_cons_en.pdf",
+   "error": "HTTPError: HTTP Error 404: Not Found",
+   "elapsed_sec": 4.2
+  },
+  {
+   "name": "bench-zh-a1",
+   "direction": "zh-en",
+   "source": "bench:zh-a1",
+   "pages": 2,
+   "routes": {
+    "word_tried": 2
+   },
+   "notes": [
+    {
+     "page": 1,
+     "route": "word_tried",
+     "note": "未安装「PDF 处理组件」，改用原位替换",
+     "babeldoc": ""
+    },
+    {
+     "page": 2,
+     "route": "word_tried",
+     "note": "未安装「PDF 处理组件」，改用原位替换",
+     "babeldoc": ""
+    }
+   ],
+   "elapsed_sec": 41.3
+  },
+  {
+   "name": "bench-zh-c1",
+   "direction": "zh-en",
+   "source": "bench:zh-c1",
+   "pages": 2,
+   "routes": {
+    "word_tried": 2
+   },
+   "notes": [
+    {
+     "page": 1,
+     "route": "word_tried",
+     "note": "未安装「PDF 处理组件」，改用原位替换",
+     "babeldoc": ""
+    },
+    {
+     "page": 2,
+     "route": "word_tried",
+     "note": "未安装「PDF 处理组件」，改用原位替换",
+     "babeldoc": ""
+    }
+   ],
+   "elapsed_sec": 33.9
+  },
+  {
+   "name": "bench-zh-l1",
+   "direction": "zh-en",
+   "source": "bench:zh-l1",
+   "pages": 6,
+   "routes": {
+    "word_tried": 6
+   },
+   "notes": [
+    {
+     "page": 1,
+     "route": "word_tried",
+     "note": "未安装「PDF 处理组件」，改用原位替换",
+     "babeldoc": ""
+    },
+    {
+     "page": 2,
+     "route": "word_tried",
+     "note": "未安装「PDF 处理组件」，改用原位替换",
+     "babeldoc": ""
+    },
+    {
+     "page": 3,
+     "route": "word_tried",
+     "note": "未安装「PDF 处理组件」，改用原位替换",
+     "babeldoc": ""
+    },
+    {
+     "page": 4,
+     "route": "word_tried",
+     "note": "未安装「PDF 处理组件」，改用原位替换",
+     "babeldoc": ""
+    },
+    {
+     "page": 5,
+     "route": "word_tried",
+     "note": "未安装「PDF 处理组件」，改用原位替换",
+     "babeldoc": ""
+    },
+    {
+     "page": 6,
+     "route": "word_tried",
+     "note": "未安装「PDF 处理组件」，改用原位替换",
+     "babeldoc": ""
+    }
+   ],
+   "elapsed_sec": 136.7
+  },
+  {
+   "name": "bench-fr-a1",
+   "direction": "fr-zh",
+   "source": "bench:fr-a1",
+   "pages": 2,
+   "routes": {
+    "word_tried": 2
+   },
+   "notes": [
+    {
+     "page": 1,
+     "route": "word_tried",
+     "note": "未安装「PDF 处理组件」，改用原位替换",
+     "babeldoc": ""
+    },
+    {
+     "page": 2,
+     "route": "word_tried",
+     "note": "未安装「PDF 处理组件」，改用原位替换",
+     "babeldoc": ""
+    }
+   ],
+   "elapsed_sec": 26.0
+  },
+  {
+   "name": "bench-fr-c1",
+   "direction": "fr-zh",
+   "source": "bench:fr-c1",
+   "pages": 2,
+   "routes": {
+    "word_tried": 2
+   },
+   "notes": [
+    {
+     "page": 1,
+     "route": "word_tried",
+     "note": "未安装「PDF 处理组件」，改用原位替换",
+     "babeldoc": ""
+    },
+    {
+     "page": 2,
+     "route": "word_tried",
+     "note": "未安装「PDF 处理组件」，改用原位替换",
+     "babeldoc": ""
+    }
+   ],
+   "elapsed_sec": 30.4
+  },
+  {
+   "name": "bench-en-c1",
+   "direction": "en-zh",
+   "source": "bench:en-c1",
+   "pages": 2,
+   "routes": {
+    "word_tried": 2
+   },
+   "notes": [
+    {
+     "page": 1,
+     "route": "word_tried",
+     "note": "未安装「PDF 处理组件」，改用原位替换",
+     "babeldoc": ""
+    },
+    {
+     "page": 2,
+     "route": "word_tried",
+     "note": "未安装「PDF 处理组件」，改用原位替换",
+     "babeldoc": ""
+    }
+   ],
+   "elapsed_sec": 34.7
+  }
+ ]
+}
