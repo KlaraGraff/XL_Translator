@@ -36,7 +36,6 @@ import unicodedata
 from collections.abc import Callable
 from pathlib import Path
 
-from core import typography_step
 from core.cad_language import (
     NON_LATIN_SCRIPT_RE,
     TARGET,
@@ -45,7 +44,7 @@ from core.cad_language import (
     target_script_pattern,
 )
 
-from .common import clean_text, norm_text, numbers
+from .common import norm_text, numbers
 
 PROMPT = (
     "你在翻译工程图纸（建筑、结构、机电、消防）上的标注。把每条{src}原文逐条翻译成{dst}工程术语。"
@@ -491,121 +490,6 @@ def _translate_with_retry(texts: list[str], prompt: str, translate: TranslateFn,
     return res, len(again)
 
 
-def _translate_rows(rows: list[dict], to_model: list[dict], *, translate, profile, source_lang: str,
-                    target_lang: str, memory, memory_file, memory_location: str, log) -> dict:
-    """旧流程：这一页要送模型的行，从拼提示词到存记忆库（内部开关 ``unified_core_pdf_inplace`` 关着时走这里）。
-
-    开着时走统一核心（``core.translation_core.page_flow``），两边一字不差（``tests/test_page_core_pdf.py``）。
-    """
-    errors: list[str] = []
-    # 规则没过、模型复查判意思一致的（不再用下面的规则否决）/ 复查也没确认的 → 理由。
-    review_accepted: dict[str, str] = {}
-    review_rejected: dict[str, str] = {}
-    # 复查几轮仍没通过、写入最后一版译文的 → 复查意见（写回、列复核、不存记忆库）
-    review_drafts: dict[str, str] = {}
-    scene, retried, res = "", 0, {}
-    session, from_memory = None, {}
-    if to_model and translate is not None:
-        from core.babeldoc_component import LITERAL_RULES
-
-        # 字面值（人名地名、示例数据、日期、代码）的规矩和段落重排是同一条：原位替换也不许改。
-        prompt = (PROMPT.format(src=SOURCE_LANG_NAMES.get(source_lang, "外文"), dst=target_language_name(target_lang))
-                  + LITERAL_RULES)
-        if profile is not None:
-            try:
-                scene = profile([r["source_text"] for r in rows if any(ch.isalpha() for ch in r["source_text"])]) or ""
-            except Exception as exc:  # noqa: BLE001 - the description is optional
-                errors.append(_reason(exc))
-            if scene:
-                from core.document_profile import append_profile
-                prompt = append_profile(prompt, scene)
-        # 短文字单独送去时看不到旁边的字（「Xtra」被当普通词译成「额外」）：附上它在页面上
-        # 和相邻文字连起来的样子，只供理解
-        from core.prompt_cache import append_context_block
-
-        from .neighbours import neighbour_block
-        block = neighbour_block(rows, to_model)
-        if block:
-            prompt = append_context_block(prompt, block)
-        inputs = sorted({r["model_input"] for r in to_model})
-        if memory is not None:
-            try:
-                session = memory.open(inputs, profile=scene, file_path=memory_file, location=memory_location,
-                                      lang_pairs=[f"{source_lang}-{memory.target_lang}"], log=log)
-                from_memory = {k: v for k, v in session.hits.items() if v}
-            except Exception as exc:  # noqa: BLE001 - the memory is optional, the page still translates
-                errors.append(_reason(exc))
-                session = None
-        ask = [text for text in inputs if text not in from_memory]
-        if ask:
-            extra = {"term_session": session} if session is not None else {}
-            if source_lang in SOURCE_LANG_NAMES and takes_source_lang(translate):
-                extra["source_lang"] = source_lang
-            if takes_extra_check(translate):
-                # 这一页的数字、比较符号、残留原文：和公共规则一起只放行，没过的交给模型复查。
-                extra["extra_check"] = lambda src, dst: page_rule_problem(src, dst, target_lang)
-            res, retried = _translate_with_retry(ask, prompt, translate, errors,
-                                                 accepted=review_accepted, rejected=review_rejected,
-                                                 drafts=review_drafts, **extra)
-        res.update(from_memory)
-    not_applied = session.not_applied_texts() if session is not None else set()
-    for r in to_model:
-        # 比对、检查用规整过的（全角半角归一）；写到页上的是模型给的原样（中文标点保持全角）
-        dst = norm_text(res.get(r["model_input"]) or "")
-        written = clean_text(res.get(r["model_input"]) or "") or dst
-        r["model_output"] = dst or None
-        problem = translation_problem(r["model_input"], dst, target_lang) if dst else ""
-        if not dst and r["model_input"] in review_rejected:
-            r.update(decision="review", decision_reason="check_failed",
-                     review_note=review_rejected[r["model_input"]])
-        elif not dst:
-            r.update(decision="review", decision_reason="model_missing")
-        elif problem == "retained_by_model":
-            r.update(decision="keep_source", decision_reason="retained_by_model", translation_source="retained_by_model")
-        elif r["model_input"] in review_drafts:
-            # 写回最后一版译文，列给用户复核（带复查意见和修改建议）；不存进记忆库
-            r.update(translation=written, translation_source="model", decision="write",
-                     decision_reason="model_review_draft", review_note=review_drafts[r["model_input"]])
-        elif r["model_input"] in review_accepted:
-            # 写回，不列复核；报告里记一行。这次可以用，但不存进记忆库。
-            r.update(translation=written, translation_source="model", decision="write",
-                     decision_reason="model_review_accepted", review_note=review_accepted[r["model_input"]])
-        elif problem:
-            r.update(decision="review", decision_reason=problem)
-        elif any(n not in numbers(dst, dates=True) for n in numbers(r["source_text"], dates=True)):
-            r.update(decision="review", decision_reason="numeric_mismatch")
-        elif sorted(re.findall(r"[<>≤≥=±]", r["source_text"])) != sorted(re.findall(r"[<>≤≥=±]", dst)):
-            r.update(decision="review", decision_reason="operator_mismatch")
-        else:
-            reused = r["model_input"] in from_memory
-            r.update(translation=written, translation_source="memory" if reused else "model", decision="write",
-                     decision_reason="memory" if reused else "model_translation")
-            if r["model_input"] in not_applied:
-                # written as translated (like Excel / Word), listed for review
-                r["term_review"] = session.not_applied_detail(r["model_input"])
-    # 排印规则（Q7，内部开关 typography_rules）：写回前按目标语言把标点和空格归一，只动这次模型译的
-    # （记忆库、词表里拿来的不碰）。数字检查已经在上面用规整过的译文做完，归一不动数字。
-    if typography_step.enabled(target_lang):
-        for r in to_model:
-            if r["decision"] == "write" and r["translation_source"] == "model":
-                r["translation"] = typography_step.normalize_one(
-                    r["translation"], target_lang, source_text=r["model_input"])
-    if session is not None:
-        # short words learned on this page: only text read from the PDF itself,
-        # an OCR misread must never become a memory entry
-        learned = {r["model_input"]: r["translation"] for r in to_model
-                   if r["decision"] == "write" and r["translation_source"] == "model" and r.get("origin") != "ocr"
-                   and r["decision_reason"] not in {"model_review_accepted", "model_review_draft"}}
-        counts: dict[str, int] = {}
-        for r in to_model:
-            counts[r["model_input"]] = counts.get(r["model_input"], 0) + 1
-        try:
-            memory.close(session, learned, counts=counts)
-        except Exception as exc:  # noqa: BLE001
-            errors.append(_reason(exc))
-
-    return {"errors": errors, "scene": scene, "retried": retried, "from_memory": from_memory}
-
 
 def classify_and_translate(rows: list[dict], *, translate: TranslateFn | None, profile: ProfileFn | None = None,
                            source_lang: str = "fr", min_ocr: float = 0.45, glossary: dict | None = None,
@@ -642,20 +526,13 @@ def classify_and_translate(rows: list[dict], *, translate: TranslateFn | None, p
         r["model_input"] = c
         if c != norm_text(r["source_text"]):
             r["same_label_as"] = c
-    from core.internal_switches import UNIFIED_CORE_PDF_INPLACE, is_enabled
+    from core.translation_core.page_flow import PageCoreFlow
+    from core.translation_core.page_job import PageJob
 
-    if is_enabled(UNIFIED_CORE_PDF_INPLACE):
-        from core.translation_core.page_flow import PageCoreFlow
-        from core.translation_core.page_job import PageJob
-
-        job = PageJob(rows, to_model, translate, profile, source_lang, target_lang, memory=memory,
-                      memory_file=memory_file, memory_location=memory_location, log=log)
-        PageCoreFlow().translate(job)
-        outcome = {"errors": job.errors, "scene": job.scene, "retried": job.retried, "from_memory": job.from_memory}
-    else:
-        outcome = _translate_rows(rows, to_model, translate=translate, profile=profile, source_lang=source_lang,
-                                  target_lang=target_lang, memory=memory, memory_file=memory_file,
-                                  memory_location=memory_location, log=log)
+    job = PageJob(rows, to_model, translate, profile, source_lang, target_lang, memory=memory,
+                  memory_file=memory_file, memory_location=memory_location, log=log)
+    PageCoreFlow().translate(job)
+    outcome = {"errors": job.errors, "scene": job.scene, "retried": job.retried, "from_memory": job.from_memory}
     errors, scene, retried, from_memory = (outcome["errors"], outcome["scene"], outcome["retried"],
                                            outcome["from_memory"])
 

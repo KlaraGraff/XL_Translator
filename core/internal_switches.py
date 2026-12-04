@@ -82,14 +82,9 @@ ALIGN_SKIP_LITERALS = "align_skip_literals"
 #: R5.15：Excel、扩展格式写完后读一遍成品，查还有没有未译原文、译文有没有写丢。
 ALIGN_POST_WRITE_CHECK = "align_post_write_check"
 
-# 统一翻译核心（工作包 5.1，core.translation_core）：按格式切到新流程，哪种出问题就把哪种切回旧流程
-# （细则 10.3）。内置的 PPT、文本、字幕各一个，别人做的扩展格式共用一个。
-# 假模型下新旧输出逐字节相同（tests/test_translation_core.py）；2026-12-03 尺子 formats 样本量过
-# （tests/quality_bench/results/runs/51-off、51-on）：PPT、文本检查点和术语新旧完全一样，默认开。
-UNIFIED_CORE_PPTX = "unified_core_pptx"
-UNIFIED_CORE_TEXT = "unified_core_text"
-UNIFIED_CORE_SUBTITLE = "unified_core_subtitle"
-UNIFIED_CORE_EXTENSIONS = "unified_core_extensions"
+# 统一翻译核心（工作包 5.1–5.5，core.translation_core）：每种格式切到新流程时各有一个开关，出问题时切回旧流程
+# （细则 10.3）。PPT、文本、字幕、扩展格式（5.1）、PDF 原位替换（5.4）、CAD（5.5）的旧流程在 5.6 删掉了，
+# 它们的开关也一起删了；下面两个等 Excel、Word 的旧流程删掉时一起删。
 # 工作包 5.2：Excel 的翻译阶段（原来的「阶段 2」）由核心「整个任务去重」的走法驱动
 # （core/translation_core/task_flow.py）。假模型下新旧输出逐字节相同（tests/test_task_core_excel.py）；
 # 2026-12-03 尺子 52-off / 52-on（gpt-6-luna，271 题）：留出的一半各方向都「没变差」，默认开。
@@ -98,15 +93,6 @@ UNIFIED_CORE_EXCEL = "unified_core_excel"
 # 假模型下新旧输出逐字节相同（tests/test_task_core_word.py）；2026-12-03 尺子 53-off / 53-on（同一分支同时段，
 # gpt-6-luna，271 题）：留出的一半和全部各方向都「没变差」，默认开。
 UNIFIED_CORE_WORD = "unified_core_word"
-# 工作包 5.4：PDF 原位替换每一页的翻译（拼提示词、记忆库、送模型、收下、修复、存记忆库）由核心「每页去重」的
-# 走法驱动（core/translation_core/page_flow.py）。假模型下新旧每一行、写出的 PDF 逐字节相同（tests/test_page_core_pdf.py）；
-# 2026-12-03 尺子 PDF 样本开、关各两遍（tests/quality_bench/results/runs/54pdf-*，gpt-6-luna）：各方向都「没变差」，默认开。
-UNIFIED_CORE_PDF_INPLACE = "unified_core_pdf_inplace"
-# 工作包 5.5：CAD 每张图纸的翻译（文档说明、记忆库、术语表、送模型、收下、修复、定稿检查、存记忆库）由核心
-# 「每张图纸去重」的走法驱动（core/translation_core/drawing_flow.py）。取文字和写回图纸仍在 core/cad_translation.py。
-# 假模型下新旧写出的图纸、译文对照表逐字节相同（tests/test_drawing_core_cad.py）；2026-12-03 尺子 CAD 样本开、关各两遍
-# （tests/quality_bench/results/runs/55cad-*，gpt-6-luna，37 个检查点）：开 37、34，关 34、32，没变差，默认开。
-UNIFIED_CORE_CAD = "unified_core_cad"
 
 # 排印规则（细则第十一节 Q7，core.typography_rules / core.typography_step）：定稿前按目标语言把标点和空格
 # 归一（法文问号前的不换行空格、中文里的半角标点……），不调模型。统一核心、Excel、Word、PDF 原位替换、
@@ -152,14 +138,8 @@ _DEFAULTS: dict[str, bool] = {
     CONTEXT_NEIGHBOURS: True,
     SKELETON_FIRST: False,
     STREAMING_RECEIVE: True,
-    UNIFIED_CORE_PPTX: True,
-    UNIFIED_CORE_TEXT: True,
-    UNIFIED_CORE_SUBTITLE: True,
-    UNIFIED_CORE_EXTENSIONS: True,
     UNIFIED_CORE_EXCEL: True,
     UNIFIED_CORE_WORD: True,
-    UNIFIED_CORE_PDF_INPLACE: True,
-    UNIFIED_CORE_CAD: True,
     DOCX_FAST_TEXT: True,
     DOCUMENT_TERMS_FAST: True,
     TYPOGRAPHY_RULES: True,

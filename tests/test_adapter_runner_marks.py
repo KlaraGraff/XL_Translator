@@ -23,7 +23,7 @@ from api.surfaces.adapter import AdapterSurface
 from api.surfaces.base import RunnerRequest
 from api.task_contracts import TaskOptions
 from core import tm_manager
-from core.adapter_runner import REASON_MIXED_KEPT, REASON_MIXED_LEFTOVER
+from core.translation_core.wording import REASON_MIXED_KEPT, REASON_MIXED_LEFTOVER
 from core.format_adapter import InProcessAdapterHost, load_manifest, validate_units
 from core.task_runner_messages import DoneMsg
 from core.word_inline_marks import MARK_PROMPT_RULE, PLACE_MARKS_PROMPT
