@@ -84,6 +84,29 @@ Cloud threads cannot reach maple's Mac, so there is no local-machine tier.
 - CI caches follow "CI download caching" below. A new cache is accepted after two runs where the second hits the cache, with
   both times in the PR.
 
+maple's Mac as a runner (maple, 2026-12-04; shared with Moments and Lantern, whose repository holds the scripts and is the reference:
+`KlaraGraff/lantern`, `docs/guide/mac-runner.md`, `scripts/mac-runner/`):
+- Where a macOS job runs is decided only by Lantern's route, never by switches of our own or our own speed tests:
+  a `mac-route` job (`uses: KlaraGraff/lantern/.github/workflows/mac-route.yml@main`, `want: ${{ vars.MAC_RUNNER }}`,
+  `label: xl-translator-mac`) and `runs-on` taken from its `runs-on` output. The Mac is used when `MAC_RUNNER` is `self`
+  and Lantern's health probe (a download from GitHub, every 15 minutes) passed within the hour; otherwise GitHub's Mac,
+  and back automatically once the Mac is healthy. `MAC_RUNNER=hosted` forces GitHub. Fork PRs always use GitHub.
+  Where we pin a hosted version (macos-15 like the release build, macos-26 for actool), the job keeps the pin when the
+  route says GitHub.
+- The Mac's guard runs one job at a time by default (exclusive): anything that opens a window, drives the UI or Finder,
+  or measures time. Plain builds and tests that open no window get a job id starting with `shared-` (keep the check
+  name with `name:`); up to 2 of those share the Mac. The job id is the only thing the guard sees (a job's env does not
+  reach it). One runner per repository, so this repository still runs one job at a time there.
+- `timeout-minutes` counts the wait in the Mac's queue too: at least 60 for any job that can land on the Mac.
+- Formal releases (tag pushes, `release.yml`) always build on GitHub's Mac; the route only applies to test packages.
+- Anything run by hand on that Mac (a local verification, a timing, a session the owner starts) takes its turn with
+  `mac-ci-turn <command>` (waits until the Mac is free, goes ahead of queued CI jobs, releases it when done;
+  `mac-ci-turn --wait 600 <command>` gives up after 10 minutes with exit code 75). Do not wait for "no Runner.Worker
+  process" instead: a queued job keeps that process alive, so the wait never ends. Do not edit the guard scripts here.
+- While maple uses the Mac: no pop-ups, nothing that takes the foreground, none of maple's real data.
+  `/Users/Shared/MomentsLab` and the `momentsowner` / `momentspartner` accounts belong to Moments; leave them alone.
+  Retina screenshots are 4–7 MB each: shrink them before uploading.
+
 Wrap-up for local Tauri UI testing (only for a session the owner starts on their own Mac; cloud threads verify by the tiers below):
 - Whenever you've locally modified `ui/`, `src-tauri/`, the Tauri startup path, or code that affects UI state, after self-testing you must proactively shut down old `Translator` / `tauri dev` / `api.launcher` processes, then start a fresh process from the current source.
 - On macOS, from the repo root run `cd src-tauri && ../ui/node_modules/.bin/tauri dev` with an isolated `TRANSLATOR_APP_DATA_DIR` set.

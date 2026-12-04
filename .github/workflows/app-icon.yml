@@ -29,15 +29,27 @@ jobs:
       - run: python scripts/app_icon/wen_to_a_mark.py --check
       - run: python -m pytest -q tests/test_app_icon.py
 
+  # maple's Mac or GitHub's: the route shared by every project on that Mac
+  # (KlaraGraff/lantern, docs/guide/mac-runner.md). MAC_RUNNER=self and a
+  # health probe that passed within the hour pick the Mac; forks never do.
+  mac-route:
+    uses: KlaraGraff/lantern/.github/workflows/mac-route.yml@claude/project-thread-33vpfn
+    with:
+      want: ${{ vars.MAC_RUNNER }}
+      label: xl-translator-mac
+
   macos-new:
     # Compiles Translator.icon with actool (Xcode 26 or newer), renders every
     # appearance and the glass variants with ictool, and asks Finder which
-    # icon a bundle shows. GitHub's macos-26 queue is very long, so with
-    # MAC_RUNNER=self this runs on the project's own Mac (no sudo there; its
-    # default Xcode is new enough).
+    # icon a bundle shows. GitHub's macos-26 queue is very long, so this runs
+    # on maple's Mac whenever the shared route picks it (no sudo there; its
+    # default Xcode is new enough), else on GitHub's macos-26. It asks Finder,
+    # so it keeps the whole Mac to itself (no `shared-` id). The timeout
+    # includes the wait for the Mac.
     name: macOS 26+ icon renders (actool, ictool, Finder)
-    runs-on: ${{ fromJSON(vars.MAC_RUNNER == 'self' && github.event.pull_request.head.repo.full_name == github.repository && '["self-hosted","macOS","ARM64","xl-translator-mac"]' || '"macos-26"') }}
-    timeout-minutes: 20
+    needs: mac-route
+    runs-on: ${{ contains(needs.mac-route.outputs.runs-on, 'self-hosted') && fromJSON(needs.mac-route.outputs.runs-on) || 'macos-26' }}
+    timeout-minutes: 60
     permissions:
       contents: write
     steps:
