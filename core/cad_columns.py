@@ -14,8 +14,9 @@
    中文最后一栏剩下的地方，再往右是这段文字自己后面几栏的位置；下面和右边有别的文字、
    线（图框、表格）挡着的地方不用。放不下就按缩字设置一档档缩小英文；缩到最小还放不下
    的，同一个图框里的几段按顺序放到图框外的空地上，新开一块「设计说明英文译文」，每段
-   英文前标对应的中文（只打印图框内时这块打不出来，报告里写明）；图框四边都没有空地才
-   不写进图纸，整段列进报告。都不盖到别的字。
+   英文前标对应的中文（只打印图框内时这块打不出来，报告里写明）；标题和「对应中文」都是
+   中文后面跟一遍译文语言（:class:`OutsideLabels`）。图框四边都没有空地才不写进图纸，
+   整段列进报告。都不盖到别的字。
 2. 存 2018 以前的 DWG 时，按原图里存着的分栏（AutoCAD 当初排好的每栏各是哪些字）把分栏
    文字拆成每栏一段普通多行文字，放在各栏原来的位置：老格式里普通多行文字不会丢字。
 
@@ -68,8 +69,8 @@ _EXCERPT = 12
 _ITEM_NUMBER_RE = re.compile(
     r"^\s*(（\s*\d+\s*）|\(\s*\d+\s*\)|[一二三四五六七八九十百]+、|\d+(?:\.\d+)*(?=[、.．\s]|$))"
 )
-# 先放图框右边，再上、下、左。
-_OUTSIDE_SIDES = ("right", "above", "below", "left")
+# 先放图框下边，再右、左、上（maple 2026-12-04 定的顺序）。
+_OUTSIDE_SIDES = ("below", "right", "left", "above")
 # 不按坐标点算占地方的实体：文字另按估算的框算；构造线（无限长）不算。
 _POINT_SKIP = frozenset({"TEXT", "MTEXT", "ATTRIB", "ATTDEF", "SEQEND", "VIEWPORT", "XLINE", "RAY"})
 # 这些组码是方向、相对位置（向量），不是图上的点。填充的第一个 10/20 是标高点（0,0）。
@@ -96,6 +97,27 @@ class MTextColumns:
     gutter: float  # 栏间距
     height: float  # 栏高
     extents_height: float  # AutoCAD 上次排好时实际用了多高（只用了一栏时就是这段文字的高）
+
+
+@dataclass(frozen=True)
+class OutsideLabels:
+    """图框外那一块的标题、每段开头「对应中文」的标注：中文一半，译文语言一半（maple 2026-12-04）。
+
+    ``title_foreign`` / ``reference_foreign`` 为空时只标中文（译文本身是中文，或没翻成）。
+    """
+
+    title: str = "设计说明英文译文"
+    reference: str = "对应中文"
+    title_foreign: str = ""
+    reference_foreign: str = ""
+
+    def heading(self) -> str:
+        """标题行：``设计说明英文译文 English Translation of Design Notes``。"""
+        return f"{self.title} {self.title_foreign}".strip()
+
+    def tag(self) -> str:
+        """每段开头标注的名字：``对应中文 Chinese ref.``。"""
+        return f"{self.reference} {self.reference_foreign}".strip()
 
 
 @dataclass(frozen=True)
@@ -620,8 +642,12 @@ def _entity_points(records: Sequence[Any]) -> dict[str, list[tuple[float, float]
     return out
 
 
-def _reference(source: str) -> str:
-    """英文那段对应的中文：``【对应中文：开头几个字 至 最后一条的条目号】``。"""
+def _reference(source: str, labels: OutsideLabels | None = None) -> str:
+    """英文那段对应的中文：``【对应中文 Chinese ref.：开头几个字 ～ 最后一条的条目号】``。
+
+    用「～」不用「至」：中文、外文读者都看得懂。
+    """
+    tag = (labels or OutsideLabels()).tag()
     paragraphs = [line for line in source.split("\n") if line.strip()]
     if not paragraphs:
         return ""
@@ -634,7 +660,7 @@ def _reference(source: str) -> str:
         if match:
             last = re.sub(r"\s+", "", match.group(1)).rstrip("、.．")
             break
-    return f"【对应中文：{excerpt} 至 {last}】" if last else f"【对应中文：{excerpt}】"
+    return f"【{tag}：{excerpt} ～ {last}】" if last else f"【{tag}：{excerpt}】"
 
 
 def _literal(text: str) -> str:
@@ -666,7 +692,7 @@ def _place_outside(
     occupied: Sequence[_Box],
     *,
     scale: float,
-    title: str,
+    labels: OutsideLabels,
     encode: Callable[[str], str],
 ) -> tuple[str, list[tuple[float, float, list[str]]], float, _Box] | None:
     """图框外找一块空地把这几段英文按顺序排进去：``(哪一边, [(左, 上, 各段内容)], 字高, 占的地方)``。
@@ -678,11 +704,12 @@ def _place_outside(
     columns = first.text.columns
     height = first.entity.height * scale
     width, gutter, column_height = columns.width, columns.gutter, columns.height
+    title = labels.heading()
     paragraphs: list[tuple[str, float, str]] = [
         (f"{{\\H{_TITLE_FACTOR:g}x;{encode(_literal(title))}}}", _TITLE_FACTOR, title),
     ]
     for unfit in group:
-        reference = _reference(unfit.item.source)
+        reference = _reference(unfit.item.source, labels)
         paragraphs.append(("", 1.0, ""))
         if reference:
             paragraphs.append((encode(_literal(reference)), 1.0, reference))
@@ -736,7 +763,7 @@ def place_column_translations(
     marker: Callable[[Any], list[Any]],
     unresolved: list[dict[str, Any]],
     outside: list[dict[str, Any]] | None = None,
-    title: str = "设计说明英文译文",
+    labels: OutsideLabels | Callable[[], OutsideLabels] | None = None,
     encode: Callable[[str], str] = lambda text: text,
 ) -> tuple[int, int]:
     """把改成双语的分栏多行文字的英文排上去：``(新增的段数, 缩小了英文的条数)``。
@@ -745,10 +772,12 @@ def place_column_translations(
     字号接着往后面几栏排，不躲别的字、不缩小。
 
     缩到最小比例仍放不下的，同一个图框里的几段按顺序一起放到图框外的空地上，新开一块
-    （标题 ``title``，每段英文前标对应的中文），记进 ``outside``
-    （``{"source", "translation", "entity", "side", "title"}``）。图框四边都没有空地的不写，记进
-    ``unresolved``（``{"source", "translation", "entity", "omitted": True}``）。``encode``
-    把标题、对应中文这些纯文字转成多行文字内容（老版本 DXF 里汉字要写成 ``\\U+XXXX``）。
+    （标题、每段英文前的对应中文按 ``labels`` 标；传函数时真要往图框外放才调用一次，
+    译文语言那半可能要问模型），记进 ``outside``
+    （``{"source", "translation", "entity", "side", "title"}``，``title`` 是中文标题）。
+    图框四边都没有空地的不写，记进 ``unresolved``（``{"source", "translation", "entity",
+    "omitted": True}``）。``encode`` 把标题、对应中文这些纯文字转成多行文字内容（老版本 DXF
+    里汉字要写成 ``\\U+XXXX``）。
     """
     if not pending:
         return 0, 0
@@ -826,7 +855,7 @@ def place_column_translations(
         added += _place_unfit(
             records, unfit, segments, geometry[1], obstacles, additions,
             scale=bilingual_scale, new_handle=new_handle, marker=marker,
-            unresolved=unresolved, outside=outside, title=title, encode=encode,
+            unresolved=unresolved, outside=outside, labels=labels, encode=encode,
         )
     # 从后往前插：前面实体的位置不受影响。
     for end, pieces in sorted(additions, key=lambda item: item[0], reverse=True):
@@ -847,7 +876,7 @@ def _place_unfit(
     marker: Callable[[Any], list[Any]],
     unresolved: list[dict[str, Any]],
     outside: list[dict[str, Any]] | None,
-    title: str,
+    labels: OutsideLabels | Callable[[], OutsideLabels] | None,
     encode: Callable[[str], str],
 ) -> int:
     """原位放不下的几段：按所在图框分组，各组放到自己图框外的空地上。返回新增了几段文字。"""
@@ -868,6 +897,13 @@ def _place_unfit(
         anchors[key] = frame if frame is not None else _union([anchors.get(key, box), box])
     added = 0
     placed_blocks: dict[str, list[_Box]] = {}
+    resolved: list[OutsideLabels] = []
+
+    def current_labels() -> OutsideLabels:
+        if not resolved:
+            resolved.append((labels() if callable(labels) else labels) or OutsideLabels())
+        return resolved[0]
+
     for (space, frame), members in groups.items():
         # 按读的顺序：从左往右一栏栏，同一栏里从上往下。
         members = sorted(members, key=lambda item: (round(item.text.left, 3), -item.text.top))
@@ -882,7 +918,8 @@ def _place_unfit(
             occupied.extend((x, x, y, y) for x, y in points.get(space, []))
             occupied.extend(placed_blocks.get(space, []))
             result = _place_outside(
-                members, anchors[(space, frame)], occupied, scale=scale, title=title, encode=encode,
+                members, anchors[(space, frame)], occupied, scale=scale, labels=current_labels(),
+                encode=encode,
             )
         if result is None:
             unresolved.extend(
@@ -907,7 +944,7 @@ def _place_unfit(
             outside.extend(
                 {
                     "source": item.item.source, "translation": item.item.translation,
-                    "entity": item.number, "side": side, "title": title,
+                    "entity": item.number, "side": side, "title": current_labels().title,
                 }
                 for item in members
             )
