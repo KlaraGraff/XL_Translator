@@ -5,6 +5,7 @@
 from __future__ import annotations
 
 from core.cad_columns import (
+    OutsideLabels,
     _entity_points,
     _reference,
     column_mtext_count,
@@ -23,6 +24,12 @@ ENGLISH = {
     "一、本说明适用于自造样图": "I. These notes apply to a self-made sample drawing.",
     "二、管道采用钢管": "II. Pipes are steel pipes.",
     "三、阀门采用闸阀": "III. Valves are gate valves.",
+}
+FRENCH = {
+    "设计说明": "Notes de conception",
+    "一、本说明适用于自造样图": "I. Ces notes s'appliquent à un dessin d'exemple fait maison.",
+    "二、管道采用钢管": "II. Les tuyaux sont en acier.",
+    "三、阀门采用闸阀": "III. Les vannes sont des robinets-vannes.",
 }
 
 
@@ -57,11 +64,12 @@ def _crowded():
     )
 
 
-def _run(tmp_path, *extra, notes=NOTES):
+def _run(tmp_path, *extra, notes=NOTES, target_lang="en", words=None, labels=None):
+    words = ENGLISH if words is None else words
     drawing = _drawing(*_frame(), *_column_mtext("30", notes), *extra)
-    translations = {**ENGLISH, "\n".join(notes): "\n".join(ENGLISH[note] for note in notes)}
+    translations = {**words, "\n".join(notes): "\n".join(words[note] for note in notes), **(labels or {})}
     return _translate(
-        tmp_path, drawing, translations, source_lang="zh", target_lang="en",
+        tmp_path, drawing, translations, source_lang="zh", target_lang=target_lang,
         display_mode="source_first", fit_layout=True, fit_default_scale=0.7, fit_min_scale=0.4,
     )
 
@@ -104,14 +112,36 @@ def test_english_that_does_not_fit_goes_outside_the_frame_with_a_title_and_refer
     x, y, raw = pieces[0]
     # 图框右边，离开一段，顶和图框顶对齐。
     assert x > 400 and y == 200
-    assert "设计说明英文译文" in raw
-    assert "【对应中文：设计说明 至 三】" in raw
+    # 标题、对应中文都是中文后面跟英文（maple 2026-12-04）。
+    assert "设计说明英文译文 English Translation of Design Notes" in raw
+    assert "【对应中文 Chinese ref.：设计说明 ～ 三】" in raw
     assert "Valves are gate valves" in "".join(piece[2] for piece in pieces)
     # 中文那段一个字不动。
     assert any(raw == "\\P".join(NOTES) for _x, _y, raw in _mtexts(output))
     assert any("图框外" in message and "打不出来" in message for message in messages)
     summary = result.summary.read_text(encoding="utf-8")
     assert "只打印图框内时这块打不出来" in summary
+
+
+def test_outside_labels_follow_the_target_language_through_the_translator(tmp_path):
+    labels = {"设计说明译文": "Traduction des notes de conception", "对应中文": "Réf. chinoise"}
+    result, output, _messages = _run(tmp_path, *_crowded(), target_lang="fr", words=FRENCH, labels=labels)
+
+    assert [item["side"] for item in result.bilingual_outside] == ["right"]
+    raw = "".join(text[2] for text in _mtexts(output) if "译文" in text[2] or "robinets" in text[2])
+    assert "设计说明法文译文 Traduction des notes de conception" in raw
+    assert "【对应中文 Réf. chinoise：设计说明 ～ 三】" in raw
+    # 报告里的标题还是中文那半。
+    assert result.bilingual_outside[0]["title"] == "设计说明法文译文"
+
+
+def test_outside_labels_stay_chinese_when_the_translator_does_not_translate_them(tmp_path):
+    result, output, _messages = _run(tmp_path, *_crowded(), target_lang="fr", words=FRENCH)
+
+    assert [item["side"] for item in result.bilingual_outside] == ["right"]
+    raw = "".join(text[2] for text in _mtexts(output) if "译文" in text[2] or "robinets" in text[2])
+    assert "设计说明法文译文" in raw and "设计说明法文译文 " not in raw
+    assert "【对应中文：设计说明 ～ 三】" in raw
 
 
 def test_outside_block_moves_above_when_the_right_side_is_taken(tmp_path):
@@ -139,9 +169,11 @@ def test_english_is_left_out_and_reported_when_no_side_is_free(tmp_path):
 
 def test_reference_names_the_first_words_and_the_last_item_number():
     source = "设   计   说   明\n一、工程概况\n   1.2 本工程为自造样图\n6.4.1 灭火器\n（3）末条说明"
-    assert _reference(source) == "【对应中文：设计说明 至 （3）】"
-    assert _reference("废。报废原则详见规范第十条，应制作标识\n七、排水系统\n15、末条") == "【对应中文：废。报废原则详见规范第十… 至 15】"
+    assert _reference(source) == "【对应中文：设计说明 ～ （3）】"
+    assert _reference("废。报废原则详见规范第十条，应制作标识\n七、排水系统\n15、末条") == "【对应中文：废。报废原则详见规范第十… ～ 15】"
     assert _reference("没有条目号的一段话") == "【对应中文：没有条目号的一段话】"
+    bilingual = OutsideLabels(reference_foreign="Chinese ref.")
+    assert _reference("没有条目号的一段话", bilingual) == "【对应中文 Chinese ref.：没有条目号的一段话】"
 
 
 def test_hatch_elevation_point_and_ellipse_axis_are_not_taken_as_drawn_points():
