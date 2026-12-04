@@ -145,7 +145,12 @@ jobs:
           set -euo pipefail
           test "$(uname -s)" = "Darwin"
           test "$(uname -m)" = "$MACOS_ARCH"
+      # maple 的 Mac（自建运行器）上 setup-python 要 sudo 装 pkg，装不了，改用不要 sudo 的 uv；
+      # GitHub 的机器（包括正式发布）照旧走 setup-python，这一步内容不变。
+      - uses: ./.github/actions/setup-python-311
+        if: runner.environment != 'github-hosted'
       - uses: actions/setup-python@v6.2.0
+        if: runner.environment == 'github-hosted'
         with:
           python-version: "3.11"
           cache: pip
