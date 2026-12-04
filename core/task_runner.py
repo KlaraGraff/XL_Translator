@@ -17,6 +17,7 @@ import time
 from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime
 from pathlib import Path
+from collections.abc import Mapping, Sequence
 from typing import Any
 from zipfile import ZipFile
 
@@ -129,7 +130,7 @@ from core.document_profile import (
     request_document_profile,  # noqa: F401
 )
 from config import REVIEW_MARK_KEY_INFO, REVIEW_MARK_TERM_NOT_APPLIED
-from core.key_info_check import review_summary
+from core.key_info_check import KeyInfoIssue, review_summary
 from core.term_session import TaskTermSession
 from core import tm_manager
 from core.xlsx_embedded_text import KIND_SHAPE, EmbeddedTextOptions, collect_embedded_units
@@ -3320,17 +3321,14 @@ class TaskRunner(TextRunnerSharedMixin, BaseTaskRunner):
         if result is not None and result.too_many_changes:
             self._log("WARN", "全文审校改动偏多，建议抽查报告里列出的改动。")
 
-    def _check_key_info(
+    def _record_key_info(
         self,
-        term_session: TaskTermSession,
+        found: Mapping[str, Sequence[KeyInfoIssue]],
         *,
-        global_translations: dict[str, str],
-        source_lang: str,
         excel_review_marks: dict[str, str],
         quality_issues: list[dict],
     ) -> None:
-        """证件号、日期、人名与原文对不上的格子标需复核，原因汇总成复核清单里的一行。"""
-        found = term_session.check_key_info(global_translations, source_lang=source_lang)
+        """R5.12 核对出来的（判断在 ``rules_task.key_info``）：格子标需复核，原因汇总成复核清单里的一行。"""
         if not found:
             return
         for source in found:
@@ -4690,14 +4688,8 @@ class _ExcelCoreShell:
     def typography(self, job: TaskJob) -> None:
         self.runner._apply_typography(job.translations, target_lang=self.target_lang, skip=set(job.hits))
 
-    def key_info(self, job: TaskJob) -> None:
-        self.runner._check_key_info(
-            job.term_session,
-            global_translations=job.translations,
-            source_lang=self.source_lang,
-            excel_review_marks=job.marks,
-            quality_issues=job.issues,
-        )
+    def record_key_info(self, job: TaskJob, found: Mapping[str, Sequence[KeyInfoIssue]]) -> None:
+        self.runner._record_key_info(found, excel_review_marks=job.marks, quality_issues=job.issues)
 
     def store_sentences(self, job: TaskJob) -> None:
         self.runner._store_final_translations_in_tm(

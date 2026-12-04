@@ -10,6 +10,9 @@
 
 from __future__ import annotations
 
+from core.internal_switches import ALIGN_CAD_KEY_INFO, is_enabled
+from core.key_info_check import REVIEW_PROBLEM as KEY_INFO_PROBLEM
+from core.key_info_check import find_key_info_issues, review_detail
 from core.translation_core.drawing_job import DrawingJob
 
 # ── ③ 上下文 ──
@@ -50,8 +53,29 @@ def typography(job: DrawingJob) -> None:
 
 
 def key_info(job: DrawingJob) -> None:
-    """R5.12：证件号、日期、人名与原文对不上的标需复核。"""
-    job.shell._drawing_key_info(job)
+    """R5.12：证件号、日期、人名与原文对不上的标需复核（内部开关 align_cad_key_info）。
+
+    判断和另外几种走法是同一份（``key_info_check.find_key_info_issues``）。有记忆库会话时经会话核对，
+    记忆库里设定过译法的人名以用户的写法为准（与 Excel、Word 相同）。
+    """
+    shell = job.shell
+    if not is_enabled(ALIGN_CAD_KEY_INFO) or shell.trust_translations:
+        return
+    translations, found, options = job.translations, job.quality_review, job.options
+    final = {text: translations[text] for text in job.checked_texts if text in translations and text not in found}
+    session = shell._term_session
+    if session is not None:
+        issues = session.check_key_info(final, source_lang=options.source_lang)
+    else:
+        issues = find_key_info_issues(final, source_lang=options.source_lang, target_lang=options.target_lang)
+        if issues:
+            shell._emit(
+                "translate", 1, 1,
+                f"有 {len(issues)} 处译文中的证件号、日期或人名与原文对不上，已在译文对照表中标记需复核",
+                fraction=1.0, level="WARN",
+            )
+    for text, items in issues.items():
+        found[text] = ("key_info", f"{KEY_INFO_PROBLEM}：{review_detail(items)}")
 
 
 def terms_not_applied(job: DrawingJob) -> None:

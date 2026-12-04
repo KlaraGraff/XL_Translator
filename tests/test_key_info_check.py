@@ -261,11 +261,10 @@ class RunnerHookTests(unittest.TestCase):
         session = _session()
         marks: dict[str, str] = {}
         issues: list[dict] = []
-        TaskRunner._check_key_info(
+        found = session.check_key_info({"CIN n° K19498": "身份证编号 R19498", "Loyer": "租金"}, source_lang="fr")
+        TaskRunner._record_key_info(
             None,  # type: ignore[arg-type]
-            session,
-            global_translations={"CIN n° K19498": "身份证编号 R19498", "Loyer": "租金"},
-            source_lang="fr",
+            found,
             excel_review_marks=marks,
             quality_issues=issues,
         )
@@ -283,11 +282,10 @@ class RunnerHookTests(unittest.TestCase):
         issues: list[dict] = []
         no_tm: set[str] = set()
         source = "né le 07/09/1992"
-        WordTaskRunner._check_key_info(
+        found = session.check_key_info({source: "1992年7月9日出生", "Loyer": "租金"}, source_lang="fr")
+        WordTaskRunner._record_key_info(
             None,  # type: ignore[arg-type]
-            session,
-            global_translations={source: "1992年7月9日出生", "Loyer": "租金"},
-            source_lang="fr",
+            found,
             review_marks=marks,
             quality_issues=issues,
             segment_locations={source: [{"file": "bail.docx", "location": "body.paragraph[3]",

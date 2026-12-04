@@ -41,7 +41,7 @@ from core.document_terms import (
     find_recurring_term_rounds,
     term_rounds,
 )
-from core.key_info_check import KeyInfoIssue, check_key_info, review_detail
+from core.key_info_check import KeyInfoIssue, find_key_info_issues, review_detail
 from core.term_engine import TermAwareEngine, TermRunStats
 from core.tm_terms import (
     USAGE_ALWAYS,
@@ -402,25 +402,13 @@ class TaskTermSession:
         :attr:`key_info_review` 里，同一份会话可以分几次核对；复核说明用
         :meth:`key_info_detail`。
         """
-        skipped = set(skip)
-        fixed = self.fixed_names()
-        found: dict[str, list[KeyInfoIssue]] = {}
-        for source, translation in translations.items():
-            if source in skipped or not translation or translation == source:
-                continue
-            try:
-                issues = check_key_info(
-                    source,
-                    translation,
-                    source_lang=source_lang,
-                    target_lang=self.target_lang,
-                    fixed_names=fixed,
-                )
-            except Exception as exc:  # noqa: BLE001 - a check never fails a translated file
-                logger.warning(f"关键信息核对出错，跳过这一段：{exc!r}")
-                continue
-            if issues:
-                found[source] = issues
+        found = find_key_info_issues(
+            translations,
+            source_lang=source_lang,
+            target_lang=self.target_lang,
+            fixed_names=self.fixed_names(),
+            skip=skip,
+        )
         if found:
             self.key_info_review.update(found)
             self._log(

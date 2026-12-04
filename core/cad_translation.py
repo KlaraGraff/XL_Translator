@@ -84,7 +84,6 @@ from core.cad_writeback import (
 from core.aligned_quality_steps import residual_reason
 from core.document_profile import is_context_sensitive
 from core.internal_switches import (
-    ALIGN_CAD_KEY_INFO,
     ALIGN_RESIDUAL_REPAIR,
     ALIGN_STORE_SENTENCES,
     GRID_CONTEXT,
@@ -94,7 +93,6 @@ from core.grid_context import grid_context_block
 from core import typography_step
 from core.translation_core.drawing_job import DrawingJob
 from core.key_info_check import REVIEW_PROBLEM as KEY_INFO_PROBLEM
-from core.key_info_check import check_key_info, review_detail
 from core.review_context import neighbour_contexts
 from core.cad_language import (
     NON_LATIN_SCRIPT_RE as _NON_LATIN_SCRIPT_RE,
@@ -3351,37 +3349,6 @@ class CadTranslationPipeline:
                 "translate", 1, 1, f"{job.source.name}：{typography_step.log_line(len(changed))}",
                 fraction=1.0,
             )
-
-    def _drawing_key_info(self, job: DrawingJob) -> None:
-        """R5.12：证件号、日期、人名与原文对不上的标需复核（内部开关 align_cad_key_info）。"""
-        if not is_enabled(ALIGN_CAD_KEY_INFO) or self.trust_translations:
-            return
-        translations, found, options = job.translations, job.quality_review, job.options
-        final = {text: translations[text] for text in job.checked_texts if text in translations and text not in found}
-        if self._term_session is not None:
-            # 记忆库里设定过译法的人名以用户的写法为准（与 Excel、Word 相同）。
-            issues = self._term_session.check_key_info(final, source_lang=options.source_lang)
-            details = {text: self._term_session.key_info_detail(text) for text in issues}
-        else:
-            details = {}
-            for text, value in final.items():
-                try:
-                    items = check_key_info(
-                        text, value, source_lang=options.source_lang, target_lang=options.target_lang
-                    )
-                except Exception as exc:  # noqa: BLE001 - a check never fails a drawing
-                    logger.warning(f"关键信息核对出错，跳过这一条：{exc!r}")
-                    continue
-                if items:
-                    details[text] = review_detail(items)
-            if details:
-                self._emit(
-                    "translate", 1, 1,
-                    f"有 {len(details)} 处译文中的证件号、日期或人名与原文对不上，已在译文对照表中标记需复核",
-                    fraction=1.0, level="WARN",
-                )
-        for text, detail in details.items():
-            found[text] = ("key_info", f"{KEY_INFO_PROBLEM}：{detail}")
 
     def _drawing_terms_not_applied(self, job: DrawingJob) -> None:
         """R5.11：没采用「始终采用」词条设定译法的（已重译仍不符），译文照常写进图纸，在对照表里标需复核。"""
