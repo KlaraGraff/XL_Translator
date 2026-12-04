@@ -24,7 +24,7 @@ def _bundle_icons() -> list[str]:
 
 def test_bundle_lists_every_platform_icon_and_they_exist():
     listed = _bundle_icons()
-    for required in ("icons/icon.icns", "icons/icon.ico", "icons/Translator.icon"):
+    for required in ("icons/icon.icns", "icons/icon.ico", "icons/Assets.car"):
         assert required in listed
     for rel in listed:
         assert (ROOT / "src-tauri" / rel).exists(), rel
@@ -75,3 +75,18 @@ def test_svg_sources_match_the_generator():
         check=False,
     )
     assert result.returncode == 0, result.stderr
+
+
+def test_compiled_assets_car_matches_the_icon_document():
+    """Assets.car is compiled from Translator.icon on a Mac and committed."""
+    result = subprocess.run(
+        [
+            sys.executable,
+            str(ROOT / "scripts" / "app_icon" / "icon_source_hash.py"),
+            "--check",
+        ],
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+    assert result.returncode == 0, result.stdout
