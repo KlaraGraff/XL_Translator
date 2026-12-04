@@ -38,12 +38,36 @@ jobs:
     name: macOS 26+ icon renders (actool, ictool, Finder)
     runs-on: ${{ fromJSON(vars.MAC_RUNNER == 'self' && github.event.pull_request.head.repo.full_name == github.repository && '["self-hosted","macOS","ARM64","xl-translator-mac"]' || '"macos-26"') }}
     timeout-minutes: 20
+    permissions:
+      contents: write
     steps:
       - uses: actions/checkout@v6.0.3
+        with:
+          # The branch itself, so a recompiled Assets.car can be pushed back.
+          ref: ${{ github.head_ref || github.ref }}
       - name: Use the newest Xcode 26
         if: runner.environment == 'github-hosted'
         run: sudo xcode-select -s "$(ls -d /Applications/Xcode_26*.app | sort -V | tail -n 1)"
       - run: bash scripts/app_icon/macos_icon_previews.sh "$RUNNER_TEMP/icon-previews"
+      # The release build runs on macOS 15, where actool cannot compile .icon,
+      # so the compiled Assets.car is committed. When Translator.icon changed,
+      # commit the fresh one (and the renders, for review) to the PR branch.
+      - name: Commit Assets.car and renders if Translator.icon changed
+        if: github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository
+        run: |
+          set -euo pipefail
+          if python3 scripts/app_icon/icon_source_hash.py --check; then exit 0; fi
+          cp "$RUNNER_TEMP/icon-previews/Assets.car" src-tauri/icons/Assets.car
+          python3 scripts/app_icon/icon_source_hash.py --write
+          rm -rf assets/branding/macos-renders && mkdir -p assets/branding/macos-renders
+          for f in "$RUNNER_TEMP"/icon-previews/*.png; do
+            sips -Z 256 "$f" --out "assets/branding/macos-renders/$(basename "$f")" >/dev/null
+          done
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add src-tauri/icons/Assets.car src-tauri/icons/Assets.car.source-sha256 assets/branding/macos-renders
+          git commit -m "重新编译 macOS 26 图标 Assets.car（App icon 工作流自动提交）"
+          git push origin "HEAD:${GITHUB_HEAD_REF}"
       - uses: actions/upload-artifact@v7.0.1
         if: always()
         # The self-hosted Mac's upload can stall; the renders are in the log too.
