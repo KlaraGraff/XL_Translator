@@ -17,8 +17,7 @@ from core.api_scheduler import (
     API_CONCURRENCY_ACTION_RETRY_CURRENT,
     WeightedApiScheduler,
 )
-from core.internal_switches import CONCURRENCY_RECOVERY, env_name
-from core.task_resources import FairApiGroupScheduler, TaskResourceRegistry
+from core.task_resources import TaskResourceRegistry
 
 CONNECTION = ("openai", "relay.example", "key-a")
 
@@ -38,7 +37,6 @@ class FakeClock:
 def clock(monkeypatch: pytest.MonkeyPatch) -> FakeClock:
     fake = FakeClock()
     monkeypatch.setattr(ac, "_now", fake)
-    monkeypatch.delenv(env_name(CONCURRENCY_RECOVERY), raising=False)
     forget_stable_levels()
     yield fake
     forget_stable_levels()
@@ -232,26 +230,6 @@ def test_lowering_the_setting_applies_at_once_and_caps_the_climb(clock: FakeCloc
         clock.advance(31)
         _succeed(scheduler, 40)
     assert scheduler.capacity == 12
-
-
-def test_switch_off_keeps_the_old_step_down_only_behaviour(
-    clock: FakeClock, monkeypatch: pytest.MonkeyPatch
-) -> None:
-    monkeypatch.setenv(env_name(CONCURRENCY_RECOVERY), "0")
-    scheduler = WeightedApiScheduler(10)
-    assert scheduler.register_concurrency_limit_hit(None).current_capacity == 8
-    assert scheduler.minimum_capacity == 2
-    clock.advance(3600)
-    _succeed(scheduler, 500)
-    assert scheduler.capacity == 8
-
-    group = FairApiGroupScheduler(CONNECTION)
-    group.add_task("t", 10)
-    assert group.register_concurrency_limit_hit(None).current_capacity == 8
-    group.remove_task("t")
-    fresh = FairApiGroupScheduler(CONNECTION)
-    fresh.add_task("t2", 10)
-    assert fresh.capacity == 10
 
 
 # -- per-connection group scheduler ---------------------------------------------

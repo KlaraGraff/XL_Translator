@@ -2,10 +2,7 @@
 
 from __future__ import annotations
 
-import os
 import random
-import subprocess
-import sys
 from pathlib import Path
 
 import pytest
@@ -131,14 +128,3 @@ def test_run_text_setter_xml_same_as_python_docx(seed):
         original_set(slow_run, text)
         assert etree.tostring(fast_run) == etree.tostring(slow_run), repr(text)
         assert fast_run.text == _original_text(slow_run)
-
-
-def test_switch_off_keeps_python_docx():
-    env = dict(os.environ, TRANSLATOR_SWITCH_DOCX_FAST_TEXT="0")
-    code = (
-        "import core.word_document, core.docx_fast_text as m;"
-        "from docx.oxml.text.paragraph import CT_P;"
-        "print(bool(m.ORIGINAL_PROPERTIES), CT_P.text.fget.__module__)"
-    )
-    out = subprocess.run([sys.executable, "-c", code], cwd=ROOT, env=env, capture_output=True, text=True, check=True)
-    assert out.stdout.split() == ["False", "docx.oxml.text.paragraph"]

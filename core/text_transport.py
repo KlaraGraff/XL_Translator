@@ -24,9 +24,8 @@ import httpx
 
 from loguru import logger
 
-from core import http_pool, system_proxy
+from core import http_pool
 from core.call_ledger import folded_length
-from core.internal_switches import PERSISTENT_TRANSPORT, STREAMING_RECEIVE, is_enabled
 from core.local_endpoint import is_this_computer_url
 from core.prompt_cache import (
     FAMILY_CLAUDE,
@@ -42,7 +41,7 @@ from core.prompt_cache import (
 CONNECT_TIMEOUT = 10.0
 READ_TIMEOUT = 120.0  # idle read, separately from the whole operation's deadline
 TOTAL_TIMEOUT = 180.0
-# 流式接收（工作包 3c，细则第八节，开关 streaming_receive）。
+# 流式接收（工作包 3c，细则第八节；本地模型不走）。
 # 超时的含义是「多久没收到新内容」：开始写正文（或思考过程）以后，这么久没有新内容就算超时【初始值】。
 IDLE_TIMEOUT = 60.0
 # 开着思考的模型很久才吐第一个字：第一段内容之前单独算，和原来的读超时一样长。
@@ -63,8 +62,8 @@ FAILED_REQUEST_CACHE_SECONDS = 2.0
 # next batch.  Waiters do not inherit them; they elect a new leader instead.
 _OWN_REQUEST_FAILURES = frozenset({"read_timeout", "total_timeout", "incomplete", "truncated"})
 # 先发的那个碰上这些，换谁发都一样（密钥被拒、模型不认、线路和参数都协商完了还不行），
-# 在等的请求直接照收。其余的失败（限流、5xx、连不上、被它自己的任务停掉）在开关
-# persistent_transport 开着时不照收，各自错开 0 到 REPROBE_SPREAD_SECONDS 秒重新探路。
+# 在等的请求直接照收。其余的失败（限流、5xx、连不上、被它自己的任务停掉）不照收，
+# 各自错开 0 到 REPROBE_SPREAD_SECONDS 秒重新探路。
 _SHARED_FAILURES = frozenset({"credential", "model", "route", "parameter", "budget_exhausted"})
 REPROBE_SPREAD_SECONDS = 1.0  # 【初始值】
 ROUTE_TTL_SECONDS = 600.0
@@ -78,7 +77,7 @@ _TRUNCATED_RESPONSE_REASONS = frozenset({"max_output_tokens", "max_tokens", "len
 
 def streaming_enabled(url: str) -> bool:
     """这个地址走流式接收和空闲超时。本地模型不改，沿用原来的做法（细则第八节）。"""
-    return is_enabled(STREAMING_RECEIVE) and not is_this_computer_url(url)
+    return not is_this_computer_url(url)
 
 
 def total_seconds_for(user: str) -> float:
@@ -137,7 +136,7 @@ class RequestBudget:
         self.remaining -= 1
 
 
-# 应用正在关闭：在途的模型请求每 0.1 秒看一次预算（``_send_cancellable``），看到这个就
+# 应用正在关闭：在途的模型请求每 0.1 秒看一次预算（``http_pool.run`` 的 check），看到这个就
 # 立刻取消，不再等服务端返回。任务自己的 should_stop 到不了语言预检这类在线程池里发的
 # 请求，所以关闭用进程级的开关。只由 api/launcher.py 在引擎退出时设置。
 _APP_CLOSING = threading.Event()
@@ -880,15 +879,6 @@ async def _read_stream_body(parser, lines, budget: RequestBudget, stats: dict, *
     return text
 
 
-async def _send_async(route: Route, api_key: str, payload: dict, budget: RequestBudget) -> str:
-    """老做法（内部开关 persistent_transport 关着时）：每个请求一个新客户端。"""
-    headers, payload = _request_headers(payload, api_key)
-    # trust_env uses the same OS/environment proxy policy for tests and translation.
-    # Never follow a redirect with credentials, including cross-origin redirects.
-    async with system_proxy.async_client(timeout=_timeout(), follow_redirects=False, trust_env=True) as client:
-        return await _exchange(client, route, headers, payload, budget)
-
-
 # 复用的连接被对面悄悄断了：请求刚发出去就断、一个字节的回复都没收到。这种在多少秒内
 # 出现才算「坏连接」、换新连接重发一次【初始值】。坏连接是一发出去就断（一个来回的时间），
 # 而真的处理了半天才断的不能重发（服务端可能已经算过、计过费），所以只认很快就断的。
@@ -915,30 +905,16 @@ async def _send_pooled(client, route: Route, headers: dict, payload: dict, budge
     raise AssertionError("unreachable")
 
 
-async def _send_cancellable(route, api_key, payload, budget):
-    task = asyncio.create_task(_send_async(route, api_key, payload, budget))
-    try:
-        while not task.done():
-            await asyncio.wait({task}, timeout=min(0.1, budget.check()))
-        return await task
-    finally:
-        if not task.done():
-            task.cancel()
-        await asyncio.gather(task, return_exceptions=True)
-
-
 def _send(route, api_key, payload, budget):
     budget.take()
     budget.received = None
     try:
-        if is_enabled(PERSISTENT_TRANSPORT):
-            headers, body = _request_headers(payload, api_key)
-            return http_pool.run(
-                route.url,
-                lambda client: _send_pooled(client, route, headers, body, budget),
-                check=budget.check,
-            )
-        return asyncio.run(_send_cancellable(route, api_key, payload, budget))
+        headers, body = _request_headers(payload, api_key)
+        return http_pool.run(
+            route.url,
+            lambda client: _send_pooled(client, route, headers, body, budget),
+            check=budget.check,
+        )
     except httpx.TimeoutException as exc:
         kind = "connect_timeout" if isinstance(exc, httpx.ConnectTimeout) else "read_timeout"
         raise TextTransportError(f"{kind}：请求超时，未确定服务是否已执行；不自动切换协议。", kind=kind) from exc
@@ -972,12 +948,11 @@ def request_text(*, base_url: str, api_key: str, model: str, system: str, user: 
 
         model = effective_model_after_rollback(connection_id, model, base_url, model_role)
     if total_seconds is None:
-        # 没指定就按这批的大小放宽（工作包 3c）；开关关着或本地模型照旧 TOTAL_TIMEOUT。
+        # 没指定就按这批的大小放宽（工作包 3c）；本地模型照旧 TOTAL_TIMEOUT。
         total_seconds = total_seconds_for(user) if streaming_enabled(base_url) else TOTAL_TIMEOUT
     mode = normalize_api_mode(api_mode)
     routes = candidate_routes(base_url, mode)
     identity = hashlib.sha256(json.dumps([connection_id, base_url, model, mode, hashlib.sha256(api_key.encode()).hexdigest(), chat_extra or {}], ensure_ascii=False, sort_keys=True).encode()).hexdigest()
-    persistent = is_enabled(PERSISTENT_TRANSPORT)
     tried_first_route = False
     with request_budget(seconds=total_seconds, should_stop=should_stop) as budget:
         while True:
@@ -993,7 +968,7 @@ def request_text(*, base_url: str, api_key: str, model: str, system: str, user: 
                     _CACHE[identity] = entry
             if leader:
                 break
-            if persistent and not tried_first_route and not entry.event.is_set():
+            if not tried_first_route and not entry.event.is_set():
                 # 线路还没定（冷启动）：不干等先发的那个整批译完，自己先按第一条候选线路发。
                 # 绝大多数服务第一条就对，30 路同时开头不再变成「1 路 + 29 路」两轮。
                 # 只有碰上要协商的回复（线路不对、参数不认、模型不认）才回头等先发的结论。
@@ -1025,7 +1000,7 @@ def request_text(*, base_url: str, api_key: str, model: str, system: str, user: 
                 # The leader's own batch was too slow or cut off; that is no reason
                 # to fail this one.  Elect again: the leader dropped its entry.
                 continue
-            if not persistent or not waited or failure in _SHARED_FAILURES:
+            if not waited or failure in _SHARED_FAILURES:
                 # 刚失败 2 秒内新来的请求照收这个失败，免得一窝蜂冲向刚出错的服务。
                 break
             # 在等的时候先发的那个失败了，但这个失败不是每个请求都必然碰上的（限流、5xx、连不上、
@@ -1065,10 +1040,9 @@ def request_text(*, base_url: str, api_key: str, model: str, system: str, user: 
                 route = routes[0]
                 try:
                     text = _send(route, api_key, _payload(route, model, system, user, chat_extra), budget)
-                    if persistent:
-                        # 线路记录用着就续期：成功一次就把 10 分钟往后推，长任务不再每 10 分钟排一次队。
-                        with _LOCK:
-                            entry.expires = max(entry.expires, time.monotonic() + ROUTE_TTL_SECONDS)
+                    # 线路记录用着就续期：成功一次就把 10 分钟往后推，长任务不再每 10 分钟排一次队。
+                    with _LOCK:
+                        entry.expires = max(entry.expires, time.monotonic() + ROUTE_TTL_SECONDS)
                     return text, route
                 except httpx.HTTPStatusError as exc:
                     if classify_http_error(exc)[0] in {"route", "parameter"}:

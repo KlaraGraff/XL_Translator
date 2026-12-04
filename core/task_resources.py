@@ -13,7 +13,6 @@ from dataclasses import dataclass
 from core.adaptive_concurrency import (
     AdaptiveConcurrency,
     recall_stable_level,
-    recovery_enabled,
     remember_stable_level,
 )
 from core.api_scheduler import (
@@ -198,7 +197,6 @@ class FairApiGroupScheduler:
         # 并发回升（细则 3.1）：档位跟着连接走，同一连接上的任务共用一个档位；
         # 连接上的任务都结束时把档位记 10 分钟，下一个任务从它起步。
         self._resource_key = resource_key
-        self._recovery_on = recovery_enabled()
         self._recovery: AdaptiveConcurrency | None = None
         self._adaptive_capacity_levels = build_adaptive_capacity_levels(1)
         self._normal_soft_ratio = _NORMAL_SOFT_RATIO
@@ -399,37 +397,26 @@ class FairApiGroupScheduler:
 
     def _reset_capacity_locked(self) -> None:
         total = max(1, max(self._task_capacities.values(), default=1))
-        if self._recovery_on:
-            # Concurrency recovery on: the level belongs to the connection, so
-            # a task joining or leaving keeps it (only the ceiling follows the
-            # tasks' values), and a fresh group starts from the level the last
-            # tasks on this connection ended at, if that was recent.
-            if self._recovery is None:
-                start = (
-                    recall_stable_level(self._resource_key)
-                    if self._resource_key is not None
-                    else None
-                )
-                self._recovery = AdaptiveConcurrency(total, start=start)
-                self.capacity = self._recovery.capacity
-            else:
-                was_reduced = self.capacity < self._recovery.ceiling
-                self._recovery.set_ceiling(total)
-                self.capacity = min(self.capacity, total) if was_reduced else total
-                self._recovery.capacity = self.capacity
-            self.initial_capacity = total
-            self._adaptive_capacity_levels = build_adaptive_capacity_levels(total)
-            self.minimum_capacity = 1
-            self._refresh_normal_soft_limit_locked()
-            self._generation += 1
-            self._condition.notify_all()
-            return
-        # A membership change creates a new runtime group.  Resetting here is
-        # deliberate: a 429 reduction must not leak into a later task group.
-        self.capacity = max(total, self._active_total_weight)
+        # Concurrency recovery: the level belongs to the connection, so
+        # a task joining or leaving keeps it (only the ceiling follows the
+        # tasks' values), and a fresh group starts from the level the last
+        # tasks on this connection ended at, if that was recent.
+        if self._recovery is None:
+            start = (
+                recall_stable_level(self._resource_key)
+                if self._resource_key is not None
+                else None
+            )
+            self._recovery = AdaptiveConcurrency(total, start=start)
+            self.capacity = self._recovery.capacity
+        else:
+            was_reduced = self.capacity < self._recovery.ceiling
+            self._recovery.set_ceiling(total)
+            self.capacity = min(self.capacity, total) if was_reduced else total
+            self._recovery.capacity = self.capacity
         self.initial_capacity = total
         self._adaptive_capacity_levels = build_adaptive_capacity_levels(total)
-        self.minimum_capacity = _minimum_capacity(total)
+        self.minimum_capacity = 1
         self._refresh_normal_soft_limit_locked()
         self._generation += 1
         self._condition.notify_all()

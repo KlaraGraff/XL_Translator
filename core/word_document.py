@@ -65,7 +65,7 @@ from core.word_revisions import (
 )
 
 install_word_style_cache()  # 样式查询记下来重复用（细则 3.2）；内部开关见 core/word_style_cache.py
-install_docx_fast_text()  # 读写段落文字的快写法，结果逐字相同；内部开关见 core/docx_fast_text.py
+install_docx_fast_text()  # 读写段落文字的快写法，结果逐字相同（core/docx_fast_text.py）
 
 GENERATED_OUTPUT_DIR_MARKER = "_翻译输出_"
 EXISTING_HIGHLIGHT_POLICY_SKIP = "skip"

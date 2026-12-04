@@ -13,8 +13,8 @@
 - 用户按停止：每个请求单独取消，不影响池里别的请求。
 - 引擎退出：``close_all`` 关所有池，最多等 2 秒。
 
-不是用户设置：内部开关 ``persistent_transport``（``core.internal_switches``）关掉就回到
-每个请求新建客户端的老做法。
+所有模型请求都走这里（以前的内部开关 ``persistent_transport`` 和「每个请求新建客户端」的老做法
+2026-12-04 在统一核心 5.6 清开关时删了）。
 """
 
 from __future__ import annotations
