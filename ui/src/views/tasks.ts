@@ -618,7 +618,8 @@ function surfaceKpiRows(task: TaskStatus): Array<[string, number]> {
         [t("高清 PDF"), ["generated_pdf_count"]],
         [t("译文图片"), ["generated_image_count"]],
         [t("译文 Word"), ["generated_docx_count"]],
-        [t("失败页（已插入占位）"), ["placeholder_page_count"]],
+        // 统计格只写「失败页」（maple 12-04：格子里的字要短到一行），「已插入占位」放悬停说明。
+        [t("失败页"), ["placeholder_page_count"]],
         // 跟「失败占位」并列的必须是与它互斥的那个数。「审核未通过」里有一半是直接退回
         // 失败占位页的同一批页，两格并列等于把一页坏页数成两页（后端 _done_kpi 同注）。
         [t("有疑点仍采用"), ["suspect_adopted_page_count"]],
@@ -655,7 +656,74 @@ function surfaceKpiRows(task: TaskStatus): Array<[string, number]> {
   );
 }
 
-const WARN_KPI_LABELS = localized(() => (new Set([t("需复核"), t("未生成"), t("未翻译段"), t("失败页（已插入占位）"), t("有疑点仍采用")])));
+/** 统计格等宽、名字尽量一行（maple 12-04：先把名字改短；外文实在放不下，两行也可以）。
+ *  CSS 只能均分，不知道最长的名字有多宽，所以这里量：每格要的宽度取最宽那格，算出一排最多放
+ *  几格，再把格子均匀分到几排（6 格放得下 4 格 → 3 + 3，不出现 4 + 2），每排第一格去掉竖线。
+ *  外文多一种排法：名字折成两行（不拆单词）。只有折两行能少排一排时才折，否则保持一行。 */
+let kpiMeasureCtx: CanvasRenderingContext2D | null = null;
+function fitKpiGrid(grid: HTMLDivElement): void {
+  const tiles = [...grid.children] as HTMLElement[];
+  if (!tiles.length || !grid.isConnected) return;
+  const style = getComputedStyle(grid);
+  const available = grid.clientWidth - parseFloat(style.paddingLeft) - parseFloat(style.paddingRight);
+  if (available <= 0) return;
+  kpiMeasureCtx ??= document.createElement("canvas").getContext("2d");
+  let oneLine = 0;
+  let twoLines = 0;
+  for (const tile of tiles) {
+    const tileStyle = getComputedStyle(tile);
+    const padding = parseFloat(tileStyle.paddingLeft) + parseFloat(tileStyle.paddingRight) + 1;
+    const number = tile.querySelector("b");
+    const label = tile.querySelector("span");
+    const numberWidth = number ? number.getBoundingClientRect().width : 0;
+    let labelWidth = label ? label.getBoundingClientRect().width : 0;
+    let wordWidth = labelWidth;
+    if (label && kpiMeasureCtx) {
+      kpiMeasureCtx.font = getComputedStyle(label).font;
+      const text = label.textContent ?? "";
+      labelWidth = kpiMeasureCtx.measureText(text).width;
+      wordWidth = Math.max(0, ...text.split(/\s+/).map((word) => kpiMeasureCtx!.measureText(word).width));
+    }
+    oneLine = Math.max(oneLine, Math.ceil(Math.max(numberWidth, labelWidth)) + padding);
+    // 两行时一行大约要一半宽，留 15% 余量给断词不均；最长的单词必须放得下。
+    twoLines = Math.max(twoLines, Math.ceil(Math.max(numberWidth, wordWidth, labelWidth * 0.58)) + padding);
+  }
+  const perRowFor = (need: number) => {
+    const fit = Math.max(1, Math.min(tiles.length, Math.floor(available / Math.max(need, 1))));
+    return Math.ceil(tiles.length / Math.ceil(tiles.length / fit));
+  };
+  const apply = (perRow: number, wrap: boolean) => {
+    grid.style.setProperty("--n", String(perRow));
+    grid.classList.toggle("wrap2", wrap);
+    tiles.forEach((tile, index) => tile.classList.toggle("row-start", index % perRow === 0));
+  };
+  const perRow = perRowFor(oneLine);
+  if (!isChineseLocale()) {
+    const wrapped = perRowFor(twoLines);
+    if (Math.ceil(tiles.length / wrapped) < Math.ceil(tiles.length / perRow)) {
+      // 先按两行排，再数一遍每个名字实际占几行（行内元素一行一个矩形）；有折成三行的就退回一行排法。
+      apply(wrapped, true);
+      const tooTall = tiles.some((tile) => (tile.querySelector("span")?.getClientRects().length ?? 0) > 2);
+      if (!tooTall) return;
+    }
+  }
+  apply(perRow, false);
+}
+
+function watchKpiGrid(grid: HTMLDivElement): void {
+  if (kpiGridEl && kpiResizeObserver) kpiResizeObserver.unobserve(kpiGridEl);
+  kpiGridEl = grid;
+  fitKpiGrid(grid);
+  if (typeof ResizeObserver === "undefined") return;
+  kpiResizeObserver ??= new ResizeObserver(() => {
+    if (kpiGridEl) fitKpiGrid(kpiGridEl);
+  });
+  kpiResizeObserver.observe(grid);
+}
+
+const WARN_KPI_LABELS = localized(() => (new Set([t("需复核"), t("未生成"), t("未翻译段"), t("失败页"), t("有疑点仍采用")])));
+/** 统计格名字缩短后丢掉的那半句，悬停看。 */
+const KPI_HINTS = localized(() => new Map([[t("失败页"), t("这些页翻译失败，输出里已用占位页代替。")]]));
 
 interface ReviewRow {
   file: string;
@@ -1024,6 +1092,9 @@ let listRootEl: HTMLDivElement | null = null;
 let filtersEl: HTMLDivElement | null = null;
 let rowsEl: HTMLDivElement | null = null;
 let detailRootEl: HTMLDivElement | null = null;
+/** 详情顶部统计格。详情每几秒整块重建一次，观察器只盯当前这一份，旧的及时放掉。 */
+let kpiGridEl: HTMLDivElement | null = null;
+let kpiResizeObserver: ResizeObserver | null = null;
 let fastPollTimer: number | null = null;
 /** 下一次 renderList 要不要让任务行错落浮现：只在进页、切筛选、输入搜索时置上，
  *  用一次就清掉。4 秒轮询和 SSE 事件触发的重绘不带它，否则列表每 4 秒闪一次。 */
@@ -2195,12 +2266,8 @@ function renderDetail(): void {
   const kpis = richKpiRows(task);
   if (kpis.length) {
     const grid = document.createElement("div");
-    grid.className = "kpis";
-    // 等宽排：一排几格写进 --n，样式按它均分（tasks.css）。格子宽度不再跟着标签字数走；
-    // 超过 6 格时每排 4 格（7 格 = 4 + 3、8 格 = 4 + 4），不挤出一排细条。
-    const perRow = kpis.length > 6 ? 4 : kpis.length;
-    grid.style.setProperty("--n", String(perRow));
-    grid.dataset.cols = String(perRow);
+    grid.className = "kpis fit";
+    // 等宽、靠左、标签不折行：一排放几格由 fitKpiGrid 按最长的那格量出来（见下）。
     // 浮现只在进页、换到另一条任务时播一次。4 秒轮询和事件流都会整块重建详情，以前每次重建
     // 都重新挂上 stag，统计格每隔几秒闪一下；还没播完时带上已过去的时长接着播。
     const elapsed = entranceElapsed("tasks-kpis", `${mountCount}:${task.task_id}`, kpis.length * 28 + 420);
@@ -2216,10 +2283,13 @@ function renderDetail(): void {
       b.textContent = String(value);
       const span = document.createElement("span");
       span.textContent = label;
+      const hint = KPI_HINTS.get(label);
+      if (hint) tile.title = hint;
       tile.append(b, span);
       grid.append(tile);
     });
     detailRootEl.append(grid);
+    watchKpiGrid(grid);
   }
 
   // 记忆库：未采用设定译法的位置、自动保存的短词；高级模式另有命中统计和明细。
@@ -2576,4 +2646,7 @@ export function unmount(): void {
   filtersEl = null;
   rowsEl = null;
   detailRootEl = null;
+  kpiResizeObserver?.disconnect();
+  kpiResizeObserver = null;
+  kpiGridEl = null;
 }
