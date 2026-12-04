@@ -46,12 +46,12 @@ PALETTES = {
     "dark": {"bg": "#12161D", "wen": "#E8EBF1", "a": "#4D84F5", "arrow": "#4D84F5"},
 }
 LAYERS = ("wen", "a", "arrow")
-# Liquid Glass on macOS 26: glass edges and a soft neutral shadow, but no
-# translucency, so the blue A keeps the app's own colour (picked from the
-# side-by-side ictool renders in assets/branding/macos-renders, 2026-12-04).
+# Liquid Glass on macOS 26: glass edges, a soft neutral shadow and a little
+# translucency (variant 1 of the side-by-side ictool renders in
+# assets/branding/macos-renders, 2026-12-04).
 GLASS = {
     "shadow": {"kind": "neutral", "opacity": 0.5},
-    "translucency": {"enabled": False, "value": 0},
+    "translucency": {"enabled": True, "value": 0.4},
     "specular": True,
 }
 

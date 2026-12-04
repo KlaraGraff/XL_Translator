@@ -11,7 +11,7 @@ sidebar (maple, 2026-12-04). Colours come from the app's「流光」theme.
 | `app-icon-dark.svg` | Dark-appearance colours (the same as the dark layer colours in the Icon Composer document). |
 | `app-icon.png` | 512px render with the rounded plate. |
 | `app-icon-original.png` | The old default icon, kept for reference. |
-| `../../src-tauri/icons/Translator.icon` | Icon Composer document for macOS 26: one SVG layer each for「文」, A and the arrow, light/dark colours and the Liquid Glass settings in `icon.json` (glass edges + soft shadow, not translucent). |
+| `../../src-tauri/icons/Translator.icon` | Icon Composer document for macOS 26: one SVG layer each for「文」, A and the arrow, light/dark colours and the Liquid Glass settings in `icon.json` (glass edges, soft shadow, a little translucency). |
 | `../../src-tauri/icons/Assets.car` | `Translator.icon` compiled by actool (Xcode 26+). Committed, because the release build runs on macOS 15 where actool cannot compile `.icon`; Tauri copies it into the app and sets `CFBundleIconName`. `icon.icns` stays as the icon for macOS 12–15. `Assets.car.source-sha256` records which `Translator.icon` it came from. |
 | `macos-renders/` | Apple's own renders (ictool) of every appearance and of the glass variants, plus what Finder shows; refreshed together with `Assets.car`. |
 
