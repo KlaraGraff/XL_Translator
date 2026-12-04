@@ -1,0 +1,92 @@
+name: App icon
+
+# 只在图标相关文件改动时跑：检查源文件和生成器一致，并在 macOS 上用苹果自己的
+# 工具（actool / ictool / Finder）编译、渲染新图标，渲染图作为 artifact 上传。
+on:
+  pull_request:
+    paths:
+      - "src-tauri/icons/**"
+      - "assets/branding/**"
+      - "scripts/app_icon/**"
+      - "scripts/generate_app_icons.py"
+      - "ui/src/assets/brand-mark.svg"
+      - ".github/workflows/app-icon.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  sources:
+    name: Icon sources match the generators
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6.0.3
+      - uses: actions/setup-python@v6.2.0
+        with:
+          python-version: "3.11"
+      - run: python -m pip install numpy Pillow pytest
+      - run: python scripts/app_icon/wen_to_a_mark.py --check
+      - run: python -m pytest -q tests/test_app_icon.py
+
+  macos-new:
+    # Compiles Translator.icon with actool (Xcode 26 or newer), renders every
+    # appearance and the glass variants with ictool, and asks Finder which
+    # icon a bundle shows. GitHub's macos-26 queue is very long, so with
+    # MAC_RUNNER=self this runs on the project's own Mac (no sudo there; its
+    # default Xcode is new enough).
+    name: macOS 26+ icon renders (actool, ictool, Finder)
+    runs-on: ${{ fromJSON(vars.MAC_RUNNER == 'self' && github.event.pull_request.head.repo.full_name == github.repository && '["self-hosted","macOS","ARM64","xl-translator-mac"]' || '"macos-26"') }}
+    timeout-minutes: 20
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v6.0.3
+        with:
+          # The branch itself, so a recompiled Assets.car can be pushed back.
+          ref: ${{ github.head_ref || github.ref }}
+      - name: Use the newest Xcode 26
+        if: runner.environment == 'github-hosted'
+        run: sudo xcode-select -s "$(ls -d /Applications/Xcode_26*.app | sort -V | tail -n 1)"
+      - run: bash scripts/app_icon/macos_icon_previews.sh "$RUNNER_TEMP/icon-previews"
+      # The release build runs on macOS 15, where actool cannot compile .icon,
+      # so the compiled Assets.car is committed. When Translator.icon changed,
+      # commit the fresh one (and the renders, for review) to the PR branch.
+      - name: Commit Assets.car and renders if Translator.icon changed
+        if: github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository
+        run: |
+          set -euo pipefail
+          if python3 scripts/app_icon/icon_source_hash.py --check; then exit 0; fi
+          cp "$RUNNER_TEMP/icon-previews/Assets.car" src-tauri/icons/Assets.car
+          python3 scripts/app_icon/icon_source_hash.py --write
+          rm -rf assets/branding/macos-renders && mkdir -p assets/branding/macos-renders
+          for f in "$RUNNER_TEMP"/icon-previews/*.png; do
+            sips -Z 256 "$f" --out "assets/branding/macos-renders/$(basename "$f")" >/dev/null
+          done
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add src-tauri/icons/Assets.car src-tauri/icons/Assets.car.source-sha256 assets/branding/macos-renders
+          git commit -m "重新编译 macOS 26 图标 Assets.car（App icon 工作流自动提交）"
+          git push origin "HEAD:${GITHUB_HEAD_REF}"
+      # No artifact upload here: the self-hosted Mac's network can't always
+      # fetch or run upload-artifact, and the renders are committed with
+      # Assets.car (assets/branding/macos-renders) whenever they change.
+
+  macos-15:
+    # actool cannot compile .icon on macOS 15 (its asset agent crashes with
+    # every Xcode 26 there). This checks that the committed Assets.car is a
+    # valid app icon catalog and that Finder on macOS 15 falls back to
+    # icon.icns.
+    name: macOS 15 falls back to icon.icns
+    runs-on: macos-15
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v6.0.3
+      - run: bash scripts/app_icon/macos_icon_previews.sh "$RUNNER_TEMP/icon-previews"
+        env:
+          PRECOMPILED_CAR: src-tauri/icons/Assets.car
+      - uses: actions/upload-artifact@v7.0.1
+        if: always()
+        with:
+          name: icon-previews-macos-15
+          path: ${{ runner.temp }}/icon-previews

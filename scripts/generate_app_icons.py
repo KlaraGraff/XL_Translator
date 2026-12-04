@@ -1,6 +1,6 @@
-"""Regenerate the bundle icons from the「倒影」artwork SVGs.
+"""Regenerate the bundle icons from the「文到 A」artwork SVGs.
 
-Sources (drawn by ``scripts/app_icon/reflection_mark.py``):
+Sources (drawn by ``scripts/app_icon/wen_to_a_mark.py``):
 
 * ``assets/branding/app-icon.svg``       – the full drawing, 48px and up;
 * ``assets/branding/app-icon-small.svg`` – the bolder drawing for 16–32px.
@@ -69,7 +69,7 @@ ICNS_SIZES = (16, 32, 64, 128, 256, 512, 1024)
 def _parse_points(d: str) -> list[tuple[float, float]]:
     if re.search(r"[^MLZ0-9.,\s-]", d):
         raise SystemExit(
-            "图标 SVG 只支持 M/L/Z 组成的多边形，请用 reflection_mark.py 重新生成。"
+            "图标 SVG 只支持 M/L/Z 组成的多边形，请用 wen_to_a_mark.py 重新生成。"
         )
     nums = [float(v) for v in re.findall(r"-?\d+(?:\.\d+)?", d)]
     return list(zip(nums[0::2], nums[1::2]))
@@ -89,7 +89,7 @@ def render_artwork(svg: Path, size: int) -> Image.Image:
     artwork = root.find(f"{SVG_NS}g[@id='artwork']")
     if background is None or artwork is None:
         raise SystemExit(
-            f"{svg} 缺少 background 或 artwork，请用 reflection_mark.py 重新生成。"
+            f"{svg} 缺少 background 或 artwork，请用 wen_to_a_mark.py 重新生成。"
         )
     a, _, _, d, e, f = (
         float(v)
