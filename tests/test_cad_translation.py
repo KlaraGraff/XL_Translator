@@ -745,3 +745,86 @@ def test_non_windows_oda_gets_no_window_options(monkeypatch):
 
     monkeypatch.setattr(cad, "_ON_WINDOWS", False)
     assert cad._hidden_window_options() == {}
+
+
+def test_mac_hider_finds_the_oda_app_among_matching_processes_and_keeps_hiding_it(monkeypatch):
+    # pgrep -f 临时目录 会同时找到 open 自己和 ODA；只有 ODA 是图形程序，认准它一直藏。
+    import threading
+    import types
+
+    import core.cad_translation as cad
+
+    hidden = []
+    seen_enough = threading.Event()
+
+    def fake_hide(pid):
+        if pid == 222:
+            hidden.append(pid)
+            if len(hidden) >= 3:
+                seen_enough.set()
+            return True
+        return False
+
+    pgrep_calls = []
+
+    def fake_run(command, **kwargs):
+        pgrep_calls.append(command)
+        assert command[:2] == ["pgrep", "-f"]
+        return types.SimpleNamespace(stdout="111\n222\n")
+
+    monkeypatch.setattr(cad, "_mac_hide_function", lambda: fake_hide)
+    monkeypatch.setattr(cad.subprocess, "run", fake_run)
+    hider = cad._MacAppHider("/tmp/xl-cad-convert-abc/in")
+    hider.start()
+    assert seen_enough.wait(2)
+    hider.stop()
+
+    assert hider.hidden_pid == 222
+    assert set(hidden) == {222}
+    # 认出 ODA 之后不再每轮跑 pgrep。
+    assert len(pgrep_calls) == 1
+    assert pgrep_calls[0][2] == "/tmp/xl-cad-convert-abc/in"
+
+
+def test_mac_hider_without_appkit_does_nothing(monkeypatch):
+    import core.cad_translation as cad
+
+    def broken():
+        raise OSError("no AppKit")
+
+    monkeypatch.setattr(cad, "_mac_hide_function", broken)
+    hider = cad._MacAppHider("marker")
+    hider.start()
+    hider.stop()
+    assert hider.hidden_pid is None
+
+
+def test_macos_conversion_stops_the_hider_even_when_open_fails(tmp_path, monkeypatch):
+    import core.cad_translation as cad
+
+    events = []
+
+    class FakeHider:
+        def __init__(self, marker):
+            events.append(("init", marker))
+
+        def start(self):
+            events.append(("start",))
+
+        def stop(self):
+            events.append(("stop",))
+
+    monkeypatch.setattr(cad, "_MacAppHider", FakeHider)
+
+    def on_run(command, timeout):
+        raise subprocess.CalledProcessError(1, command, stderr="boom")
+
+    source = tmp_path / "sample.dwg"
+    source.write_bytes(b"AC1032")
+    app_executable, calls = _fake_oda_app(tmp_path, monkeypatch, on_run)
+
+    with pytest.raises(CadPipelineError, match="未能启动"):
+        SubprocessCadConverter(app_executable).dwg_to_dxf(source, tmp_path / "out.dxf")
+
+    assert [event[0] for event in events] == ["init", "start", "stop"]
+    assert events[0][1] == calls[0][0][7]

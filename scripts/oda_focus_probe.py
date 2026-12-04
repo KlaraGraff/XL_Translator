@@ -221,64 +221,29 @@ def _mac_variants(executable: Path, work: Path) -> dict[str, Callable[[list[str]
         return lambda args: subprocess.run(["open", "-n", *flags, "-W", "-a", str(bundle), "--args", *args],
                                            check=True, timeout=180, capture_output=True)
 
-    def patched(key: str) -> Path:
-        copy = work / f"agent-{key}" / app.name
-        shutil.copytree(app, copy, symlinks=True)
-        info_path = copy / "Contents" / "Info.plist"
-        with info_path.open("rb") as handle:
-            info = plistlib.load(handle)
-        info[key] = True
-        with info_path.open("wb") as handle:
-            plistlib.dump(info, handle)
-        signed = subprocess.run(["codesign", "--force", "--deep", "--sign", "-", str(copy)], check=False, capture_output=True, text=True)
-        print(f"codesign {key}: rc={signed.returncode} {signed.stderr.strip()[-300:]}")
-        return copy
-
-    def hide_while_running(args: list[str]) -> None:
-        """open -g 启动，同时用 osascript（JXA，不发 Apple 事件、不要权限）一看到这个 ODA 进程就把它藏起来。"""
-        launched = subprocess.Popen(["open", "-n", "-g", "-W", "-a", str(app), "--args", *args])
-        script = (
-            "ObjC.import('AppKit'); function run(argv) { var pid = parseInt(argv[0]); var t = 0;"
-            " while (t < 3000) { var a = $.NSRunningApplication.runningApplicationWithProcessIdentifier(pid);"
-            " if (a.isNil()) { if (t > 50) break; } else if (!a.terminated) { a.hide; }"
-            " delay(0.01); t++; } }"
-        )
-        helper = None
-        deadline = time.monotonic() + 30
-        while launched.poll() is None and time.monotonic() < deadline:
-            found = subprocess.run(["pgrep", "-f", args[0]], check=False, capture_output=True, text=True).stdout.split()
-            if found:
-                helper = subprocess.Popen(["osascript", "-l", "JavaScript", "-e", script, found[0]])
-                break
-            time.sleep(0.01)
-        launched.wait(timeout=180)
-        if helper is not None:
-            helper.terminate()
-
-    def offscreen_plugin(bundle: Path, platform_name: str) -> Callable[[list[str]], None] | None:
-        plugin_root = os.environ.get("PYSIDE_PLUGINS")
-        if not plugin_root:
-            return None
-        return via_open(["-g", "--env", f"QT_PLUGIN_PATH={plugin_root}", "--env", f"QT_QPA_PLATFORM={platform_name}",
-                         "--env", "QT_DEBUG_PLUGINS=1"], bundle)
-
-    def direct(args: list[str]) -> None:
-        subprocess.run([str(executable), *args], check=True, timeout=180, capture_output=True)
+    def popen_control(args: list[str]) -> None:
+        subprocess.Popen(["open", "-n", "-g", "-W", "-a", str(app), "--args", *args]).wait(timeout=180)
 
     def app_code(args: list[str]) -> None:
-        from core.cad_translation import SubprocessCadConverter
+        from core import cad_translation as cad
 
-        converter = SubprocessCadConverter(executable, timeout=180)
-        sample = Path(args[0]) / next(iter(os.listdir(args[0])))
-        converter.dxf_to_dwg(sample, Path(args[1]) / f"{sample.stem}.dwg")
+        stop = cad._MacAppHider.stop
 
-    background = patched("LSBackgroundOnly")
+        def report(self: Any) -> None:
+            stop(self)
+            print(f"  hider: hidden pid={self.hidden_pid}")
+
+        cad._MacAppHider.stop = report  # type: ignore[method-assign]
+        try:
+            converter = cad.SubprocessCadConverter(executable, timeout=180)
+            sample = Path(args[0]) / next(iter(os.listdir(args[0])))
+            converter.dxf_to_dwg(sample, Path(args[1]) / f"{sample.stem}.dwg")
+        finally:
+            cad._MacAppHider.stop = stop  # type: ignore[method-assign]
+
     variants: dict[str, Callable[[list[str]], None] | None] = {
         "app_code": app_code,
-        "hide while running (JXA)": hide_while_running,
-        "PySide offscreen plugin, original": offscreen_plugin(app, "offscreen"),
-        "PySide offscreen plugin, BackgroundOnly copy": offscreen_plugin(background, "offscreen"),
-        "PySide minimal plugin, BackgroundOnly copy": offscreen_plugin(background, "minimal"),
+        "open -g via Popen, no hider (control)": popen_control,
     }
     return {name: runner for name, runner in variants.items() if runner is not None}
 
