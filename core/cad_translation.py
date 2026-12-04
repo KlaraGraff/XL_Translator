@@ -2728,6 +2728,10 @@ class CadTranslationPipeline:
                     labels=lambda: self._outside_labels(options),
                     encode=lambda text: _encode_dxf_text(text, multiline=False, escape=escape_unicode),
                     sides=options.outside_order,
+                    # 英文缩到中文 6 成仍放不下：中文也缩一点，再不行才挪到图框外（maple 2026-12-04）。
+                    shrink_source=can_mark and options.shrink_source,
+                    mark_scaled=(lambda head, payload: marker_records(head, MARK_SCALED, payload)) if can_mark else None,
+                    scaled=source_scaled,
                 )
                 handles.finish()
                 stats.bilingual_added += pieces
@@ -2760,7 +2764,8 @@ class CadTranslationPipeline:
                 heights = text_heights(records, _plain_text)
                 heights_before = {key: heights[number] for key, number in ordinals.items() if number in heights}
                 # 表格、逐行说明里行距紧：新增的译文行先收进原文和下一行之间。
-                stats.layout_fitted = fit_added_lines(
+                # 用 +=：分栏说明那一步缩过的英文已经记在里面。
+                stats.layout_fitted += fit_added_lines(
                     records,
                     {
                         ordinals[line]: (ordinals[source], below)

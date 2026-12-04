@@ -25,12 +25,14 @@
 """
 from __future__ import annotations
 
+import json
 import math
 import re
 from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass, replace
 from typing import Any
 
+from core.cad_source_shrink import MIN_TRANSLATION_RATIO, SOURCE_TIERS
 from core.cad_layout import (
     _MTEXT_CHUNK_TOKEN_RE,
     _MTEXT_LINE_SPACING,
@@ -234,6 +236,7 @@ class _ColumnText:
     paragraphs: list[tuple[float, str]]
     end_column: int = 0
     end_used: float = 0.0
+    raw: str = ""
 
     def column_left(self, index: int) -> float:
         return self.left + index * (self.columns.width + self.columns.gutter)
@@ -290,25 +293,54 @@ def _column_texts(
         fields = _main_fields(body)
         if _int(fields.get(71), 1) != 1:
             continue
-        paragraphs = _mtext_paragraphs(_main_raw(body), entity.height)
+        raw = _main_raw(body)
+        paragraphs = _mtext_paragraphs(raw, entity.height)
         out[entity.entity_no] = _ColumnText(
-            entity, columns, entity.anchor_x, entity.anchor_y, _line_spacing(fields), paragraphs,
+            entity, columns, entity.anchor_x, entity.anchor_y, _line_spacing(fields), paragraphs, raw=raw,
         )
     return out
 
 
 def _locate_ends(texts: Mapping[int, _ColumnText], calibration: float) -> None:
     for text in texts.values():
-        columns = text.columns
-        if 0 < columns.extents_height < 0.98 * columns.height:
-            # 只用了一栏：AutoCAD 记着实际多高，不用估。
-            text.end_column, text.end_used = 0, columns.extents_height
-            continue
-        # 末尾的空行看不见，不算占地方：英文接在最后一行字后面（奥特佳水图第 3 段末尾有 12 个
-        # 空行，以前当成字算，那一栏下面的空地少算了约六分之一栏）。
-        paragraphs = _visible_paragraphs(text.paragraphs)
-        lines = _lines(paragraphs, text.entity.height, columns.width, text.entity.font_class, calibration)
-        text.end_column, text.end_used = _flow_end(lines, text.spacing, columns.height, columns.count)
+        _locate_end(text, calibration)
+
+
+def _locate_end(text: _ColumnText, calibration: float, scale: float = 1.0) -> None:
+    """中文排到哪一栏、那一栏用了多高。``scale``：中文按这个比例缩小之后（``text.entity`` 已是缩后的字高）。"""
+    columns = text.columns
+    if 0 < columns.extents_height < 0.98 * columns.height:
+        # 只用了一栏：AutoCAD 记着实际多高，不用估。缩小后一行能排更多字，实际只会更矮，按比例算偏保守。
+        text.end_column, text.end_used = 0, columns.extents_height * scale
+        return
+    # 末尾的空行看不见，不算占地方：英文接在最后一行字后面（奥特佳水图第 3 段末尾有 12 个
+    # 空行，以前当成字算，那一栏下面的空地少算了约六分之一栏）。
+    paragraphs = _visible_paragraphs(text.paragraphs)
+    lines = _lines(paragraphs, text.entity.height, columns.width, text.entity.font_class, calibration)
+    text.end_column, text.end_used = _flow_end(lines, text.spacing, columns.height, columns.count)
+
+
+def _scaled_text(text: _ColumnText, scale: float, calibration: float) -> _ColumnText:
+    """中文缩到 ``scale`` 之后的样子（顶边、分栏都不变，字小了排得更短）。"""
+    out = replace(text, entity=replace(text.entity, height=text.entity.height * scale))
+    _locate_end(out, calibration, scale)
+    return out
+
+
+# 中文内容里写死的字高（``\H2.5;``，不带 x）：只改整段字高缩不动它，这样的不缩中文。
+_ABSOLUTE_HEIGHT_RE = re.compile(r"\\H(?![0-9.]*x)[0-9.]+;")
+
+
+def _write_mtext_height(records: list[Any], start: int, end: int, height: float) -> str | None:
+    """改多行文字的字高（组码 40，内嵌对象之前那一条），返回原值。"""
+    for index in range(start + 1, end):
+        record = records[index]
+        if record.code == 101:
+            break
+        if record.code == 40:
+            records[index] = replace(record, value=_format_number(height))
+            return record.value
+    return None
 
 
 def _visible_paragraphs(paragraphs: Sequence[tuple[float, str]]) -> list[tuple[float, str]]:
@@ -781,6 +813,109 @@ def _place_outside(
     return None
 
 
+def _swap_boxes(
+    obstacles: dict[str, list[tuple[int, _Box]]], space: str, number: int, text: _ColumnText,
+    texts: dict[int, _ColumnText],
+) -> None:
+    """换成缩放后（或恢复原样）的中文：别的段躲的是它现在占的地方。"""
+    texts[number] = text
+    obstacles[space] = [item for item in obstacles.get(space, []) if item[0] != number]
+    obstacles[space].extend((number, box) for box in text.boxes())
+
+
+def _english_heights(
+    height: float, source_scale: float, bilingual_scale: float, settings: FitSettings | None, *, shrink: bool,
+) -> list[float]:
+    """英文从大到小试的字高。``shrink``：不小于（缩后）中文的 6 成，也不小于最小比例。"""
+    tiers = [bilingual_scale]
+    if settings is not None:
+        normal = settings.normalized()
+        tiers += [tier for tier in normal.tiers() if tier < bilingual_scale - 1e-9]
+    if not shrink or settings is None:
+        return [height * tier for tier in tiers]
+    floor = max(MIN_TRANSLATION_RATIO * source_scale, settings.normalized().min_scale) * height
+    out = [height * source_scale * tier for tier in tiers]
+    return [value for value in out if value >= floor - 1e-9]
+
+
+def _fit_english(
+    text: _ColumnText,
+    entity: _TextEntity,
+    english: Sequence[tuple[str, float, str]],
+    others: Sequence[_Box],
+    lines: Sequence[tuple[float, float, float, float]],
+    heights: Sequence[float],
+    *,
+    avoid: bool,
+) -> tuple[list[tuple[_Slot, list[str]]], float] | None:
+    """英文按 ``heights`` 一档档试着排进中文后面的空处：``(怎么排, 字高)``，都不行 None。"""
+    slots = _slots(text, others, lines, avoid=avoid)
+    for height in heights:
+        placement = _fill(
+            english, slots, height=height, wrap=text.columns.width, font=entity.font_class,
+            spacing=text.spacing, pad=_PAD * height if avoid else 0.0,
+        )
+        if placement is not None:
+            return placement, height
+    return None
+
+
+def _choose_column_scales(
+    pending: Mapping[int, ColumnTranslation],
+    texts: Mapping[int, _ColumnText],
+    by_number: Mapping[int, _TextEntity],
+    obstacles: Mapping[str, Sequence[tuple[int, _Box]]],
+    segments: Mapping[tuple[str, str], Sequence[tuple[float, float, float, float]]],
+    *,
+    bilingual_scale: float,
+    settings: FitSettings,
+    calibration: float,
+) -> dict[int, float]:
+    """每段说明中文要缩到哪一档（不用缩、缩到底也不行的不在里面）；同一组取最小的一档。"""
+    chosen: dict[int, float] = {}
+    fits: set[int] = set()
+    groups: dict[tuple[Any, ...], list[int]] = {}
+    for number in sorted(pending):
+        text, entity = texts.get(number), by_number.get(number)
+        if text is None or entity is None:
+            continue
+        english = _english_paragraphs(pending[number].english, entity.height)
+        if not english:
+            continue
+        space = entity.container[1]
+        key = (space, round(entity.height, 3), round(text.columns.width, 3))
+        groups.setdefault(key, []).append(number)
+        others = [box for owner, box in obstacles.get(space, []) if owner != number]
+        lines = segments.get(("SPACE", space), [])
+
+        def fit(trial: _ColumnText, scale: float, entity: _TextEntity = entity,
+                english: list[tuple[str, float, str]] = english, others: list[_Box] = others,
+                lines: Sequence[tuple[float, float, float, float]] = lines) -> bool:
+            heights = _english_heights(entity.height, scale, bilingual_scale, settings, shrink=True)
+            return _fit_english(trial, entity, english, others, lines, heights, avoid=True) is not None
+
+        if fit(text, 1.0):
+            fits.add(number)
+            continue
+        if _ABSOLUTE_HEIGHT_RE.search(text.raw):
+            continue
+        for scale in SOURCE_TIERS:
+            if fit(_scaled_text(text, scale, calibration), scale):
+                chosen[number] = scale
+                break
+    out: dict[int, float] = {}
+    for members in groups.values():
+        scales = [chosen[number] for number in members if number in chosen]
+        if not scales:
+            continue
+        scale = min(scales)
+        # 同一组在原位的（本来就放得下的也算）都用这一档，字一样大。
+        for number in members:
+            if (number in chosen or number in fits) and not _ABSOLUTE_HEIGHT_RE.search(texts[number].raw):
+                out[number] = scale
+    return out
+
+
 def place_column_translations(
     records: list[Any],
     pending: Mapping[int, ColumnTranslation],
@@ -795,6 +930,9 @@ def place_column_translations(
     labels: OutsideLabels | Callable[[], OutsideLabels] | None = None,
     encode: Callable[[str], str] = lambda text: text,
     sides: Sequence[str] = OUTSIDE_SIDES,
+    shrink_source: bool = False,
+    mark_scaled: Callable[[Any, str], list[Any]] | None = None,
+    scaled: list[dict[str, Any]] | None = None,
 ) -> tuple[int, int]:
     """把改成双语的分栏多行文字的英文排上去：``(新增的段数, 缩小了英文的条数)``。
 
@@ -808,13 +946,20 @@ def place_column_translations(
     图框四边按 ``sides`` 的顺序挨个试（见 :func:`outside_order`），都没有空地的不写，记进
     ``unresolved``（``{"source", "translation", "entity", "omitted": True}``）。``encode`` 把标题、对应中文这些纯文字转成多行文字内容（老版本 DXF
     里汉字要写成 ``\\U+XXXX``）。
+
+    ``shrink_source``（要 ``settings``）：先后顺序按 maple 2026-12-04 定的——英文先缩到中文的
+    6 成为止；还放不下，中文按 90/80/70/60% 一档档缩（英文跟着缩、不小于缩后中文的 6 成，
+    也不小于最小比例）；仍放不下才挪到图框外，中文不动。同一组说明（同一空间、同字高、同栏宽）
+    在原位的用同一个比例。缩过的中文记进 ``scaled``（``{"source", "scale"}``），
+    ``mark_scaled(中文第一条记录, 原字高的 JSON)`` 给它加标记，再翻一次时恢复。
     """
     if not pending:
         return 0, 0
     entities = _collect_entities(records, plain_text)
     by_number = {entity.entity_no: entity for entity in entities}
     texts = _column_texts(records, entities, plain_text)
-    _locate_ends(texts, _calibration(list(texts.values())))
+    calibration = _calibration(list(texts.values()))
+    _locate_ends(texts, calibration)
     geometry = _geometry(records)
     segments = geometry[0]
     # 挡着英文的：别的文字（分栏文字按它中文实际占的各栏），已经排上去的英文。
@@ -831,6 +976,18 @@ def place_column_translations(
     additions: list[tuple[int, list[list[Any]]]] = []
     unfit: list[_Unfit] = []
     added = fitted = 0
+    shrink = shrink_source and settings is not None
+    # 中文缩放比例：先每段各自试出要缩到哪一档，同一组取最小的一档。
+    source_scales: dict[int, float] = {}
+    originals = dict(texts)
+    if shrink:
+        assert settings is not None
+        source_scales = _choose_column_scales(
+            pending, texts, by_number, obstacles, segments,
+            bilingual_scale=bilingual_scale, settings=settings, calibration=calibration,
+        )
+        for number, scale in source_scales.items():
+            _swap_boxes(obstacles, by_number[number].container[1], number, _scaled_text(texts[number], scale, calibration), texts)
     for number in sorted(pending):
         item = pending[number]
         text = texts.get(number)
@@ -843,28 +1000,47 @@ def place_column_translations(
         english = _english_paragraphs(item.english, entity.height)
         if not english:
             continue
-        scales = [bilingual_scale]
-        if settings is not None:
-            scales += [tier for tier in settings.normalized().tiers() if tier < bilingual_scale - 1e-9]
-        placement: list[tuple[_Slot, list[str]]] | None = None
-        chosen = scales[0]
-        slots = _slots(text, others, lines, avoid=settings is not None)
-        for scale in scales:
-            height = entity.height * scale
-            placement = _fill(
-                english, slots, height=height, wrap=text.columns.width, font=entity.font_class,
-                spacing=text.spacing, pad=_PAD * height if settings is not None else 0.0,
+        source_scale = source_scales.get(number, 1.0)
+        found = None
+        if shrink:
+            # 定好的比例在前面几段的英文排上去以后可能不够：再往下试，到底仍不行才挪到图框外。
+            for scale in [source_scale, *(tier for tier in SOURCE_TIERS if tier < source_scale - 1e-9)]:
+                trial = texts[number] if scale == source_scale else _scaled_text(originals[number], scale, calibration)
+                found = _fit_english(
+                    trial, entity, english, others, lines,
+                    _english_heights(entity.height, scale, bilingual_scale, settings, shrink=True), avoid=True,
+                )
+                if found is not None:
+                    if scale != source_scale:
+                        texts[number] = trial
+                        source_scale = scale
+                    break
+            if found is None:
+                source_scale = 1.0
+        else:
+            found = _fit_english(
+                text, entity, english, others, lines,
+                _english_heights(entity.height, 1.0, bilingual_scale, settings, shrink=False),
+                avoid=settings is not None,
             )
-            if placement is not None:
-                chosen = scale
-                break
-        if placement is None:
-            unfit.append(_Unfit(number, entity, text, item, english))
+        if found is None:
+            if number in source_scales:
+                # 缩中文也放不下：中文不动，整段挪到图框外。
+                _swap_boxes(obstacles, space, number, originals[number], texts)
+            unfit.append(_Unfit(number, entity, texts[number], item, english))
             continue
-        if chosen < bilingual_scale - 1e-9:
+        placement, height = found
+        text = texts[number]
+        if height < entity.height * bilingual_scale - 1e-9:
             fitted += 1
         source_entity = records[entity.start:entity.end]
-        height = entity.height * chosen
+        tail: list[Any] = []
+        if source_scale < 1.0:
+            original = _write_mtext_height(records, entity.start, entity.end, entity.height * source_scale)
+            if scaled is not None:
+                scaled.append({"source": item.source, "scale": source_scale})
+            if mark_scaled is not None and original is not None:
+                tail = mark_scaled(records[entity.start], json.dumps({"40": original}))
         pieces: list[list[Any]] = []
         for slot, parts in placement:
             piece = plain_mtext(
@@ -879,7 +1055,8 @@ def place_column_translations(
             obstacles.setdefault(space, []).append(
                 (-1, (slot.left, slot.left + text.columns.width, slot.top - used, slot.top)),
             )
-        additions.append((entity.end, pieces))
+        # 标记接在中文这段的末尾（扩展数据），英文各段跟在后面。
+        additions.append((entity.end, [tail, *pieces] if tail else pieces))
         added += len(pieces)
     if unfit:
         added += _place_unfit(

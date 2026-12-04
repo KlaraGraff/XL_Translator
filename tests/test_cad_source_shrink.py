@@ -122,3 +122,56 @@ def test_nothing_added_means_nothing_scaled():
     drawing, _ = _sample()
     plan = _AddedLinePlan(_parse_dxf(drawing), {}, lambda text: text)
     assert choose_source_scales(plan, FitSettings()) == {}
+
+
+# ---- 第二期：分栏的设计说明（core.cad_columns） ----
+
+def _column_crowd(y):
+    """说明第一栏中文下面 ``y`` 处有一行别的字，后面三栏顶上各有一行字。"""
+    from tests.test_cad_columns import GUTTER, LEFT, TOP, WIDTH
+
+    return (
+        *_text("B1", "下面的另一段文字", x=LEFT, y=y),
+        *(record for index in range(1, 4)
+          for record in _text(f"B{index + 2}", "另一段文字", x=LEFT + index * (WIDTH + GUTTER), y=TOP - 2)),
+    )
+
+
+def _mtext_heights(path):
+    records = _parse_dxf(path.read_text(encoding="utf-8"))
+    return [(entity.text, entity.height, records, entity) for entity in _collect_entities(records, lambda text: text)
+            if entity.entity_type == "MTEXT"]
+
+
+def test_column_notes_shrink_the_chinese_before_going_outside(tmp_path):
+    from tests.test_cad_columns import NOTES as COLUMN_NOTES
+    from tests.test_cad_columns import _run
+
+    (tmp_path / "off").mkdir()
+    (tmp_path / "on").mkdir()
+    off, _, _ = _run(tmp_path / "off", *_column_crowd(168), shrink_source=False)
+    on, output, messages = _run(tmp_path / "on", *_column_crowd(168))
+    # 只缩英文放不下 → 以前挪到图框外；现在中文缩到 80% 就放得下，留在原位。
+    assert len(off.bilingual_outside) == 1
+    assert not on.bilingual_outside and not on.bilingual_omitted
+    assert on.stats.source_scaled == 1
+    assert any("1 处缩到 80%" in message for message in messages)
+    mtexts = _mtext_heights(output)
+    chinese = next(item for item in mtexts if item[0].startswith(COLUMN_NOTES[0]))
+    english = next(item for item in mtexts if item[0].startswith("Design notes"))
+    assert chinese[1] == 2.0
+    assert english[1] >= 0.6 * chinese[1] - 1e-9
+    # 再翻一次：中文恢复原字高，英文删掉。
+    records = chinese[2]
+    restore_previous_run(records)
+    after = [entity for entity in _collect_entities(records, lambda text: text) if entity.entity_type == "MTEXT"]
+    assert len(after) == 1 and after[0].height == 2.5
+
+
+def test_column_notes_go_outside_with_chinese_untouched_when_shrinking_is_not_enough(tmp_path):
+    from tests.test_cad_columns import _run
+
+    result, output, _ = _run(tmp_path, *_column_crowd(174))
+    assert len(result.bilingual_outside) == 1
+    assert result.stats.source_scaled == 0
+    assert all(height == 2.5 for text, height, _, _ in _mtext_heights(output) if text.startswith("设计说明"))
