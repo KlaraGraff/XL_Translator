@@ -187,6 +187,8 @@ from core.unit_order import enabled as unit_order_enabled
 from core import typography_step
 from core.context_pack import ContextPack, context_level, has_anaphora, skeleton_enabled
 from translator_adapter.labels import normalize_label
+from core.translation_core.rules_memory import final_text as tm_final_text
+from core.translation_core.rules_memory import store_pairs, write_memory_safely
 from core.translation_core.rules_task import ResidualRepairOutcome
 from core.translation_core.task_flow import TaskCoreFlow
 from core.translation_core.task_job import TaskJob
@@ -3335,109 +3337,80 @@ class WordTaskRunner(TextRunnerSharedMixin, BaseTaskRunner):
         if api_translations:
 
             def _final_tm_text(source: str, fallback: str) -> str:
-                value = global_translations.get(source)
-                if isinstance(value, str) and value.strip():
-                    return value
-                return fallback
+                return tm_final_text(global_translations, source, fallback)
 
-            self._retire_stale_terms()
-            # 写库失败不许弄死任务（Excel store_api_results_in_tm 的另一半
-            # 规矩）：此刻 API 已全部付费返回、双语文件还没写，词库写不进去
-            # （典型：词库页长写入持锁）只降级为 WARN + 报告条目，阶段 3
-            # 照常写文件。
-            written = 0
-            try:
-                if auto_source_lang:
-                    candidate_entries: list[tuple[str, str, str]] = []
-                    for source, translated in api_translations.items():
-                        final_text = _final_tm_text(source, translated)
-                        candidates = text_source_candidates.get(source, set())
-                        reported_codes = {
-                            result.source_lang
-                            for result in model_source_results.get(source, [])
-                            if result.tm_eligible
-                        }
-                        if (
-                            len(candidates) != 1
-                            or len(reported_codes) != 1
-                            or next(iter(reported_codes)) not in candidates
-                            or source in mixed_texts
-                            or source in recovery_review_sources
-                            or source in unresolved_review_sources
-                            or not should_store_translation_in_tm(source, final_text)
-                            or (getattr(self, "_smart_mode", False) and is_context_sensitive(source))
-                            or self._context_skips_tm(source)
-                        ):
-                            continue
-                        pair = build_lang_pair(
-                            target_lang,
-                            source_lang=next(iter(reported_codes)),
-                        )
-                        candidate_entries.append((pair, source, final_text))
-                    if candidate_entries:
-                        hygiene = sanitize_tm_pairs(
-                            [(source, text) for _pair, source, text in candidate_entries],
-                            target_lang=target_lang,
-                            convention=residual_result.convention,
-                            heading_majority=heading_majority,
-                        )
-                        for level, message in tm_hygiene_log_lines(hygiene):
-                            self._log(level, message)
-                        normalized_targets = dict(hygiene.pairs)
-                        rejected_sources = {source for source, _reason in hygiene.rejected}
-                        pairs_to_insert: dict[str, list[tuple[str, str]]] = {}
-                        for pair, source, text in candidate_entries:
-                            if source in rejected_sources:
-                                continue
-                            pairs_to_insert.setdefault(pair, []).append(
-                                (source, normalized_targets.get(source, text))
-                            )
-                        written = sum(
-                            tm_manager.insert_batch(
-                                entries,
-                                pair,
-                                max_len,
-                                engine.engine_name,
-                                sync_reverse=False,
-                            )
-                            for pair, entries in pairs_to_insert.items()
-                        )
-                else:
-                    new_pairs = [
-                        (source, _final_tm_text(source, translated))
-                        for source, translated in api_translations.items()
-                        if (
-                            source not in mixed_texts
-                            and source not in recovery_review_sources
-                            and source not in unresolved_review_sources
-                            and not (getattr(self, "_smart_mode", False) and is_context_sensitive(source))
-                            and not self._context_skips_tm(source)
-                            and should_store_translation_in_tm(
-                                source, _final_tm_text(source, translated)
-                            )
-                        )
-                    ]
-                    hygiene = sanitize_tm_pairs(
-                        new_pairs,
+            def _skips_tm(source: str, final_text: str) -> bool:
+                return (
+                    source in mixed_texts
+                    or source in recovery_review_sources
+                    or source in unresolved_review_sources
+                    or not should_store_translation_in_tm(source, final_text)
+                    or (getattr(self, "_smart_mode", False) and is_context_sensitive(source))
+                    or self._context_skips_tm(source)
+                )
+
+            def _write() -> int:
+                if not auto_source_lang:
+                    return store_pairs(
+                        [
+                            (source, _final_tm_text(source, translated))
+                            for source, translated in api_translations.items()
+                            if not _skips_tm(source, _final_tm_text(source, translated))
+                        ],
+                        lang_pair=lang_pair,
                         target_lang=target_lang,
                         convention=residual_result.convention,
                         heading_majority=heading_majority,
+                        max_len=max_len,
+                        engine_name=engine.engine_name,
+                        log=self._log,
                     )
-                    for level, message in tm_hygiene_log_lines(hygiene):
-                        self._log(level, message)
-                    written = tm_manager.insert_batch(
-                        list(hygiene.pairs),
-                        lang_pair,
-                        max_len,
-                        engine.engine_name,
-                        sync_reverse=False,
-                    )
-            except Exception as tm_error:  # noqa: BLE001 - never lose finished work
-                logger.warning(f"记忆库写入失败原始错误：{tm_error!r}")
-                tm_write_message = (
-                    "记忆库写入失败。本次译文不受影响，但该批译文未保存到记忆库："
-                    + user_facing_reason(tm_error, fallback="记忆库暂时无法写入。")
+                # 原文语言「自动」：每段按模型报回的语种定语言对，要和这段在预检里的唯一候选一致。
+                candidate_entries: list[tuple[str, str, str]] = []
+                for source, translated in api_translations.items():
+                    final_text = _final_tm_text(source, translated)
+                    candidates = text_source_candidates.get(source, set())
+                    reported_codes = {
+                        result.source_lang
+                        for result in model_source_results.get(source, [])
+                        if result.tm_eligible
+                    }
+                    if (
+                        len(candidates) != 1
+                        or len(reported_codes) != 1
+                        or next(iter(reported_codes)) not in candidates
+                        or _skips_tm(source, final_text)
+                    ):
+                        continue
+                    pair = build_lang_pair(target_lang, source_lang=next(iter(reported_codes)))
+                    candidate_entries.append((pair, source, final_text))
+                if not candidate_entries:
+                    return 0
+                hygiene = sanitize_tm_pairs(
+                    [(source, text) for _pair, source, text in candidate_entries],
+                    target_lang=target_lang,
+                    convention=residual_result.convention,
+                    heading_majority=heading_majority,
                 )
+                for level, message in tm_hygiene_log_lines(hygiene):
+                    self._log(level, message)
+                normalized_targets = dict(hygiene.pairs)
+                rejected_sources = {source for source, _reason in hygiene.rejected}
+                pairs_to_insert: dict[str, list[tuple[str, str]]] = {}
+                for pair, source, text in candidate_entries:
+                    if source in rejected_sources:
+                        continue
+                    pairs_to_insert.setdefault(pair, []).append((source, normalized_targets.get(source, text)))
+                return sum(
+                    tm_manager.insert_batch(entries, pair, max_len, engine.engine_name, sync_reverse=False)
+                    for pair, entries in pairs_to_insert.items()
+                )
+
+            self._retire_stale_terms()
+            # 写库失败不许弄死任务（与 Excel 同一个口子 ``write_memory_safely``）：只降级为 WARN +
+            # 报告条目，阶段 3 照常写文件。
+            written, tm_write_message = write_memory_safely(_write)
+            if tm_write_message:
                 self._log("WARN", tm_write_message)
                 quality_issues.append(
                     {
