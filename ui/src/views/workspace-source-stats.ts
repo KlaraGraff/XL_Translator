@@ -35,6 +35,10 @@ function stateFor(surface: Surface): InspectState {
   return state;
 }
 
+function taskActive(st: SurfaceState): boolean {
+  return Boolean(st.task && !st.task.task.terminal);
+}
+
 /** 这一行的计数读取时没数，还在等逐个统计。 */
 export function countsPending(file: FileItem): boolean {
   return Boolean(file.counts_pending);
@@ -53,9 +57,9 @@ export function cancelSourceInspection(surface: Surface): void {
   state.current = null;
 }
 
-/** 读取完：有「统计中」的文件就接着数（CAD 不走这里）。 */
+/** 读取完、任务结束时：有「统计中」的文件就接着数（CAD 不走这里；已经在数就不重开）。 */
 export function inspectPendingAfterScan(surface: Surface, st: SurfaceState): void {
-  if (surface === "cad") return;
+  if (surface === "cad" || stateFor(surface).running || taskActive(st)) return;
   const pending = st.files.filter(countsPending).map((file) => file.path);
   if (pending.length) void inspectSourceFiles(surface, st, pending);
 }
@@ -78,6 +82,8 @@ export function inspectSourceFiles(surface: Surface, st: SurfaceState, paths: st
       const source = normalizeUserPath(st.sourcePath);
       for (const path of paths) {
         if (token !== state.token) return false;
+        // 任务跑起来了：它自己会读每个文件，这里停下，任务结束后再接着数（finishTask）。
+        if (taskActive(st)) return false;
         const file = st.files.find((f) => f.path === path);
         if (file && countsPending(file)) {
           try {
