@@ -107,6 +107,12 @@ ls -l "$OUT"
 
 # Artifacts are not reachable from every reviewer's network; the renders are
 # also printed into the log (tar.gz, base64) between these markers.
+# The PNGs go in at 256px to keep the log small; base64 is wrapped because
+# one huge line gets cut from the job log.
+mkdir -p "$TMP/log"
+for f in "$OUT"/*.png; do sips -Z 256 "$f" --out "$TMP/log/$(basename "$f")" >/dev/null; done
+cp "$OUT/Assets.car" "$TMP/log/"
+ls -l "$TMP/log"
 echo "-----BEGIN ICON PREVIEWS-----"
-tar -C "$OUT" -czf - $(cd "$OUT" && ls *.png Assets.car) | base64
+tar -C "$TMP/log" -czf - . | base64 -b 76
 echo "-----END ICON PREVIEWS-----"

@@ -46,6 +46,8 @@ jobs:
       - run: bash scripts/app_icon/macos_icon_previews.sh "$RUNNER_TEMP/icon-previews"
       - uses: actions/upload-artifact@v7.0.1
         if: always()
+        # The self-hosted Mac's upload can stall; the renders are in the log too.
+        continue-on-error: true
         with:
           name: icon-previews-macos-new
           path: ${{ runner.temp }}/icon-previews
