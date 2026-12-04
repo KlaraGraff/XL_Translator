@@ -210,8 +210,12 @@ def _convert_with(runner: Callable[[list[str]], None], sample_dxf: Path, work: P
 
 def _mac_variants(executable: Path, work: Path) -> dict[str, Callable[[list[str]], None]]:
     app = next(parent for parent in executable.parents if parent.suffix == ".app")
-    plugins = sorted(str(path.relative_to(app)) for path in (app / "Contents").rglob("*") if "plugin" in str(path).lower())
-    print("bundle plugins:", plugins[:80])
+    plugins = sorted(str(path.relative_to(app)) for path in (app / "Contents" / "PlugIns").rglob("*.dylib"))
+    print("bundle plugins:", plugins)
+    with (app / "Contents" / "Frameworks" / "QtCore.framework" / "Resources" / "Info.plist").open("rb") as handle:
+        print("Qt version:", plistlib.load(handle).get("CFBundleVersion"))
+    sig = subprocess.run(["codesign", "-dvv", "--entitlements", "-", str(app)], check=False, capture_output=True, text=True)
+    print("codesign:", (sig.stderr + sig.stdout)[-1500:])
 
     def via_open(flags: list[str], bundle: Path) -> Callable[[list[str]], None]:
         return lambda args: subprocess.run(["open", "-n", *flags, "-W", "-a", str(bundle), "--args", *args],
@@ -230,6 +234,34 @@ def _mac_variants(executable: Path, work: Path) -> dict[str, Callable[[list[str]
         print(f"codesign {key}: rc={signed.returncode} {signed.stderr.strip()[-300:]}")
         return copy
 
+    def hide_while_running(args: list[str]) -> None:
+        """open -g 启动，同时用 osascript（JXA，不发 Apple 事件、不要权限）一看到这个 ODA 进程就把它藏起来。"""
+        launched = subprocess.Popen(["open", "-n", "-g", "-W", "-a", str(app), "--args", *args])
+        script = (
+            "ObjC.import('AppKit'); function run(argv) { var pid = parseInt(argv[0]); var t = 0;"
+            " while (t < 3000) { var a = $.NSRunningApplication.runningApplicationWithProcessIdentifier(pid);"
+            " if (a.isNil()) { if (t > 50) break; } else if (!a.terminated) { a.hide; }"
+            " delay(0.01); t++; } }"
+        )
+        helper = None
+        deadline = time.monotonic() + 30
+        while launched.poll() is None and time.monotonic() < deadline:
+            found = subprocess.run(["pgrep", "-f", args[0]], check=False, capture_output=True, text=True).stdout.split()
+            if found:
+                helper = subprocess.Popen(["osascript", "-l", "JavaScript", "-e", script, found[0]])
+                break
+            time.sleep(0.01)
+        launched.wait(timeout=180)
+        if helper is not None:
+            helper.terminate()
+
+    def offscreen_plugin(bundle: Path, platform_name: str) -> Callable[[list[str]], None] | None:
+        plugin_root = os.environ.get("PYSIDE_PLUGINS")
+        if not plugin_root:
+            return None
+        return via_open(["-g", "--env", f"QT_PLUGIN_PATH={plugin_root}", "--env", f"QT_QPA_PLATFORM={platform_name}",
+                         "--env", "QT_DEBUG_PLUGINS=1"], bundle)
+
     def direct(args: list[str]) -> None:
         subprocess.run([str(executable), *args], check=True, timeout=180, capture_output=True)
 
@@ -240,16 +272,15 @@ def _mac_variants(executable: Path, work: Path) -> dict[str, Callable[[list[str]
         sample = Path(args[0]) / next(iter(os.listdir(args[0])))
         converter.dxf_to_dwg(sample, Path(args[1]) / f"{sample.stem}.dwg")
 
-    return {
+    background = patched("LSBackgroundOnly")
+    variants: dict[str, Callable[[list[str]], None] | None] = {
         "app_code": app_code,
-        "open -g": via_open(["-g"], app),
-        "open -g -j": via_open(["-g", "-j"], app),
-        "LSUIElement copy, open -g -j": via_open(["-g", "-j"], patched("LSUIElement")),
-        "LSBackgroundOnly copy, open -g -j": via_open(["-g", "-j"], patched("LSBackgroundOnly")),
-        "direct exec": direct,
-        "open -g -j, QT_QPA_PLATFORM=minimal": via_open(["-g", "-j", "--env", "QT_QPA_PLATFORM=minimal"], app),
-        "open -g -j, QT_QPA_PLATFORM=offscreen": via_open(["-g", "-j", "--env", "QT_QPA_PLATFORM=offscreen"], app),
+        "hide while running (JXA)": hide_while_running,
+        "PySide offscreen plugin, original": offscreen_plugin(app, "offscreen"),
+        "PySide offscreen plugin, BackgroundOnly copy": offscreen_plugin(background, "offscreen"),
+        "PySide minimal plugin, BackgroundOnly copy": offscreen_plugin(background, "minimal"),
     }
+    return {name: runner for name, runner in variants.items() if runner is not None}
 
 
 def _win_variants(executable: Path) -> dict[str, Callable[[list[str]], None]]:
