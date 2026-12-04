@@ -97,6 +97,10 @@ export function inspectSourceFiles(surface: Surface, st: SurfaceState, paths: st
         rerender(surface);
       }
       return true;
+    } catch {
+      // 连不上后台（刚重启之类）：停在这里，没数的行写「未统计」，可以点「继续统计」再试。
+      if (token === state.token) showToast({ message: t("统计没能继续，可以稍后点「继续统计」再试。"), error: true });
+      return false;
     } finally {
       if (token === state.token) {
         state.running = false;

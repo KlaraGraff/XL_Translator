@@ -31,11 +31,15 @@ DEFAULT_TIME_BUDGET_SECONDS = 2.0
 
 
 class SourceStatsMemo:
-    """按（类别、文件、大小、修改时间、选项）记住统计结果的小表，线程安全，满了丢最旧的。"""
+    """按（类别、文件、大小、修改时间、选项）记住统计结果的小表，线程安全，满了丢最旧的。
+
+    每个类别各有 ``limit`` 条：读一个上千个小表格的文件夹，不能把 CAD 好不容易转换、
+    解析出来的图纸统计挤掉。
+    """
 
     def __init__(self, limit: int = 1024) -> None:
         self._limit = limit
-        self._entries: OrderedDict[tuple[Hashable, ...], Any] = OrderedDict()
+        self._entries: dict[str, OrderedDict[tuple[Hashable, ...], Any]] = {}
         self._lock = threading.Lock()
 
     @staticmethod
@@ -53,9 +57,10 @@ class SourceStatsMemo:
         if key is None:
             return None
         with self._lock:
-            value = self._entries.get(key)
-            if value is not None:
-                self._entries.move_to_end(key)
+            entries = self._entries.get(kind)
+            value = entries.get(key) if entries is not None else None
+            if value is not None and entries is not None:
+                entries.move_to_end(key)
             return value
 
     def put(self, kind: str, path: str | Path, value: Any, options_key: Hashable = ()) -> None:
@@ -63,10 +68,11 @@ class SourceStatsMemo:
         if key is None:
             return
         with self._lock:
-            self._entries[key] = value
-            self._entries.move_to_end(key)
-            while len(self._entries) > self._limit:
-                self._entries.popitem(last=False)
+            entries = self._entries.setdefault(kind, OrderedDict())
+            entries[key] = value
+            entries.move_to_end(key)
+            while len(entries) > self._limit:
+                entries.popitem(last=False)
 
     def clear(self) -> None:
         with self._lock:
@@ -103,16 +109,21 @@ class ScanBudget:
         self.memo.put(self.kind, path, value, self.options_key)
 
     def allows(self, path: Path) -> bool:
-        """这个文件现在能不能在读取里数。不能的话调用方给出「统计中」的一行。"""
+        """这个文件现在能不能在读取里数。不能的话调用方给出「统计中」的一行。
+
+        估不出成本（读不到大小、不是 zip、zip 目录坏了）的文件总是现数，哪怕是点开始时：
+        这样的文件多半打不开，现读一下马上就失败，照旧列进「跳过」并给出原因，
+        不会以「统计中」混进任务。读 zip 目录本身很便宜。
+        """
+        estimate = (self.cost or file_size)(path) if (self.max_cost is not None or self.cost) else 0.0
+        if estimate is None:
+            return True
         if self.time_budget is not None and self._spent >= self.time_budget:
             self.deferred += 1
             return False
-        if self.max_cost is not None:
-            estimate = (self.cost or file_size)(path)
-            # 估不出来（读不到大小、不是 zip）就照常去数，真读不了由解析给出原因。
-            if estimate is not None and estimate > self.max_cost:
-                self.deferred += 1
-                return False
+        if self.max_cost is not None and estimate > self.max_cost:
+            self.deferred += 1
+            return False
         return True
 
     def count(self, path: Path, build: Callable[[], Any]) -> Any:

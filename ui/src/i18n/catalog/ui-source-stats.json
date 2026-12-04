@@ -30,5 +30,9 @@
   "{0} 个文件未能读取，已移到「扫描时跳过」。": {
     "en": "{0} {0|file|files} could not be read and {0|was|were} moved to the skipped items.",
     "fr": "{0} {0|fichier n’a|fichiers n’ont} pas pu être {0|lu|lus} et {0|a été déplacé|ont été déplacés} dans les éléments ignorés."
+  },
+  "统计没能继续，可以稍后点「继续统计」再试。": {
+    "en": "Counting could not continue. Click “Resume counting” to try again later.",
+    "fr": "Le comptage n’a pas pu continuer. Cliquez sur « Reprendre le comptage » pour réessayer plus tard."
   }
 }

@@ -100,12 +100,14 @@ class ExcelScanResult:
         # image_count / shape_text_count 在部分文件（目前是 .xls）上是 None
         # （「数不出来」），不能当 0 加进汇总，否则会和「确认没有」混为一谈。
         # 因此汇总里额外给出 *_unknown_files，统计有多少文件的计数是未知的。
+        # 「统计中」的文件还没数，不是「数不出来」：不进已知合计，也不进 *_unknown_files。
+        counted = [item for item in self.items if not item.counts_pending]
         known_image_counts = [
-            item.image_count for item in self.items if item.image_count is not None
+            item.image_count for item in counted if item.image_count is not None
         ]
         known_shape_text_counts = [
             item.shape_text_count
-            for item in self.items
+            for item in counted
             if item.shape_text_count is not None
         ]
         return {
@@ -117,19 +119,19 @@ class ExcelScanResult:
             "skipped_count": len(self.skipped),
             "image_count": sum(known_image_counts),
             "image_count_unknown_files": sum(
-                1 for item in self.items if item.image_count is None
+                1 for item in counted if item.image_count is None
             ),
             "shape_text_count": sum(known_shape_text_counts),
             "shape_text_count_unknown_files": sum(
-                1 for item in self.items if item.shape_text_count is None
+                1 for item in counted if item.shape_text_count is None
             ),
             "comment_count": sum(
                 item.comment_count
-                for item in self.items
+                for item in counted
                 if item.comment_count is not None
             ),
             "comment_count_unknown_files": sum(
-                1 for item in self.items if item.comment_count is None
+                1 for item in counted if item.comment_count is None
             ),
             "counts_pending_count": sum(1 for item in self.items if item.counts_pending),
         }

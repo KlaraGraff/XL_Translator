@@ -4301,6 +4301,8 @@ async function detectPreviousOutputForStart(
     const c = await getClient();
     const payload = scanPayload(surface, st, path);
     if (preferredResumeDir) payload.preferred_resume_dir = preferredResumeDir;
+    // 只查续译、不要计数：只列文件，一个都不现数（core/source_stats.py）。
+    payload.counts = "none";
     const response = await c.request<JsonObject>("/api/sources/scan", { method: "POST", body: JSON.stringify(payload) });
     const result = record(response.result) && Object.keys(record(response.result)).length ? record(response.result) : response;
     const detected = parsePreviousOutput(result.previous_output);
@@ -4401,9 +4403,6 @@ async function startTask(surface: Surface, st: SurfaceState): Promise<void> {
   if (!st.sourcePath.trim() || !st.selected.size) return;
   // 开始翻译后不再逐张统计：任务自己会转换（扫描时已转好的直接从缓存取）。
   if (surface === "cad" && cadInspect.running) cancelCadInspection(st);
-  // 其余页面：任务自己会读每个文件，开始后不再逐个统计。Word 例外，开始前要先知道修订
-  // 处数（下面 ensureCountedBeforeStart 会把选中的数完）。
-  if (surface !== "cad" && surface !== "word") cancelSourceInspection(surface);
   // 更新已装好但还没重启时,新任务的组件加载可能按旧偏移读到新二进制而失败,
   // 报错文案还会带偏方向(高-12)——第一次新建任务先拦一下,提醒重启。
   // 「仍要开始」重新走 startTask:警告已消费,这次会直接放行,后续守卫照常跑。
@@ -4593,6 +4592,8 @@ export async function preflightAndSubmit(
   overrides: JsonObject = {},
 ): Promise<void> {
   if (submittingSurfaces.has(surface)) return;
+  // 真要提交了才停掉逐个统计（任务自己会读每个文件）；前面的检查拦下来的话统计照常继续。
+  if (surface !== "cad") cancelSourceInspection(surface);
   submittingSurfaces.add(surface);
   submitFailures.delete(surface);
   rerender(surface);

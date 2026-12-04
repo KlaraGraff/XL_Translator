@@ -307,3 +307,46 @@ def test_old_ppt_is_left_for_the_per_file_count(tmp_path):
     result = scan_with_budget(surface, tmp_path, request, surface.scan_budget())
     [item] = result.items
     assert item.counts_pending and not result.skipped
+
+
+def test_task_start_still_drops_a_file_that_is_not_a_workbook(tmp_path):
+    """点开始只列文件，但打不开的文件（zip 目录都读不出）照旧现读、列进跳过，不混进任务。"""
+    _xlsx(tmp_path / "good.xlsx")
+    (tmp_path / "broken.xlsx").write_text("not a workbook", encoding="utf-8")
+    result = file_scanner.scan_excel_sources(tmp_path, budget=file_scanner.excel_scan_budget(list_only=True))
+    assert [item.name for item in result.items] == ["good"]
+    assert [item.path.name for item in result.skipped] == ["broken.xlsx"]
+
+
+def test_pending_files_are_not_reported_as_uncountable(tmp_path, monkeypatch):
+    _xlsx(tmp_path / "big.xlsx")
+    monkeypatch.setattr(file_scanner, "EXCEL_SCAN_MAX_XML_BYTES", 10)
+    summary = file_scanner.scan_excel_sources(tmp_path, budget=file_scanner.excel_scan_budget()).summary
+    assert summary["image_count_unknown_files"] == 0
+    assert summary["counts_pending_count"] == 1
+
+
+def test_each_kind_keeps_its_own_room_in_the_memo(tmp_path):
+    memo = SourceStatsMemo(limit=1)
+    drawing = tmp_path / "a.dxf"
+    drawing.write_text("0\nEOF\n", encoding="utf-8")
+    memo.put("cad", drawing, "drawing")
+    for index in range(3):
+        path = tmp_path / f"{index}.xlsx"
+        path.write_text(str(index), encoding="utf-8")
+        memo.put("excel", path, index)
+    assert memo.get("cad", drawing) == "drawing"
+
+
+class CountAllRemembersTests(IsolatedAppDataTestCase):
+    def test_counts_all_is_remembered_for_the_task_start(self) -> None:
+        SOURCE_STATS_MEMO.clear()
+        self.addCleanup(SOURCE_STATS_MEMO.clear)
+        folder = self.app_data_dir.parent / "sheets"
+        folder.mkdir()
+        _xlsx(folder / "a.xlsx")
+        with TestClient(create_app()) as client:
+            response = client.post("/api/sources/scan", json={"surface": "excel", "path": str(folder), "counts": "all"})
+        assert response.status_code == 200, response.text
+        [item] = get_surface("excel").scan(folder, TaskOptions())
+        assert not item.counts_pending and item.sheets == ["Sheet"]

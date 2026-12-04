@@ -70,7 +70,11 @@ def register(app: FastAPI) -> None:
         if custom is not None:
             return custom
         # 一个 budget 给整次读取共用：几个根目录合起来最多现数这么久（core/source_stats.py）。
-        budget = None if request.counts == "all" else surface.scan_budget(list_only=request.counts == "none")
+        budget = surface.scan_budget(list_only=request.counts == "none")
+        if budget is not None and request.counts == "all":
+            # 命令行、MCP：每个都现数，数出来的照样记住（紧接着点开始就直接用）。
+            budget.time_budget = None
+            budget.max_cost = None
         result = _merge_scan_results([scan_with_budget(surface, root, request, budget) for root in roots])
         from core.file_progress import file_progress_id
 
