@@ -50,6 +50,10 @@ def minimal(d):
     d["groups"] = [{"layers": [{"image-name": l["image-name"], "name": l["name"]} for l in d["groups"][0]["layers"]]}]
 make("d-minimal", minimal)
 PY
+  for x in /Applications/Xcode_26*.app; do
+    if DEVELOPER_DIR="$x/Contents/Developer" compile "$ICON" "$TMP/xc-out" >/dev/null 2>&1; then
+      echo "::notice::$(basename "$x") 能编译"; else echo "::warning::$(basename "$x") 不能编译"; fi
+  done
   for v in "$TMP"/diag/*; do
     if compile "$v" "$TMP/diag-out"; then echo "::notice::$(basename "$v") 能编译"; else echo "::warning::$(basename "$v") 也不能编译"; fi
   done
