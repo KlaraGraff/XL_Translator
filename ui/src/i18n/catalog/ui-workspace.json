@@ -1787,6 +1787,46 @@
     "en": "AutoCAD {0} format",
     "fr": "Format AutoCAD {0}"
   },
+  "图框外放置顺序": {
+    "en": "Placement order outside the frame",
+    "fr": "Ordre de placement hors du cadre"
+  },
+  "图框外先放": {
+    "en": "Outside the frame, first",
+    "fr": "Hors du cadre, d'abord"
+  },
+  "其次": {
+    "en": "Then",
+    "fr": "Ensuite"
+  },
+  "再次": {
+    "en": "Next",
+    "fr": "Puis"
+  },
+  "最后": {
+    "en": "Last",
+    "fr": "En dernier"
+  },
+  "图框下边": {
+    "en": "Below the frame",
+    "fr": "Sous le cadre"
+  },
+  "图框右边": {
+    "en": "Right of the frame",
+    "fr": "À droite du cadre"
+  },
+  "图框左边": {
+    "en": "Left of the frame",
+    "fr": "À gauche du cadre"
+  },
+  "图框上边": {
+    "en": "Above the frame",
+    "fr": "Au-dessus du cadre"
+  },
+  "原文在上的双语里，分栏的设计说明的译文在原位缩到最小字号比例仍放不下时，整块挪到图框外新开的「设计说明英文译文」里，每段前标对应的中文。按这里的顺序挨个试图框四边，哪一边整块地方没有别的字、线和图形就放哪边；四边都没有空地时不写进图纸，列入报告。只打印图框内时这块打不出来。": {
+    "en": "In bilingual output with the source on top, when the translation of multi-column design notes still does not fit in place at the minimum text scale, the whole block moves outside the frame into a new \"design notes translation\" block, each part headed by its matching Chinese. The sides of the frame are tried in this order, and the block goes on the first side whose whole area has no other text, lines or shapes. If no side has room, it is left out of the drawing and listed in the report. This block is not printed when only the frame area is printed.",
+    "fr": "En sortie bilingue avec l'original au-dessus, quand la traduction des notes de conception en colonnes ne tient toujours pas à l'échelle minimale du texte, tout le bloc est déplacé hors du cadre dans un nouveau bloc « traduction des notes de conception », chaque partie précédée du chinois correspondant. Les côtés du cadre sont essayés dans cet ordre, et le bloc va sur le premier côté dont toute la zone est libre de texte, de lignes et de formes. Si aucun côté n'a de place, il n'est pas écrit dans le plan et figure dans le rapport. Ce bloc n'est pas imprimé si l'on n'imprime que la zone du cadre."
+  },
   "翻译文本框和形状": {
     "en": "Translate text boxes and shapes",
     "fr": "Traduire les zones de texte et formes"

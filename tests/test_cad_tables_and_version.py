@@ -251,6 +251,11 @@ def test_task_option_reaches_the_pipeline():
 
     assert cad_layout_options(TaskOptions(cad_output_version="2007"))["output_version"] == "2007"
     assert cad_layout_options(TaskOptions(cad_output_version="1999"))["output_version"] == "source"
+    # 图框外放置顺序：默认下、右、左、上；存的值补齐成四边。
+    assert cad_layout_options(TaskOptions())["outside_order"] == ("below", "right", "left", "above")
+    assert cad_layout_options(TaskOptions(cad_outside_order="above"))["outside_order"] == (
+        "above", "below", "right", "left",
+    )
     assert cad_layout_options(TaskOptions())["output_version"] == "source"
 
 

@@ -199,6 +199,8 @@ class TaskStartRequest(BaseModel):
     cad_translation_font: str = "compatible"
     # DWG 译文图纸的版本：source 跟随原图，或 2018/2013/2010/2007/2004/2000。
     cad_output_version: str = "source"
+    # 分栏说明的英文挪到图框外时试图框四边的顺序（逗号分隔，见 core.cad_columns.outside_order）。
+    cad_outside_order: str = "below,right,left,above"
     # 运行时注册的类型（ext:<id>）在「运行设置」里的开关，键见它的描述符 options。
     # 内置四个页面的开关仍是上面这些具名字段，不走这里。
     options: dict[str, bool | int | float | str] | None = None
