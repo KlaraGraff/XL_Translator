@@ -21,7 +21,7 @@ from __future__ import annotations
 
 import re
 from collections import Counter
-from collections.abc import Callable, Iterable, Mapping
+from collections.abc import Callable, Iterable
 
 from core.call_ledger import with_purpose
 from core.prompt_cache import append_context_block
@@ -187,35 +187,3 @@ def append_profile(prompt: str, profile: str) -> str:
     return append_context_block(prompt, block)
 
 
-def drop_unlocked_short_hits(
-    hits: dict[str, str],
-    texts_by_pair: Mapping[str, Iterable[str]],
-    lookup_locked: Callable[[list[str], str], Mapping[str, str | None]],
-) -> int:
-    """「自动识别场景」下的记忆库命中：短词只认用户定下的词条。
-
-    ``hits`` 是普通查询的命中（原文 → 译文），就地修改：离开上下文会译错的短词，
-    改用 ``lookup_locked(texts, lang_pair)``（只查置顶、手动录入、清洗锁定的词条）
-    的结果；查不到或各语言对说法不一的，从命中里拿掉，交给模型按本文档重新翻译。
-    返回拿掉的条数。
-    """
-    short = {text for text in hits if is_context_sensitive(text)}
-    if not short:
-        return 0
-    locked: dict[str, list[str]] = {text: [] for text in short}
-    for pair, pair_texts in texts_by_pair.items():
-        subset = [text for text in pair_texts if text in locked]
-        if not subset:
-            continue
-        for text, value in (lookup_locked(subset, pair) or {}).items():
-            if text in locked and value is not None and str(value) not in locked[text]:
-                locked[text].append(str(value))
-    dropped = 0
-    for text in short:
-        values = locked[text]
-        if len(values) == 1:
-            hits[text] = values[0]
-        else:
-            hits.pop(text, None)
-            dropped += 1
-    return dropped

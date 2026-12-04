@@ -50,6 +50,8 @@
 | `core/adapter_install.py`、`core/adapter_subprocess_host.py`、`api/extension_install_job.py`、`api/routes/extensions.py` | 用户添加的扩展：安装前检查、安装登记、子进程宿主、后台安装任务和路由，见下文「安装与子进程宿主」 |
 | `core/adapter_registry.py` | 扩展列表（注册中心）的客户端，见下文「扩展列表」 |
 | `cli/adapter_commands.py`、`cli/adapter_template/` | `adapter new / test / install / uninstall / pack` 和扩展模板（与模板仓库逐字节一致） |
+| `core/translation_core/` | **统一翻译核心**：所有格式共用的中间一段（记忆库、上下文、提示词、送模型、检查、修复、存记忆库）。`registry.py` 是全部工序的登记表，`hooks.py` 是九个接入点，四种走法各一个 `*_flow.py`，工序的实现在 `rules_*.py`。见下文「统一翻译核心」 |
+| `core/internal_switches.py` | 全部内部开关和默认值（每个开关只在一处判断）；清理计划在 `TRANSLATION_UPGRADE_DESIGN_2026-12-02.md` 13.1 |
 | `core/text_translation_service.py` | 共享的文本翻译接线 `TextTranslationService`（速率与重试、引擎、提示词、分批请求、记忆库），CAD、PDF 原位替换和格式适配器在用 |
 | `core/surface_settings.py` | 按页面取设置：内置页面读平铺字段，运行时注册的类型读 `settings.extensions` |
 | `core/task_runner_messages.py` | 执行器发给任务管理器的消息类型（进度、状态、日志、完成、出错、已停止……） |
@@ -80,7 +82,8 @@
    - `surface.snapshot()` 把这次用到的设置冻结进任务快照（之后改设置不影响已开始的任务）；
    - 算任务指纹（同样的输入不会重复开两个任务），占用连接与文件资源。
 3. **构建执行器**：`surface.build_runner(RunnerRequest)` 返回 `WordTaskRunner`。
-   任务管理器调用 `runner.start()`，执行器在自己的后台线程里跑 `_run()`。
+   任务管理器调用 `runner.start()`，执行器在自己的后台线程里跑 `_run()`。`_run()` 取完全部文件的文字后，
+   中间的翻译交给统一翻译核心（`TaskCoreFlow`，见下文「统一翻译核心」），核心交回后再逐个写文件。
 4. **回传进度**：执行器只往队列里放消息（`core/task_runner_messages.py`）。任务管理器的
    泵线程（`_pump_runner`）循环 `get_message()`，在 `_handle_message()` 里转成任务事件，
    按 `surface.phase_weights` 折算总进度，追加进事件流并定期写历史。
@@ -151,8 +154,6 @@
 - **测试**：`tests/fixtures/sample_surface.py` 注册仅测试用的 `ext:sample`（扫描 `.txt`，原样写出，
   开关「转为大写」，可暂停），`tests/test_runtime_surface.py` 用真实路由走通整条路径。它不随应用发布。
 
-还没有的（后续阶段）：从外部安装格式适配器（「扩展」页的「添加扩展…」）。
-
 ### 格式适配器
 
 只需要「从文件里取出文字、把译文写回去」的格式，不写 `Surface` 子类，也不写执行器，而是写一个
@@ -168,10 +169,13 @@ adapters/<id>/
 `adapter test` 对它们用 `InProcessAdapterHost` 试样例（`cli/adapter_commands.py` 的 `is_bundled_adapter`）。
 用户装进来的仍只能用标准库和 `translator_adapter`。
 
-- **协议**（`translator_adapter/`，只依赖标准库，不 import 应用；`ADAPTER_API_VERSION = 1`，以后只做加法）：
+- **协议**（`translator_adapter/`，只依赖标准库，不 import 应用；`ADAPTER_API_VERSION = 2`，以后只做加法。
+  第 2 版（2026-12，统一核心 5.4）加了可选的 `TextUnit.block`、`TextUnit.parent`，`kind` 改用
+  `translator_adapter.labels` 这张词表（旧叫法照认）；写 `1` 的适配器不改照常能用，`SUPPORTED_ADAPTER_API_VERSIONS = (1, 2)`）：
   - `extract(path[, options]) -> list[TextUnit]`。`TextUnit` 的字段：`id`（文件内唯一，`write` 靠它放回译文）、
     `text`、`context`（给人看的位置，如「第 12 行」，写进需复核清单；空着时清单写 `id`）、`kind`
-    （`paragraph`、`heading`、`list_item`、`table_cell` 等，目前只作记录）、`locked`（原样写回、不送模型，
+    （`paragraph`、`heading`、`list_item`、`table_cell` 等，取值见 `translator_adapter/labels.py`；登记表的规则按它挑）、
+    `block` / `parent`（第 2 版：这段属于文件的哪一块、这块属于哪个更大的块；模型复查时的前后文只从同一块取，都不填时整个文件算一块）、`locked`（原样写回、不送模型，
     如代码块）、`protected`（`text` 里必须原样回来的片段，如行内代码、链接地址）、`marked`（段内格式标记：
     格式与主体不同的几截用 `<g1>…</g1>` 包住，去掉标记须与 `text` 一字不差，否则 `validate_units` 清空它；
     标记写法和校验与 Word 共用 `core/word_inline_marks.py`）。
@@ -199,7 +203,9 @@ adapters/<id>/
   第一次用到时从源码加载 `adapter.py`，不读也不写 `__pycache__`（安装包签过名，不能往里写文件）；适配器抛出
   的异常一律换成 `AdapterError`，返回值按协议类型核对（`id` 非空且不重复，`protected` 只留原文里确有的片段）。
   打包时 spec 只收每个目录的 `adapter.json` 与 `adapter.py`。用户装进来的适配器走子进程，见下文「安装与子进程宿主」。
-- **执行器**（`core/adapter_runner.py` 的 `AdapterTaskRunner`，不认识任何具体格式）对每个文件：
+- **执行器**（`core/adapter_runner.py` 的 `AdapterTaskRunner`，不认识任何具体格式）对每个文件调 `extract`、`write`，
+  中间交给统一翻译核心按文件走的那份（`core/translation_core/pipeline.py` 的 `CoreFlow`，见下文「统一翻译核心」）。
+  一个文件走下来大致是：
   1. `extract` 取单元；锁定的和不含文字的不送模型。
   2. 原文语言为「自动」时识别这个文件的原文语言（用于记忆库语言对和日志，提示词仍按「自动」）。
   3. 「自动识别场景」开启时读一遍生成文档说明。
@@ -355,19 +361,44 @@ status | stop`（源码里 `./.venv/bin/python3 -m cli …`）。`scripts/launch
   `mcp`、列出七个工具并调一次 `list_types`。跑批测试用
   `agent/testing/seed_test_model.py` 在隔离数据目录里指定测试模型，命令行没有换模型的参数。
 
-## 执行器内部的阶段
+## 统一翻译核心
 
-Excel 和 Word 的 `_run()` 只做编排，每个阶段是一个独立方法，按顺序调用：
+`core/translation_core/`（细则见 `TRANSLATION_UPGRADE_DESIGN_2026-12-02.md` 第十节，工序编号见
+`UNIFIED_CORE_STEP_INVENTORY_2026-12-02.md`）。2026-12 起所有格式的「取完文字之后、写回之前」那一段都走这里，
+各格式原来自己的那一份流程在 5.6 删掉了，没有开关能退回旧流程。
+
+- **分工**：格式（执行器或格式适配器）只管取文字、逐条定下格式自己才懂的取舍、写回；记忆库、上下文、提示词、
+  送模型、检查、修复、全文级处理、存记忆库由核心按登记表跑。规则之间不互相调用，只读写 job 上的字段。
+- **九个接入点**（`hooks.py` 的 `Hook`）：①翻不翻 ②遮和还 ③上下文 ④附加要求 ⑤逐条检查 ⑥修复 ⑦全文级
+  ⑧写回前核对 ⑨进不进记忆库。主流程里访问它们的位置（`Position`）是定死的。
+- **登记表**（`registry.py` 的 `REGISTRY`）：一张从上到下明写的表，每道工序一行：编号、名字、一句话说明、
+  位置、实现函数、适用条件（`When`：内部开关、输出方式、约束、标签、目标语言）、来历、覆盖它的测试、走法。
+  开工时按条件挑出「本次工序单」（`step_sheet`）。条件里**不写文件类型**；确实只对某种格式成立的写进
+  `FORMAT_EXCEPTIONS` 并写明原因。`check_registry` 和契约测试盯着这些规矩。
+- **四种走法**（`DedupScope`，即「同一句话只翻一次」的范围），共用一张登记表：
+
+  | 走法 | 主流程 | job | 谁在用 |
+  |---|---|---|---|
+  | 按文件 `FILE` | `pipeline.py` `CoreFlow` | `job.py` `FileJob` | 格式适配器：PPT、文本、字幕、用户装的扩展（`core/adapter_runner.py`） |
+  | 整个任务 `TASK` | `task_flow.py` `TaskCoreFlow` | `task_job.py` `TaskJob` | Excel（`TaskRunner._run_core_translation`）、Word（`WordTaskRunner._run`） |
+  | 每页 `PAGE` | `page_flow.py` `PageCoreFlow` | `page_job.py` `PageJob` | PDF 原位替换（`core/pdf_vector/classify.py`） |
+  | 每张图纸 `DRAWING` | `drawing_flow.py` `DrawingCoreFlow` | `drawing_job.py` `DrawingJob` | CAD（`core/cad_translation.py`） |
+
+- **工序的实现**在 `rules_text.py` / `rules_units.py`（按文件）、`rules_task.py`、`rules_page.py`、`rules_drawing.py`。
+  有些同编号的工序在几种走法里还是各写一份（清单里的 ◐，登记成编号相同的几行）；整个任务那份里残留修复、
+  标题统一、关键信息核对、存记忆库等几道的实现还住在 Excel、Word 执行器里，经 job 的 `shell`（`_ExcelCoreShell`、
+  `_WordCoreShell`）调到。把它们逐道合成一份、搬进 `rules_*.py` 是排着的后续工作。
+- **新加一道工序**：写进对应的 `rules_*.py`，在 `registry.py` 按主流程先后登记一行，**不要写进执行器**。
+  会改译文的放在 `core/internal_switches.py` 的开关后面、默认关，并登记到 `VERIFICATION_BATCHES.md` 等批测。
+
+### Excel、Word 执行器还剩什么
 
 | 阶段 | Excel（`core/task_runner.py`） | Word（`core/word_task_runner.py`） |
 |---|---|---|
 | 1 提取 | `_collect_file_texts`（每个文件一次） | `_collect_file_texts`（每个文件一次） |
 | 自动识别源语言 | `_preflight_source_languages` | `_preflight_source_languages` |
-| 2 记忆库 + 模型翻译 | 记忆库匹配在 `_run` 内；`_translate_misses_via_api` | 记忆库匹配与模型翻译都在 `_run` 内（停止说明靠闭包回写，暂不外提） |
-| 残留修复 | `_repair_residuals` | `_repair_residuals` |
-| 全篇标题统一 | `_normalize_heading_style` | `_normalize_heading_style` |
-| 写记忆库 | `_store_final_translations_in_tm` | `_store_final_translations_in_tm` |
-| 页眉页脚 | — | `_resolve_header_footer_lines` |
+| 2 翻译（记忆库、送模型、修复、全文级、存记忆库） | `_run_core_translation` → `TaskCoreFlow` | `_run` 里建 `TaskJob` → `TaskCoreFlow` |
+| 页眉页脚 | — | `_resolve_header_footer_lines`（核心交回后格式自己拼回） |
 | 3 写文件 | `_write_file_output`（每个文件一次） | `_write_file_output`（每个文件一次） |
 | 4 自动列宽 | `_run_autofit_phase`（需要 Excel） | — |
 
@@ -385,6 +416,7 @@ Excel 和 Word 的 `_run()` 只做编排，每个阶段是一个独立方法，�
 | 新增一个内置翻译板块 | [ADDING_A_TRANSLATION_PAGE.md](ADDING_A_TRANSLATION_PAGE.md) |
 | 支持一种新文件格式（只需取字和写回） | 上文「格式适配器」：在 `adapters/<id>/` 写 `adapter.json` 和 `adapter.py`，不新增内置板块 |
 | 让一种需要特殊流程的格式在运行时出现在界面上 | 上文「类型描述符与通用路径」：写一个 `builtin = False`、键为 `ext:<id>` 的 `Surface`，用 `register_surface` 注册 |
+| 新加一道翻译工序（检查、修复、全文级处理、记忆库规则……） | 上文「统一翻译核心」：实现写进 `core/translation_core/rules_*.py`，在 `registry.py` 登记，不写进执行器 |
 | 新增一个 HTTP 接口 | 对应领域的 `api/routes/<领域>.py`，请求体放 `api/schemas.py` |
 | 新增一个设置项 | `settings.py`，必须带默认值（见 `AGENTS.md` 旧数据兼容规则） |
 | 新增一家模型厂商 | `engines/` 加一个 `TranslationEngine` 子类，再在 `core/engine_dispatcher.py` 里按厂商构建它。厂商名还散在 `config.py`、`core/model_catalog.py`、`model_config.py`、`api_config_check.py`、`connectivity_check.py` 和设置页 `ui/src/views/settings-models.ts`，拿已有厂商名（如 `ollama`）全仓搜一遍逐处补上 |

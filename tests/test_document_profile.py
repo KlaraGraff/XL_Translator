@@ -18,7 +18,6 @@ from core.cad_translation import CadPipelineOptions, CadTranslationPipeline
 from core.prompt_cache import plain_system
 from core.document_profile import (
     append_profile,
-    drop_unlocked_short_hits,
     is_context_sensitive,
     request_document_profile,
     select_profile_sample,
@@ -124,19 +123,6 @@ class SmartPresetTests(unittest.TestCase):
         self.assertTrue(settings.pdf.smart_context)
         prompt = get_system_prompt(settings, target_lang="en", source_lang="zh", page_key="cad")
         self.assertIn("文档说明为准", prompt)
-
-
-class ShortHitTests(unittest.TestCase):
-    def test_short_auto_hits_are_dropped_unless_the_user_fixed_them(self) -> None:
-        hits = {"甲": "Party A", "FM": "Fire door", "防火门耐火等级": "Fire rating"}
-
-        def locked(texts: list[str], pair: str) -> dict[str, str | None]:
-            self.assertEqual(pair, "zh-en")
-            return {text: ("Fire door" if text == "FM" else None) for text in texts}
-
-        dropped = drop_unlocked_short_hits(hits, {"zh-en": list(hits)}, locked)
-        self.assertEqual(dropped, 1)
-        self.assertEqual(hits, {"FM": "Fire door", "防火门耐火等级": "Fire rating"})
 
 
 class LockedTmLookupTests(unittest.TestCase):

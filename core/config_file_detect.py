@@ -68,10 +68,6 @@ def suffix_of(path: str | Path) -> str:
     return Path(str(path)).suffix.lower().lstrip(".")
 
 
-def is_config_suffix(path: str | Path) -> bool:
-    return suffix_of(path) in CONFIG_SUFFIX_KINDS
-
-
 def _own_tm_entries(payload: dict[str, Any]) -> bool:
     """本软件导出的单语言对记忆库：``entries`` 不空，每条都有原文和译文。"""
     entries = payload.get("entries")

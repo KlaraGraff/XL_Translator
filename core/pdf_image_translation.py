@@ -384,10 +384,6 @@ def is_supported_image_file(path: str | Path) -> bool:
     )
 
 
-def is_supported_pdf_or_image_file(path: str | Path, *, include_images: bool = False) -> bool:
-    return is_supported_pdf_file(path) or (include_images and is_supported_image_file(path))
-
-
 def scan_pdf_path(path: str | Path, *, include_images: bool = False) -> list[PdfFileItem]:
     """Compatibility entry point returning only selectable PDF/image inputs."""
     return scan_pdf_sources(path, include_images=include_images).items
@@ -840,42 +836,6 @@ def translated_pdf_base_name(
     # 所有译文在 Finder / 资源管理器按名排序时统统排到最后，跟各自的原文完全
     # 脱节；语言标签挪到原文名主干后面，译文才能紧挨着原文排在一起，方便配对。
     return f"{source_stem}_{label}{suffix}{source_path.suffix}"
-
-
-def resolve_translated_pdf_path(
-    target_dir: Path,
-    source_pdf_name: str,
-    target_lang: str,
-    settings: AppSettings,
-    *,
-    app_managed: bool,
-    variant_label: str | None = None,
-) -> Path:
-    target_dir.mkdir(parents=True, exist_ok=True)
-    base_name = translated_pdf_base_name(
-        source_pdf_name,
-        target_lang,
-        settings,
-        variant_label=variant_label,
-    )
-    base_path = target_dir / base_name
-    stem = base_path.stem
-    suffix = base_path.suffix
-    if app_managed and _has_revision_files(target_dir, stem, suffix) and not base_path.exists():
-        next_revision = _next_revision_number(target_dir, stem, suffix)
-        return target_dir / f"{stem}_R{next_revision}{suffix}"
-    if not base_path.exists():
-        return base_path
-
-    if app_managed:
-        r1_path = target_dir / f"{stem}_R1{suffix}"
-        if not r1_path.exists():
-            base_path.rename(r1_path)
-        next_revision = _next_revision_number(target_dir, stem, suffix)
-        return target_dir / f"{stem}_R{next_revision}{suffix}"
-
-    next_revision = _next_revision_number(target_dir, stem, suffix)
-    return target_dir / f"{stem}_R{next_revision}{suffix}"
 
 
 def resolve_translated_pdf_variant_paths(
@@ -5124,11 +5084,6 @@ def _should_skip_scanned_input(relative_path: Path) -> bool:
         # 原文又翻一遍，白花 API 的钱。
         return True
     return _is_new_style_translated_name(name)
-
-
-def _should_skip_scanned_pdf(relative_path: Path) -> bool:
-    return _should_skip_scanned_input(relative_path)
-
 
 
 def _load_pdfium():

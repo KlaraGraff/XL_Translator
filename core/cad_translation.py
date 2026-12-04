@@ -108,7 +108,7 @@ from core.cad_language import (
 from core.request_log import TICK_SECONDS, WAIT_LOG_SECONDS, BatchRequestLog
 from core.nothing_translated import NothingTranslatedError
 from core.request_progress import InFlightRequestTracker
-from core.translation_review import REPLACEMENT_CHARS, has_garbled_chars, number_problem
+from core.translation_review import has_garbled_chars, number_problem
 from core.language_registry import get_target_lang_display
 
 # 摘要表格给人看；manifest / report 里仍存内部状态码。
@@ -1879,10 +1879,6 @@ def apply_table_cells(
             payload = json.dumps({new: old for old, new in mapping.items()}, ensure_ascii=False)
             records[start + 1:end] = append_marker(list(records[start + 1:end]), marker_records(records[start], MARK_TABLE, payload))
     return len(marked)
-
-
-def scan_replacement_characters(records: Sequence[DxfRecord]) -> list[str]:
-    return [record.value for record in records if any(char in record.value for char in REPLACEMENT_CHARS)]
 
 
 def read_column_parts(path: Path) -> dict[str, list[tuple[float, float, str]]]:

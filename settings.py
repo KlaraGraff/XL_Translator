@@ -675,25 +675,6 @@ def set_cloud_provider_config(
     return config
 
 
-def select_cloud_provider_config(owner, provider: str) -> CloudProviderConfig:
-    """Switch an engine/role to a provider and load that provider's remembered values."""
-    provider_name = str(provider or DEFAULT_CLOUD_PROVIDER).strip()
-    owner.cloud_provider_configs = _normalize_provider_configs(
-        getattr(owner, "cloud_provider_configs", {}),
-    )
-    config = owner.cloud_provider_configs.get(provider_name)
-    if config is None:
-        config = CloudProviderConfig(
-            cloud_model="",
-            cloud_base_url=configured_cloud_base_url(provider_name, ""),
-        )
-    owner.cloud_provider = provider_name
-    owner.api_mode = config.api_mode
-    owner.cloud_model = config.cloud_model
-    owner.cloud_base_url = config.cloud_base_url
-    return config
-
-
 MODEL_ROLE_SOURCE_VALUES = {
     "independent",
     "translation",

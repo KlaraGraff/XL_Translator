@@ -19,6 +19,7 @@ from PIL import Image, ImageDraw
 
 from config import PDF_RENDER_DPI_DEFAULT
 from core import diagnostics
+from core import pdf_image_translation
 from core.process_artifacts import ProcessArtifacts
 from core.file_progress import FileProgressMsg, file_progress_id
 from core.api_scheduler import WeightedApiScheduler
@@ -77,7 +78,6 @@ from core.pdf_image_translation import (
     page_image_name,
     resolve_pdf_page_archive_dirs,
     resolve_translated_pdf_variant_paths,
-    resolve_translated_pdf_path,
     scan_pdf_path,
     scan_pdf_sources,
     translated_image_base_name,
@@ -653,55 +653,6 @@ class PdfImageTranslationTests(unittest.TestCase):
         self.assertEqual(page_image_name(12, 120), "page_012.png")
         self.assertEqual(page_image_name(2, 3, failed=True), "page_002_failed.png")
 
-    def test_translated_pdf_revision_renames_unsuffixed_app_managed_output(self) -> None:
-        with tempfile.TemporaryDirectory() as tmp:
-            target_dir = Path(tmp)
-            settings = AppSettings(target_lang="en")
-            settings.pdf.translation_route = "image"
-            base = target_dir / "source_英文.pdf"
-            base.write_text("old", encoding="utf-8")
-
-            next_path = resolve_translated_pdf_path(
-                target_dir,
-                "source.pdf",
-                "en",
-                settings,
-                app_managed=True,
-            )
-
-            self.assertFalse(base.exists())
-            self.assertTrue((target_dir / "source_英文_R1.pdf").exists())
-            self.assertEqual(next_path.name, "source_英文_R2.pdf")
-
-            next_path.write_text("new", encoding="utf-8")
-            r3 = resolve_translated_pdf_path(
-                target_dir,
-                "source.pdf",
-                "en",
-                settings,
-                app_managed=True,
-            )
-            self.assertEqual(r3.name, "source_英文_R3.pdf")
-
-    def test_custom_output_revision_does_not_rename_unsuffixed_existing_file(self) -> None:
-        with tempfile.TemporaryDirectory() as tmp:
-            target_dir = Path(tmp)
-            settings = AppSettings(target_lang="en")
-            settings.pdf.translation_route = "image"
-            base = target_dir / "source_英文.pdf"
-            base.write_text("old", encoding="utf-8")
-
-            next_path = resolve_translated_pdf_path(
-                target_dir,
-                "source.pdf",
-                "en",
-                settings,
-                app_managed=False,
-            )
-
-            self.assertTrue(base.exists())
-            self.assertEqual(next_path.name, "source_英文_R1.pdf")
-
     def test_translated_pdf_variant_paths_use_matched_revision_numbers(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
             target_dir = Path(tmp)
@@ -746,15 +697,9 @@ class PdfImageTranslationTests(unittest.TestCase):
             settings.pdf.translation_route = "image"
             (target_dir / "[source]_英文_R1.pdf").write_text("old", encoding="utf-8")
 
-            next_path = resolve_translated_pdf_path(
-                target_dir,
-                "[source].pdf",
-                "en",
-                settings,
-                app_managed=True,
-            )
+            stem = Path(translated_pdf_base_name("[source].pdf", "en", settings)).stem
 
-            self.assertEqual(next_path.name, "[source]_英文_R2.pdf")
+            self.assertEqual(pdf_image_translation._next_revision_number(target_dir, stem, ".pdf"), 2)
 
     def test_new_style_translated_name_recognizes_suffix_and_rejects_originals(self) -> None:
         # 命名从「译文(语言)_原文名」前缀式改成「原文名_语言」后缀式后，扫描目录时

@@ -85,14 +85,6 @@ def major_version(version: str) -> int | None:
     return parts[0] if parts else None
 
 
-def is_major_upgrade(latest_version: str, current_version: str = APP_VERSION) -> bool:
-    latest_major = major_version(latest_version)
-    current_major = major_version(current_version)
-    if latest_major is None or current_major is None:
-        return False
-    return latest_major > current_major
-
-
 def normalized_architecture(
     machine: str | None = None,
     *,

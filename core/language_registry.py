@@ -850,35 +850,6 @@ def remember_recent_target_lang(
     return ordered
 
 
-def get_ordered_target_lang_codes(
-    recent_target_langs: Iterable[str] | None = None,
-    custom_target_langs: Iterable[object] | None = None,
-    *,
-    include_optional: bool = False,
-) -> list[str]:
-    supported_codes = get_target_lang_codes(
-        custom_target_langs,
-        include_optional=include_optional,
-    )
-    if not supported_codes:
-        return []
-
-    ordered_codes = normalize_recent_target_langs(
-        recent_target_langs,
-        custom_target_langs,
-        include_optional=include_optional,
-    )
-    if not ordered_codes:
-        ordered_codes = [get_default_target_lang()]
-
-    remaining_codes = [
-        target_lang
-        for target_lang in supported_codes
-        if target_lang not in ordered_codes
-    ]
-    return ordered_codes + remaining_codes
-
-
 def build_lang_pair(
     target_lang: str,
     source_lang: str = "zh",
