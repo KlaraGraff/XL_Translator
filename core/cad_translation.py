@@ -3139,6 +3139,25 @@ def _discard_evidence(evidence_dir: Path) -> None:
         pass  # not empty (or already gone): leave it
 
 
+_ON_WINDOWS = os.name == "nt"
+
+
+def _hidden_window_options() -> dict[str, Any]:
+    """Windows：让 ODA 不露窗口、不抢前台。
+
+    ODA 在 Windows 上是图形程序，命令行转换时也会弹出「ODA File Converter」窗口并
+    抢到前台（2026-12 在 GitHub Windows 运行器上实测）。STARTF_USESHOWWINDOW +
+    SW_HIDE 让它的窗口一直隐藏，CREATE_NO_WINDOW 不给它配控制台；实测照样转换成功。
+    其他系统不需要任何参数。
+    """
+    if not _ON_WINDOWS:
+        return {}
+    startupinfo = subprocess.STARTUPINFO()  # pyright: ignore[reportAttributeAccessIssue]
+    startupinfo.dwFlags |= subprocess.STARTF_USESHOWWINDOW  # pyright: ignore[reportAttributeAccessIssue]
+    startupinfo.wShowWindow = 0  # SW_HIDE
+    return {"startupinfo": startupinfo, "creationflags": subprocess.CREATE_NO_WINDOW}  # pyright: ignore[reportAttributeAccessIssue]
+
+
 class SubprocessCadConverter:
     """Small adapter for an installed ODA File Converter executable.
 
@@ -3199,7 +3218,11 @@ class SubprocessCadConverter:
         PasteBoard ``Connection Invalid`` error, even in an interactive user
         session.  LaunchServices supplies the application session correctly;
         ``-n`` forces a fresh instance so command-line arguments are honored;
-        ``-g`` keeps that helper window out of the user's foreground; ``-W``
+        ``-g`` keeps it from taking the foreground (measured on a GitHub macOS
+        runner, 2026-12: the frontmost app never changes; ODA's own window is
+        still drawn for the length of the conversion, behind the frontmost
+        app — ODA converts before running its event loop, so it ignores hide
+        requests, and it ships no headless Qt platform plugin); ``-W``
         makes ``open`` return only when that instance quits, i.e. when the
         conversion is finished.
         """
@@ -3273,6 +3296,7 @@ class SubprocessCadConverter:
                     subprocess.run(
                         command, check=True, timeout=timeout, cwd=str(temp), env=env,
                         stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True,
+                        **_hidden_window_options(),
                     )
                 except subprocess.TimeoutExpired as exc:
                     raise CadPipelineError(f"图纸转换超时（{timeout} 秒）。") from exc

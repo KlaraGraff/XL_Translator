@@ -1,0 +1,52 @@
+name: ODA focus probe
+
+# 转换图纸时 ODA 不能抢到前台、不能露窗口。在真实 macOS / Windows 上从官网装 ODA，
+# 让别的程序待在前台，用几种启动方式各转一张小图纸并采样前台（scripts/oda_focus_probe.py）。
+# 这项检查本身要测真实下载，故意不缓存 ODA 安装包（同 oda-install）。
+on:
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - core/cad_translation.py
+      - scripts/oda_focus_probe.py
+      - .github/workflows/oda-focus-probe.yml
+
+permissions:
+  contents: read
+
+concurrency:
+  group: oda-focus-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  probe:
+    name: ODA stays in background (${{ matrix.os }})
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [macos-latest, windows-latest]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v6.0.3
+      - uses: actions/setup-python@v6.2.0
+        with:
+          python-version: "3.11"
+          cache: pip
+          cache-dependency-path: |
+            requirements.txt
+            constraints-release-py311.txt
+      - name: Install dependencies
+        run: python -m pip install --constraint constraints-release-py311.txt --requirement requirements.txt
+      - name: Probe
+        env:
+          PYTHONUTF8: "1"
+          PYTHONIOENCODING: utf-8
+        run: python scripts/oda_focus_probe.py --report oda-focus-${{ matrix.os }}.json --shots oda-focus-shots --strict
+      - uses: actions/upload-artifact@v7.0.1
+        if: always()
+        with:
+          name: oda-focus-${{ matrix.os }}
+          path: |
+            oda-focus-${{ matrix.os }}.json
+            oda-focus-shots/
