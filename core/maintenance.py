@@ -21,7 +21,6 @@ from settings import (
     AppSettings,
     clear_recovery_record,
     get_settings_schema_status,
-    load_settings,
     read_recovery_record,
     recover_settings_file_if_needed,
     save_settings,
@@ -262,11 +261,6 @@ def reset_all_local_data() -> MaintenanceResult:
         removed_count=removed,
         restart_required=True,
     )
-
-
-def load_current_settings_or_default() -> dict[str, object]:
-    """Use a normal current read, never copy old/incompatible settings into reset state."""
-    return load_settings().model_dump(mode="json")
 
 
 def _category(

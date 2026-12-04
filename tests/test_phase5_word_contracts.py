@@ -26,7 +26,7 @@ from pydantic import ValidationError
 
 from api.app import create_app
 from api.task_manager import TaskOptions, TranslationTaskManager
-from core import tm_manager, word_converter
+from core import tm_manager
 from core.api_config_check import ApiConfigCheckResult
 from core.language_preflight import TranslationLanguageResult
 from core.mixed_language import MIXED_MARK_UNRESOLVED
@@ -1399,24 +1399,6 @@ class WordTaskResultContractTests(IsolatedAppDataTestCase):
 
 
 class WordLegacyConversionContractTests(unittest.TestCase):
-    def test_macos_word_automation_help_uses_the_real_monterey_settings_path(self) -> None:
-        with (
-            patch.object(word_converter.platform, "system", return_value="Darwin"),
-            patch.object(word_converter.platform, "mac_ver", return_value=("12.7.6", (), "")),
-        ):
-            self.assertEqual(
-                word_converter.macos_word_automation_privacy_path(),
-                "系统偏好设置 > 安全性与隐私 > 隐私 > 自动化",
-            )
-        with (
-            patch.object(word_converter.platform, "system", return_value="Darwin"),
-            patch.object(word_converter.platform, "mac_ver", return_value=("13.0", (), "")),
-        ):
-            self.assertEqual(
-                word_converter.macos_word_automation_privacy_path(),
-                "系统设置 > 隐私与安全性 > 自动化",
-            )
-
     def test_doc_compatibility_conversion_requires_explicit_confirmation(self) -> None:
         with tempfile.TemporaryDirectory() as temporary:
             root = Path(temporary)

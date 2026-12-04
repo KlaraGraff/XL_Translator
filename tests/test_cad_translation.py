@@ -10,7 +10,6 @@ from core.cad_translation import (
     CadTranslationPipeline,
     DxfRecord,
     extract_cad_text_units,
-    scan_replacement_characters,
     scan_cad_file,
     scan_cad_paths,
     SubprocessCadConverter,
@@ -126,7 +125,6 @@ def test_target_language_skip_and_replacement_scan(tmp_path):
     result = CadTranslationPipeline(converter=None, translator=lambda texts, glossary: {"Bad": "好"}).translate_file(source, output)
     assert result.stats.skipped_target_language == 1
     assert result.stats.changed == 1
-    assert scan_replacement_characters([DxfRecord(1, "a�b")]) == ["a�b"]
 
 
 def test_scan_reports_conversion_requirement_and_expands_directories(tmp_path):

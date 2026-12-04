@@ -278,12 +278,6 @@ def get_local_excel_availability() -> tuple[bool, str]:
     return probe_local_excel_automation()
 
 
-def check_xlwings_available() -> bool:
-    """兼容旧接口：返回当前环境是否可用本地 Excel 自动化。"""
-    available, _reason = get_local_excel_availability()
-    return available
-
-
 def _discard_partial_output(out_path: Path) -> None:
     """转换半途失败时删掉写了一半的 .xlsx。
 

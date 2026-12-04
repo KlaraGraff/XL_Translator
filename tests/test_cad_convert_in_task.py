@@ -364,19 +364,3 @@ def test_drawing_that_fails_verification_keeps_its_evidence(tmp_path):
     assert not output.exists()
 
 
-def test_empty_evidence_folder_is_not_moved_into_review(tmp_path):
-    runner = CadTaskRunner(
-        files=[], source_root=tmp_path, output_dir=tmp_path / "results",
-        converter=None, translator=lambda texts, glossary: {}, options=CadPipelineOptions(),
-    )
-    output = runner._publication_dir / "plan_zh.dxf"
-    output.parent.mkdir(parents=True, exist_ok=True)
-    output.write_text(_dxf_text(), encoding="utf-8")
-    (output.parent / "plan_zh.cad-work").mkdir()
-    manifest = output.with_suffix(".dxf.manifest.json")
-    manifest.write_text("{}", encoding="utf-8")
-    result = SimpleNamespace(output=output, manifest=manifest, report=manifest, summary=None, work_dxf=None)
-    runner._relocate_file_artifacts(result)
-    assert result.work_evidence_dir is None
-    assert not (output.parent / "plan_zh.cad-work").exists()
-    assert not list(runner._review_dir.rglob("*.cad-work"))

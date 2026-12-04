@@ -1548,12 +1548,16 @@ class WordReviewPositionCountTests(IsolatedAppDataTestCase):
 
 class WordNumberingPreprocessSelectionTests(unittest.TestCase):
     """成品保留 Word 自动编号（core/word_numbering.py）：预处理不再请本机 Word /
-    LibreOffice 把编号转成文字，``use_native_preprocessing`` 开着也不调用。"""
+    LibreOffice 把编号转成文字（那条路已删），``use_native_preprocessing`` 开着也一样。"""
 
     def _prepare(self, source: Path):
-        with patch("core.word_converter.convert_numbering_to_text_with_native_apps") as native_preprocess:
+        with (
+            patch("core.word_converter.convert_with_native_word") as native_word,
+            patch("core.word_converter.convert_with_libreoffice") as libreoffice,
+        ):
             prepared = _prepare_word_source_for_translation(source, use_native_preprocessing=True)
-        native_preprocess.assert_not_called()
+        native_word.assert_not_called()
+        libreoffice.assert_not_called()
         return prepared
 
     def test_plain_docx_skips_numbering_preprocessing(self) -> None:

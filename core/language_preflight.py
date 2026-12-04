@@ -433,23 +433,6 @@ def preflight_file_source_languages(
     return _preflight_one(texts, ask)
 
 
-def preflight_files_source_languages(
-    files: Mapping[str, Iterable[object]],
-    *,
-    target_lang: str,
-    request: Callable[[str, str], object],
-) -> dict[str, LanguagePreflightResult]:
-    """Preflight each file once; no request is made for empty files."""
-    return {
-        str(file_id): preflight_file_source_languages(
-            texts,
-            target_lang=target_lang,
-            request=request,
-        )
-        for file_id, texts in files.items()
-    }
-
-
 # Names used by the API layer and older Phase 1 fixtures.  Keeping these thin
 # wrappers makes the request-count and candidate bounds semantics identical.
 extract_language_probe_texts = extract_preflight_candidates
