@@ -229,9 +229,30 @@ def is_api_concurrency_limit_error(exc: BaseException) -> bool:
         return False
 
     combined = "\n".join(texts)
-    if _has_concurrency_pattern(combined):
+    if _has_concurrency_pattern(combined) or _http_status_of(exc) == 429:
+        # HTTP 429 本身就是「请求太多」：中转站的正文常常只有一句中文（「当前分组上游负载
+        # 已饱和，请稍后再试」）或者空着，以前只认正文里的英文关键词，这种 429 被当成
+        # 定死的拒绝、第一次就整批放弃（PDF 原位替换中译英一整份 26 秒「全部失败」）。
+        # 余额、额度用完的 429 仍按「不是暂时的」处理。
         return not _has_non_temporary_limit_pattern_without_concurrency(combined)
     return False
+
+
+def _http_status_of(exc: BaseException) -> int:
+    """``exc`` 或它的上一层原因带的 HTTP 状态码；没有时是 0。"""
+    seen: set[int] = set()
+    current: BaseException | None = exc
+    while current is not None and id(current) not in seen:
+        seen.add(id(current))
+        status_code = getattr(current, "status_code", None)
+        if status_code is None:
+            status_code = getattr(getattr(current, "response", None), "status_code", None)
+        if isinstance(status_code, int) and status_code:
+            return status_code
+        if isinstance(status_code, str) and status_code.strip().isdigit():
+            return int(status_code)
+        current = current.__cause__ or current.__context__
+    return 0
 
 
 def is_local_descriptor_limit_error(exc: BaseException) -> bool:

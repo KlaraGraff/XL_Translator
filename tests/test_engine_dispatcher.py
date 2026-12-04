@@ -902,6 +902,34 @@ class RetryAfterBackoffTests(unittest.TestCase):
         self.assertGreaterEqual(sum(delays), 25.0)
 
 
+    def test_a_relay_429_with_a_chinese_body_is_waited_out_not_dropped(self) -> None:
+        # 中转站限流只回一句中文：以前第一次 429 就把整批记成「未获得译文」（PDF 原位替换
+        # 中译英一整份 26 秒「全部失败」），现在和英文的 Too Many Requests 一样降速、退避、重发。
+        class RelayLimitEngine(ConcurrencyLimitExcelEngine):
+            def translate_batch(self, texts, target_lang, system_prompt, source_lang="zh"):
+                self.calls.append(list(texts))
+                if self.fail_count > 0:
+                    self.fail_count -= 1
+                    error = _transport_http_error(
+                        429, text='{"error":{"message":"当前分组上游负载已饱和，请稍后再试"}}'
+                    )
+                    error.no_replay = True
+                    raise error
+                return {text: f"translated:{text}" for text in texts}
+
+        engine = RelayLimitEngine(fail_count=3)
+        stats = TranslationBatchRunStats()
+
+        with patch("core.engine_dispatcher.random.random", return_value=0.5):
+            _slept(lambda: translate_texts(
+                ["alpha", "beta"], engine, "fr", "system prompt",
+                batch_size=20, concurrency=4, source_lang="en", stats=stats,
+            ))
+
+        self.assertEqual(len(engine.calls), 4)
+        self.assertEqual(stats.untranslated_count, 0)
+
+
 class QualityFilterResetTrackingTests(unittest.TestCase):
     """质量校验重置不许静默：每条被回退的原文必须记入 stats，任务层才报得出来。
 

@@ -26,9 +26,9 @@ TARGETS = ("en", "fr")
 DATA = Path(__file__).with_name("data")
 
 
-def _body() -> list[H | P]:
+def _body(prefix: str = "zh_x1") -> list[H | P]:
     body: list[H | P] = []
-    for path in sorted(DATA.glob("zh_x1_part*.txt")):
+    for path in sorted(DATA.glob(f"{prefix}_part*.txt")):
         for line in path.read_text(encoding="utf-8").splitlines():
             line = line.strip()
             if not line:
@@ -121,5 +121,90 @@ def doc_x1() -> Doc:
         title="东郊污水处理厂二期扩建及配套管网工程施工技术规格书",
         body=[H(1, "东郊污水处理厂二期扩建及配套管网工程施工技术规格书"), *_body()],
         terms=[*_terms(), *_reused()],
+        blind_terms=True,
+    )
+
+
+# ── zh-x2: past the real round size ─────────────────────────────────────────
+
+
+def _x2_terms():
+    """Terms of zh-x2.  The ones that only make the second or third round of term
+    fixing (their candidates rank 151–450) are the ones Q3 can change; 止水带,
+    膨润土防水毯, 接地极 and 闭水试验 rank further down and act as controls."""
+    x1 = {t.source: t for t in _terms() + _reused()}
+    reused = ["预埋件", "回填土", "施工缝", "保护层厚度", "电缆桥架", "检查井", "止水带", "膨润土防水毯", "接地极", "闭水试验"]
+    extra = {
+        "膨润土防水毯": {"fr": {"nappe": ["nappe* d'etancheite bentonitique*", "nappe* bentonitique*"]}},
+        "闭水试验": {"en": {"infiltration": ["infiltration test*"]}},
+    }
+    out = []
+    for i, src in enumerate(reused, 1):
+        variants = {k: {lab: list(a) for lab, a in v.items()} for k, v in x1[src].variants.items()}
+        for target, labels in extra.get(src, {}).items():
+            variants[target].update(labels)
+        out.append(term(f"zh-x2-r{i:02d}", src, **variants))
+    out += [
+        term("zh-x2-t01", "钢支撑",
+             en={"strut": ["strut*"], "support": ["steel support*"], "brace": ["brac*"], "prop": ["steel prop*", "prop", "props"]},
+             fr={"buton": ["buton*"], "etai": ["etai*", "etresillon*"], "appui": ["appui* metallique*", "support* metallique*", "support* en acier"], "soutenement": ["soutenement*"]}),
+        term("zh-x2-t02", "变形缝",
+             en={"deformation": ["deformation joint*"], "movement": ["movement joint*"], "expansion": ["expansion joint*"], "settlement": ["settlement joint*"], "structural": ["structural joint*"]},
+             fr={"dilatation": ["joint* de dilatation"], "deformation": ["joint* de deformation"], "rupture": ["joint* de rupture"], "mouvement": ["joint* de mouvement"], "tassement": ["joint* de tassement"], "structurel": ["joint* structurel*"]}),
+        term("zh-x2-t03", "吊装口",
+             en={"hoisting": ["hoisting opening*", "hoisting hatch*", "hoisting port*", "hoist opening*", "hoist hatch*", "hoisting hole*"], "lifting": ["lifting opening*", "lifting hatch*", "lifting port*", "lifting hole*"], "installation": ["installation opening*", "installation hatch*"], "access": ["access opening*", "lifting access*", "openings for lifting access"], "equipment": ["equipment hatch*", "material hatch*", "equipment opening*", "material opening*", "loading hatch*"]},
+             fr={"levage": ["acces de levage", "tremie* de levage", "ouverture* de levage", "trappe* de levage", "orifice* de levage", "tremie* de hissage"], "manutention": ["tremie* de manutention", "ouverture* de manutention", "trappe* de manutention"], "montage": ["tremie* d'installation", "ouverture* d'installation", "tremie* de montage", "ouverture* de montage", "trappe* de montage"], "materiel": ["tremie* de materiel", "trappe* de materiel", "tremie* d'equipement*", "trappe* d'equipement*"]}),
+        term("zh-x2-t04", "逃生口",
+             en={"hatch": ["escape hatch*"], "opening": ["escape opening*", "escape-opening*", "escape port*", "escape outlet*", "escape hole*"], "shaft": ["escape shaft*"], "exit": ["escape exit*", "emergency exit*", "evacuation exit*"]},
+             fr={"issue": ["issue* de secours", "issue* d'evacuation"], "sortie": ["sortie* de secours", "sortie* d'evacuation", "sortie* de fuite"], "trappe": ["trappe* d'evacuation", "trappe* de secours", "trappe* d'echappement"], "ouverture": ["ouverture* d'evacuation", "orifice* d'evacuation", "ouverture* de secours"], "acces": ["acces de secours"]}),
+        term("zh-x2-t05", "管线分支口",
+             en={"opening": ["branch opening*", "pipeline branch opening*", "utility branch opening*", "line branch opening*"], "outlet": ["branch outlet*", "pipeline branch outlet*", "utility branch outlet*"], "port": ["branch port*", "branch-off port*"], "exit": ["branch exit*", "branch-out*", "branching exit*"], "connection": ["branch connection*", "branch point*"]},
+             fr={"ouverture": ["ouverture* de branchement", "ouverture* de derivation", "orifice* de branchement", "orifice* de derivation"], "sortie": ["sortie* de branchement", "sortie* de derivation", "sortie* de reseaux", "sortie* des reseaux"], "point": ["point* de branchement", "point* de derivation"], "piquage": ["piquage*"], "branchement": ["branchement* de canalisation*", "branchement* de reseau*", "branchement* des reseaux", "embranchement*"]}),
+        term("zh-x2-t06", "化学锚栓",
+             en={"chemical": ["chemical anchor*"], "adhesive": ["adhesive anchor*"], "bonded": ["bonded anchor*"], "resin": ["resin anchor*"]},
+             fr={"cheville": ["cheville* chimique*", "cheville* a scellement chimique"], "ancrage": ["ancrage* chimique*", "boulon* d'ancrage chimique*", "tige* d'ancrage chimique*"], "scellement": ["scellement* chimique*"], "goujon": ["goujon* chimique*"]}),
+        term("zh-x2-t07", "防火封堵",
+             en={"firestop": ["fire stopping", "firestop*", "fire-stop*", "fire stop*"], "seal": ["fire seal*", "fire sealing", "fireproof seal*", "fire-resistant seal*", "fire-rated seal*", "fire-resistant sealing"], "block": ["fire blocking", "fireproof plugging", "fire plugging", "fire-proof plugging"]},
+             fr={"calfeutrement": ["calfeutrement*"], "obturation": ["obturation*", "obturateur*"], "colmatage": ["colmatage*"], "bouchage": ["bouchage*", "bouchon* coupe-feu"]}),
+        term("zh-x2-t08", "路缘石",
+             en={"curb": ["curb*"], "kerb": ["kerb*"]},
+             fr={"bordure": ["bordure*"], "caniveau": ["caniveau*"]}),
+        term("zh-x2-t09", "伸缩装置",
+             en={"joint": ["expansion joint*", "expansion-joint*", "deck joint*", "bridge joint*"], "device": ["expansion device*", "expansion and contraction device*", "expansion joint device*"], "movement": ["movement joint*"]},
+             fr={"dilatation": ["joint* de dilatation"], "chaussee": ["joint* de chaussee"], "dispositif": ["dispositif* de dilatation", "dispositif* d'expansion"], "tablier": ["joint* de tablier", "joint* de pont"], "appareil": ["appareil* de dilatation"]}),
+        term("zh-x2-t10", "防撞护栏",
+             en={"crash": ["crash barrier*", "crash-barrier*"], "anticollision": ["anti-collision guardrail*", "anti-collision barrier*", "anti-collision railing*", "anticollision*", "collision barrier*", "collision-proof*"], "guardrail": ["guardrail*", "guard rail*"], "safety": ["safety barrier*"], "traffic": ["traffic barrier*"], "parapet": ["parapet*"], "impact": ["impact barrier*"], "restraint": ["restraint barrier*", "vehicle restraint*"]},
+             fr={"glissiere": ["glissiere*"], "barriere": ["barriere* de securite", "barriere* anti-collision*", "barriere* anticollision*"], "garde-corps": ["garde-corps"], "retenue": ["dispositif* de retenue"], "parapet": ["parapet*"], "muret": ["muret*"]}),
+        term("zh-x2-t11", "缺陷责任期",
+             en={"liability": ["defects liability period*", "defect liability period*"], "notification": ["defects notification period*", "defect notification period*"], "warranty": ["warranty period*"], "responsibility": ["defect responsibility period*", "defects responsibility period*"], "guarantee": ["guarantee period*"]},
+             fr={"garantie": ["periode* de garantie", "delai* de garantie"], "responsabilite": ["periode* de responsabilite*", "delai* de responsabilite*"], "notification": ["periode* de notification*", "delai* de notification*"], "parfait": ["parfait achevement"]}),
+        term("zh-x2-t12", "水泥稳定碎石",
+             en={"crushed": ["cement-stabilized crushed*", "cement stabilized crushed*", "cement-stabilised crushed*", "cement stabilised crushed*"], "macadam": ["cement-stabilized macadam*", "cement stabilized macadam*"], "aggregate": ["cement-stabilized aggregate*", "cement stabilized aggregate*", "cement-stabilised aggregate*"], "gravel": ["cement-stabilized gravel*", "cement stabilized gravel*"], "treated": ["cement-treated*", "cement treated*"]},
+             fr={"grave-ciment": ["grave-ciment", "grave ciment", "graves-ciment", "graves ciment"], "traitee": ["grave* traitee* au ciment", "grave* concassee* traitee* au ciment", "granulat* traite* au ciment"], "stabilisee": ["grave* stabilisee* au ciment", "concasse* stabilise* au ciment", "pierre* concassee* stabilisee*", "granulat* stabilise* au ciment", "gravier* stabilise*", "pierres concassees stabilisees"]}),
+        term("zh-x2-t13", "弃土场",
+             en={"spoil": ["spoil-area*", "spoil-site*", "spoil-disposal*", "spoil area*", "spoil site*", "spoil disposal*", "spoil yard*", "spoil dump*", "spoil ground*", "spoil tip*"], "disposal": ["disposal site*", "disposal area*", "disposal yard*", "soil disposal*"], "dump": ["dump site*", "dumping site*", "dumping ground*", "dump yard*", "dumping area*"], "landfill": ["landfill*"]},
+             fr={"depot": ["zone* de depot", "site* de depot", "aire* de depot", "lieu* de depot", "depot* de deblais", "zone* de mise en depot", "site* de mise en depot"], "decharge": ["decharge*"], "stockage": ["stockage des deblais", "zone* de stockage", "site* de stockage"]}),
+        term("zh-x2-t14", "感温光纤",
+             en={"sensing": ["temperature-sensing*", "temperature sensing*"], "heat": ["linear heat*", "heat-sensing*", "heat sensing*", "heat detection*", "heat-detecting*"], "dts": ["dts"], "fiber-temperature": ["fiber-optic temperature*", "fiber optic temperature*", "optical fiber temperature*", "optical fibre temperature*", "fibre optic temperature*", "fibre-optic temperature*"], "thermal": ["thermal-sensing*", "thermal sensing*"]},
+             fr={"thermosensible": ["fibre* optique* thermosensible*", "fibre* thermosensible*", "cable* thermosensible*"], "detection": ["fibre* optique* detectrice*", "fibre* optique* de detection*", "fibre* de detection*", "detection lineaire*", "cable* de detection*"], "mesure": ["fibre* optique* de mesure*", "fibre* de mesure*"], "sensible": ["fibre* optique* sensible*", "fibre* sensible*"]}),
+        term("zh-x2-t15", "集水坑",
+             en={"sump": ["sump*"], "collecting": ["collecting pit*", "collection pit*", "water collection pit*", "water-collecting pit*", "water collecting pit*"], "catch": ["catch pit*"]},
+             fr={"puisard": ["puisard*"], "fosse": ["fosse* de collecte", "fosse* de recuperation", "fosse* de captage", "fosse* de pompage"], "bac": ["bac* de collecte", "cuvette* de collecte", "cuvette*"]}),
+        term("zh-x2-t16", "防火门",
+             en={"fire door": ["fire door*", "fire-door*"], "resistant": ["fire-resistant door*", "fire resistant door*"], "proof": ["fireproof door*", "fire-proof door*"], "rated": ["fire-rated door*", "fire rated door*"]},
+             fr={"coupe-feu": ["porte* coupe-feu", "portes coupe-feu"], "resistante": ["porte* resistante* au feu"], "pare": ["porte* pare-flamme*"], "ignifuge": ["porte* ignifuge*"]}),
+    ]
+    return out
+
+
+def doc_x2() -> Doc:
+    return Doc(
+        id="zh-x2",
+        group="L",
+        source="zh",
+        targets=TARGETS,
+        title="某新区综合管廊、市政道路及桥梁工程施工技术规格书",
+        body=[H(1, "某新区综合管廊、市政道路及桥梁工程施工技术规格书"), *_body("zh_x2")],
+        terms=_x2_terms(),
         blind_terms=True,
     )

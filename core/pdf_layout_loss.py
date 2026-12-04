@@ -11,7 +11,7 @@
   整个「Summary」框没了，第 42、90、96 页算法框、例题框的线没了，第 26 页真值表的线少了一半多；段落
   重排、原位替换每页都和原文差不到两成，ICAO 132 页只转换不翻译也没有一页低于六成。原文有一定量的图
   或线、译文剩下不到六成就算。
-- 两条清单挤到一行：原文分别在两行开头的两个清单标记（(i)、(ii)、•、1.），译文出现在同一行里
+- 两条清单挤到一行：原文分别在两行开头的两个清单标记（(i)、(ii)、•、1.、参考文献的 [1]），译文出现在同一行里
   （讲义第 21 页 (i)(ii) 两两并成一行，少的不到 3 个，以前的「列表少了 3 个」拦不住）。
 - 某几行字缩得太小：原文某一行所在的地方，译文的字比原文这一行小三成以上，有 3 行及以上（段落重排
   第 27–33 页证明表右栏的「∧Elim 1」缩到 5.5–7 磅，正文 11 磅，旁边的「假设」照常大小）。只看在原来
@@ -84,17 +84,25 @@ _ROW_MAX_HEIGHT = 20.0
 
 #: 清单标记：(i)…(x)、(a)…(h)、(1)…、•、1. 2.；前面不紧贴数字（「2(1)」「3.1.」不算），后面是空白、
 #: 行尾或非拉丁文字（「(ii)对称的」）。
-_MARKER = re.compile(r"(?:(?<![0-9])\((?:[ivx]{1,4}|[a-h]|\d{1,2})\)|[•▪◦●]|(?<![A-Za-z0-9.,])\d{1,2}[.)])"
-                     r"(?=\s|$|[^\x00-\x7f])")
+_MARKER = re.compile(r"(?:(?<![0-9])\((?:[ivx]{1,4}|[a-h]|\d{1,2})\)|[•▪◦●]|(?<![A-Za-z0-9.,])\d{1,2}[.)]"
+                     r"|(?<![A-Za-z0-9])\[\d{1,3}\])(?=\s|$|[^\x00-\x7f])")
+#: 单独一截的「(3)」是公式编号（排在整行公式右边），不是清单标记。
+_EQUATION_NUMBER = re.compile(r"\(\d{1,3}[a-z]?\)")
 _ROMAN = ["i", "ii", "iii", "iv", "v", "vi", "vii", "viii", "ix", "x"]
 #: 两行中心的高度差在这么多磅以内，算同一行。
 _SAME_ROW = 3.0
+#: 同一行左边的字离这一截不超过这么多磅，才算「行中间」；再远是左边另一栏（双栏论文左栏的字和右栏
+#: 「2. The cracking index」在同一高度，以前右栏行首的标记全算成了行中间，结论列表并成一段拦不住）。
+_SAME_LINE_GAP = 12.0
 
 
 def _previous_marker(marker: str) -> str:
     """清单里排在它前面的标记（(ii) 前面是 (i)，2. 前面是 1.，• 前面还是 •）；它是第一个时返回空串。"""
     if marker in "•▪◦●":
         return marker
+    if marker.startswith("["):
+        number = int(marker[1:-1])
+        return f"[{number - 1}]" if number > 1 else ""
     if marker.startswith("("):
         label = marker[1:-1]
         if label in _ROMAN:
@@ -108,18 +116,43 @@ def _previous_marker(marker: str) -> str:
 
 
 def _markers(lines: list[tuple[str, tuple]]) -> tuple[collections.Counter, collections.Counter]:
-    """（在一行最左边开头的标记数, 出现在行中间的标记数）。同一高度左边还有别的字的，算行中间。"""
+    """（在一行最左边开头的标记数, 出现在行中间的标记数）。同一高度左边还有别的字的，算行中间。
+
+    单独一截、右边没有字的「(3)」是公式编号，不算（清单的「(1)」右边接着这一条的字）。行首的参考文献
+    标记 [n] 只在 [n-1] 或 [n+1] 也从同一处（左右差 3 磅以内）开头时算：正文里折到行首的引用
+    「[2] and [3] showed…」不是参考文献表的一条。"""
+
+    def same_row(rect, other) -> bool:
+        return abs((other[1] + other[3]) / 2 - (rect[1] + rect[3]) / 2) <= _SAME_ROW
+
+    kept = [(text, rect) for text, rect in lines
+            if not (_EQUATION_NUMBER.fullmatch(text.strip())
+                    and not any(other[0] >= rect[2] - 1 and same_row(rect, other)
+                                for other_text, other in lines if other is not rect and other_text.strip()))]
+    at_start: dict[str, list[float]] = collections.defaultdict(list)
+    for text, rect in kept:
+        for found in _MARKER.finditer(text):
+            if not text[:found.start()].strip():
+                at_start[found.group(0)].append(rect[0])
+
+    def lined_up(marker: str, x: float) -> bool:
+        if not marker.startswith("["):
+            return True
+        number = int(marker[1:-1])
+        return any(abs(other - x) <= 3 for near in (f"[{number - 1}]", f"[{number + 1}]")
+                   for other in at_start.get(near, ()))
+
     starts: collections.Counter = collections.Counter()
     inside: collections.Counter = collections.Counter()
-    for text, rect in lines:
-        middle = (rect[1] + rect[3]) / 2
-        leftmost = not any(other[2] <= rect[0] + 1 and abs((other[1] + other[3]) / 2 - middle) <= _SAME_ROW
+    for text, rect in kept:
+        leftmost = not any(rect[0] - _SAME_LINE_GAP <= other[2] <= rect[0] + 1 and same_row(rect, other)
                            for other_text, other in lines if other is not rect and other_text.strip())
         for found in _MARKER.finditer(text):
-            if leftmost and not text[:found.start()].strip():
-                starts[found.group(0)] += 1
+            marker = found.group(0)
+            if leftmost and not text[:found.start()].strip() and lined_up(marker, rect[0]):
+                starts[marker] += 1
             else:
-                inside[found.group(0)] += 1
+                inside[marker] += 1
     return starts, inside
 
 

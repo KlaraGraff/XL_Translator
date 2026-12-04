@@ -432,6 +432,7 @@ class CadSurface(Surface):
             context: str = "",
             term_session: Any = None,
             review_contexts: dict[str, str] | None = None,
+            layout_context: str = "",
         ) -> dict[str, str]:
             # 接口放弃、停止时没发出去的条目不在结果里：管线记为「未获得译文」，图纸里保留
             # 原文，结果标为需复核（不再当成「已翻译」计数）。
@@ -451,6 +452,8 @@ class CadSurface(Surface):
                 fail_if_nothing_translated=True,
                 # 复查时随条目附上图纸里前后几条文字（R3.2）。
                 review_contexts=review_contexts,
+                # 图纸表格里短文字（「合」「分」）的同一行、同一列往上的文字（core.grid_context）。
+                layout_context=layout_context,
             )
 
         def translate_batch_with_sources(

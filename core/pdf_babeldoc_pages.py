@@ -99,7 +99,7 @@ class PdfBabelDocPagesMixin:
 
     def _babeldoc_translate_fn(self):
         """BabelDOC 每次要译文时调它：(kind, text) -> 译文。"""
-        from core.babeldoc_component import LITERAL_RULES
+        from core.babeldoc_component import reflow_rules
         from core.pdf_vector.classify import target_language_name
 
         hooks = self._inplace_hooks
@@ -107,6 +107,7 @@ class PdfBabelDocPagesMixin:
         system = str(getattr(hooks, "chat_system_prompt", "") or "")
         retries = max(0, int(getattr(hooks, "chat_retries", 2) or 0))
         language = target_language_name(self._settings.pdf.target_lang)
+        rules = reflow_rules()
         stop = self._stop_event
 
         def translate(kind: str, text: str) -> str:
@@ -114,7 +115,7 @@ class PdfBabelDocPagesMixin:
                 # BabelDOC 整批的回答解析不了时，改成一段一段问。
                 user = (f"Translate the following text into {language}. Keep every placeholder such as "
                         "{v1}, <style id='1'> and </style> unchanged and in place. "
-                        f"{LITERAL_RULES} Output only the translation, without any explanation.\n\n{text}")
+                        f"{rules} Output only the translation, without any explanation.\n\n{text}")
             else:
                 user = text
             for attempt in range(retries + 1):
@@ -158,7 +159,7 @@ class PdfBabelDocPagesMixin:
 
         结果记在 ``_babeldoc_pages``：(源文件路径, 页码) → {status: done|failed|stopped, message,
         pdf_path}。转 Word 只转没 done 的页（PdfWordSegmentsMixin._planned_word_pages）。"""
-        from core.babeldoc_component import LITERAL_RULES, translate_pdf
+        from core.babeldoc_component import reflow_rules, translate_pdf
         from core.pdf_babeldoc_check import check_pages
         from core.pdf_word_segments import _extract_pdf_pages
 
@@ -206,7 +207,7 @@ class PdfBabelDocPagesMixin:
             try:
                 result = translate_pdf(
                     source, work, pages=pages, lang_in=self._babeldoc_source_lang(source, pages),
-                    lang_out=target, translate=translate, workers=workers, custom_prompt=LITERAL_RULES,
+                    lang_out=target, translate=translate, workers=workers, custom_prompt=reflow_rules(),
                     glossary=glossary, progress=progress, should_stop=self._stop_event.is_set,
                 )
             except Exception as exc:  # noqa: BLE001 - one file only costs its pages a fallback
@@ -316,14 +317,14 @@ class PdfBabelDocPagesMixin:
     def _babeldoc_second_try(self, name: str, source: Path, work: Path, pages: list[int], translate, workers: int,
                              target: str, glossary: list) -> tuple[Path, dict] | None:
         """没过检查的页只拿这几页再排一次、再查一次：返回（译文 PDF, 逐页检查结果）；排不成返回 None。"""
-        from core.babeldoc_component import LITERAL_RULES, translate_pdf
+        from core.babeldoc_component import reflow_rules, translate_pdf
         from core.pdf_babeldoc_check import check_pages
 
         self._log("INFO", f"[{name}] 第 {_page_list(pages)} 页段落重排没通过检查，只拿这几页再排一次。")
         try:
             result = translate_pdf(
                 source, work, pages=pages, lang_in=self._babeldoc_source_lang(source, pages), lang_out=target,
-                translate=translate, workers=workers, custom_prompt=LITERAL_RULES, glossary=glossary,
+                translate=translate, workers=workers, custom_prompt=reflow_rules(), glossary=glossary,
                 should_stop=self._stop_event.is_set,
             )
             if result.requests:

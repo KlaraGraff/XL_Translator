@@ -265,6 +265,7 @@ def test_quiz_passes_good_model_and_blocks_bad_one(tmp_path, monkeypatch):
 
 def test_quiz_unfinished_is_not_stored(tmp_path, monkeypatch):
     monkeypatch.setattr(review_quiz, "_path", lambda: tmp_path / "review_quiz.json")
+    monkeypatch.setattr(review_quiz, "RETRY_DELAYS", (0.01, 0.01))
     engine = FakeEngine(RuntimeError("offline"))
     assert review_quiz.model_can_review(engine) == (None, None)
     assert not (tmp_path / "review_quiz.json").exists()
@@ -372,3 +373,138 @@ def test_step_is_off_when_switch_off(monkeypatch):
     assert full_review_step.run_step(engine=engine, translations={}, unit_order=_order([]),
                                      source_lang="zh", target_lang="en") is None
     assert engine.calls == []
+
+
+# ── 中转站忙时的小测验（2026-12-03：尺子 12 份里 9 份因为小测验没跑完而没审） ──
+
+
+def _flaky(engine, fail_first: int, exc: Exception):
+    """每道题的前 ``fail_first`` 次请求都失败（按题目第一条原文计数）。"""
+    seen: dict[str, int] = {}
+    answer = engine.answer
+
+    def flaky(payload):
+        key = payload["items"][0]["source"]
+        seen[key] = seen.get(key, 0) + 1
+        if seen[key] <= fail_first:
+            return exc
+        return answer(payload)
+
+    engine.answer = flaky
+    return engine
+
+
+def test_quiz_retries_failed_requests_then_passes(tmp_path, monkeypatch):
+    monkeypatch.setattr(review_quiz, "_path", lambda: tmp_path / "review_quiz.json")
+    monkeypatch.setattr(review_quiz, "RETRY_DELAYS", (0.01, 0.01))
+    engine = _flaky(_quiz_engine(True), 2, ConnectionError("502 Bad Gateway"))
+    ok, record = review_quiz.model_can_review(engine)
+    assert ok is True and record["found"] == 8 and "unanswered" not in record
+    assert len(engine.calls) == 12 * 3
+
+
+def test_quiz_partial_answers_decide_when_outcome_is_settled(tmp_path, monkeypatch):
+    monkeypatch.setattr(review_quiz, "_path", lambda: tmp_path / "review_quiz.json")
+    monkeypatch.setattr(review_quiz, "RETRY_DELAYS", ())
+    good = _quiz_engine(True)
+    dead = {review_quiz.QUIZ[0].pairs[0][0], review_quiz.QUIZ[1].pairs[0][0]}  # 两道错题一直答不成
+    inner = good.answer
+    good.answer = lambda payload: RuntimeError("502") if payload["items"][0]["source"] in dead else inner(payload)
+    ok, record = review_quiz.model_can_review(good)
+    assert ok is True and record["found"] == 6 and record["unanswered"] == 2
+
+
+def test_quiz_partial_answers_unsettled_stays_unknown():
+    result = review_quiz.QuizResult(found=4, misfired=0, wrong_total=6, clean_total=4, complete=False, missing_wrong=2)
+    assert result.verdict is None
+    assert review_quiz.QuizResult(4, 0, 8, 2, False, 0, 2).verdict is False
+    assert review_quiz.QuizResult(5, 1, 8, 3, False, 0, 1).verdict is None
+    assert review_quiz.QuizResult(5, 0, 8, 3, False, 0, 1).verdict is True
+    assert review_quiz.QuizResult(8, 2, 8, 3, False, 0, 1).verdict is False
+
+
+def test_quiz_unfinished_reuses_expired_result(tmp_path, monkeypatch):
+    monkeypatch.setattr(review_quiz, "_path", lambda: tmp_path / "review_quiz.json")
+    monkeypatch.setattr(review_quiz, "RETRY_DELAYS", ())
+    good = _quiz_engine(True)
+    review_quiz.model_can_review(good)
+    data = json.loads((tmp_path / "review_quiz.json").read_text(encoding="utf-8"))
+    data[good.engine_name]["time"] -= 40 * 86400
+    (tmp_path / "review_quiz.json").write_text(json.dumps(data), encoding="utf-8")
+    good.answer = RuntimeError("offline")
+    ok, record = review_quiz.model_can_review(good)
+    assert ok is True and record["reused_stale"] is True
+
+
+def test_quiz_runs_once_for_concurrent_tasks(tmp_path, monkeypatch):
+    import threading
+
+    monkeypatch.setattr(review_quiz, "_path", lambda: tmp_path / "review_quiz.json")
+    engine = _quiz_engine(True)
+    outcomes = []
+    threads = [threading.Thread(target=lambda: outcomes.append(review_quiz.model_can_review(engine)[0])) for _ in range(4)]
+    for thread in threads:
+        thread.start()
+    for thread in threads:
+        thread.join()
+    assert outcomes == [True] * 4 and len(engine.calls) == 12
+
+
+def test_step_warns_when_quiz_unfinished(tmp_path, monkeypatch):
+    from core import full_review_step
+
+    monkeypatch.setattr(review_quiz, "_path", lambda: tmp_path / "review_quiz.json")
+    monkeypatch.setattr(review_quiz, "RETRY_DELAYS", ())
+    monkeypatch.setenv("TRANSLATOR_SWITCH_FULL_REVIEW", "1")
+    texts = [f"第 {i} 条原文，内容足够长以便进入审校窗口。" for i in range(40)]
+    translations = {text: f"Sentence {i} translated." for i, text in enumerate(texts)}
+    logs = []
+    result = full_review_step.run_step(
+        engine=FakeEngine(RuntimeError("offline")),
+        translations=translations,
+        unit_order=_order(texts),
+        source_lang="zh",
+        target_lang="en",
+        log=lambda level, message: logs.append((level, message)),
+    )
+    assert result is not None and result.skipped_reason == "quiz_unfinished"
+    assert any(level == "WARN" and "全文审校这次没有做" in message for level, message in logs)
+    assert full_review_step.report(result)["skipped_reason"] == "quiz_unfinished"
+
+
+# ── 窗口没审成时再问（内部开关 full_review_retry，默认关、等批测） ──
+
+
+def _window_flaky(fail_first: int):
+    attempts = {"n": 0}
+
+    def answer(payload):
+        attempts["n"] += 1
+        if attempts["n"] <= fail_first:
+            return RuntimeError("502 Bad Gateway")
+        return {"changes": [_change("1", "Sentence number 0 of the source, which is a bit longer.")]}
+
+    return FakeEngine(answer)
+
+
+def test_window_retry_off_by_default_keeps_old_behaviour(monkeypatch):
+    monkeypatch.delenv("TRANSLATOR_SWITCH_FULL_REVIEW_RETRY", raising=False)
+    engine = _window_flaky(1)
+    result = fr.run_full_review(_units(5), engine=engine, source_lang="zh", target_lang="en")
+    assert result.failed == 1 and result.adopted == {} and len(engine.calls) == 1
+
+
+def test_window_retry_on_reviews_after_failures(monkeypatch):
+    monkeypatch.setenv("TRANSLATOR_SWITCH_FULL_REVIEW_RETRY", "1")
+    monkeypatch.setattr(fr, "WINDOW_RETRY_DELAYS", (0.01, 0.01))
+    engine = _window_flaky(2)
+    result = fr.run_full_review(_units(5), engine=engine, source_lang="zh", target_lang="en")
+    assert result.failed == 0 and set(result.adopted) == {"u0"} and len(engine.calls) == 3
+
+
+def test_window_retry_gives_up_after_the_last_try(monkeypatch):
+    monkeypatch.setenv("TRANSLATOR_SWITCH_FULL_REVIEW_RETRY", "1")
+    monkeypatch.setattr(fr, "WINDOW_RETRY_DELAYS", (0.01, 0.01))
+    engine = _window_flaky(5)
+    result = fr.run_full_review(_units(5), engine=engine, source_lang="zh", target_lang="en")
+    assert result.failed == 1 and result.adopted == {} and len(engine.calls) == 3

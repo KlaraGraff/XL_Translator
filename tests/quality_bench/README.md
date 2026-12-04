@@ -32,7 +32,8 @@
 
 **Q3 长样本（2026-12-03）**：`zh-x1`（`samples/xlong_x.py`，正文在 `samples/data/zh_x1_part*.txt`）是一份 24 章、约 1.16 万折算字的规格书，
 21 个术语跨章节出现，含术语的段落也进盲评。比其余样本加起来还长，默认不跑：`--docs xlong` 或 `zh-x1` 才跑；工作流 `docs` 只填 `zh-x1` 时单独排队，
-不占尺子的排队位。`switches` 里 `term_round_chars=5000` 让统一用词每 5000 折算字一轮（Q3 量分轮用）。
+不占尺子的排队位。`zh-x2`（同一个文件，正文 `samples/data/zh_x2_part*.txt`）是 34 章、约 7.2 万折算字的合成规格书，
+由 `gen-long` 命令让裁判模型写一次后提交；它按真实的 3 万字一轮分轮，一遍要四五十分钟，`docs` 只填 `zh-x2` 时每个结果名各自排队。`switches` 里 `term_round_chars=5000` 让统一用词每 5000 折算字一轮（Q3 量分轮用）。
 
 ## 四个数
 
@@ -107,3 +108,15 @@
 - 检查点只问「有上下文才能答对」的东西，忠实的译法都要列进备选，宁可少判不错判。
 - 同一份文件里两个检查点不能是同一句原文：应用对相同原文只翻一次。
 - 加题会改变 dev/holdout 的分法和基线，加完要重跑 `e0`。
+
+## 提示词缓存
+
+- 每份结果的 `ledger` 带 `cached_tokens`（缓存命中）和 `tokens_by_use`（「工序|模型」→ 输入、输出、命中），
+  看哪道工序花得多、命中多少。审校小测验（`review_quiz`）每个任务都是新装的应用数据，所以每份都跑一遍，
+  算用户花费时要去掉。
+- `command=cache-probe`：直接问中转站，看 luna / sol 在各条线路上怎么报命中、带不带 `prompt_cache_key` 有没有差别；
+  `extra_args=--burst` 只测「同时发 8 个」冷启动和先预热一个的差别。只打印模型名和 usage。
+- 本机看请求怎么排：`QUALITY_BENCH_CAPTURE=文件 QUALITY_BENCH_FAKE_MODEL=gpt-6-luna QUALITY_BENCH_FAKE_CLEANER=gpt-6.2-sol
+  python -m tests.quality_bench run --fake …` 把假模型收到的每个请求记下来，再
+  `python -m tests.quality_bench.cache_sim 文件` 按 OpenAI 的规则（同一缓存标识、开头一字不差、至少 1,024 tokens）
+  模拟每道工序能命中多少。改了提示词拼装后跑一遍，前后对比。

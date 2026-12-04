@@ -520,6 +520,45 @@ def test_numbers_glued_together_send_the_page_back(tmp_path):
     assert REASON_NUMBERS in wrapped.reasons, wrapped
 
 
+def _html_pdf(path: Path, html: str) -> Path:
+    doc = fitz.open()
+    page = doc.new_page(width=595, height=842)
+    page.insert_htmlbox(fitz.Rect(50, 50, 545, 400), html)
+    doc.save(path)
+    return path
+
+
+def test_superscript_marks_read_together_are_not_lost_numbers(tmp_path):
+    # README 样本论文第 1 页（2026-12-03）：段落重排把单位前的「¹」挪到了作者行「Coauthor²」后面，读出来是
+    # 「Coauthor21」，以前算少了 1 和 2，整页退给原位替换（那一页原位替换把公式也翻了）。
+    from core.pdf_babeldoc_check import REASON_NUMBERS, check_pages
+
+    head = '<p style="font-size:12pt">Sample Author<sup>1</sup>, Example Coauthor<sup>2</sup></p>'
+    src = _html_pdf(tmp_path / "source.pdf", head + '<p style="font-size:9pt"><sup>1</sup>Department of Civil '
+                    'Engineering, Example University</p><p style="font-size:9pt"><sup>2</sup>Institute of Structural '
+                    'Materials, Sample Laboratory</p>')
+    moved = _html_pdf(tmp_path / "moved.pdf", '<p style="font-size:12pt">Sample Author<sup>1</sup>, Example '
+                      'Coauthor<sup>2</sup><sup>1</sup></p><p style="font-size:9pt">Example University 土木工程系'
+                      '<sup>2</sup>结构材料研究所，Sample Laboratory</p>')
+    verdict = check_pages(src, moved, [1], target_lang="zh")[1]
+    assert REASON_NUMBERS not in verdict.reasons, verdict
+    # 上标真的丢了一个：数字字符少了，照旧挡
+    dropped = _html_pdf(tmp_path / "dropped.pdf", '<p style="font-size:12pt">Sample Author<sup>1</sup>, Example '
+                        'Coauthor<sup>2</sup></p><p style="font-size:9pt">Example University 土木工程系'
+                        '<sup>2</sup>结构材料研究所，Sample Laboratory</p>')
+    assert REASON_NUMBERS in check_pages(src, dropped, [1], target_lang="zh")[1].reasons
+    # 正文里的数粘在一起不是上标，照旧挡
+    plain = _html_pdf(tmp_path / "plain.pdf", '<p>1.1 The maximum-matching problem 3</p><p>1.2 A naive approach 5</p>')
+    glued = _html_pdf(tmp_path / "glued.pdf", '<p>1.1 最大匹配问题 .31.2 朴素方法 .5</p>')
+    assert REASON_NUMBERS in check_pages(plain, glued, [1], target_lang="zh")[1].reasons
+    # 页上有上标 ¹ ² ³，正文的数粘成「31.2」（正文字号）：不能借上标放过
+    sups = '<p>See notes<sup>1</sup>, <sup>2</sup> and <sup>3</sup>.</p>'
+    cited = _html_pdf(tmp_path / "cited.pdf", sups + '<p>1.2 The maximum-matching problem</p><p>Page 3</p>')
+    cited_glued = _html_pdf(tmp_path / "cited_glued.pdf", '<p>见注<sup>1</sup>、<sup>2</sup> 和 <sup>3</sup>。</p>'
+                            '<p>最大匹配问题 第 31.2</p>')
+    assert REASON_NUMBERS in check_pages(cited, cited_glued, [1], target_lang="zh")[1].reasons
+
+
 def test_a_formula_placeholder_with_a_broken_bracket_is_markup(tmp_path):
     # 讲义第 47 页：「{v38>」漏进正文，以前只有数字检查碰巧挡住
     from core.pdf_babeldoc_check import REASON_MARKUP
@@ -568,6 +607,78 @@ def test_one_list_item_glued_onto_the_line_before_fails(tmp_path):
     mention = _lines(["We prove (ii) first and then", "(iii) follows from it."])
     moved = _check(tmp_path, [mention], [_lines(["我们先证明 (ii)，然后 (iii) 由它推出。"])])[1]
     assert REASON_LIST not in moved.reasons, moved
+
+
+def _two_column_pdf(path: Path, left: list[str], right: list[str]) -> Path:
+    """左右两栏，同一高度各一行（双栏论文）。"""
+    doc = fitz.open()
+    page = doc.new_page(width=595, height=842)
+    for index in range(max(len(left), len(right))):
+        y = 80.0 + index * 14
+        if index < len(left):
+            page.insert_text((50, y), left[index], fontsize=9, fontname="helv")
+        if index < len(right):
+            cjk = any("一" <= ch <= "鿿" for ch in right[index])
+            page.insert_text((310, y), right[index], fontsize=9, fontname="china-s" if cjk else "helv")
+    doc.save(path)
+    return path
+
+
+def test_a_list_in_the_right_column_merged_into_one_paragraph_fails(tmp_path):
+    # README 样本论文第 2 页（2026-12-03）：右栏结论 1. 2. 3. 和参考文献 [1] [2] [3] 各并成一段；左栏同一高度
+    # 有字，以前右栏行首的标记都算成「行中间」，检查放过了。
+    from core.pdf_babeldoc_check import REASON_LIST, check_pages
+
+    left = ["The model was applied to a raft cast in a single lift."] * 9
+    source = ["1. A model predicts the core temperature.", "2. The cracking index is most sensitive.",
+              "3. Insulation is effective only if kept.", "References",
+              "[1] ACI Committee 207, Guide to Mass Concrete.", "[2] H. S. Carslaw, Conduction of Heat.",
+              "[3] Z. P. Bazant, Prediction of creep."]
+    merged = ["1. 模型能预测核心温度。2. 开裂指数最", "敏感。3. 保温只有保持才有效。", "参考文献",
+              "[1] ACI 207 委员会，大体积混凝土指南。[2] H. S.", "Carslaw，固体中的热传导。[3] Z. P. Bazant，", "徐变预测。"]
+    src = _two_column_pdf(tmp_path / "source.pdf", left, source)
+    out = _two_column_pdf(tmp_path / "merged.pdf", ["模型用于一块一次浇筑的筏板。"] * 9, merged)
+    verdict = check_pages(src, out, [1], target_lang="zh")[1]
+    assert REASON_LIST in verdict.reasons, verdict
+    joined = next(detail for detail in verdict.details if detail.startswith("list items on one line"))
+    assert "'2.'" in joined and "'[2]'" in joined, verdict.details
+    kept = _two_column_pdf(tmp_path / "kept.pdf", ["模型用于一块一次浇筑的筏板。"] * 9,
+                           ["1. 模型能预测核心温度。", "2. 开裂指数最敏感。", "3. 保温只有保持才有效。", "参考文献",
+                            "[1] ACI 207 委员会，大体积混凝土指南。", "[2] H. S. Carslaw，固体中的热传导。",
+                            "[3] Z. P. Bazant，徐变预测。"])
+    assert REASON_LIST not in check_pages(src, kept, [1], target_lang="zh")[1].reasons
+
+
+def test_a_citation_wrapped_to_a_line_start_is_not_a_reference_entry():
+    # 正文里折到行首的引用「[2] and [3] showed…」，译文排到行中间：不是参考文献表并了段
+    from core.pdf_layout_loss import joined_list_items
+
+    source = [("Earlier work", (54, 100, 300, 110)), ("[2] and [3] showed the same trend.", (54, 112, 300, 122)),
+              ("[1] ACI Committee 207, Guide.", (312, 500, 558, 510)), ("[2] H. S. Carslaw, Heat.", (312, 530, 558, 540)),
+              ("[3] Z. P. Bazant, Creep.", (312, 560, 558, 570))]
+    output = [("早先的研究 [2] 和 [3] 显示了同样的趋势。", (54, 100, 300, 110)),
+              ("[1] ACI 207 委员会，指南。", (312, 500, 558, 510)), ("[2] H. S. Carslaw，传热。", (312, 530, 558, 540)),
+              ("[3] Z. P. Bazant，徐变。", (312, 560, 558, 570))]
+    assert joined_list_items(source, output) == []
+
+
+def test_a_list_marker_in_its_own_span_still_counts():
+    # Word 转出的 PDF：「(1)」单独一截，右边隔一个 Tab 是这一条的字；第 (2) 条并进上一行要拦
+    from core.pdf_layout_loss import joined_list_items
+
+    source = [("(1)", (60, 100, 72, 110)), ("Check the passport.", (90, 100, 300, 110)),
+              ("(2)", (60, 112, 72, 122)), ("Check the visa.", (90, 112, 300, 122))]
+    output = [("(1)", (60, 100, 72, 110)), ("核对护照。(2) 核对签证。", (90, 100, 300, 110))]
+    assert joined_list_items(source, output) == ["(2)"]
+
+
+def test_equation_numbers_are_not_list_markers():
+    # 公式编号「(3)」「(4)」单独一截排在公式右边，换了位置也不算清单并行
+    from core.pdf_layout_loss import joined_list_items
+
+    source = [("(3)", (540, 100, 555, 110)), ("(4)", (540, 160, 555, 170)), ("where the heat flows", (310, 180, 500, 190))]
+    output = [("(3)", (540, 100, 555, 110)), ("其中 T = 0 (4)", (310, 160, 555, 170))]
+    assert joined_list_items(source, output) == []
 
 
 def test_letters_of_another_language_send_the_page_back(tmp_path):
@@ -958,6 +1069,18 @@ def test_text_pages_use_paragraph_reflow_and_failing_pages_go_to_word(tmp_path):
     assert len(warnings) == 1 and "第 2 页段落重排没通过检查（有段落没有翻译" in warnings[0], warnings
     assert not [text for _level, text in logs if "大幅面" in text]
     assert record.skipped_oversize_page_count == 0
+
+
+def test_glued_words_hint_rides_on_the_reflow_prompt_only_when_switched_on(tmp_path, monkeypatch):
+    # README 样本论文第 2 页：BabelDOC 读出「3.2days」「at3.0」，模型照「原样抄」留在译文里（开关默认关，等批测）
+    from core.internal_switches import PDF_REFLOW_GLUED_WORDS, env_name
+
+    assert component.reflow_rules() == component.LITERAL_RULES
+    monkeypatch.setenv(env_name(PDF_REFLOW_GLUED_WORDS), "1")
+    assert component.reflow_rules() == f"{component.LITERAL_RULES} {component.GLUED_WORDS_RULES}"
+    fake = _Runs(good_pages={1, 2})
+    _run_task(tmp_path, fake_babeldoc=fake)
+    assert component.GLUED_WORDS_RULES in fake.calls[0]["custom_prompt"]
 
 
 def test_a_page_that_passes_on_the_second_reflow_is_kept(tmp_path):

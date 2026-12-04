@@ -248,6 +248,8 @@ class CallLedger:
         self._discarded = 0
         self._reasons: dict[str, int] = {}
         self._by_purpose: dict[str, int] = {}
+        # 工序|模型 → [输入, 输出, 缓存命中（读不到为 None）]：看提示词缓存在哪道工序上省了多少。
+        self._tokens_by_use: dict[str, list] = {}
         self._tokens_in = 0
         self._tokens_out = 0
         self._tokens_cached = 0
@@ -352,6 +354,11 @@ class CallLedger:
             self._by_purpose[row.purpose] = self._by_purpose.get(row.purpose, 0) + 1
             self._tokens_in += row.input_tokens or 0
             self._tokens_out += row.output_tokens or 0
+            use = self._tokens_by_use.setdefault(f"{row.purpose}|{row.model}", [0, 0, None])
+            use[0] += row.input_tokens or 0
+            use[1] += row.output_tokens or 0
+            if row.cached_tokens is not None:
+                use[2] = (use[2] or 0) + row.cached_tokens
             if row.cached_tokens is not None:
                 self._tokens_cached += row.cached_tokens
                 self._cached_known = True
@@ -452,6 +459,10 @@ class CallLedger:
                 "input_tokens": self._tokens_in,
                 "output_tokens": self._tokens_out,
                 "cached_tokens": self._tokens_cached if self._cached_known else None,
+                "tokens_by_use": {
+                    key: {"in": value[0], "out": value[1], "cached": value[2]}
+                    for key, value in self._tokens_by_use.items()
+                },
                 "estimated": self._estimated,
                 "seconds": round(total, 3),
                 "phases": phases,

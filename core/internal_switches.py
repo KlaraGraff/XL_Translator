@@ -43,6 +43,10 @@ SAMPLING_TEMPERATURE = "sampling_temperature"
 # 全文审校（工作包 4，core.full_review）：翻译和各道检查都做完后，按窗口通读译文、只改窗口里看得出的问题。
 # maple 2026-12-02 定为默认开（细则 0.3 第 4 条）。
 FULL_REVIEW = "full_review"
+# 全文审校的窗口没审成（读超时、服务端出错、答案读不出）时隔一会再问（core.full_review.WINDOW_RETRY_DELAYS）。
+# 限流本来就按共享退避重发，不在此列。会让中转站忙时多审几个窗口、改动译文，所以先关着等批测
+# （docs/VERIFICATION_BATCHES.md，2026-12-03 中转站忙时尺子里一份文档 7 个窗口读超时没审）。
+FULL_REVIEW_RETRY = "full_review_retry"
 # 流式接收和空闲超时（工作包 3c，细则第八节，core.text_transport）：chat 路线也流式接收，
 # 超时改成「多久没收到新内容」，总时长上限随批的大小放宽，中途断了完整的几条先收下。
 # 不改译文内容（假模型下输出逐字节相同），默认开。
@@ -55,7 +59,8 @@ DOCX_FAST_TEXT = "docx_fast_text"
 DOCUMENT_TERMS_FAST = "document_terms_fast"
 
 # 长文档的统一用词按规模加量（细则第十一节 Q3，core.document_terms.term_rounds）：每 3 万折算字多定一轮词，
-# 最多 6 轮，后一轮带上前几轮已定的词。不到 3 万折算字的文档不受影响。尺子量过再定默认开不开。
+# 最多 6 轮，后一轮带上前几轮已定的词。不到 3 万折算字的文档不受影响。2026-12-03 用 7.2 万折算字的长样本 zh-x2
+# 量过（细则 Q3 执行记录）：术语前后不一三对都少了一截，盲评三对平均在波动内，默认开。
 DOCUMENT_TERMS_ROUNDS = "document_terms_rounds"
 
 # 拉齐扩展格式（PPT、文本、字幕）、CAD、Excel 缺的质量工序（工作包 5.0 之后，maple 2026-12-02
@@ -114,6 +119,19 @@ TYPOGRAPHY_RULES = "typography_rules"
 # 尺子上一次都没走到最后一轮、译文和没这个功能时一样，定向实验 luna 第一轮就全改对；不变差，默认开（细则 Q4 执行记录）。
 STRONG_LAST_RETRY = "strong_last_retry"
 
+# 段落重排（BabelDOC）的提示词多一句（core.babeldoc_component.reflow_rules）：PDF 里读出来的字有时词间少了空格
+# （「modelpredicted」「3.2days」「at3.0」），照「数字、单位、编号原样抄」的规则，模型把它们当成编号原样留下，
+# 译文里出现「出现在at3.0 days」；「Fig. 1」也被当成引用标记没翻。告诉模型这是读 PDF 丢了空格、按分开的词翻，
+# days 这类单位词和 Fig. 1、Table 2 这类图表号照常翻，只有 mm、°C 这类单位符号原样。README 样本论文第 2 页，
+# 2026-12-03。会改译文：默认关，等批测（docs/VERIFICATION_BATCHES.md）。
+PDF_REFLOW_GLUED_WORDS = "pdf_reflow_glued_words"
+# 图纸短格子认行和列（core.grid_context）：PDF 原位替换、CAD 给「合」「分」这类短文字附上同一行左右、
+# 同一列往上（表头）的文字。以前只看紧挨着的文字，表格一格宽、一行高，常常什么都找不到。
+GRID_CONTEXT = "grid_context"
+# 上下文包：整批都在同一列才说「本批所在的列」，否则逐条说（core.context_pack）。会改 Excel/Word 的
+# 提示词，按攒批验证规则先默认关，跟下一批全样本尺子一起量。
+CONTEXT_COLUMN_STRICT = "context_column_strict"
+
 _DEFAULTS: dict[str, bool] = {
     CONCURRENCY_RECOVERY: True,
     PERSISTENT_TRANSPORT: True,
@@ -146,8 +164,12 @@ _DEFAULTS: dict[str, bool] = {
     DOCUMENT_TERMS_FAST: True,
     TYPOGRAPHY_RULES: True,
     FULL_REVIEW: True,
+    FULL_REVIEW_RETRY: False,
     STRONG_LAST_RETRY: True,
-    DOCUMENT_TERMS_ROUNDS: False,
+    DOCUMENT_TERMS_ROUNDS: True,
+    PDF_REFLOW_GLUED_WORDS: False,
+    GRID_CONTEXT: True,
+    CONTEXT_COLUMN_STRICT: False,
 }
 
 _TRUE = {"1", "true", "on", "yes"}

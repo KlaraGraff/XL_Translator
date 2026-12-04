@@ -45,6 +45,11 @@ def main() -> int:
         app_data = work / "app-data"
         env = {**os.environ, "TRANSLATOR_APP_DATA_DIR": str(app_data)}
         env.pop("TRANSLATOR_SIDECAR_PARENT_PID", None)
+        # switches 输入里的 TRANSLATOR_SWITCH_X=1 等，按环境变量传给翻译（看开关后面的效果）
+        for pair in os.environ.get("README_ENV", "").replace(",", " ").split():
+            key, _, value = pair.partition("=")
+            if key.startswith("TRANSLATOR_") and value:
+                env[key] = value
         seeded = run([
             sys.executable, "agent/testing/seed_test_model.py", "--target", str(app_data),
             "--provider", "custom_openai", "--model", model, "--base-url", base_url,

@@ -39,6 +39,7 @@ from core.cad_layout import (
     fit_cell_mtext,
     fit_table_cells,
     fit_translated_texts,
+    short_text_grid,
     short_text_rows,
     sync_start_points,
     text_signatures,
@@ -75,9 +76,11 @@ from core.internal_switches import (
     ALIGN_RESIDUAL_REPAIR,
     ALIGN_REVIEW_CONTEXT,
     ALIGN_STORE_SENTENCES,
+    GRID_CONTEXT,
     UNIFIED_CORE_CAD,
     is_enabled,
 )
+from core.grid_context import grid_context_block
 from core import typography_step
 from core.translation_core.drawing_job import DrawingJob
 from core.key_info_check import REVIEW_PROBLEM as KEY_INFO_PROBLEM
@@ -1769,8 +1772,23 @@ def read_profile_inputs(dxf: str | Path, options: CadPipelineOptions) -> tuple[l
         return None
     return (
         [unit.plain_text for unit in units],
-        short_text_rows(records, _plain_text, is_context_sensitive),
+        _profile_rows(records),
     )
+
+
+def _profile_rows(records: Sequence[Any]) -> list[str]:
+    """给写图纸说明那次请求看的短词连读：同一行紧挨着的（「FM 甲 1021」），再加表格里的行、列邻居
+    （内部开关 grid_context）。图纸说明在提示词里说短词以它为准：说明里把断路器列的「合」写成
+    「合格」，翻译批里再附表头也压不过来，所以写说明时也要看到表头。"""
+    rows = short_text_rows(records, _plain_text, is_context_sensitive)
+    if is_enabled(GRID_CONTEXT):
+        # 已经连读成一行的短词（门号「FM 甲 1021」）不再重复列它的行、列邻居
+        joined = {word for row in rows for word in row.split()}
+        rows = rows + [
+            line for line in short_text_grid(records, _plain_text, is_context_sensitive)
+            if line.partition("」")[0].lstrip("「") not in joined
+        ]
+    return rows
 
 
 class CadTranslationPipeline:
@@ -1820,6 +1838,9 @@ class CadTranslationPipeline:
         # 说明交给肯接 ``context`` 参数的翻译器，带进每一批的提示词。
         self.profile_requester = profile_requester
         self.document_profile = ""
+        # 图纸表格里短文字的行、列邻居（core.grid_context，内部开关 grid_context），
+        # 交给肯接 ``layout_context`` 参数的翻译器，带进每一批的提示词。
+        self._grid_context = ""
         self.progress = progress
         self.stop_requested = stop_requested
         # 暂停闸门：用户点了暂停时阻塞到继续或停止为止。由任务 runner 提供；
@@ -1830,6 +1851,17 @@ class CadTranslationPipeline:
         # converter at scan / write / verify.
         self._stage_weights: dict[str, int] = CAD_STAGE_WEIGHTS
 
+
+    @staticmethod
+    def _short_text_grid(records: Sequence[Any], texts: Sequence[str]) -> str:
+        """这张图要翻译的短文字（两个字以内、四个字母以内的缩写）在表格行、列里的邻居，拼成一段。"""
+        if not texts or not is_enabled(GRID_CONTEXT):
+            return ""
+        wanted = {" ".join(str(text).split()) for text in texts if is_context_sensitive(text)}
+        if not wanted:
+            return ""
+        lines = short_text_grid(records, _plain_text, lambda text: text in wanted)
+        return grid_context_block(lines)
     def _check_translation(self, source: str, value: str, *, check_rules: bool = True) -> tuple[bool, str]:
         if self.trust_translations:
             return (True, "") if value else (False, "译文为空")
@@ -1973,6 +2005,8 @@ class CadTranslationPipeline:
             kwargs["error_callback"] = on_error
         if "context" in parameters and self.document_profile:
             kwargs["context"] = self.document_profile
+        if "layout_context" in parameters and self._grid_context:
+            kwargs["layout_context"] = self._grid_context
         # 记忆库词条随批附上、翻完核对：翻译器用会话把引擎包一层（TaskTermSession.wrap）。
         if "term_session" in parameters and self._term_session is not None:
             kwargs["term_session"] = self._term_session
@@ -2591,11 +2625,13 @@ class CadTranslationPipeline:
                 self.profile_requester(
                     [unit.plain_text for unit in job.units],
                     lambda level, message: self._emit("match", 0, 1, message, level=level),
-                    neighbor_rows=short_text_rows(job.records, _plain_text, is_context_sensitive),
+                    neighbor_rows=_profile_rows(job.records),
                 )
                 or ""
             ).strip()
             self._check_stop()
+        # 表格里短文字的行、列邻居（core.grid_context）：随每批翻译请求附上。
+        self._grid_context = self._short_text_grid(job.records, job.texts)
 
     def _drawing_memory(self, job: DrawingJob) -> None:
         """S7：记忆库整段套用。套用的译文也要过这张图纸的数字检查，没过的不用。"""

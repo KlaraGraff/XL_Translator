@@ -226,7 +226,9 @@ class PdfSurface(Surface):
         inplace_hooks = None
         if _inplace_enabled(settings):
             inplace_hooks = _inplace_hooks(
-                settings, tuple(request.connection_chains.get("translation") or ())
+                settings,
+                tuple(request.connection_chains.get("translation") or ()),
+                api_scheduler=request.api_schedulers.get("translation"),
             )
         from core.pdf_image_translation import PdfImageTranslationRunner  # 用到时再加载（工作包 1.9）
 
@@ -356,7 +358,7 @@ def _validate_image_model(settings: AppSettings) -> None:
         )
 
 
-def _inplace_hooks(settings: AppSettings, connection_ids: tuple[str, ...]):
+def _inplace_hooks(settings: AppSettings, connection_ids: tuple[str, ...], *, api_scheduler: Any = None):
     """「原位替换文字（Beta）」：文本翻译模型 + 可选的文字识别组件。
 
     引擎在第一次用到时才建（在任务线程里，拿任务开始时的密钥快照）。引擎、分批请求
@@ -380,6 +382,9 @@ def _inplace_hooks(settings: AppSettings, connection_ids: tuple[str, ...]):
         target_lang=target_lang,
         source_lang="auto",
         connection_ids=connection_ids,
+        # 与 Excel / Word 同一个并发调度器：被中转站限流（429）时自动降速、退避后重发
+        # 同一批。以前没接，429 第一次就整批放弃，中译英一整份几十秒就「全部失败」。
+        api_scheduler=api_scheduler,
         marked_in="pdf_pages",
         smart_mode=smart_mode,
     )
