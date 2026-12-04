@@ -32,6 +32,7 @@ from loguru import logger
 from core.output_metadata import is_translation_output
 
 from core.cad_cache import CadDxfCache
+from core.source_stats import SOURCE_STATS_MEMO
 from core.cad_list_layout import fit_bilingual_lists
 from core.cad_layout import (
     FitSettings,
@@ -422,12 +423,8 @@ def scan_cad_file(
 # 扫描是一次没有进度的请求，界面在它回来之前一直是「读取中」的骨架屏，开始按钮也是灰的。
 # 大图纸（转出来上百 MB 的 DXF）不在扫描里解析：留成「待统计」，由逐张统计带着进度去读。
 SCAN_PARSE_MAX_BYTES = 16 * 1024 * 1024
-# 逐张统计（或之前一次扫描）数过的图纸记在这里，重扫时直接用，不再解析一遍。
-_SUMMARY_MEMO_LIMIT = 256
-_summary_memo: dict[tuple[object, ...], CadScanSummary] = {}
-_summary_memo_lock = threading.Lock()
-
-
+# 逐张统计（或之前一次扫描）数过的图纸记在各页面共用的读取记忆里（core/source_stats.py），
+# 按 文件 + 大小 + 修改时间 + 影响计数的选项，重扫时直接用，不再解析一遍。
 def _small_enough_to_scan(path: Path) -> bool:
     try:
         return path.stat().st_size <= SCAN_PARSE_MAX_BYTES
@@ -449,17 +446,9 @@ def _pending_summary(source: Path, *, needs_conversion: bool) -> CadScanSummary:
     )
 
 
-def _summary_memo_key(source: Path, options: CadPipelineOptions) -> tuple[object, ...] | None:
-    try:
-        stat = source.stat()
-        resolved = str(source.resolve())
-    except OSError:
-        return None
+def _summary_options_key(options: CadPipelineOptions) -> tuple[object, ...]:
     # 只放影响计数的选项：语言对、图块文字、锁定名单、超长和目标语言判定。
     return (
-        resolved,
-        stat.st_size,
-        stat.st_mtime_ns,
         options.source_lang,
         options.target_lang,
         options.skip_target_language,
@@ -471,24 +460,14 @@ def _summary_memo_key(source: Path, options: CadPipelineOptions) -> tuple[object
 
 
 def _remembered_summary(source: Path, options: CadPipelineOptions) -> CadScanSummary | None:
-    key = _summary_memo_key(source, options)
-    if key is None:
-        return None
-    with _summary_memo_lock:
-        summary = _summary_memo.get(key)
+    summary = SOURCE_STATS_MEMO.get("cad", source, _summary_options_key(options))
     if summary is None:
         return None
     return replace(summary, path=source, filename=source.name)
 
 
 def _remember_summary(source: Path, options: CadPipelineOptions, summary: CadScanSummary) -> CadScanSummary:
-    key = _summary_memo_key(source, options)
-    if key is not None:
-        with _summary_memo_lock:
-            _summary_memo.pop(key, None)
-            _summary_memo[key] = summary
-            while len(_summary_memo) > _SUMMARY_MEMO_LIMIT:
-                _summary_memo.pop(next(iter(_summary_memo)))
+    SOURCE_STATS_MEMO.put("cad", source, summary, _summary_options_key(options))
     return summary
 
 

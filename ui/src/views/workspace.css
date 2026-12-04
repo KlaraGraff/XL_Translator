@@ -1217,3 +1217,14 @@ tr.hid {
   line-height: 1.5;
   color: var(--ink-3);
 }
+
+/* 读取时没数的文件逐个统计时，清单上方的进度条（CAD 的逐张统计条同样式，写在 buildCadCountBar 里）。 */
+.ws-count-bar {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 6px 12px;
+  font-size: 12px;
+  color: var(--ink-2);
+  border-bottom: 1px solid var(--line);
+}

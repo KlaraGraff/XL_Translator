@@ -13,6 +13,7 @@
 # core.image_detector（按 openpyxl 对象锚点解析图片）仍保留但未启用。
 # 本模块的图片/文本框计数走独立的 zip+XML 解析路径，与 image_detector 无关。
 # See docs/KNOWN_ISSUES.md for why image_detector source is retained but offline.
+import dataclasses
 import re
 import zipfile
 from dataclasses import dataclass, field
@@ -21,6 +22,7 @@ from pathlib import Path
 from loguru import logger
 from lxml import etree
 
+from core.source_stats import DEFAULT_TIME_BUDGET_SECONDS, ScanBudget, file_size, xml_parts_size
 from core.user_facing_errors import humanize_error
 from core.output_metadata import is_translation_output
 from core.opc_package import resolve_part as _resolve_part
@@ -65,6 +67,9 @@ class FileItem:
     # 带批注的单元格数量（批注文字不翻译，原样保留）。同一格上的多条回复算一条。
     # None 语义同 image_count：目前仅 .xls 为 None。
     comment_count: int | None = None
+    # 读取时没有打开它数（文件大或这次读取已经数了够久，见 core/source_stats.py）：
+    # 上面的计数都还不知道，界面显示「统计中」，随后逐个统计接口再数。
+    counts_pending: bool = False
 
 
 @dataclass
@@ -126,6 +131,7 @@ class ExcelScanResult:
             "comment_count_unknown_files": sum(
                 1 for item in self.items if item.comment_count is None
             ),
+            "counts_pending_count": sum(1 for item in self.items if item.counts_pending),
         }
 
     @property
@@ -173,13 +179,42 @@ def _is_generated_output(path: Path) -> bool:
     return any(GENERATED_OUTPUT_DIR_MARKER in part for part in path.parts)
 
 
-def scan_path(path: str | Path) -> list[FileItem]:
+def scan_path(path: str | Path, *, budget: ScanBudget | None = None) -> list[FileItem]:
     """Compatibility entry point returning selectable Excel items only."""
-    return scan_excel_sources(path).items
+    return scan_excel_sources(path, budget=budget).items
 
 
-def scan_excel_sources(path: str | Path) -> ExcelScanResult:
-    """Recursively scan Excel input while retaining skipped-source evidence."""
+# 读取时单个文件最多数这么多：工作表和共享字符串 XML 解压后的大小。云端实测约 0.13 秒/MB，
+# 普通笔记本再慢 2–3 倍；100 万个格子的表有 130 MB，读取里数要 17 秒。
+EXCEL_SCAN_MAX_XML_BYTES = 8 * 1024 * 1024
+_excel_xml_size = xml_parts_size(("xl/worksheets/", "xl/sharedStrings"))
+
+
+def excel_scan_cost(path: Path) -> float | None:
+    if path.suffix.lower() == ".xls":
+        # 老格式不是 zip；按文件大小估，BIFF 比 XML 紧凑得多，乘一个系数和 xlsx 对齐。
+        size = file_size(path)
+        return None if size is None else size * 4
+    return _excel_xml_size(path)
+
+
+def excel_scan_budget(*, list_only: bool = False) -> ScanBudget:
+    """Excel 页读取的规则；``list_only`` 时只用记住的结果（点开始时）。"""
+    return ScanBudget(
+        kind="excel",
+        max_cost=EXCEL_SCAN_MAX_XML_BYTES,
+        cost=excel_scan_cost,
+        time_budget=0.0 if list_only else DEFAULT_TIME_BUDGET_SECONDS,
+    )
+
+
+def scan_excel_sources(path: str | Path, *, budget: ScanBudget | None = None) -> ExcelScanResult:
+    """Recursively scan Excel input while retaining skipped-source evidence.
+
+    ``budget`` (core/source_stats.py) decides which files are counted now; the
+    others come back with ``counts_pending`` for the per-file count.  Without
+    it every file is opened and counted, as before.
+    """
     source = Path(path).expanduser()
     root = source if source.is_dir() else source.parent
     result = ExcelScanResult(root=root)
@@ -192,7 +227,7 @@ def scan_excel_sources(path: str | Path) -> ExcelScanResult:
     if source.is_file():
         if is_translation_output(source):
             return result
-        _scan_one_excel_file(source, source.parent, result)
+        _scan_one_excel_file(source, source.parent, result, budget)
     elif source.is_dir():
         for candidate in sorted(source.rglob("*")):
             if not candidate.is_file():
@@ -211,7 +246,7 @@ def scan_excel_sources(path: str | Path) -> ExcelScanResult:
                 continue
             if is_translation_output(candidate):
                 continue
-            _scan_one_excel_file(candidate, source, result)
+            _scan_one_excel_file(candidate, source, result, budget)
     else:
         result.skipped.append(
             ScanSkippedItem(source, source.name, f"路径既不是文件也不是目录：{source}")
@@ -229,6 +264,7 @@ def _scan_one_excel_file(
     path: Path,
     root: Path,
     result: ExcelScanResult,
+    budget: ScanBudget | None = None,
 ) -> None:
     if not is_supported_excel_file(path):
         result.skipped.append(
@@ -241,7 +277,18 @@ def _scan_one_excel_file(
         )
         return
     try:
-        result.items.append(_build_file_item(path, root=root))
+        if budget is None:
+            result.items.append(_build_file_item(path, root=root))
+            return
+        remembered = budget.remembered(path)
+        if remembered is not None:
+            result.items.append(
+                dataclasses.replace(remembered, path=path, relative_path=_relative_path(path, root))
+            )
+        elif budget.allows(path):
+            result.items.append(budget.count(path, lambda: _build_file_item(path, root=root)))
+        else:
+            result.items.append(_pending_file_item(path, root))
     except Exception as exc:  # scan must not hide a corrupt/unreadable file
         # 这句会原样出现在「查看扫描报告」里。原来直接拼 str(exc)，用户看到的是
         # File is not a zip file 之类的英文库报错，既不知道是哪一类问题也不知道怎么办。
@@ -491,6 +538,39 @@ def _relative_path(path: Path, root: Path) -> str:
         return path.name
 
 
+def _pending_file_item(path: Path, root: Path) -> FileItem:
+    """没打开的文件：只有名字、大小和格式，计数等逐个统计。"""
+    is_xls = path.suffix.lower() == ".xls"
+    return FileItem(
+        path=path,
+        name=path.stem,
+        size_kb=round(path.stat().st_size / 1024, 1),
+        original_path=path if is_xls else None,
+        relative_path=_relative_path(path, root),
+        format=path.suffix.lower().lstrip("."),
+        risk=_xls_file_risk() if is_xls else {},
+        counts_pending=True,
+    )
+
+
+def _xls_file_risk() -> dict[str, object]:
+    from core.xls_converter import (
+        describe_xls_compatibility_consequence,
+        libreoffice_xls_conversion_available,
+    )
+
+    return {
+        "compatibility_required": True,
+        "message": (
+            ".xls 需通过本机 Microsoft Excel 高保真转换；"
+            "或经用户明确确认后改用兼容转换"
+            + describe_xls_compatibility_consequence(
+                has_libreoffice=libreoffice_xls_conversion_available()
+            )
+        ),
+    }
+
+
 def _build_file_item(path: Path, *, root: Path | None = None) -> FileItem:
     if path.suffix.lower() == ".xls":
         import xlrd
@@ -520,23 +600,7 @@ def _build_file_item(path: Path, *, root: Path | None = None) -> FileItem:
 
     original_path = path if path.suffix.lower() == ".xls" else None
     is_xls = path.suffix.lower() == ".xls"
-    file_risk: dict[str, object] = {}
-    if is_xls:
-        from core.xls_converter import (
-            describe_xls_compatibility_consequence,
-            libreoffice_xls_conversion_available,
-        )
-
-        file_risk = {
-            "compatibility_required": True,
-            "message": (
-                ".xls 需通过本机 Microsoft Excel 高保真转换；"
-                "或经用户明确确认后改用兼容转换"
-                + describe_xls_compatibility_consequence(
-                    has_libreoffice=libreoffice_xls_conversion_available()
-                )
-            ),
-        }
+    file_risk: dict[str, object] = _xls_file_risk() if is_xls else {}
 
     return FileItem(
         path=path,

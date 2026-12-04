@@ -17,7 +17,8 @@ from api.surfaces.base import (
     suffixes,
 )
 from api.task_contracts import REASON_NEEDS_CONFIRMATION, Runner, TaskInputError, TaskOptions
-from core.file_scanner import SUPPORTED_EXCEL_SUFFIXES, scan_excel_sources, scan_path
+from core.file_scanner import SUPPORTED_EXCEL_SUFFIXES, excel_scan_budget, scan_excel_sources, scan_path
+from core.source_stats import ScanBudget
 from core.xls_converter import (
     describe_xls_compatibility_consequence,
     get_local_excel_availability,
@@ -51,10 +52,15 @@ class ExcelSurface(Surface):
     )
 
     def scan(self, root: Path, options: TaskOptions, *, selected_paths=None) -> list[Any]:
-        return scan_path(root)
+        # 点开始时只列文件（数过的直接用记住的结果）：以前这里把整个文件夹重新打开数一遍，
+        # 100 万个格子的表要再等十几秒。任务自己会读每个文件。
+        return scan_path(root, budget=excel_scan_budget(list_only=True))
 
-    def scan_sources(self, root: Path, request: Any) -> Any:
-        return scan_excel_sources(root)
+    def scan_sources(self, root: Path, request: Any, budget: ScanBudget | None = None) -> Any:
+        return scan_excel_sources(root, budget=budget)
+
+    def scan_budget(self, *, list_only: bool = False) -> ScanBudget | None:
+        return excel_scan_budget(list_only=list_only)
 
     def validate_preflight(
         self, *, files: list[Any], settings: AppSettings, options: TaskOptions

@@ -82,6 +82,7 @@ import { showRevisionModal } from "./workspace-revision-modal";
 import { showStartBlockedModal } from "./workspace-start-blocked";
 import { buildPdfRouteSection, markPdfRouteCapsStale } from "./workspace-pdf-route";
 import { buildOutputLocation } from "./workspace-output-location";
+import { buildSourceCountBar, cancelSourceInspection, countsPending, ensureCountedBeforeStart, inspectPendingAfterScan, pendingCountText } from "./workspace-source-stats";
 
 // ---------------------------------------------------------------------------
 // 类型
@@ -2297,6 +2298,8 @@ function quietNote(surface: Surface, st: SurfaceState): { text: string; warn?: b
 function buildReadyNote(surface: Surface, st: SurfaceState): HTMLElement | null {
   if (st.showBanner || st.historyOnly || !st.files.length) return null;
   const files = st.files.filter((f) => st.selected.has(f.path));
+  // 还有文件在逐个统计：合计不全，先不报数（清单上方的统计条在说进度）。
+  if (surface !== "cad" && files.some(countsPending)) return null;
   let template: string;
   let count: number;
   if (surface === "pdf") {
@@ -2343,6 +2346,9 @@ function smartLine(template: string, value: string): HTMLElement {
 
 function computeStats(surface: Surface, st: SurfaceState): StatCell[] {
   const files = st.files;
+  // 读取时没数的文件不在合计里，小字说还有几个在统计（数完一个合计就跟着涨）。
+  const pendingCount = surface === "cad" ? 0 : files.filter(countsPending).length;
+  const pendingSub = pendingCount ? t("另有 {0} 个文件统计中", pendingCount) : undefined;
   if (surface === "excel") {
     const cells = files.reduce((sum, f) => sum + num(f.text_cell_count), 0);
     const sheets = files.reduce((sum, f) => sum + num(f.sheet_count, f.sheets?.length ?? 0), 0);
@@ -2350,7 +2356,7 @@ function computeStats(surface: Surface, st: SurfaceState): StatCell[] {
     return [
       { label: t("文件"), value: String(files.length) },
       { label: t("工作表"), value: String(sheets) },
-      { label: t("文本单元格"), value: fmtNum(cells) },
+      { label: t("文本单元格"), value: fmtNum(cells), sub: pendingSub },
       outsideCellStat(outsideCellStats(files), st),
     ];
   }
@@ -2360,7 +2366,7 @@ function computeStats(surface: Surface, st: SurfaceState): StatCell[] {
     const doc = files.filter((f) => isRisky(surface, f)).length;
     return [
       { label: t("文件"), value: String(files.length) },
-      { label: t("段落"), value: fmtNum(paragraphs) },
+      { label: t("段落"), value: fmtNum(paragraphs), sub: pendingSub },
       { label: t("表格"), value: String(tables) },
       { label: t("旧版 .doc"), value: String(doc), warn: doc > 0 },
     ];
@@ -2409,7 +2415,7 @@ function computeStats(surface: Surface, st: SurfaceState): StatCell[] {
     const units = files.reduce((sum, f) => sum + num(f.unit_count), 0);
     return [
       { label: t("文件"), value: String(files.length) },
-      { label: t("待翻译"), value: fmtNum(units), dim: units === 0 },
+      { label: t("待翻译"), value: fmtNum(units), dim: units === 0 && !pendingCount, sub: pendingSub },
       { label: t("总大小"), value: formatSizeKb(sizeKb) },
       { label: t("跳过项"), value: String(st.skipped.length), dim: st.skipped.length === 0 },
     ];
@@ -2487,6 +2493,8 @@ interface OutsideCellStats {
 function outsideCellStats(files: FileItem[]): OutsideCellStats {
   const stats: OutsideCellStats = { images: 0, shapes: 0, comments: 0, unknownFiles: 0, presentFiles: 0 };
   for (const file of files) {
+    // 「统计中」的文件还没数，不是「数不出来」：不算进未知，数完再算。
+    if (countsPending(file)) continue;
     const images = maybeCount(file, "image_count");
     const shapes = maybeCount(file, "shape_text_count");
     const comments = maybeCount(file, "comment_count");
@@ -2903,10 +2911,8 @@ function buildTableCard(surface: Surface, st: SurfaceState): HTMLElement {
     return card;
   }
 
-  if (surface === "cad") {
-    const countBar = buildCadCountBar(st);
-    if (countBar) card.append(countBar);
-  }
+  const countBar = surface === "cad" ? buildCadCountBar(st) : buildSourceCountBar(surface, st);
+  if (countBar) card.append(countBar);
 
   const tableWrap = el("div");
   tableWrap.style.cssText = "flex:1;overflow:auto";
@@ -3037,21 +3043,24 @@ function buildTableRow(surface: Surface, st: SurfaceState, file: FileItem, resum
     const fmtCell = el("td");
     fmtCell.append(buildFmtBadge((file.format ?? "").toUpperCase(), isRisky(surface, file)));
     row.append(fmtCell);
-    const numCell1 = el("td", "num");
-    numCell1.textContent = st.historyOnly ? "—" : surface === "excel" ? String(num(file.sheet_count, file.sheets?.length ?? 0)) : String(num(file.paragraph_count));
-    const numCell2 = el("td", "num");
-    numCell2.textContent = st.historyOnly ? "—" : surface === "excel" ? fmtNum(num(file.text_cell_count)) : String(num(file.table_count));
+    // 读取时没数的文件（大文件、文件太多）：计数格写「统计中…」，逐个统计数完再填上。
+    const pending = !st.historyOnly && countsPending(file);
+    const numCell1 = el("td", pending ? "num pending" : "num");
+    numCell1.textContent = st.historyOnly ? "—" : pending ? pendingCountText(surface) : surface === "excel" ? String(num(file.sheet_count, file.sheets?.length ?? 0)) : String(num(file.paragraph_count));
+    const numCell2 = el("td", pending ? "num pending" : "num");
+    numCell2.textContent = st.historyOnly ? "—" : pending ? pendingCountText(surface) : surface === "excel" ? fmtNum(num(file.text_cell_count)) : String(num(file.table_count));
     row.append(numCell1, numCell2);
     if (surface === "excel") {
       const outsideCell = el("td");
-      for (const chip of buildOutsideCellChips(file)) outsideCell.append(chip);
+      if (!pending) for (const chip of buildOutsideCellChips(file)) outsideCell.append(chip);
       row.append(outsideCell);
     }
   } else if (isExtSurface(surface)) {
     const fmtCell = el("td");
     fmtCell.append(buildFmtBadge((file.format ?? "").toUpperCase(), false));
-    const unitCell = el("td", "num");
-    unitCell.textContent = st.historyOnly || typeof file.unit_count !== "number" ? "—" : fmtNum(file.unit_count);
+    const pending = !st.historyOnly && countsPending(file);
+    const unitCell = el("td", pending ? "num pending" : "num");
+    unitCell.textContent = pending ? pendingCountText(surface) : st.historyOnly || typeof file.unit_count !== "number" ? "—" : fmtNum(file.unit_count);
     const noteCell = el("td");
     const notes = el("div", "scan-notes");
     for (const chip of buildScanWarningChips(file)) notes.append(chip);
@@ -4161,7 +4170,7 @@ const scanToasts = new Map<Surface, HTMLElement>();
 
 // 改这里填的字段时，同步改后端的 Surface.saved_scan_defaults（api/surfaces/*.py）：命令行和 MCP
 // 没有这个页面，靠它补出同样的值（tests/test_saved_request_defaults.py 钉着两边）。
-function scanPayload(surface: Surface, st: SurfaceState, path: string): JsonObject {
+export function scanPayload(surface: Surface, st: SurfaceState, path: string): JsonObject {
   const payload: JsonObject = {
     surface,
     path,
@@ -4193,6 +4202,7 @@ export async function runScan(surface: Surface, preferredResumeDir?: string, bac
   const token = nextToken(scanTokens, surface);
   scanBusy.add(surface);
   if (surface === "cad") cancelCadInspection(st);
+  else cancelSourceInspection(surface);
   rerender(surface);
   try {
     const c = await getClient();
@@ -4253,6 +4263,7 @@ export async function runScan(surface: Surface, preferredResumeDir?: string, bac
       else st.resumePromptPending = true;
     }
     if (surface === "cad") autoCountCadAfterScan(st, token);
+    else inspectPendingAfterScan(surface, st);
   } catch (error) {
     if (token !== scanTokens.get(surface)) return;
     // 扫描失败必须把上一次的清单清掉：留着旧结果，用户看到的是「路径 B + B 之外的文件」，
@@ -4390,6 +4401,9 @@ async function startTask(surface: Surface, st: SurfaceState): Promise<void> {
   if (!st.sourcePath.trim() || !st.selected.size) return;
   // 开始翻译后不再逐张统计：任务自己会转换（扫描时已转好的直接从缓存取）。
   if (surface === "cad" && cadInspect.running) cancelCadInspection(st);
+  // 其余页面：任务自己会读每个文件，开始后不再逐个统计。Word 例外，开始前要先知道修订
+  // 处数（下面 ensureCountedBeforeStart 会把选中的数完）。
+  if (surface !== "cad" && surface !== "word") cancelSourceInspection(surface);
   // 更新已装好但还没重启时,新任务的组件加载可能按旧偏移读到新二进制而失败,
   // 报错文案还会带偏方向(高-12)——第一次新建任务先拦一下,提醒重启。
   // 「仍要开始」重新走 startTask:警告已消费,这次会直接放行,后续守卫照常跑。
@@ -4430,6 +4444,8 @@ async function startTask(surface: Surface, st: SurfaceState): Promise<void> {
       showCompatibilityModal(surface, st, riskyCount);
       return;
     }
+    // 修订处数要先数出来：读取时没数的文件（大文档）先数完再问。
+    if (!(await countBeforeStart(surface, st))) return;
     // 未接受的修订：开始前必须让用户决定怎么处理（样张②/④）。默认跳过，最不容易出错。
     if (!nextRevisionDecision(st)) return;
   }
@@ -4466,9 +4482,26 @@ export async function submitAfterResumeCheck(surface: Surface, st: SurfaceState)
 }
 
 /** 转换方式选完以后接着走启动流程：Word 还要先问未接受的修订怎么处理，不能跳过这一问。 */
-function continueAfterCompatibility(surface: Surface, st: SurfaceState): void {
+async function continueAfterCompatibility(surface: Surface, st: SurfaceState): Promise<void> {
+  if (surface === "word" && !(await countBeforeStart(surface, st))) return;
   if (surface === "word" && !nextRevisionDecision(st)) return;
   void submitAfterResumeCheck(surface, st);
+}
+
+/** 开始前把选中的、读取时没数的文件数完（只有 Word 需要）。期间占住提交锁，按钮显示忙。 */
+async function countBeforeStart(surface: Surface, st: SurfaceState): Promise<boolean> {
+  if (submittingSurfaces.has(surface)) return false;
+  submittingSurfaces.add(surface);
+  rerender(surface);
+  let finished = false;
+  try {
+    finished = await ensureCountedBeforeStart(surface, st);
+  } finally {
+    submittingSurfaces.delete(surface);
+    rerender(surface);
+  }
+  if (!finished) showToast({ message: t("统计已停止，未开始翻译。") });
+  return finished;
 }
 
 function showCompatibilityModal(surface: Surface, st: SurfaceState, count: number): void {
@@ -4503,7 +4536,7 @@ function showCompatibilityModal(surface: Surface, st: SurfaceState, count: numbe
         onClick: () => {
           if (surface === "excel") st.allowXlsFallback = true;
           else st.allowDocFallback = true;
-          continueAfterCompatibility(surface, st);
+          void continueAfterCompatibility(surface, st);
         },
       },
       {
@@ -4512,7 +4545,7 @@ function showCompatibilityModal(surface: Surface, st: SurfaceState, count: numbe
         onClick: () => {
           if (surface === "excel") st.allowXlsFallback = false;
           else st.allowDocFallback = false;
-          continueAfterCompatibility(surface, st);
+          void continueAfterCompatibility(surface, st);
         },
       },
     ],

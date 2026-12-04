@@ -183,7 +183,8 @@ class EngineClient:
         clean = [str(path) for path in paths if str(path).strip()]
         if not clean:
             raise ValueError("scan needs at least one path")
-        body = {"surface": surface, "path": clean[0], "paths": clean, **fields}
+        # 命令行和 MCP 要完整的数：每个文件都现数（界面只数不费事的，见 core/source_stats.py）。
+        body = {"surface": surface, "path": clean[0], "paths": clean, "counts": "all", **fields}
         return self._request("POST", "/api/sources/scan", json_body=body, timeout=300.0)
 
     def preflight(self, request: dict[str, Any]) -> dict[str, Any]:

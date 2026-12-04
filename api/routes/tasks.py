@@ -11,6 +11,8 @@ from fastapi.responses import FileResponse, StreamingResponse
 from loguru import logger
 
 from api.surfaces import get_surface
+from api.surfaces.base import scan_with_budget
+from api.task_contracts import TaskInputError
 from api.task_manager import (
     TaskOptions,
 )
@@ -20,6 +22,7 @@ from settings import (
 from api.schemas import (
     BatchStartRequest,
     ClassifySourcesRequest,
+    InspectSourceRequest,
     ScanRequest,
     PdfPageActionRequest,
     TaskStartRequest,
@@ -66,7 +69,9 @@ def register(app: FastAPI) -> None:
         custom = surface.scan_response(request, roots)
         if custom is not None:
             return custom
-        result = _merge_scan_results([surface.scan_sources(root, request) for root in roots])
+        # 一个 budget 给整次读取共用：几个根目录合起来最多现数这么久（core/source_stats.py）。
+        budget = None if request.counts == "all" else surface.scan_budget(list_only=request.counts == "none")
+        result = _merge_scan_results([scan_with_budget(surface, root, request, budget) for root in roots])
         from core.file_progress import file_progress_id
 
         payload = {
@@ -84,6 +89,27 @@ def register(app: FastAPI) -> None:
         # backward compatible.
         payload["result"] = dict(payload)
         return payload
+
+    @app.post("/api/sources/inspect")
+    def inspect_source(request: InspectSourceRequest) -> dict[str, Any]:
+        """数清单上一个「统计中」的文件（读取时太大或数不完留下的）。
+
+        界面一个一个地调，每回来一个更新一行，可以随时停。数出来的结果记住，重新读取、
+        点开始都直接用。文件读不了时返回 ``skipped``（原因和读取时一样），不报错：
+        一个坏文件不能挡住后面的。CAD 有自己的逐张统计（``/api/cad/inspect``，还要列图块）。
+        """
+        surface = get_surface(request.surface)
+        target = Path(request.file).expanduser()
+        if not target.is_file():
+            raise TaskInputError(f"找不到这个文件：{target.name}")
+        result = surface.inspect_source(target, request)
+        from core.file_progress import file_progress_id
+
+        if result.items:
+            item = result.items[0]
+            return {"item": {**_json_safe(item), "file_id": file_progress_id(item.path)}, "skipped": None}
+        skipped = result.skipped[0] if result.skipped else None
+        return {"item": None, "skipped": _json_safe(skipped) if skipped is not None else None}
 
     def _detect_previous_output_safe(
         request: ScanRequest, result: Any, roots: list[Path]

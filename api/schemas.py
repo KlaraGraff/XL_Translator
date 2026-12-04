@@ -58,6 +58,10 @@ class ScanRequest(BaseModel):
     locked_layers: str = ""
     # 命令行和 MCP 用：没传的字段按界面会填的值补（Surface.saved_scan_defaults）。界面自己不传。
     apply_saved_defaults: bool = False
+    # 读取时数不数文件内容（core/source_stats.py）：auto 按页面规则只数不费事的，其余
+    # 标「统计中」交给 /api/sources/inspect；all 每个都现数（命令行、MCP 要完整的数）；
+    # none 只列文件、用记住的结果（界面点开始前查续译时）。
+    counts: Literal["auto", "all", "none"] = "auto"
 
     @field_validator("path", "preferred_resume_dir", mode="before")
     @classmethod
@@ -73,6 +77,19 @@ class ScanRequest(BaseModel):
     @classmethod
     def _normalize_paths(cls, value: Any) -> Any:
         return normalize_user_paths(value)
+
+
+class InspectSourceRequest(ScanRequest):
+    """``/api/sources/inspect``：数清单上一个「统计中」的文件。"""
+
+    # 只数这一个文件；path / paths 仍是清单的来源（用来算相对路径），可省略。
+    file: str = Field(min_length=1)
+    path: str = ""
+
+    @field_validator("file", mode="before")
+    @classmethod
+    def _normalize_file(cls, value: Any) -> Any:
+        return normalize_user_path(value)
 
 
 class CadScanRequest(BaseModel):
