@@ -1,8 +1,8 @@
 """Word 接进统一核心（工作包 5.3，core/translation_core/task_flow.py）。
 
-最要紧的一条：假模型下，新流程（核心「整个任务去重」的走法）和旧流程（``WordTaskRunner._run`` 里
-原来那一段）跑同一批文档，输出文件逐字节相同；运行日志、发给模型的每一次请求、结果报告（需复核、
-质量问题）、记忆库也一样（细则 10.3 的验收）。场景覆盖这一段的每道工序：记忆库命中、夹杂多种
+接入时（5.3）假模型下新流程（核心「整个任务去重」的走法）和旧流程（``WordTaskRunner._run`` 里原来那一段）
+跑同一批文档，输出文件、运行日志、发给模型的每一次请求、结果报告、记忆库逐字节相同（细则 10.3 的验收）。
+旧流程在 5.6 删掉了；这里留下这些场景，钉住每道工序都还走得到、同样的输入两遍逐字节相同。场景覆盖：记忆库命中、夹杂多种
 语言、残留修复（重译三轮仍不过）、关键信息、标题写法、段内格式、短句统一用词、标题用词复查、全文审校、
 页眉页脚（专用通道、页码统一）、表格一格对行、排印规则、「自动识别场景」（文档说明、统一译法、
 短词入库）、双语和仅译文、自动识别原文语言、两个文件共用的句子。
@@ -17,7 +17,7 @@ import re
 import sqlite3
 import threading
 import zipfile
-from contextlib import ExitStack, contextmanager
+from contextlib import ExitStack
 from pathlib import Path
 from typing import Any
 from unittest.mock import MagicMock, patch
@@ -35,11 +35,6 @@ from core.word_task_runner import WordTaskRunner
 from settings import AppSettings, EngineSettings
 from tests.app_data_isolation import IsolatedAppDataTestCase
 from tests.rate_pins import pinned_surface_rate
-
-try:  # 5.3 之前没有这个开关：旧流程照跑，用来拍改动前的样子。
-    from core.internal_switches import UNIFIED_CORE_WORD
-except ImportError:  # pragma: no cover
-    UNIFIED_CORE_WORD = "unified_core_word"
 
 _CJK = re.compile(r"[㐀-鿿豈-﫿]")
 
@@ -182,12 +177,6 @@ def _document(path: Path, paragraphs, *, table: bool, header: str | None, footer
     return path
 
 
-@contextmanager
-def _switch(on: bool):
-    with patch.dict("os.environ", {env_name(UNIFIED_CORE_WORD): "1" if on else "0"}):
-        yield
-
-
 _STAMP = re.compile(rb"\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(\.\d+)?Z?")
 #: 输出文件夹名里的时间（「docs_翻译输出_20261203_194541」）。
 _RUN_STAMP = re.compile(r"_\d{8}_\d{6}")
@@ -205,7 +194,7 @@ _SECONDS = re.compile(r"用时 \d+(\.\d+)? 秒")
 
 def _drop_timing_fields(value: Any) -> Any:
     """恢复池在后台线程里逐段重译、复查；机器忙的时候「重译三轮仍不过」那段的检查结果有时带着残留
-    片段（review_fragments）、有时不带。旧流程自己连跑两遍也会这样（和统一核心无关），比较前去掉。"""
+    片段（review_fragments）、有时不带。同一条流程自己连跑两遍也会这样，比较前去掉。"""
     if isinstance(value, dict):
         return {k: _drop_timing_fields(v) for k, v in value.items() if k != "review_fragments"}
     if isinstance(value, list):
@@ -214,7 +203,7 @@ def _drop_timing_fields(value: Any) -> Any:
 
 
 def _scrub(value: Any, root: Path) -> Any:
-    """新旧两遍放在不同的临时目录里，比较前把目录、时间换成同一个占位。"""
+    """两遍放在不同的临时目录里，比较前把目录、时间换成同一个占位。"""
     text = json.dumps(value, ensure_ascii=False, default=str)
     text = _RUN_STAMP.sub("_<stamp>", text.replace(str(root), "<root>"))
     text = _SECONDS.sub("用时 <t> 秒", text)
@@ -225,10 +214,10 @@ class WordFlowHarness(IsolatedAppDataTestCase):
     maxDiff = None
 
     def _run(
-        self, *, core: bool, bilingual: bool, smart: bool, auto: bool, review: bool = False,
+        self, *, run: str, bilingual: bool, smart: bool, auto: bool, review: bool = False,
         target: str = "en", headers: bool = True,
     ) -> dict[str, Any]:
-        tag = f"{'core' if core else 'old'}-{int(bilingual)}{int(smart)}{int(auto)}{int(review)}{int(headers)}{target}"
+        tag = f"{run}-{int(bilingual)}{int(smart)}{int(auto)}{int(review)}{int(headers)}{target}"
         base = self.app_data_dir.parent / tag
         root = base / "docs"
         root.mkdir(parents=True)
@@ -268,9 +257,9 @@ class WordFlowHarness(IsolatedAppDataTestCase):
             source_root=root,
             translate_headers_footers=headers,
         )
-        with ExitStack() as stack, _switch(core):
+        with ExitStack() as stack:
             stack.enter_context(patch.dict("os.environ", {env_name(FULL_REVIEW): "1" if review else "0"}))
-            # 全文审校的小测验结果按模型存在应用数据里，新旧两遍共用会让请求次数不同；这里当它已通过。
+            # 全文审校的小测验结果按模型存在应用数据里，两遍共用会让请求次数不同；这里当它已通过。
             stack.enter_context(patch("core.review_quiz.model_can_review", return_value=(True, {})))
             stack.enter_context(patch("core.full_review.too_short", return_value=False))
             stack.enter_context(patch("core.word_task_runner.TaskLogger", return_value=MagicMock(task_id="core-word")))
@@ -335,22 +324,23 @@ SCENARIOS: dict[str, dict[str, Any]] = {
 }
 
 
-class OldAndNewWordFlowTests(WordFlowHarness):
+class WordCoreFlowTests(WordFlowHarness):
     def _compare(self, name: str) -> dict[str, Any]:
         scenario = SCENARIOS[name]
-        old = self._run(core=False, **scenario)
-        new = self._run(core=True, **scenario)
-        self.assertTrue(old["outputs"], scenario)
-        self.assertEqual(old["outputs"].keys(), new["outputs"].keys(), scenario)
-        for file_name in old["outputs"]:
-            self.assertEqual(old["outputs"][file_name], new["outputs"][file_name], (scenario, file_name))
+        # 同一场景跑两遍：两遍逐字节相同（假模型是确定性的），返回第一遍。
+        first = self._run(run="first", **scenario)
+        second = self._run(run="second", **scenario)
+        self.assertTrue(first["outputs"], scenario)
+        self.assertEqual(first["outputs"].keys(), second["outputs"].keys(), scenario)
+        for file_name in first["outputs"]:
+            self.assertEqual(first["outputs"][file_name], second["outputs"][file_name], (scenario, file_name))
         for key in ("memory", "issues", "kpi", "file_results"):
-            self.assertEqual(old[key], new[key], (scenario, key))
-        # 送模型那一步里，普通批和夹杂多种语言的那一路同时在跑（旧流程就是这样），两路的日志和
+            self.assertEqual(first[key], second[key], (scenario, key))
+        # 送模型那一步里，普通批和夹杂多种语言的那一路同时在跑，两路的日志和
         # 请求先后不固定；比的是同样的日志、同样的请求一条不多一条不少。
         for key in ("logs", "calls"):
-            self.assertEqual(sorted(map(repr, old[key])), sorted(map(repr, new[key])), (scenario, key))
-        return new
+            self.assertEqual(sorted(map(repr, first[key])), sorted(map(repr, second[key])), (scenario, key))
+        return first
 
     def test_bilingual_plain(self) -> None:
         new = self._compare("bilingual_plain")

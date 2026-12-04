@@ -1,7 +1,7 @@
 """工作包 5.4：PDF 原位替换每一页的翻译由统一核心「每页去重」的走法驱动。
 
-假模型下，内部开关 ``unified_core_pdf_inplace`` 开、关两条流程：每一行的去留和译文、页面摘要、送给模型的
-请求（提示词、条目、附带参数）、记忆库里存下的东西、写出的 PDF 都逐字节相同。场景覆盖旧流程里每一个分支：
+接入时（5.4）假模型下新旧两条流程每一行的去留和译文、页面摘要、送给模型的请求、记忆库里存下的东西、
+写出的 PDF 都逐字节相同；旧流程在 5.6 删掉了，这里留下各个场景，钉住每个分支都还走得到：
 记忆库整段命中、「始终采用」的词条没采用、模型原样还回（再问一次）、括号注原文、没拿到译文、复查没确认、
 复查采用、写最后一版、数字和比较符号对不上、译文夹着原文、文档说明、相邻文字、法文排印、请求失败。
 """
@@ -22,7 +22,7 @@ from unittest.mock import patch
 import fitz
 
 from core import tm_manager
-from core.internal_switches import TYPOGRAPHY_RULES, UNIFIED_CORE_PDF_INPLACE, env_name
+from core.internal_switches import TYPOGRAPHY_RULES, env_name
 from core.term_session import DocumentTermMemory
 from core.text_translation_service import TranslationResults
 from core.translation_core.hooks import PAGE_POSITION_ORDER, DedupScope, Hook
@@ -159,7 +159,7 @@ class PageFlowEquivalenceTests(unittest.TestCase):
         rows.append(_row(len(rows), "Dalle pleine", origin="ocr", ocr_score=0.95))
         return rows
 
-    def _run(self, on: bool, model_factory, *, memory=True, profile=None, target_lang="zh", source_lang="fr",
+    def _run(self, model_factory, *, memory=True, profile=None, target_lang="zh", source_lang="fr",
              rows=None, typography=True):
         from core.pdf_vector.classify import classify_and_translate
 
@@ -172,7 +172,7 @@ class PageFlowEquivalenceTests(unittest.TestCase):
                                      engine_provider=lambda: engine, marked_in="pdf_pages")
         rows = copy.deepcopy(rows if rows is not None else self._rows())
         logs: list[tuple[str, str]] = []
-        with switches(**{UNIFIED_CORE_PDF_INPLACE: on, TYPOGRAPHY_RULES: typography}):
+        with switches(**{TYPOGRAPHY_RULES: typography}):
             summary = classify_and_translate(
                 rows, translate=model, profile=profile, source_lang=source_lang, memory=mem,
                 memory_file=self.root / "plan.pdf", memory_location="plan.pdf 第 1 页",
@@ -190,20 +190,21 @@ class PageFlowEquivalenceTests(unittest.TestCase):
             "memory": json.dumps(finished, ensure_ascii=False, default=str, sort_keys=True),
         }
 
-    def assertSame(self, factory, **kwargs) -> dict:
-        old = self._run(False, factory, **kwargs)
-        new = self._run(True, factory, **kwargs)
-        for key in old:
-            self.assertEqual(old[key], new[key], key)
-        return new
+    def assertRuns(self, factory, **kwargs) -> dict:
+        """跑一遍；同样的输入再跑一遍结果逐字节相同（假模型是确定性的）。"""
+        first = self._run(factory, **kwargs)
+        second = self._run(factory, **kwargs)
+        for key in first:
+            self.assertEqual(first[key], second[key], key)
+        return first
 
     def test_every_branch_with_the_apps_translate_hook(self) -> None:
-        out = self.assertSame(lambda: FakeModel(
+        out = self.assertRuns(lambda: FakeModel(
             ANSWERS_FR_ZH, accepted={"Escalier de secours"}, drafts={"Local technique"}, rejected={"Gaine technique"},
             again={"SOCIETE GENERALE": "SOCIETE GENERALE"},
         ))
         rows = {r["source_text"]: r for r in json.loads(out["rows"])}
-        # 场景真的走到了各个分支（防止假模型写错、两边都没走到）
+        # 场景真的走到了各个分支（防止假模型写错、没走到）
         self.assertEqual(rows["Coupe A-A"]["translation_source"], "memory")
         self.assertEqual(rows["Poutre 30x60"]["decision_reason"], "numeric_mismatch")
         self.assertEqual(rows["Hauteur ≥ 2,50 m"]["decision_reason"], "operator_mismatch")
@@ -215,18 +216,18 @@ class PageFlowEquivalenceTests(unittest.TestCase):
         self.assertIn("term_review", rows["Mur en béton armé"])
 
     def test_the_old_retry_path_for_a_plain_translate_hook(self) -> None:
-        out = self.assertSame(lambda: PlainModel(ANSWERS_FR_ZH, again={"SOCIETE GENERALE": "兴业银行"}))
+        out = self.assertRuns(lambda: PlainModel(ANSWERS_FR_ZH, again={"SOCIETE GENERALE": "兴业银行"}))
         self.assertGreater(json.loads(out["summary"])["retried_unchanged"], 0)
 
     def test_document_profile_and_no_memory(self) -> None:
-        self.assertSame(lambda: FakeModel(ANSWERS_FR_ZH), memory=False,
+        self.assertRuns(lambda: FakeModel(ANSWERS_FR_ZH), memory=False,
                         profile=lambda texts: "建筑施工图，楼层平面。")
 
     def test_a_failing_profile_and_a_failing_request(self) -> None:
         def broken(_texts):
             raise RuntimeError("HTTP 500")
 
-        out = self.assertSame(lambda: FakeModel(ANSWERS_FR_ZH, fail=True), profile=broken)
+        out = self.assertRuns(lambda: FakeModel(ANSWERS_FR_ZH, fail=True), profile=broken)
         rows = json.loads(out["rows"])
         self.assertTrue(any(r["decision_reason"] == "model_missing" for r in rows))
         self.assertTrue(json.loads(out["summary"])["errors"])
@@ -236,24 +237,22 @@ class PageFlowEquivalenceTests(unittest.TestCase):
                    "钢筋 HRB400": "Armature HRB400"}
         rows = [_row(i, t) for i, t in enumerate(answers)]
         for typography in (True, False):
-            out = self.assertSame(lambda: FakeModel(answers), rows=rows, source_lang="zh", target_lang="fr",
+            out = self.assertRuns(lambda: FakeModel(answers), rows=rows, source_lang="zh", target_lang="fr",
                                   typography=typography)
             if typography:
                 self.assertIn("\u00a0?", out["rows"])
 
     def test_nothing_to_send_and_no_translate_hook(self) -> None:
-        self.assertSame(lambda: FakeModel({}), rows=[_row(0, "12.50"), _row(1, "HA12")])
+        self.assertRuns(lambda: FakeModel({}), rows=[_row(0, "12.50"), _row(1, "HA12")])
         from core.pdf_vector.classify import classify_and_translate
 
-        for on in (False, True):
-            rows = self._rows()
-            with switches(**{UNIFIED_CORE_PDF_INPLACE: on}):
-                classify_and_translate(rows, translate=None, source_lang="fr", target_lang="zh")
-            self.assertTrue(any(r["decision_reason"] == "model_missing" for r in rows))
+        rows = self._rows()
+        classify_and_translate(rows, translate=None, source_lang="fr", target_lang="zh")
+        self.assertTrue(any(r["decision_reason"] == "model_missing" for r in rows))
 
 
 class PageFlowWholePageTests(unittest.TestCase):
-    """整页走一遍（读字、翻译、擦字、写回、自检）：两条流程写出的 PDF 和逐行记录逐字节相同。"""
+    """整页走一遍（读字、翻译、擦字、写回、自检）：同样的输入两遍写出的 PDF 和逐行记录逐字节相同，译文写进去了。"""
 
     def _page(self, path: Path) -> None:
         doc = fitz.open()
@@ -265,15 +264,14 @@ class PageFlowWholePageTests(unittest.TestCase):
         page.draw_rect(fitz.Rect(40, 40, 800, 560), color=(0, 0, 0))
         doc.save(path, deflate=True, no_new_id=True)
 
-    def _run(self, on: bool, root: Path) -> tuple[bytes, str]:
+    def _run(self, name: str, root: Path) -> tuple[bytes, str]:
         from core.pdf_vector import translate_page_inplace
 
         model = FakeModel(ANSWERS_FR_ZH | {"COUPE A-A": "A-A 剖面"}, accepted={"Escalier de secours"},
                           drafts={"Local technique"})
-        work = root / ("on" if on else "off")
-        with switches(**{UNIFIED_CORE_PDF_INPLACE: on}):
-            res = translate_page_inplace(root / "source.pdf", 0, work, translate=model, source_lang="fr",
-                                         target_lang="zh")
+        work = root / name
+        res = translate_page_inplace(root / "source.pdf", 0, work, translate=model, source_lang="fr",
+                                     target_lang="zh")
         self.assertTrue(res.ok, res.error)
         manifest = json.loads((work / "manifest.json").read_text(encoding="utf-8"))
         manifest.get("summary", {}).pop("seconds", None)
@@ -281,7 +279,7 @@ class PageFlowWholePageTests(unittest.TestCase):
                           ensure_ascii=False, default=str)
         # 文件标识（/ID）每次保存随机生成，不算内容
         pdf = re.sub(rb"/ID\s*\[<[0-9A-Fa-f]+>\s*<[0-9A-Fa-f]+>\]", b"/ID[]", Path(res.output_pdf).read_bytes())
-        return pdf, re.sub(r"/(on|off)/", "/", text)
+        return pdf, re.sub(r"/(first|second)/", "/", text)
 
     def test_whole_page_output_is_identical(self) -> None:
         from core.pdf_vector.fonts import find_cjk_font
@@ -291,10 +289,13 @@ class PageFlowWholePageTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
             self._page(root / "source.pdf")
-            old_pdf, old_rows = self._run(False, root)
-            new_pdf, new_rows = self._run(True, root)
-            self.assertEqual(old_rows, new_rows)
-            self.assertEqual(old_pdf, new_pdf)
+            first_pdf, first_rows = self._run("first", root)
+            second_pdf, second_rows = self._run("second", root)
+            self.assertEqual(first_rows, second_rows)
+            self.assertEqual(first_pdf, second_pdf)
+            self.assertIn("剖面", first_rows)
+            with fitz.open(stream=first_pdf, filetype="pdf") as doc:
+                self.assertIn("剖面", doc[0].get_text())
 
 
 def _page_rules():

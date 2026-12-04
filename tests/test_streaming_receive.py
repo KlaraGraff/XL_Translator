@@ -1,4 +1,4 @@
-"""流式接收和空闲超时（工作包 3c，细则第八节，开关 streaming_receive）。
+"""流式接收和空闲超时（工作包 3c，细则第八节）。
 
 假模型模拟：慢慢吐字、思考模型很久才吐第一个字、中途断开、太久没新内容、不标准的流
 （没有 [DONE]、分片切在一个字中间）、服务商不认流式参数、用户按停止。
@@ -21,7 +21,6 @@ os.environ.setdefault("TRANSLATOR_APP_DATA_DIR", tempfile.mkdtemp(prefix="xl-tra
 
 from core import numbered_batch  # noqa: E402
 from core import text_transport as transport  # noqa: E402
-from core.internal_switches import env_name  # noqa: E402
 
 BASE = "https://relay.test/v1"
 
@@ -70,20 +69,11 @@ def _sse(steps, error=None) -> httpx.Response:
 
 
 class StreamingReceiveTests(unittest.TestCase):
-    # 每个请求一个新客户端（老做法）；下面的子类用常驻连接池再跑一遍。
-    POOL = "0"
-
     def setUp(self) -> None:
         transport.clear_protocol_cache()
         self.requests: list[dict] = []
-        self.env = patch.dict(os.environ, {
-            env_name("streaming_receive"): "1",
-            env_name("persistent_transport"): self.POOL,
-        })
-        self.env.start()
 
     def tearDown(self) -> None:
-        self.env.stop()
         transport.clear_protocol_cache()
 
     def _call(self, responses, *, base_url=BASE, api_mode="chat", user="u", **kwargs):
@@ -121,10 +111,8 @@ class StreamingReceiveTests(unittest.TestCase):
             self._call([_sse([(0, _content("OK")), (0, _finish()), (0, USAGE)])])
         self.assertEqual(seen, [{"prompt_tokens": 11, "completion_tokens": 7}])
 
-    def test_switch_off_and_local_models_keep_the_old_request(self) -> None:
+    def test_local_models_keep_the_plain_request(self) -> None:
         answer = {"choices": [{"finish_reason": "stop", "message": {"content": "OK"}}]}
-        with patch.dict(os.environ, {env_name("streaming_receive"): "0"}):
-            self._call([httpx.Response(200, json=answer)])
         self._call([httpx.Response(200, json=answer)], base_url="http://127.0.0.1:11434/v1")
         for body in self.requests:
             self.assertNotIn("stream", body)
@@ -328,12 +316,6 @@ class StreamingReceiveTests(unittest.TestCase):
         steps = [(0, _event({"type": "response.output_text.delta", "delta": "OK"})), (0, _event(completed))]
         text, _ = self._call([_sse(steps)], api_mode="responses")
         self.assertEqual(text, "OK")
-
-
-class StreamingReceivePooledTests(StreamingReceiveTests):
-    """常驻连接（工作包 1.5，默认开）：超总时长由外面的轮询先发现，已收到的部分照样带出来。"""
-
-    POOL = "1"
 
 
 class SalvageAfterInterruptionTests(unittest.TestCase):

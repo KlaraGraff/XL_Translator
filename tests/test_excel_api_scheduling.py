@@ -108,7 +108,7 @@ class ExcelApiSchedulingTests(unittest.TestCase):
                 return_value=(["普通词条", "不含税单价/HT"], 1),
             ),
             patch(
-                "core.task_runner.split_mixed_language_sources",
+                "core.translation_core.rules_task.split_mixed_language_sources",
                 return_value=(["普通词条"], ["不含税单价/HT"]),
             ),
             patch(

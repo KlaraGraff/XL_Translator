@@ -1,8 +1,7 @@
 """每张图纸去重的走法里登记的规则（工作包 5.5，CAD）。
 
 每个函数收一个 :class:`~core.translation_core.drawing_job.DrawingJob`。实现就是图纸执行器
-（``core.cad_translation.CadTranslationPipeline``）上原来那几段，原样抽成方法，旧流程
-（``_translate_drawing``）和这里调的是同一个方法，先后一字不差（``tests/test_drawing_core_cad.py``）。
+（``core.cad_translation.CadTranslationPipeline``）上原来那几段，原样抽成方法（``tests/test_drawing_core_cad.py``）。
 和另外三种走法同编号的工序是各自的写法（清单里的 ◐），拉齐会改译文，要单独开关、尺子量过（细则 10.6）。
 
 几道和记忆库有关的（R5.11、R9.3、R9.1）在这张图纸没开记忆库会话时什么都不做，这个条件只有开工后才

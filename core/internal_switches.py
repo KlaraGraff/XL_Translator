@@ -5,16 +5,24 @@ one switch so it can be turned back off without a code change if it misbehaves
 in the field.  The default is what ships; the environment variable
 ``TRANSLATOR_SWITCH_<NAME>`` (``1/0``, ``on/off``, ``true/false``) overrides it
 for tests, measurements and emergency rollback.
+
+Once a behaviour has been on in a release without trouble its switch is removed with the old code path
+(design doc §10.3 / §13.1, 5.6).  A removed switch's environment variable is simply ignored.  Removed on 2026-12-04,
+after 11.0.0 shipped with them on:
+
+- the eight ``unified_core_*`` switches (#487, #489): every format runs through ``core.translation_core`` only;
+- ``concurrency_recovery``, ``persistent_transport``, ``streaming_receive``, ``docx_fast_text``,
+  ``document_terms_fast``: speed and transport only, translations unchanged.
+
+What is left: switches that change translations, kept one more release as a rollback and then removed together
+(§13.1 has the list and the rule), and three experiment knobs that stay off (``skeleton_first``, ``json_output``,
+``sampling_temperature``) so the ruler can measure them again.
 """
 
 from __future__ import annotations
 
 import os
 
-# 并发回升（工作包 1.1）：maple 2026-12-02 定为默认开。
-CONCURRENCY_RECOVERY = "concurrency_recovery"
-# 常驻连接、线路记录用着就续期、首个请求不再独占线路（工作包 1.5，core.http_pool）。
-PERSISTENT_TRANSPORT = "persistent_transport"
 # 有序组批：待译文字按原文先后、按章节 / 表格区分批（工作包 2a，core.unit_order）。
 # 尺子证明不变差后默认开（2026-12-02，细则 4.4 执行记录）。
 ORDERED_BATCHING = "ordered_batching"
@@ -47,16 +55,6 @@ FULL_REVIEW = "full_review"
 # 限流本来就按共享退避重发，不在此列。会让中转站忙时多审几个窗口、改动译文，所以先关着等批测
 # （docs/VERIFICATION_BATCHES.md，2026-12-03 中转站忙时尺子里一份文档 7 个窗口读超时没审）。
 FULL_REVIEW_RETRY = "full_review_retry"
-# 流式接收和空闲超时（工作包 3c，细则第八节，core.text_transport）：chat 路线也流式接收，
-# 超时改成「多久没收到新内容」，总时长上限随批的大小放宽，中途断了完整的几条先收下。
-# 不改译文内容（假模型下输出逐字节相同），默认开。
-STREAMING_RECEIVE = "streaming_receive"
-
-# 本机提速（2026-12-03，maple 选第 1、2、4 项）：结果和原写法完全相同，只是快。默认开，出问题时关掉回到原写法。
-#: Word 读段落文字、往一段里写字换成一遍遍历的写法（core.docx_fast_text）。进程启动时读一次开关。
-DOCX_FAST_TEXT = "docx_fast_text"
-#: 找反复出现的词时判断词两头的字（core.document_terms._free_edges）。
-DOCUMENT_TERMS_FAST = "document_terms_fast"
 
 # 长文档的统一用词按规模加量（细则第十一节 Q3，core.document_terms.term_rounds）：每 3 万折算字多定一轮词，
 # 最多 6 轮，后一轮带上前几轮已定的词。不到 3 万折算字的文档不受影响。2026-12-03 用 7.2 万折算字的长样本 zh-x2
@@ -82,31 +80,8 @@ ALIGN_SKIP_LITERALS = "align_skip_literals"
 #: R5.15：Excel、扩展格式写完后读一遍成品，查还有没有未译原文、译文有没有写丢。
 ALIGN_POST_WRITE_CHECK = "align_post_write_check"
 
-# 统一翻译核心（工作包 5.1，core.translation_core）：按格式切到新流程，哪种出问题就把哪种切回旧流程
-# （细则 10.3）。内置的 PPT、文本、字幕各一个，别人做的扩展格式共用一个。
-# 假模型下新旧输出逐字节相同（tests/test_translation_core.py）；2026-12-03 尺子 formats 样本量过
-# （tests/quality_bench/results/runs/51-off、51-on）：PPT、文本检查点和术语新旧完全一样，默认开。
-UNIFIED_CORE_PPTX = "unified_core_pptx"
-UNIFIED_CORE_TEXT = "unified_core_text"
-UNIFIED_CORE_SUBTITLE = "unified_core_subtitle"
-UNIFIED_CORE_EXTENSIONS = "unified_core_extensions"
-# 工作包 5.2：Excel 的翻译阶段（原来的「阶段 2」）由核心「整个任务去重」的走法驱动
-# （core/translation_core/task_flow.py）。假模型下新旧输出逐字节相同（tests/test_task_core_excel.py）；
-# 2026-12-03 尺子 52-off / 52-on（gpt-6-luna，271 题）：留出的一半各方向都「没变差」，默认开。
-UNIFIED_CORE_EXCEL = "unified_core_excel"
-# 工作包 5.3：Word 的翻译阶段（原来的「阶段 2」）也由这条走法驱动，和 Excel 同一份主流程、同一张登记表。
-# 假模型下新旧输出逐字节相同（tests/test_task_core_word.py）；2026-12-03 尺子 53-off / 53-on（同一分支同时段，
-# gpt-6-luna，271 题）：留出的一半和全部各方向都「没变差」，默认开。
-UNIFIED_CORE_WORD = "unified_core_word"
-# 工作包 5.4：PDF 原位替换每一页的翻译（拼提示词、记忆库、送模型、收下、修复、存记忆库）由核心「每页去重」的
-# 走法驱动（core/translation_core/page_flow.py）。假模型下新旧每一行、写出的 PDF 逐字节相同（tests/test_page_core_pdf.py）；
-# 2026-12-03 尺子 PDF 样本开、关各两遍（tests/quality_bench/results/runs/54pdf-*，gpt-6-luna）：各方向都「没变差」，默认开。
-UNIFIED_CORE_PDF_INPLACE = "unified_core_pdf_inplace"
-# 工作包 5.5：CAD 每张图纸的翻译（文档说明、记忆库、术语表、送模型、收下、修复、定稿检查、存记忆库）由核心
-# 「每张图纸去重」的走法驱动（core/translation_core/drawing_flow.py）。取文字和写回图纸仍在 core/cad_translation.py。
-# 假模型下新旧写出的图纸、译文对照表逐字节相同（tests/test_drawing_core_cad.py）；2026-12-03 尺子 CAD 样本开、关各两遍
-# （tests/quality_bench/results/runs/55cad-*，gpt-6-luna，37 个检查点）：开 37、34，关 34、32，没变差，默认开。
-UNIFIED_CORE_CAD = "unified_core_cad"
+# 统一翻译核心（工作包 5.1–5.5）每种格式各有一个切回旧流程的开关（unified_core_*）；旧流程和这 8 个开关
+# 在 5.6（2026-12-04）一起删了，现在所有格式只有统一核心这一条。
 
 # 排印规则（细则第十一节 Q7，core.typography_rules / core.typography_step）：定稿前按目标语言把标点和空格
 # 归一（法文问号前的不换行空格、中文里的半角标点……），不调模型。统一核心、Excel、Word、PDF 原位替换、
@@ -135,10 +110,12 @@ CONTEXT_COLUMN_STRICT = "context_column_strict"
 # 免于复核。没有用户规则时译文逐字节不变；有规则时按用户的意思改译文。maple 2026-12-04 定合并后直接
 # 默认开（没有规则时开关开、关输出相同，五种格式已对过）。关着时界面上不显示「我的规则」。
 USER_RULES = "user_rules"
+# PDF 原位替换：句中公式（λ_n、h_eq、Q̇ 这类小公式）在译文里照抄的，把原文那一小块原样贴过去，下标、斜体、
+# 字母上的点都留着；以前用译文字体重写成「heqH/k」「λn」（core.pdf_vector.inline_math，README 样本论文，
+# 2026-12-04）。只改怎么画，送去翻译的文字和译文都不变。
+PDF_INLINE_MATH = "pdf_inline_math"
 
 _DEFAULTS: dict[str, bool] = {
-    CONCURRENCY_RECOVERY: True,
-    PERSISTENT_TRANSPORT: True,
     ORDERED_BATCHING: True,
     ORDERED_COLUMNS: True,
     ALIGN_STORE_SENTENCES: True,
@@ -155,17 +132,6 @@ _DEFAULTS: dict[str, bool] = {
     CONTEXT_PACK: True,
     CONTEXT_NEIGHBOURS: True,
     SKELETON_FIRST: False,
-    STREAMING_RECEIVE: True,
-    UNIFIED_CORE_PPTX: True,
-    UNIFIED_CORE_TEXT: True,
-    UNIFIED_CORE_SUBTITLE: True,
-    UNIFIED_CORE_EXTENSIONS: True,
-    UNIFIED_CORE_EXCEL: True,
-    UNIFIED_CORE_WORD: True,
-    UNIFIED_CORE_PDF_INPLACE: True,
-    UNIFIED_CORE_CAD: True,
-    DOCX_FAST_TEXT: True,
-    DOCUMENT_TERMS_FAST: True,
     TYPOGRAPHY_RULES: True,
     FULL_REVIEW: True,
     FULL_REVIEW_RETRY: True,
@@ -175,6 +141,7 @@ _DEFAULTS: dict[str, bool] = {
     GRID_CONTEXT: True,
     CONTEXT_COLUMN_STRICT: True,
     USER_RULES: True,
+    PDF_INLINE_MATH: True,
 }
 
 _TRUE = {"1", "true", "on", "yes"}

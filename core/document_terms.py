@@ -158,8 +158,6 @@ def _free_edges(term: str, texts: Sequence[str], where: Sequence[int]) -> bool:
     出现逐个判断。「标点、段首段尾每次都算一种新的」那些边各只出现一次，所以只数个数，
     不再给每一个造一个名字放进计数表；判断是不是汉字改成直接比大小（与 ``_CJK_RUN_RE`` 同一个范围），不再每处跑一次正则。
     """
-    if not internal_switches.is_enabled(internal_switches.DOCUMENT_TERMS_FAST):
-        return _free_edges_reference(term, texts, where)
     left: dict[str, int] = {}
     right: dict[str, int] = {}
     left_free = right_free = 0

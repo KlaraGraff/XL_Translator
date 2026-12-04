@@ -86,10 +86,8 @@ from core.document_profile import is_context_sensitive
 from core.internal_switches import (
     ALIGN_CAD_KEY_INFO,
     ALIGN_RESIDUAL_REPAIR,
-    ALIGN_REVIEW_CONTEXT,
     ALIGN_STORE_SENTENCES,
     GRID_CONTEXT,
-    UNIFIED_CORE_CAD,
     is_enabled,
 )
 from core.grid_context import grid_context_block
@@ -2593,20 +2591,15 @@ class CadTranslationPipeline:
                 if classify_text_language(text, options.target_lang) == _LANG_UNSURE
             }
             # 翻译这一段（文档说明 → 记忆库 → 术语表 → 送模型 → 收下 → 修复 → 定稿检查 → 进记忆库）：
-            # 内部开关 unified_core_cad 开着由统一核心「每张图纸去重」的走法驱动
-            # （core.translation_core.drawing_flow），关着走旧的 _translate_drawing。两边调用同一批方法、
-            # 先后一字不差，假模型下写出的图纸和译文对照表逐字节相同（tests/test_drawing_core_cad.py）。
+            # 由统一核心「每张图纸去重」的走法驱动（core.translation_core.drawing_flow），调下面的 _drawing_* 方法。
             job = DrawingJob(
                 shell=self, source=source, options=options, records=records, units=units,
                 candidates=candidates, texts=texts, uncertain_texts=uncertain_texts,
                 glossary=dict(glossary or {}), stats=stats, timings=timings, started_at=started_at,
             )
-            if is_enabled(UNIFIED_CORE_CAD):
-                from core.translation_core.drawing_flow import DrawingCoreFlow
+            from core.translation_core.drawing_flow import DrawingCoreFlow
 
-                DrawingCoreFlow().translate(job)
-            else:
-                self._translate_drawing(job)
+            DrawingCoreFlow().translate(job)
             translations = job.translations
             invalid_reasons = job.invalid_reasons
             kept_texts = job.kept_texts
@@ -3108,35 +3101,10 @@ class CadTranslationPipeline:
                 bilingual_omitted=bilingual_omitted,
             )
 
-    # ── 翻译这一段（工作包 5.5：旧流程和统一核心共用下面这些方法，先后一字不差） ──────────
+    # ── 翻译这一段（工作包 5.5） ──────────────────────────────────────────────────────
     #
-    # 下面每个 ``_drawing_*`` 方法是一道工序。旧流程 ``_translate_drawing`` 按原来的先后直接调用；
-    # 内部开关 unified_core_cad 开着时，骨架（S 编号）由 core.translation_core.drawing_flow 调用，
+    # 下面每个 ``_drawing_*`` 方法是一道工序。骨架（S 编号）由 core.translation_core.drawing_flow 调用，
     # 登记成规则的那几道由登记表（core.translation_core.registry，「每张图纸去重」那一段）按位置调用。
-
-    def _translate_drawing(self, job: DrawingJob) -> None:
-        """旧流程：文档说明 → 记忆库 → 术语表 → 上下文 → 送模型 → 收下 → 修复 → 定稿检查 → 进记忆库。"""
-        self._drawing_profile(job)
-        self._drawing_memory(job)
-        self._drawing_glossary(job)
-        self._check_stop()
-        self._review_contexts = {}
-        if is_enabled(ALIGN_REVIEW_CONTEXT):
-            self._drawing_review_contexts(job)
-        self._drawing_route(job)
-        if job.plain and self.translator is not None:
-            self._drawing_send(job)
-            self._drawing_receive(job)
-        self._drawing_confirm_language(job)
-        self._drawing_translated(job)
-        self._drawing_quality_scope(job)
-        self._drawing_repair_residuals(job)
-        self._drawing_typography(job)
-        self._drawing_key_info(job)
-        self._drawing_terms_not_applied(job)
-        self._drawing_close_memory(job)
-        self._drawing_store_sentences(job)
-        self._drawing_done(job)
 
     def _drawing_profile(self, job: DrawingJob) -> None:
         """S6：「自动识别场景」时先让模型通读这张图的文字，写一段图纸说明。"""

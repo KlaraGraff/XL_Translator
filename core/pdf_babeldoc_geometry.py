@@ -137,12 +137,39 @@ def misplaced_rules(source_page, output_page) -> list[str]:
     if not rules:
         return []
     output_glyphs = _glyphs(output_page)
+    moved = _moved_rules(output_page)
     lost = []
     for rule, sides in rules:
         now = _touching(rule, output_glyphs)
         if any(before and not before & after for before, after in zip(sides, now)):
+            if any(_carried(rule, sides, other, output_glyphs) for other in moved if not _same_place(rule, other)):
+                continue
             lost.append("".join(sorted(sides[0] | sides[1])))
     return lost
+
+
+def _moved_rules(output_page) -> list[tuple[float, float, float, float]]:
+    """原位替换把句中公式（连同「∆T」上的横线）整块贴到译文里的新位置（core.pdf_vector.inline_math）：
+    这些横线也要看。开关关着就不看，和以前一样。"""
+    from core.internal_switches import PDF_INLINE_MATH, is_enabled
+
+    return _short_rules(output_page) if is_enabled(PDF_INLINE_MATH) else []
+
+
+def _same_place(rule, other) -> bool:
+    return all(abs(a - b) < 1.0 for a, b in zip(rule, other))
+
+
+def _carried(rule, sides, other, output_glyphs) -> bool:
+    """``other`` 是不是跟着字一起挪走的同一条线：长短差不多（译文字号缩小时公式块跟着缩），至少一边贴着的
+    还是原来那些字，另一边要么还是原来的字、要么什么也不贴（「∆T」上的横线原来上面挨着上一行的字，
+    公式块贴过去以后上面是空的）。"""
+    width, other_width = rule[2] - rule[0], other[2] - other[0]
+    if not 0.5 * width <= other_width <= 1.2 * width:
+        return False
+    now = _touching(other, output_glyphs)
+    same = [bool(before & after) for before, after in zip(sides, now)]
+    return any(same) and all(ok or not before or not after for ok, before, after in zip(same, sides, now))
 
 
 def stray_rules(source_page, output_page) -> list[tuple[float, float, float, float]]:
