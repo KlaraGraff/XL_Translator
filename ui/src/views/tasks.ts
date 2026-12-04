@@ -618,7 +618,8 @@ function surfaceKpiRows(task: TaskStatus): Array<[string, number]> {
         [t("高清 PDF"), ["generated_pdf_count"]],
         [t("译文图片"), ["generated_image_count"]],
         [t("译文 Word"), ["generated_docx_count"]],
-        [t("失败页（已插入占位）"), ["placeholder_page_count"]],
+        // 统计格只写「失败页」（maple 12-04：格子里的字要短到一行），「已插入占位」放悬停说明。
+        [t("失败页"), ["placeholder_page_count"]],
         // 跟「失败占位」并列的必须是与它互斥的那个数。「审核未通过」里有一半是直接退回
         // 失败占位页的同一批页，两格并列等于把一页坏页数成两页（后端 _done_kpi 同注）。
         [t("有疑点仍采用"), ["suspect_adopted_page_count"]],
@@ -655,13 +656,83 @@ function surfaceKpiRows(task: TaskStatus): Array<[string, number]> {
   );
 }
 
-const WARN_KPI_LABELS = localized(() => (new Set([t("需复核"), t("未生成"), t("未翻译段"), t("失败页（已插入占位）"), t("有疑点仍采用")])));
+/** 统计格等宽、名字尽量一行（maple 12-04：先把名字改短；外文实在放不下，两行也可以）。
+ *  CSS 只能均分，不知道最长的名字有多宽，所以这里量：每格要的宽度取最宽那格，算出一排最多放
+ *  几格，再把格子均匀分到几排（6 格放得下 4 格 → 3 + 3，不出现 4 + 2），每排第一格去掉竖线。
+ *  外文多一种排法：名字折成两行（不拆单词）。只有折两行能少排一排时才折，否则保持一行。 */
+let kpiMeasureCtx: CanvasRenderingContext2D | null = null;
+function fitKpiGrid(grid: HTMLDivElement): void {
+  const tiles = [...grid.children] as HTMLElement[];
+  if (!tiles.length || !grid.isConnected) return;
+  const style = getComputedStyle(grid);
+  const available = grid.clientWidth - parseFloat(style.paddingLeft) - parseFloat(style.paddingRight);
+  if (available <= 0) return;
+  kpiMeasureCtx ??= document.createElement("canvas").getContext("2d");
+  let oneLine = 0;
+  let twoLines = 0;
+  for (const tile of tiles) {
+    const tileStyle = getComputedStyle(tile);
+    const padding = parseFloat(tileStyle.paddingLeft) + parseFloat(tileStyle.paddingRight) + 1;
+    const number = tile.querySelector("b");
+    const label = tile.querySelector("span");
+    const numberWidth = number ? number.getBoundingClientRect().width : 0;
+    let labelWidth = label ? label.getBoundingClientRect().width : 0;
+    let wordWidth = labelWidth;
+    if (label && kpiMeasureCtx) {
+      kpiMeasureCtx.font = getComputedStyle(label).font;
+      const text = label.textContent ?? "";
+      labelWidth = kpiMeasureCtx.measureText(text).width;
+      wordWidth = Math.max(0, ...text.split(/\s+/).map((word) => kpiMeasureCtx!.measureText(word).width));
+    }
+    oneLine = Math.max(oneLine, Math.ceil(Math.max(numberWidth, labelWidth)) + padding);
+    // 两行时一行大约要一半宽，留 15% 余量给断词不均；最长的单词必须放得下。
+    twoLines = Math.max(twoLines, Math.ceil(Math.max(numberWidth, wordWidth, labelWidth * 0.58)) + padding);
+  }
+  const perRowFor = (need: number) => {
+    const fit = Math.max(1, Math.min(tiles.length, Math.floor(available / Math.max(need, 1))));
+    return Math.ceil(tiles.length / Math.ceil(tiles.length / fit));
+  };
+  const apply = (perRow: number, wrap: boolean) => {
+    grid.style.setProperty("--n", String(perRow));
+    grid.classList.toggle("wrap2", wrap);
+    tiles.forEach((tile, index) => tile.classList.toggle("row-start", index % perRow === 0));
+  };
+  const perRow = perRowFor(oneLine);
+  if (!isChineseLocale()) {
+    const wrapped = perRowFor(twoLines);
+    if (Math.ceil(tiles.length / wrapped) < Math.ceil(tiles.length / perRow)) {
+      // 先按两行排，再数一遍每个名字实际占几行（行内元素一行一个矩形）；有折成三行的就退回一行排法。
+      apply(wrapped, true);
+      const tooTall = tiles.some((tile) => (tile.querySelector("span")?.getClientRects().length ?? 0) > 2);
+      if (!tooTall) return;
+    }
+  }
+  apply(perRow, false);
+}
+
+function watchKpiGrid(grid: HTMLDivElement): void {
+  if (kpiGridEl && kpiResizeObserver) kpiResizeObserver.unobserve(kpiGridEl);
+  kpiGridEl = grid;
+  fitKpiGrid(grid);
+  if (typeof ResizeObserver === "undefined") return;
+  kpiResizeObserver ??= new ResizeObserver(() => {
+    if (kpiGridEl) fitKpiGrid(kpiGridEl);
+  });
+  kpiResizeObserver.observe(grid);
+}
+
+const WARN_KPI_LABELS = localized(() => (new Set([t("需复核"), t("未生成"), t("未翻译段"), t("失败页"), t("有疑点仍采用")])));
+/** 统计格名字缩短后丢掉的那半句，悬停看。 */
+const KPI_HINTS = localized(() => new Map([[t("失败页"), t("这些页翻译失败，输出里已用占位页代替。")]]));
 
 interface ReviewRow {
   file: string;
   location: string;
   /** 显示用的位置：工作表/章节名照原样，位置部分套 tx()。location 本身保持后端原文，作合并键。 */
   locationDisplay: string;
+  /** 复核表里分两行显示：第一行是具体位置（正文段落 2449、单元格 B3），第二行灰字是所在章节/工作表。 */
+  positionDisplay: string;
+  sectionDisplay: string;
   excerpt: string;
   issue: string;
   /** 给用户看的整句处理说明（Excel 已换成中文，Word 就是后端原句）。 */
@@ -807,6 +878,8 @@ function toReviewRow(entry: JsonObject): ReviewRow {
   );
   const location = [container, position].filter(Boolean).join(" · ");
   const locationDisplay = [sectionLabel(container), tx(position)].filter(Boolean).join(" · ");
+  const positionDisplay = tx(position);
+  const sectionDisplay = sectionLabel(container);
   const excerptRaw = firstText(entry, ["excerpt", "snippet", "source_excerpt", "text", "source_text"]);
   const excerpt = excerptRaw.length > 80 ? `${excerptRaw.slice(0, 77)}…` : excerptRaw;
   const issueRaw = firstText(entry, ["category", "mark", "type", "issue", "problem"]);
@@ -831,7 +904,7 @@ function toReviewRow(entry: JsonObject): ReviewRow {
     : actionCode
       ? true
       : /复核|未通过|待/.test(action) || /复核|未通过|待/.test(issue); // i18n-ignore 对后端原文判断
-  return { file, location, locationDisplay, excerpt, issue: issue || "—", action: action || "—", actionCode, severity, needsReview };
+  return { file, location, locationDisplay, positionDisplay, sectionDisplay, excerpt, issue: issue || "—", action: action || "—", actionCode, severity, needsReview };
 }
 
 /** 「处理」列的短结论标签 + 配色。
@@ -1019,6 +1092,9 @@ let listRootEl: HTMLDivElement | null = null;
 let filtersEl: HTMLDivElement | null = null;
 let rowsEl: HTMLDivElement | null = null;
 let detailRootEl: HTMLDivElement | null = null;
+/** 详情顶部统计格。详情每几秒整块重建一次，观察器只盯当前这一份，旧的及时放掉。 */
+let kpiGridEl: HTMLDivElement | null = null;
+let kpiResizeObserver: ResizeObserver | null = null;
 let fastPollTimer: number | null = null;
 /** 下一次 renderList 要不要让任务行错落浮现：只在进页、切筛选、输入搜索时置上，
  *  用一次就清掉。4 秒轮询和 SSE 事件触发的重绘不带它，否则列表每 4 秒闪一次。 */
@@ -2190,7 +2266,8 @@ function renderDetail(): void {
   const kpis = richKpiRows(task);
   if (kpis.length) {
     const grid = document.createElement("div");
-    grid.className = "kpis";
+    grid.className = "kpis fit";
+    // 等宽、靠左、标签不折行：一排放几格由 fitKpiGrid 按最长的那格量出来（见下）。
     // 浮现只在进页、换到另一条任务时播一次。4 秒轮询和事件流都会整块重建详情，以前每次重建
     // 都重新挂上 stag，统计格每隔几秒闪一下；还没播完时带上已过去的时长接着播。
     const elapsed = entranceElapsed("tasks-kpis", `${mountCount}:${task.task_id}`, kpis.length * 28 + 420);
@@ -2206,10 +2283,13 @@ function renderDetail(): void {
       b.textContent = String(value);
       const span = document.createElement("span");
       span.textContent = label;
+      const hint = KPI_HINTS.get(label);
+      if (hint) tile.title = hint;
       tile.append(b, span);
       grid.append(tile);
     });
     detailRootEl.append(grid);
+    watchKpiGrid(grid);
   }
 
   // 记忆库：未采用设定译法的位置、自动保存的短词；高级模式另有命中统计和明细。
@@ -2236,15 +2316,23 @@ function renderDetail(): void {
     const table = document.createElement("table");
     table.className = "tbl review-tbl";
     // Excel 那一路的复核项不带原文摘录（定位靠工作表 + 单元格，文件里还有底色标记），
-    // 整列「—」只是占掉了窄面板里四分之一的宽度，还让人以为摘录没取到。一行都没有摘录
-    // 时干脆不要这一列，宽度让给「问题」和「处理」。
+    // 整列「—」只是占掉了窄面板里的宽度，还让人以为摘录没取到。一行都没有摘录时不要这一列。
     const showExcerpt = reviews.some((row) => row.excerpt.trim());
-    // 固定列宽：任务详情是窄面板，交给浏览器按最小内容宽度分配会把文件名压成竖排单字。
+    // 任务详情是窄面板，五列时「位置」「问题」只剩十来个字宽，中文竖着断成每行两三个字。
+    // 参照 Trados / memoQ 的检查报告和 GitHub 的代码扫描列表：文件不占列——只有一个文件时
+    // 不显示（详情里已经写着是哪个文件），多个文件时按文件分组、组头一行写文件名；
+    // 「问题」和「处理」并成一列（徽章 → 问题 → 灰字说明），只剩三列。
+    const shown = reviews.slice(0, 50);
+    const fileNames = [...new Set(shown.map((row) => row.file).filter(Boolean))];
+    const grouped = fileNames.length > 1;
+    const ordered = grouped
+      ? [...shown].sort((a, b) => fileNames.indexOf(a.file) - fileNames.indexOf(b.file))
+      : shown;
     const cols = document.createElement("colgroup");
-    // 英法的「位置」「问题」是整句外文，单词不能拆开，比中文需要更宽的列；摘录本身仍是原文。
+    // 英法的位置说明是整句外文，单词不能拆开，比中文要宽一些；摘录本身仍是原文。
     const widths = isChineseLocale()
-      ? (showExcerpt ? ["20%", "14%", "26%", "12%", "28%"] : ["22%", "18%", "22%", "38%"])
-      : (showExcerpt ? ["17%", "17%", "19%", "19%", "28%"] : ["16%", "22%", "26%", "36%"]);
+      ? (showExcerpt ? ["27%", "31%", "42%"] : ["32%", "68%"])
+      : (showExcerpt ? ["27%", "31%", "42%"] : ["34%", "66%"]);
     for (const width of widths) {
       const col = document.createElement("col");
       col.style.width = width;
@@ -2252,47 +2340,75 @@ function renderDetail(): void {
     }
     table.append(cols);
     const headRow = document.createElement("tr");
-    for (const label of showExcerpt ? [t("文件"), t("位置"), t("原文摘录"), t("问题"), t("处理")] : [t("文件"), t("位置"), t("问题"), t("处理")]) {
+    for (const label of showExcerpt ? [t("位置"), t("原文摘录"), t("问题与处理")] : [t("位置"), t("问题与处理")]) {
       const th = document.createElement("th");
       th.textContent = label;
       headRow.append(th);
     }
     table.append(headRow);
-    for (const row of reviews.slice(0, 50)) {
+    let currentFile: string | null = null;
+    for (const row of ordered) {
+      if (grouped && row.file !== currentFile) {
+        currentFile = row.file;
+        const groupTr = document.createElement("tr");
+        groupTr.className = "rv-file";
+        const groupTd = document.createElement("td");
+        groupTd.colSpan = widths.length;
+        const name = document.createElement("div");
+        name.className = FIT_CLIP;
+        name.textContent = row.file || "—";
+        if (row.file) name.title = row.file;
+        groupTd.append(name);
+        groupTr.append(groupTd);
+        table.append(groupTr);
+      }
       const tr = document.createElement("tr");
-      // 文件名单行显示、超出省略；完整名字放 title，悬停可看全。
-      const fileTd = document.createElement("td");
-      fileTd.className = `fname ${FIT_CLIP}`;
-      fileTd.textContent = row.file || "—";
-      if (row.file) fileTd.title = row.file;
-      tr.append(fileTd);
-      const middle = showExcerpt
-        ? [row.locationDisplay || "—", row.excerpt || "—", tx(row.issue)]
-        : [row.locationDisplay || "—", tx(row.issue)];
-      for (const value of middle) {
-        const td = document.createElement("td");
-        td.textContent = value;
-        tr.append(td);
+      // 位置：第一行是具体位置，第二行灰字是所在章节 / 工作表（标题原文可能很长，最多两行，悬停看全）。
+      // 「文本框 1」这类章节名已经写在位置里了，不再重复一遍。
+      const locTd = document.createElement("td");
+      locTd.className = "loc";
+      const position = row.positionDisplay || row.sectionDisplay || "—";
+      const main = document.createElement("div");
+      main.className = "pos";
+      main.textContent = position;
+      locTd.append(main);
+      const section = row.positionDisplay ? row.sectionDisplay : "";
+      if (section && !position.includes(section)) {
+        const sub = document.createElement("div");
+        sub.className = `sub ${FIT_CLIP}`;
+        sub.textContent = section;
+        sub.title = section;
+        locTd.append(sub);
+      }
+      tr.append(locTd);
+      if (showExcerpt) {
+        const exTd = document.createElement("td");
+        exTd.className = "excerpt";
+        exTd.textContent = row.excerpt || "—";
+        tr.append(exTd);
       }
       const actionTd = document.createElement("td");
+      const stack = document.createElement("div");
+      stack.className = "review-act";
       const actionMeta = reviewActionMeta(row);
-      if (!actionMeta) {
-        actionTd.textContent = "—";
-      } else {
-        // 徽章按两三个字设计，整句说明塞进去会直接溢出：
-        // 第一行只放短结论，完整说明降级成第二行的灰色小字。
-        const stack = document.createElement("div");
-        stack.className = "review-act";
-        stack.append(createChip({ label: actionMeta.label, tone: actionMeta.tone }));
-        const actionText = tx(row.action);
-        if (actionText.trim() !== actionMeta.label) {
-          const note = document.createElement("div");
-          note.className = "note";
-          note.textContent = actionText;
-          stack.append(note);
-        }
-        actionTd.append(stack);
+      // 徽章按两三个字设计：第一行只放短结论，问题照常字色，完整处理说明降级成灰色小字。
+      if (actionMeta) stack.append(createChip({ label: actionMeta.label, tone: actionMeta.tone }));
+      const issueText = tx(row.issue);
+      if (issueText.trim() && issueText.trim() !== "—") {
+        const issue = document.createElement("div");
+        issue.className = "issue";
+        issue.textContent = issueText;
+        stack.append(issue);
       }
+      const actionText = tx(row.action);
+      if (actionText.trim() && actionText.trim() !== "—" && actionText.trim() !== actionMeta?.label) {
+        const note = document.createElement("div");
+        note.className = "note";
+        note.textContent = actionText;
+        stack.append(note);
+      }
+      if (!stack.childElementCount) stack.textContent = "—";
+      actionTd.append(stack);
       tr.append(actionTd);
       table.append(tr);
     }
@@ -2530,4 +2646,7 @@ export function unmount(): void {
   filtersEl = null;
   rowsEl = null;
   detailRootEl = null;
+  kpiResizeObserver?.disconnect();
+  kpiResizeObserver = null;
+  kpiGridEl = null;
 }

@@ -254,15 +254,24 @@ table.tbl { width: 100%; border-collapse: collapse; font-size: 13px; }
  * 结果是文件名被挤成一列竖排单字。这里改成 fixed 布局 + colgroup 定死比例，各列
  * 宽度只由 <col> 决定，不再受内容长度影响。 */
 table.review-tbl { table-layout: fixed; }
-/* 英法长单词优先按音节断行（html lang 已随界面语言设置），实在放不下才在词中折断。 */
-.review-tbl td { vertical-align: top; overflow-wrap: anywhere; hyphens: auto; }
+/* 整词换行；只有一个词本身比列还宽（长编号、长路径）才在词中折断。
+ * 以前用 anywhere，三列都够宽时 REVETEMENT 这类大写词也会被拦腰截断。 */
+.review-tbl td { vertical-align: top; overflow-wrap: break-word; }
+/* 位置第一行：中文按词组换行（「正文段落 2449」不在「段」「落」之间断开）。 */
+.review-tbl .loc .pos { word-break: keep-all; }
+/* 位置第二行：所在章节 / 工作表，灰色小字单行（.fit-clip，悬停看全名）。 */
+.review-tbl .loc .sub { margin-top: 2px; font-size: 11.5px; line-height: 1.45; color: var(--ink-3); }
+.review-tbl .review-act .issue { color: var(--ink); line-height: 1.45; }
+/* 多文件时的分组行：文件名单行截断（.fit-clip，悬停看全名）。 */
+.review-tbl tr.rv-file td { padding: 12px 12px 6px; font-size: 12px; font-weight: var(--fw-600); color: var(--ink-2); background: none; }
+.review-tbl tr.rv-file:hover td { background: none; }
 /* 文件名格单行截断（.fit-clip，悬停看全名）；table-layout: fixed 已定好列宽。 */
 /* 产物文件表：文件名单行截断（.fit-clip，悬停看全名），状态徽章不折行——窄面板里「未生成」会被挤成两行。 */
 .files-tbl .fname { max-width: 220px; }
 .files-tbl td:nth-child(2) { white-space: nowrap; }
 /* 「处理」列：第一行是两三个字的结论徽章，整句说明降级成第二行的灰色小字。
  * 徽章本身不允许换行——.chip 是圆角胶囊，塞进一整句话就会撑破卡片。 */
-.review-act { display: flex; flex-direction: column; align-items: flex-start; gap: 3px; }
+.review-act { display: flex; flex-direction: column; align-items: flex-start; gap: 4px; }
 .review-act .chip { white-space: nowrap; }
 .review-act .note { font-size: 11.5px; line-height: 1.45; color: var(--ink-3); }
 .ck { width: 15px; height: 15px; accent-color: var(--accent); vertical-align: -2px; }

@@ -210,6 +210,30 @@
 .content.tasks .kpi:first-child {
   border-left: 0;
 }
+/* 详情顶部的统计格（.fit）：等宽、靠左、名字尽量一行（maple 12-04）。以前按内容宽度排，
+ * 「失败页（已插入占位）」一格比「文件」宽三倍，竖线忽左忽右。一排几格由 tasks.ts 的
+ * fitKpiGrid 按最宽那格量出来写进 --n，放不下就均匀分成几排；每排第一格带 .row-start。 */
+.content.tasks .kpis.fit {
+  display: grid;
+  grid-template-columns: repeat(var(--n, 4), minmax(0, 1fr));
+  gap: 10px 0;
+}
+.content.tasks .kpis.fit .kpi {
+  min-width: 0;
+  padding: 2px 14px;
+}
+/* 外文名字放不下时折两行（fitKpiGrid 判断，只在能少排一排时才折）。 */
+.content.tasks .kpis.fit.wrap2 .kpi {
+  white-space: normal;
+  line-height: 1.3;
+}
+.content.tasks .kpis.fit .kpi.row-start {
+  border-left: 0;
+}
+/* 量宽度用：数字按自身内容宽，不被格子撑开（标签是行内元素，本来就是内容宽）。 */
+.content.tasks .kpis.fit .kpi b {
+  width: fit-content;
+}
 .content.tasks .kpi b {
   display: block;
   font-size: 18px;
@@ -272,6 +296,21 @@
   color: var(--warn);
 }
 
+/* 窄窗口：记忆库小节的统计格（不归 fitKpiGrid 管）每行 3 个，不出现孤零零的 1–2 个。 */
+@media (max-width: 1279px) {
+  .content.tasks .kpis:not(.fit) {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 10px 0;
+  }
+  .content.tasks .kpis:not(.fit) .kpi {
+    white-space: normal;
+  }
+  .content.tasks .kpis:not(.fit) .kpi:nth-child(3n + 1) {
+    border-left: 0;
+  }
+}
+
 /* ---------- 错落浮现：进页、切筛选、搜索时每行晚 28ms ---------- */
 /* 列表的行重画时原地沿用，不会重播；详情统计格是整块重建的，浮现途中赶上一次重建时，
    新建的格子带着 --tk-elapsed 接着播，不从头再来一遍。 */
@@ -284,17 +323,3 @@
   to { opacity: 1; transform: none; }
 }
 
-/* 窄窗口（详情栏放不下一排数字）：数字排成每行 3 个，不再出现「上面 4–5 个、下面孤零零 1–2 个」。 */
-@media (max-width: 1279px) {
-  .content.tasks .kpis {
-    display: grid;
-    grid-template-columns: repeat(3, minmax(0, 1fr));
-    gap: 10px 0;
-  }
-  .content.tasks .kpi {
-    white-space: normal;
-  }
-  .content.tasks .kpi:nth-child(3n + 1) {
-    border-left: 0;
-  }
-}
