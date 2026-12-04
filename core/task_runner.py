@@ -4605,16 +4605,18 @@ class _ExcelCoreShell:
             quality_issues=job.issues,
         )
 
-    def short_words(self, job: TaskJob) -> None:
+    def kept_out_of_memory(self) -> frozenset[str]:
+        # Excel 的需复核记在记忆库会话和复查记录里，入库口（_smart_skips_tm）自己拦。
+        return frozenset()
+
+    def term_pair_for_text(self, text: str) -> str | None:
+        return self.job.term_pair_for_text(text)
+
+    def occurrence_counts(self, job: TaskJob) -> dict[str, int]:
+        # 数格子要把文件读一遍：只数会存的短词。
         session = job.term_session
         words = {text for text in job.misses if is_context_sensitive(text)} if session.will_auto_save() else set()
-        session.auto_save_short_words(
-            self.engine,
-            {text: job.translations.get(text, "") for text in job.misses},
-            pair_for_text=job.term_pair_for_text,
-            counts=self.runner._count_cell_occurrences(self.process_paths, words),
-            engine_name=self.engine.engine_name,
-        )
+        return self.runner._count_cell_occurrences(self.process_paths, words)
 
     def place_marks(self, job: TaskJob) -> None:
         self.runner._place_missing_inline_marks(self.engine, job.translations)

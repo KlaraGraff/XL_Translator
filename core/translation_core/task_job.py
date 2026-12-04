@@ -101,8 +101,16 @@ class TaskScopeShell(Protocol):
     def store_sentences(self, job: TaskJob) -> None:
         """R9.1：整句最终译文存进记忆库。"""
 
-    def short_words(self, job: TaskJob) -> None:
-        """R9.5：短词的本次译法存成带备注的新词条。"""
+    def kept_out_of_memory(self) -> frozenset[str]:
+        """已另有复核记录、不进记忆库的原文（R9.5 不交）。"""
+        ...
+
+    def term_pair_for_text(self, text: str) -> str | None:
+        """这段原文存进记忆库时用哪个语言对（R9.6）。"""
+
+    def occurrence_counts(self, job: TaskJob) -> dict[str, int]:
+        """R9.5：每段要存的文字在文件里出现几次。"""
+        ...
 
     def place_marks(self, job: TaskJob) -> None:
         """R2.2：段内格式标记没对上的，让模型只补标记。"""

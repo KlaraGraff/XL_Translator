@@ -5012,15 +5012,11 @@ class _WordCoreShell:
             unresolved_review_sources=self.unresolved_review_sources,
         )
 
-    def short_words(self, job: TaskJob) -> None:
-        skip = self.recovery_review_sources | self.unresolved_review_sources
-        job.term_session.auto_save_short_words(
-            self.engine,
-            {source: job.translations.get(source, "") for source in job.misses if source not in skip},
-            pair_for_text=self.term_pair_for_text,
-            counts={source: len(self.segment_locations.get(source) or ()) for source in job.misses},
-            engine_name=self.engine.engine_name,
-        )
+    def kept_out_of_memory(self) -> frozenset[str]:
+        return frozenset(self.recovery_review_sources | self.unresolved_review_sources)
+
+    def occurrence_counts(self, job: TaskJob) -> dict[str, int]:
+        return {source: len(self.segment_locations.get(source) or ()) for source in job.misses}
 
     def place_marks(self, job: TaskJob) -> None:
         # Word 在写回那一步的入口闸之后补段内格式标记（没有可写的内容时不发请求），登记表不会走到这里。
