@@ -3158,110 +3158,6 @@ def _hidden_window_options() -> dict[str, Any]:
     return {"startupinfo": startupinfo, "creationflags": subprocess.CREATE_NO_WINDOW}  # pyright: ignore[reportAttributeAccessIssue]
 
 
-class _MacAppHider:
-    """macOS：转换期间把本次启动的 ODA 实例一直藏起来（等同于对它按 ⌘H）。
-
-    ODA 的 Mac 版是 Qt 图形程序，命令行转换时也会画出主窗口。``open -g`` 只让它不抢
-    键盘焦点，窗口仍会出现、Dock 里冒出图标；不画界面的 Qt 显示插件它没带，换不了
-    （2026-12 在 GitHub Mac 运行器上实测）。实测启动后每 10 毫秒对它调一次
-    NSRunningApplication.hide，窗口一次都没露出来，转换结果不变。
-
-    只认命令行里带本次独有临时目录（``marker``）的那个进程，不碰用户自己开着的 ODA。
-    隐藏不需要任何系统权限（不发 Apple 事件）。任何一步失败都只记日志，转换照常进行。
-    """
-
-    _POLL_SECONDS = 0.01
-
-    def __init__(self, marker: str) -> None:
-        self.marker = marker
-        self.hidden_pid: int | None = None
-        self._done = threading.Event()
-        self._thread = threading.Thread(target=self._run, name="oda-hider", daemon=True)
-
-    def start(self) -> None:
-        self._thread.start()
-
-    def stop(self) -> None:
-        self._done.set()
-        self._thread.join(timeout=2)
-
-    def _candidate_pids(self) -> list[int]:
-        """命令行里带本次临时目录的进程：ODA 本身，也有 open 自己（它不是图形程序，查不到）。"""
-        try:
-            found = subprocess.run(
-                ["pgrep", "-f", self.marker], check=False, capture_output=True, text=True, timeout=5,
-            ).stdout.split()
-        except (OSError, subprocess.SubprocessError) as exc:
-            logger.debug(f"[CAD] 找不到转换工具进程，不隐藏它的窗口：{exc!r}")
-            self._done.set()
-            return []
-        own = os.getpid()
-        return [int(value) for value in found if value.isdigit() and int(value) != own]
-
-    def _run(self) -> None:
-        try:
-            hide = _mac_hide_function()
-        except (OSError, AttributeError) as exc:
-            logger.debug(f"[CAD] 无法加载 AppKit，不隐藏转换工具窗口：{exc!r}")
-            return
-        target: int | None = None
-        while not self._done.is_set():
-            try:
-                if target is None:
-                    # 还没认出是哪个进程：每轮重新找，挨个试，能查到图形程序的就是 ODA。
-                    target = next((pid for pid in self._candidate_pids() if hide(pid)), None)
-                else:
-                    hide(target)
-            except OSError as exc:
-                logger.debug(f"[CAD] 隐藏转换工具窗口失败：{exc!r}")
-                return
-            self._done.wait(self._POLL_SECONDS)
-        self.hidden_pid = target
-
-
-def _mac_hide_function() -> Callable[[int], bool]:
-    """用 ctypes 直接调 AppKit：hide(pid) 等于 [[NSRunningApplication runningApplicationWithProcessIdentifier:pid] hide]。
-
-    返回这个进程是不是图形程序；还没登记成图形程序、已经退出或不是图形程序时什么也不做。
-    """
-    import ctypes
-
-    objc = ctypes.cdll.LoadLibrary("/usr/lib/libobjc.A.dylib")
-    ctypes.cdll.LoadLibrary("/System/Library/Frameworks/AppKit.framework/AppKit")
-    objc.objc_getClass.restype = ctypes.c_void_p
-    objc.objc_getClass.argtypes = [ctypes.c_char_p]
-    objc.sel_registerName.restype = ctypes.c_void_p
-    objc.sel_registerName.argtypes = [ctypes.c_char_p]
-    send = ctypes.cast(objc.objc_msgSend, ctypes.c_void_p).value
-    # arm64 上 objc_msgSend 不能当可变参数函数调，每种参数组合各做一个准确的函数原型。
-    lookup = ctypes.CFUNCTYPE(ctypes.c_void_p, ctypes.c_void_p, ctypes.c_void_p, ctypes.c_int32)(send)
-    message = ctypes.CFUNCTYPE(ctypes.c_bool, ctypes.c_void_p, ctypes.c_void_p)(send)
-    pool_new = ctypes.CFUNCTYPE(ctypes.c_void_p, ctypes.c_void_p, ctypes.c_void_p)(send)
-    release = ctypes.CFUNCTYPE(None, ctypes.c_void_p, ctypes.c_void_p)(send)
-    running_app = objc.objc_getClass(b"NSRunningApplication")
-    pool_class = objc.objc_getClass(b"NSAutoreleasePool")
-    if not running_app or not pool_class:
-        raise OSError("AppKit classes are unavailable")
-    by_pid = objc.sel_registerName(b"runningApplicationWithProcessIdentifier:")
-    hide_sel = objc.sel_registerName(b"hide")
-    new_sel = objc.sel_registerName(b"new")
-    drain_sel = objc.sel_registerName(b"drain")
-
-    def hide(pid: int) -> bool:
-        # 后台线程没有自动释放池，每次自己建一个，免得每 10 毫秒漏一点内存。
-        pool = pool_new(pool_class, new_sel)
-        try:
-            app = lookup(running_app, by_pid, pid)
-            if app:
-                message(app, hide_sel)
-            return bool(app)
-        finally:
-            if pool:
-                release(pool, drain_sel)
-
-    return hide
-
-
 class SubprocessCadConverter:
     """Small adapter for an installed ODA File Converter executable.
 
@@ -3322,16 +3218,16 @@ class SubprocessCadConverter:
         PasteBoard ``Connection Invalid`` error, even in an interactive user
         session.  LaunchServices supplies the application session correctly;
         ``-n`` forces a fresh instance so command-line arguments are honored;
-        ``-g`` keeps that helper window out of the user's foreground; ``-W``
+        ``-g`` keeps it from taking the foreground (measured on a GitHub macOS
+        runner, 2026-12: the frontmost app never changes; ODA's own window is
+        still drawn for the length of the conversion, behind the frontmost
+        app — ODA converts before running its event loop, so it ignores hide
+        requests, and it ships no headless Qt platform plugin); ``-W``
         makes ``open`` return only when that instance quits, i.e. when the
         conversion is finished.
         """
         launcher = shutil.which("open") or "/usr/bin/open"
         command = [launcher, "-n", "-g", "-W", "-a", str(app_bundle), "--args", *args]
-        # -g 只保证不抢键盘焦点；ODA 启动后仍会画出自己的主窗口、Dock 里冒出图标，压在
-        # 别的程序上面。转换期间盯住这一个实例，一出现就把它藏起来。
-        hider = _MacAppHider(args[0])
-        hider.start()
         try:
             subprocess.run(
                 command,
@@ -3355,8 +3251,6 @@ class SubprocessCadConverter:
             detail = (exc.stderr or exc.stdout or "").strip()[-2000:]
             logger.warning(f"[CAD] 图纸转换工具启动失败：{detail}")
             raise CadPipelineError("图纸转换工具未能启动，请在「插件」中重新连接后重试。") from exc
-        finally:
-            hider.stop()
 
         # 进程已经退出，文件就是最终结果；再核对一次：没有文件是没转出来，DXF
         # 缺结尾的 EOF 记录是 ODA 中途崩了，都不能当成图纸本身损坏去解析。

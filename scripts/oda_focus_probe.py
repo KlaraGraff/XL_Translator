@@ -6,14 +6,13 @@
 
     python scripts/oda_focus_probe.py --report oda-focus.json [--strict]
 
---strict：软件实际用的那种方式（SubprocessCadConverter）抢了前台或露了窗口就退出 1。
+--strict：软件实际用的那种方式（SubprocessCadConverter）抢了前台（Windows 上还有露了窗口）就退出 1。
 """
 from __future__ import annotations
 
 import argparse
 import json
 import os
-import plistlib
 import shutil
 import subprocess
 import sys
@@ -215,113 +214,8 @@ def _convert_with(runner: Callable[[list[str]], None], sample_dxf: Path, work: P
     return produced.is_file() and produced.read_bytes()[:4] == b"AC10"
 
 
-def _names(pids: list[str]) -> list[str]:
-    if not pids:
-        return []
-    out = subprocess.run(["ps", "-o", "pid=,comm=", "-p", ",".join(pids)], check=False, capture_output=True, text=True)
-    return [line.strip()[:80] for line in out.stdout.splitlines()]
-
-
-def _mac_variants(executable: Path, work: Path) -> dict[str, Callable[[list[str]], None]]:
-    app = next(parent for parent in executable.parents if parent.suffix == ".app")
-    plugins = sorted(str(path.relative_to(app)) for path in (app / "Contents" / "PlugIns").rglob("*.dylib"))
-    print("bundle plugins:", plugins)
-    with (app / "Contents" / "Frameworks" / "QtCore.framework" / "Resources" / "Info.plist").open("rb") as handle:
-        print("Qt version:", plistlib.load(handle).get("CFBundleVersion"))
-    sig = subprocess.run(["codesign", "-dvv", "--entitlements", "-", str(app)], check=False, capture_output=True, text=True)
-    print("codesign:", (sig.stderr + sig.stdout)[-1500:])
-
-    def via_open(flags: list[str], bundle: Path) -> Callable[[list[str]], None]:
-        return lambda args: subprocess.run(["open", "-n", *flags, "-W", "-a", str(bundle), "--args", *args],
-                                           check=True, timeout=180, capture_output=True)
-
-    def popen_control(args: list[str]) -> None:
-        subprocess.Popen(["open", "-n", "-g", "-W", "-a", str(app), "--args", *args]).wait(timeout=180)
-
-    def app_code(args: list[str]) -> None:
-        from core import cad_translation as cad
-
-        stop = cad._MacAppHider.stop
-
-        def report(self: Any) -> None:
-            stop(self)
-            print(f"  hider: hidden pid={self.hidden_pid}")
-
-        cad._MacAppHider.stop = report  # type: ignore[method-assign]
-        try:
-            converter = cad.SubprocessCadConverter(executable, timeout=180)
-            sample = Path(args[0]) / next(iter(os.listdir(args[0])))
-            converter.dxf_to_dwg(sample, Path(args[1]) / f"{sample.stem}.dwg")
-        finally:
-            cad._MacAppHider.stop = stop  # type: ignore[method-assign]
-
-    def jxa_original(args: list[str]) -> None:
-        """第三轮的原样复现：pgrep 找到的第一个进程交给 JXA 循环 hide，并打出 JXA 看到了什么。"""
-        launched = subprocess.Popen(["open", "-n", "-g", "-W", "-a", str(app), "--args", *args])
-        script = (
-            "ObjC.import('AppKit'); function run(argv) { var pid = parseInt(argv[0]); var t = 0; var log = [];"
-            " while (t < 3000) { var a = $.NSRunningApplication.runningApplicationWithProcessIdentifier(pid);"
-            " if (a.isNil()) { if (t > 50) break; } else if (!a.terminated) { var r = a.hide; if (t % 20 == 0) log.push(t + ':' + r + ':' + a.hidden); }"
-            " delay(0.01); t++; } return 'pid=' + pid + ' t=' + t + ' ' + log.join(','); }"
-        )
-        helper = None
-        all_found: list[str] = []
-        deadline = time.monotonic() + 30
-        while launched.poll() is None and time.monotonic() < deadline:
-            found = subprocess.run(["pgrep", "-f", args[0]], check=False, capture_output=True, text=True).stdout.split()
-            if found:
-                all_found = found
-                helper = subprocess.Popen(["osascript", "-l", "JavaScript", "-e", script, found[0]],
-                                          stdout=subprocess.PIPE, text=True)
-                break
-            time.sleep(0.01)
-        launched.wait(timeout=180)
-        if helper is not None:
-            helper.terminate()
-            print(f"  jxa: pgrep={all_found} names={_names(all_found)} -> {helper.communicate(timeout=10)[0].strip()[:600]}")
-
-    def ctypes_instrumented(args: list[str]) -> None:
-        from core import cad_translation as cad
-
-        hide = cad._mac_hide_function()
-        log: list[str] = []
-        launched = subprocess.Popen(["open", "-n", "-g", "-W", "-a", str(app), "--args", *args])
-        started = time.monotonic()
-        target = None
-        while launched.poll() is None:
-            if target is None:
-                pids = [int(p) for p in subprocess.run(["pgrep", "-f", args[0]], check=False, capture_output=True,
-                                                       text=True).stdout.split()]
-                for pid in pids:
-                    ok = hide(pid)
-                    log.append(f"{time.monotonic() - started:.2f}s try {pid}={ok}")
-                    if ok:
-                        target = pid
-                        break
-            else:
-                hide(target)
-            time.sleep(0.01)
-        print(f"  ctypes: {log[:12]}")
-
-    variants: dict[str, Callable[[list[str]], None] | None] = {
-        "app_code": app_code,
-        "JXA original reproduction": jxa_original,
-        "ctypes instrumented": ctypes_instrumented,
-        "open -g via Popen, no hider (control)": popen_control,
-    }
-    return {name: runner for name, runner in variants.items() if runner is not None}
-
-
-def _win_variants(executable: Path) -> dict[str, Callable[[list[str]], None]]:
-    def plain(args: list[str]) -> None:
-        subprocess.run([str(executable), *args], check=True, timeout=180, capture_output=True)
-
-    def hidden(args: list[str]) -> None:
-        info = subprocess.STARTUPINFO()
-        info.dwFlags |= subprocess.STARTF_USESHOWWINDOW
-        info.wShowWindow = 0  # SW_HIDE
-        subprocess.run([str(executable), *args], check=True, timeout=180, capture_output=True,
-                       startupinfo=info, creationflags=subprocess.CREATE_NO_WINDOW)
+def _app_code_runner(executable: Path) -> Callable[[list[str]], None]:
+    """软件实际用的那条路：SubprocessCadConverter。"""
 
     def app_code(args: list[str]) -> None:
         from core.cad_translation import SubprocessCadConverter
@@ -330,7 +224,23 @@ def _win_variants(executable: Path) -> dict[str, Callable[[list[str]], None]]:
         sample = Path(args[0]) / next(iter(os.listdir(args[0])))
         converter.dxf_to_dwg(sample, Path(args[1]) / f"{sample.stem}.dwg")
 
-    return {"app_code": app_code, "plain": plain, "SW_HIDE + CREATE_NO_WINDOW": hidden}
+    return app_code
+
+
+def _mac_variants(executable: Path) -> dict[str, Callable[[list[str]], None]]:
+    def direct(args: list[str]) -> None:
+        # 对照：直接运行 ODA 本体（不经 open -g），会抢到前台。
+        subprocess.run([str(executable), *args], check=True, timeout=180, capture_output=True)
+
+    return {"app_code": _app_code_runner(executable), "direct exec (control)": direct}
+
+
+def _win_variants(executable: Path) -> dict[str, Callable[[list[str]], None]]:
+    def plain(args: list[str]) -> None:
+        # 对照：不带隐藏窗口参数直接运行，会弹窗抢前台。
+        subprocess.run([str(executable), *args], check=True, timeout=180, capture_output=True)
+
+    return {"app_code": _app_code_runner(executable), "plain (control)": plain}
 
 
 def _bring_other_app_forward() -> None:
@@ -370,7 +280,7 @@ def main() -> int:
     shots.mkdir(parents=True, exist_ok=True)
     if sys.platform == "darwin":
         binary = _mac_watch_binary(work)
-        variants = _mac_variants(executable, work)
+        variants = _mac_variants(executable)
     else:
         sample_fn = _win_sampler()
         variants = _win_variants(executable)
@@ -402,8 +312,11 @@ def main() -> int:
             print(json.dumps(row, ensure_ascii=False))
     Path(options.report).write_text(json.dumps(results, ensure_ascii=False, indent=2), encoding="utf-8")
     app_rows = [row for row in results if row["variant"] == "app_code"]
-    bad = [row for row in app_rows if not row["converted"] or row["stole_front"] or row["oda_windows"]]
-    print("APP CODE:", "BAD" if bad else "OK (no focus steal, no window)")
+    # Windows：不许抢前台，也不许露窗口。macOS：不许抢前台；ODA 转换时会在前台程序后面画出
+    # 自己的窗口，外面藏不掉（它转换时不处理任何事件），这一项只记录不判失败。
+    bad = [row for row in app_rows if not row["converted"] or row["stole_front"]
+           or (sys.platform != "darwin" and row["oda_windows"])]
+    print("APP CODE:", "BAD" if bad else "OK")
     return 1 if options.strict and bad else 0
 
 
