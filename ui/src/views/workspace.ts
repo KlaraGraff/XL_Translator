@@ -5007,6 +5007,9 @@ function finishTask(surface: Surface, task: TaskStatus): void {
   // 原样带上，把刚生成的内容当成「还没翻」重新翻一遍——重复花钱；而且文件表这时已经在
   // 显示这次任务的完成芯片，续译横幅还说着上一次的话，两处对不上。
   resetResumeState(st);
+  // 开始时停掉的逐个统计（或刷新后恢复出来、还没数的行）：任务结束了接着数，
+  // 不然这些行一直写「未统计」，要人点「继续统计」。只认真实的清单（历史记录没有原始路径）。
+  if (!st.historyOnly) inspectPendingAfterScan(surface, st);
   const result = record(task.result);
   // 终态结果契约（core/*_task_runner.py 的 DoneMsg/ErrorMsg/StoppedMsg）没有 `summary`
   // 对象，也没有顶层 generated_count/review_count/auto_fixed_count——这些字段名在后端
