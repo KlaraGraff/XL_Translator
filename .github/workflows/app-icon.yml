@@ -33,7 +33,7 @@ jobs:
   # (KlaraGraff/lantern, docs/guide/mac-runner.md). MAC_RUNNER=self and a
   # health probe that passed within the hour pick the Mac; forks never do.
   mac-route:
-    uses: KlaraGraff/lantern/.github/workflows/mac-route.yml@claude/project-thread-33vpfn
+    uses: KlaraGraff/lantern/.github/workflows/mac-route.yml@main
     with:
       want: ${{ vars.MAC_RUNNER }}
       label: xl-translator-mac

@@ -239,7 +239,7 @@ jobs:
   # shared- 开头，可以和别的仓库的普通作业同时在那台 Mac 上跑；name 保持原来的检查名。
   mac-route:
     if: github.event_name == 'workflow_dispatch'
-    uses: KlaraGraff/lantern/.github/workflows/mac-route.yml@claude/project-thread-33vpfn
+    uses: KlaraGraff/lantern/.github/workflows/mac-route.yml@main
     with:
       want: ${{ vars.MAC_RUNNER }}
       label: xl-translator-mac
