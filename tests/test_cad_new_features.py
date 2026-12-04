@@ -488,6 +488,34 @@ def test_dxf_parser_rejects_unpaired_or_invalid_lines(text):
         _parse_dxf(text)
 
 
+def test_dxf_read_in_chunks_matches_whole_text_parse(tmp_path, monkeypatch):
+    """分块读（大图纸不整份装进内存）和整份读解析出来一模一样，块边界落在 \r\n 中间也一样。"""
+    import core.cad_translation as cad
+
+    text = _framed_drawing().replace("\n", "\r\n").replace("AC1032", "AC1032\x85中")
+    path = tmp_path / "plan.dxf"
+    path.write_bytes(text.encode("utf-8"))
+    whole = cad._parse_dxf(text)
+    for size in (1, 2, 3, 7, 64):
+        monkeypatch.setattr(cad, "_DXF_READ_CHUNK", size)
+        assert cad._read_dxf_records(path, "utf-8") == whole
+        read_only = cad._read_dxf_records(path, "utf-8", read_only=True)
+        assert [(r.code, r.value) for r in read_only] == [(r.code, r.value) for r in whole]
+
+
+def test_compact_segments_read_back_the_same_tuples():
+    from core.cad_layout import _Segments
+
+    raw = [(0.0, -0.0, 1.5, 2.25), (1e-300, 3.0, -4.0, 5.0), (6.0, 7.0, 8.0, 9.0)]
+    segments = _Segments(raw)
+    assert list(segments) == raw and len(segments) == 3 and segments
+    assert list(segments[:2]) == raw[:2] and list(segments[1:]) == raw[1:] and not segments[5:]
+    segments.append((1.0, 1.0, 2.0, 2.0))
+    copy = _Segments(segments)
+    copy.extend([(3.0, 3.0, 4.0, 4.0)])
+    assert len(segments) == 4 and len(copy) == 5
+
+
 def test_bilingual_line_in_a_tight_table_shrinks_into_the_gap_above_the_next_row(tmp_path):
     drawing = _drawing(
         *_text("20", "木门", x=0, y=100),
