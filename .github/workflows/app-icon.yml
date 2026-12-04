@@ -29,11 +29,13 @@ jobs:
       - run: python scripts/app_icon/wen_to_a_mark.py --check
       - run: python -m pytest -q tests/test_app_icon.py
 
-  # maple's Mac or GitHub's: the route shared by every project on that Mac
-  # (KlaraGraff/lantern, docs/guide/mac-runner.md). MAC_RUNNER=self and a
+  # maple's Mac or GitHub's: mac-route.yml (copied from Lantern; rules in
+  # AGENTS.md, "maple's Mac as a runner"). MAC_RUNNER=self and a
   # health probe that passed within the hour pick the Mac; forks never do.
   mac-route:
-    uses: KlaraGraff/lantern/.github/workflows/mac-route.yml@main
+    permissions:
+      actions: read
+    uses: ./.github/workflows/mac-route.yml
     with:
       want: ${{ vars.MAC_RUNNER }}
       label: xl-translator-mac

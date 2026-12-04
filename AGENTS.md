@@ -84,15 +84,19 @@ Cloud threads cannot reach maple's Mac, so there is no local-machine tier.
 - CI caches follow "CI download caching" below. A new cache is accepted after two runs where the second hits the cache, with
   both times in the PR.
 
-maple's Mac as a runner (maple, 2026-12-04; shared with Moments and Lantern, whose repository holds the scripts and is the reference:
-`KlaraGraff/lantern`, `docs/guide/mac-runner.md`, `scripts/mac-runner/`):
-- Where a macOS job runs is decided only by Lantern's route, never by switches of our own or our own speed tests:
-  a `mac-route` job (`uses: KlaraGraff/lantern/.github/workflows/mac-route.yml@main`, `want: ${{ vars.MAC_RUNNER }}`,
-  `label: xl-translator-mac`) and `runs-on` taken from its `runs-on` output. The Mac is used when `MAC_RUNNER` is `self`
-  and Lantern's health probe (a download from GitHub, every 15 minutes) passed within the hour; otherwise GitHub's Mac,
-  and back automatically once the Mac is healthy. `MAC_RUNNER=hosted` forces GitHub. Fork PRs always use GitHub.
-  Where we pin a hosted version (macos-15 like the release build, macos-26 for actool), the job keeps the pin when the
-  route says GitHub.
+maple's Mac as a runner (maple, 2026-12-04; shared with Moments and Lantern. Lantern's repository holds the guard scripts and
+`mac-ci-turn` (`KlaraGraff/lantern`, `docs/guide/mac-runner.md`, `scripts/mac-runner/`) and announces every change to these
+rules; this repository keeps its own copies and never waits on Lantern):
+- Where a macOS job runs is decided only by the route copied from Lantern, never by other switches or speed tests of our
+  own: a `mac-route` job (`uses: ./.github/workflows/mac-route.yml`, `permissions: actions: read`,
+  `want: ${{ vars.MAC_RUNNER }}`, `label: xl-translator-mac`) and `runs-on` taken from its `runs-on` output. The Mac is used
+  when `MAC_RUNNER` is `self` and this repository's health probe (`mac-health.yml`, a download from GitHub every 15 minutes
+  on our own runner) passed within the hour; otherwise GitHub's Mac, and back automatically once the Mac is healthy.
+  `MAC_RUNNER=hosted` forces GitHub. Fork PRs always use GitHub. Where we pin a hosted version (macos-15 like the release
+  build, macos-26 for actool), the job keeps the pin when the route says GitHub.
+- `mac-route.yml` and `mac-health.yml` are copies of Lantern's (PR #245, commit 572916c, 2026-12-04). Do not reference
+  Lantern's workflows across repositories. When Lantern announces a change to the shared rules (guard, `mac-ci-turn`,
+  concurrency, route or probe), copy it over then; until such a notice, our copies are the rules here.
 - The Mac's guard runs one job at a time by default (exclusive): anything that opens a window, drives the UI or Finder,
   or measures time. Plain builds and tests that open no window get a job id starting with `shared-` (keep the check
   name with `name:`); up to 2 of those share the Mac. The job id is the only thing the guard sees (a job's env does not
