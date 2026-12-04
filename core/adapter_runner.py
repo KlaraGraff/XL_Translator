@@ -95,8 +95,6 @@ from core.translation_core.rules_units import mask_protected, unmask_protected  
 # ── 执行器 ──────────────────────────────────────────────────────────────────
 
 
-
-
 @dataclass
 class _ReviewEntry:
     file: str
@@ -105,9 +103,6 @@ class _ReviewEntry:
     reason: str
     #: True when the output keeps the source text here, False when it keeps the translation.
     kept_source: bool = True
-
-
-
 
 
 class AdapterTaskRunner(BaseTaskRunner):
@@ -406,8 +401,6 @@ class AdapterTaskRunner(BaseTaskRunner):
         result = self._file_result(item, status="failed", success=False, error=message)
         self._file_progress.emit(path, "failed", "done", result=result, force=True)
         return result
-
-    # ── 仅译文：夹杂多种语言的内容 ─────────────────────────────────────────
 
     # ── 需复核清单 ───────────────────────────────────────────────────────
 

@@ -100,7 +100,7 @@ _SCENARIOS = (
 )
 
 
-class OldAndNewFlowTests(IsolatedAppDataTestCase):
+class CoreFlowFormatTests(IsolatedAppDataTestCase):
     """假模型下每种格式都写得出，两遍逐字节相同。"""
 
     def setUp(self) -> None:
