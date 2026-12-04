@@ -112,6 +112,28 @@ def _line_pieces(ln, drawings, fills=()) -> list[list[tuple]]:
     return [p for p in pieces if any(not c.isspace() for c, _b, _s in p)]
 
 
+_TEX_ROMAN = re.compile(r"(?:CMR|CMBX|LMRoman)\d*(?:-\w+)?")
+_SUBSET = re.compile(r"^[A-Z]{6}\+")
+
+
+def _formula_only(inked) -> bool:
+    """这一截字是不是只有公式：有 TeX 数学字体（CMMI、CMSY…）或 Cambria Math 的字，去掉这些字后剩下的
+    没有要翻译的词（cos、exp、log 这类函数名不算词）。
+
+    LaTeX 论文的整行公式在 PDF 里是普通文字，以前原位替换整行送去翻译，「cos」成了「余弦」、「exp」成了
+    「指数函数」、「T_ad(t) = T_∞」成了「绝热温升Tad(t)=环境温度T∞」（README 样本论文第 1 页，2026-12-03）。
+    认法和转 Word 找整行公式（core.pdf_word_formulas）一样，用 core.math_words。"""
+    from core.math_words import OPERATOR_NAMES, is_math_font, is_word
+
+    if not any(is_math_font(s.get("font") or "") for _c, _b, s in inked):
+        # 公式里单独一截的「exp」「min」：TeX 用正文罗马体（CMR）排，这一截只有函数名
+        text = "".join(c for c, _b, _s in inked)
+        return (bool(inked) and all(_TEX_ROMAN.fullmatch(_SUBSET.sub("", s.get("font") or "")) for _c, _b, s in inked)
+                and bool(re.search(r"[^\W\d_]", text))
+                and all(word in OPERATOR_NAMES for word in re.findall(r"[^\W\d_]+", text)))
+    return not is_word("".join(c if not is_math_font(s.get("font") or "") else " " for c, _b, s in inked))
+
+
 def _body_size(inked) -> float:
     """The size most of the line's characters are set in (a large 「*」 in the line does not count)."""
     sizes = Counter(round(s["size"], 1) for _c, _b, s in inked)
@@ -162,6 +184,7 @@ def native_rows(page: fitz.Page, dpi: float) -> list[dict]:
                 rb = _union([box for _c, box, sp in inked if round(sp["size"], 1) == body]) * rm
                 col = spans[0]["color"]
                 out.append({
+                    "formula": _formula_only(inked),
                     "origin": "native", "source_text": text,
                     "display_box": [round(v * k, 1) for v in (r.x0, r.y0, r.x1, r.y1)],
                     "display_rotation": rot, "oblique": not any(abs(v) > 0.99 for v in (vx, vy)),
@@ -842,6 +865,12 @@ def group_paragraphs(rows, V, Hs):
                 same_centre = abs((si + li / 2) - (sj + lj / 2)) <= tol
                 if rows[i]["origin"] != rows[j]["origin"]:
                     continue
+                # 单独排的公式（比旁边那行话窄得多）和下面「where α_T is …」那段话不是一段（公式照原样留着，
+                # 话要翻）；排满一行的行内公式还是这段话的一行
+                if bool(rows[i].get("formula")) != bool(rows[j].get("formula")):
+                    formula_len, text_len = (li, lj) if rows[i].get("formula") else (lj, li)
+                    if formula_len < 0.9 * text_len:
+                        continue
                 aligned = same_start or same_centre
                 # 悬挂缩进：段的第一行顶格，折下来的几行缩进（参考文献、编号列表）
                 hang_like = not same_start and i not in joined_below and hanging(si, sj, ti)
@@ -912,6 +941,7 @@ def group_paragraphs(rows, V, Hs):
                     # the row it follows on its first line: once that row is translated (「Implication.」
                     # → 「蕴含。」), this one may start right after it instead of leaving the gap
                     **({"run_in_after": rows[run_in_heads[g[0]]]["display_box"]} if g[0] in run_in_heads else {}),
+                    "formula": all(m.get("formula") for m in mem),
                     "ocr_score": (sum(scores) / len(scores)) if scores else None,
                     "words": [w for m in mem for w in (m.get("words") or [])] or None, "source_passes": sorted({p for m in mem for p in m["source_passes"]})})
     for r in out:

@@ -119,6 +119,12 @@ TYPOGRAPHY_RULES = "typography_rules"
 # 尺子上一次都没走到最后一轮、译文和没这个功能时一样，定向实验 luna 第一轮就全改对；不变差，默认开（细则 Q4 执行记录）。
 STRONG_LAST_RETRY = "strong_last_retry"
 
+# 段落重排（BabelDOC）的提示词多一句（core.babeldoc_component.reflow_rules）：PDF 里读出来的字有时词间少了空格
+# （「modelpredicted」「3.2days」「at3.0」），照「数字、单位、编号原样抄」的规则，模型把它们当成编号原样留下，
+# 译文里出现「出现在at3.0 days」；「Fig. 1」也被当成引用标记没翻。告诉模型这是读 PDF 丢了空格、按分开的词翻，
+# days 这类单位词和 Fig. 1、Table 2 这类图表号照常翻，只有 mm、°C 这类单位符号原样。README 样本论文第 2 页，
+# 2026-12-03。会改译文：默认关，等批测（docs/VERIFICATION_BATCHES.md）。
+PDF_REFLOW_GLUED_WORDS = "pdf_reflow_glued_words"
 # 图纸短格子认行和列（core.grid_context）：PDF 原位替换、CAD 给「合」「分」这类短文字附上同一行左右、
 # 同一列往上（表头）的文字。以前只看紧挨着的文字，表格一格宽、一行高，常常什么都找不到。
 GRID_CONTEXT = "grid_context"
@@ -161,6 +167,7 @@ _DEFAULTS: dict[str, bool] = {
     FULL_REVIEW_RETRY: False,
     STRONG_LAST_RETRY: True,
     DOCUMENT_TERMS_ROUNDS: True,
+    PDF_REFLOW_GLUED_WORDS: False,
     GRID_CONTEXT: True,
     CONTEXT_COLUMN_STRICT: False,
 }

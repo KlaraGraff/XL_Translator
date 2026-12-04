@@ -1035,6 +1035,26 @@ def _band_below(box, union, rot, off, thick_scale=1.0):
     return (x0 - ux * off, y0 - uy * off, x1 - ux * off, y1 - uy * off)
 
 
+def _column_end_along(geo, rot, lines, all_rows, row) -> float | None:
+    """How far a paragraph's lines may run (px): to half a line height short of the next column on the right, when
+    at least two of its lines end at the same place (a filled column) and the source page has another column
+    to its right; None otherwise (ragged lines, or a
+    single-column page whose margin ``content_box`` already bounds).  Horizontal text only."""
+    ends = [s + ln for s, ln, _c, _t in geo]
+    end = max(ends)
+    thick = statistics.median(t for _s, _l, _c, t in geo)
+    if sum(1 for e in ends if e >= end - 0.6 * thick) < 2:
+        return None
+    # another column: at least three lines further right start at the same place (anywhere on the page,
+    # so the last paragraph of the left column stops at the gutter too when the right column ended higher)
+    starts = sorted(box[0] for other in all_rows
+                    if other is not row and int(other.get("display_rotation", 0)) == 0
+                    for box in (other.get("line_boxes") or [other["display_box"]]) if box[0] >= end + 0.5 * thick)
+    columns = [start for start in starts if sum(1 for x in starts if abs(x - start) <= 0.5 * thick) >= 3]
+    # up to half a line height short of the next column (a table's ruled cells stop the growth sooner anyway)
+    return max(end, min(columns) - 0.5 * thick) if columns else None
+
+
 def layout_row(
     row,
     layout,
@@ -1044,6 +1064,7 @@ def layout_row(
     fit: FitSettings | None = None,
     *,
     overflow_policy: str = "write_translation",
+    page_rows=None,
 ):
     fit = (fit or DEFAULT_FIT_SETTINGS_ZH).normalized()
     layout.owner = row["id"]
@@ -1071,10 +1092,20 @@ def layout_row(
         b = layout.extend(lines[0], rot, False, limit_px=lim)
         bounded = f < lim - 1 and b < lim - 1
         anchor_left = not (bounded and abs(f - b) <= 0.25 * max(f, b) + t0)
+    column_end = _column_end_along(geo, rot, lines, page_rows or all_rows, row) if multi and rot == 0 else None
+
+    def room(fwd, s, ln, t):
+        """A paragraph set in a column (several lines end at the same place) grows only to that end:
+        past it lie the gutter and the next column, blank once their text is erased.  README 样本论文
+        第 1 页（2026-12-03）摘要一行译文一直写进右栏。"""
+        if column_end is None:
+            return fwd
+        return max(0.0, min(fwd, column_end - (s + ln) + 0.3 * t))
+
     # available length per slot (px), extended into verified blank space
     slots = []
     for b, (s, ln, c, t) in zip(lines, geo):
-        fwd = layout.extend(b, rot, True, limit_px=max(ln * 2.5, t * 30))
+        fwd = room(layout.extend(b, rot, True, limit_px=max(ln * 2.5, t * 30)), s, ln, t)
         back = 0.0 if anchor_left else layout.extend(b, rot, False, limit_px=max(ln * 1.0, t * 10))
         slots.append({"box": b, "start": s, "len": ln, "center": c, "fwd": fwd, "back": back})
     # verified blank lines below the last line take the wrapped rest (one-line labels
@@ -1096,7 +1127,7 @@ def layout_row(
                     break
                 s0, ln, c0, t0 = slot_geometry(nb, rot)
                 # each new line may grow only into blank space of its own
-                fwd = layout.extend(nb, rot, True, limit_px=max(ln * 2.5, t0 * 30))
+                fwd = room(layout.extend(nb, rot, True, limit_px=max(ln * 2.5, t0 * 30)), s0, ln, t0)
                 back = 0.0 if anchor_left else layout.extend(nb, rot, False, limit_px=max(ln * 1.0, t0 * 10))
                 extra.append({"box": nb, "start": s0, "len": ln, "center": c0, "fwd": fwd, "back": back})
             extra_cache[height_scale] = extra
@@ -1325,7 +1356,7 @@ def run(source: Path, manifest: Path, output: Path, preview: Path, report: Path,
     # big text first so titles keep their size when space is contested
     for r in after_heads(sorted(ok, key=lambda r: -max(slot_geometry(b, int(r.get("display_rotation", 0)))[3]
                                                        for b in (r.get("line_boxes") or [r["display_box"]])))):
-        plan, why = layout_row(r, layout, page, dpi, cand, fit, overflow_policy=overflow_policy)
+        plan, why = layout_row(r, layout, page, dpi, cand, fit, overflow_policy=overflow_policy, page_rows=rows)
         if plan is None:
             failed.append(r)
             skipped[r["id"]] = why
