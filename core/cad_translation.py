@@ -847,7 +847,8 @@ def _parse_dxf_chunks(chunks: Iterable[str], *, read_only: bool = False) -> list
     # 逐行用 find 往后走，不先把整份文件切成行列表：大图纸有两千万行，行列表本身
     # 就要好几 GB。组码只有几百种，重复的短值（0、0.0、图层名、AcDbEntity…）
     # 也大量重复，都共用同一个字符串对象，内存再省一半。
-    records: list[DxfRecord] = []
+    # read_only 时装的是 DxfValueRecord，读的地方只用 code 和 value。
+    records: list[Any] = []
     codes: dict[str, tuple[int, str]] = {}
     short_values: dict[str, str] = {}
     pending = ""
@@ -870,7 +871,7 @@ def _parse_dxf_chunks(chunks: Iterable[str], *, read_only: bool = False) -> list
 
 def _parse_dxf_pairs(
     text: str,
-    records: list[DxfRecord],
+    records: list[Any],
     codes: dict[str, tuple[int, str]],
     short_values: dict[str, str],
     *,

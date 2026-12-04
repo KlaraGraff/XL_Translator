@@ -29,7 +29,7 @@ import math
 from array import array
 import re
 import unicodedata
-from collections.abc import Callable, Mapping, Sequence
+from collections.abc import Callable, Iterable, Mapping, Sequence
 from dataclasses import dataclass, replace
 from typing import Any
 
@@ -571,7 +571,7 @@ def _geometry(
                 return resolved[container]
             if container in in_progress:
                 # 图块互相插入：不再往下找。
-                return []
+                return _Segments()
             in_progress.add(container)
             result = _Segments(source.get(container, []))
             for name, x, y, scale_x, scale_y, rotation in inserts.get(container, []):
@@ -602,7 +602,8 @@ def _geometry(
                 merged = _Segments(resolved.get(container, ()))
                 merged.extend(shown)
                 resolved[container] = merged[:_MAX_SEGMENTS]
-    return segments, curves
+    # 里面装的是 _Segments：用法和 list[_Segment] 一样（遍历、长度、切片、追加），只是存得紧凑。
+    return segments, curves  # pyright: ignore[reportReturnType]
 
 
 @dataclass(frozen=True)
@@ -663,7 +664,7 @@ def _clip(segment: _Segment, left: float, bottom: float, right: float, top: floa
     return x1 + low * dx, y1 + low * dy, x1 + high * dx, y1 + high * dy
 
 
-def _viewport_segments(viewport: _Viewport, model: Sequence[_Segment]) -> list[_Segment]:
+def _viewport_segments(viewport: _Viewport, model: Iterable[_Segment]) -> list[_Segment]:
     """模型空间的线经过这个视口显示在纸面上的那几段（纸面坐标）。"""
     left, right = viewport.center_x - viewport.half_width, viewport.center_x + viewport.half_width
     bottom, top = viewport.center_y - viewport.half_height, viewport.center_y + viewport.half_height
