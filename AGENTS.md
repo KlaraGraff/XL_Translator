@@ -162,6 +162,19 @@ Where new code goes (maple, 2026-10-31):
   The batch-translate function (`engines/base_engine.py` BatchTranslateMixin) and the concurrency-limit backoff
   (`core/api_scheduler.py` decide_concurrency_limit_hit) are already shared.
 
+Translation steps live in the unified core (2026-12-04):
+- Every format (Excel, Word, PDF in-place, CAD, PPT, text, subtitles, installed extensions) runs the middle of a
+  translation (memory, context, prompt, sending to the model, checks, repairs, whole-document passes, storing to memory)
+  through `core/translation_core/`. The executors and format adapters only extract text, make format-only decisions and
+  write back. See "统一翻译核心" in `docs/ARCHITECTURE.md`.
+- **A new translation step (a check, a repair, a whole-document pass, a memory rule) is registered in
+  `core/translation_core/registry.py`, with its code in `core/translation_core/rules_*.py`. Never add it to an executor**
+  (`core/task_runner.py`, `core/word_task_runner.py`, `core/cad_translation.py`, `core/pdf_vector/`, `core/adapter_runner.py`).
+- Conditions in the registry use labels, constraints, output mode, target language and internal switches, not file types;
+  a step that truly applies to one format only goes in `FORMAT_EXCEPTIONS` with the reason.
+- A step that may change translations sits behind a switch in `core/internal_switches.py` (off by default) and goes on
+  the pending list in `docs/VERIFICATION_BATCHES.md`.
+
 Performance changes (maple, 2026-12-02):
 - A speed-up may be merged without a measured improvement when all four hold: there is a clear reason it is faster
   (written in the PR: what work is skipped, what lookup or complexity changes), all tests pass, there is no confirmed
