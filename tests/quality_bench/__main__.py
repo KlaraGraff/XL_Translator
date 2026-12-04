@@ -373,6 +373,12 @@ def main(argv: list[str] | None = None) -> int:
     mg.add_argument("label")
     mg.add_argument("parts", nargs="+", help="E0 names, e.g. v10.5.5r v10.5.5h")
     mg.add_argument("--fake", action="store_true")
+    pr = sub.add_parser("pdf-routes", help="how many pages of each PDF sample end on each route (only measures)")
+    pr.add_argument("--label", required=True)
+    pr.add_argument("--pages", type=int, default=10, help="first N pages of each sample")
+    pr.add_argument("--no-babeldoc", action="store_true", help="without the 段落重排组件 (all text pages go to Word)")
+    pr.add_argument("--only", nargs="*", help="sample names (tests/quality_bench/pdf_routes.py SAMPLES)")
+    pr.add_argument("--fake", action="store_true")
     s = sub.add_parser("summary")
     s.add_argument("label")
     s.add_argument("--half", choices=("all", "dev", "holdout"), default="all")
@@ -392,6 +398,8 @@ def main(argv: list[str] | None = None) -> int:
         _print_summary(load_run(runs_dir(args.fake) / f"{args.label}.json"), args.half)
         return 0
     conn = _connection(args)
+    if args.command == "pdf-routes":
+        return _pdf_routes(args, conn)
     if args.command == "stress":
         from tests.quality_bench.batch_stress import run_stress, table
 
@@ -476,6 +484,28 @@ def _compare(old: dict, new: dict, conn: dict, half: str, ranges_name: str | Non
     reports = (SCRATCH if conn["fake"] else RESULTS) / "reports"
     reports.mkdir(parents=True, exist_ok=True)
     (reports / f"{old['label']}__{new['label']}__{half}.md").write_text(text, encoding="utf-8")
+
+
+def _pdf_routes(args, conn: dict) -> int:
+    """代码结构审查 2026-12-04 第 4 条：PDF 各路线实际用了几页（tests/quality_bench/pdf_routes.py）。"""
+    from tests.quality_bench.fake_model import FakeModelServer
+    from tests.quality_bench.pdf_routes import report, run
+
+    folder = (SCRATCH if conn["fake"] else RESULTS) / "pdf-routes"
+    folder.mkdir(parents=True, exist_ok=True)
+    with FakeModelServer() as server:
+        if conn["fake"]:
+            os.environ.setdefault(KEY_ENV, "sk-fake")
+        data = run(label=args.label, pages=args.pages, babeldoc=not args.no_babeldoc,
+                   model="fake-model" if conn["fake"] else conn["model"],
+                   cleaner="" if conn["fake"] else conn["judge"],
+                   base_url=server.base_url if conn["fake"] else conn["base_url"],
+                   key_env=KEY_ENV, judge_key_env=JUDGE_KEY_ENV, only=args.only)
+    (folder / f"{args.label}.json").write_text(json.dumps(data, ensure_ascii=False, indent=1), encoding="utf-8")
+    text = report(data)
+    (folder / f"{args.label}.md").write_text(text, encoding="utf-8")
+    print(text)
+    return 0
 
 
 def _e1(args, conn: dict) -> int:
