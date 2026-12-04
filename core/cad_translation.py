@@ -294,14 +294,6 @@ def _read_dxf_text(path: Path, encoding: str | None = None) -> str:
         return stream.read()
 
 
-def _write_dxf_text(path: Path, text: str, encoding: str = "utf-8") -> None:
-    # 按源文件的编码写回：老格式 DXF 改存成 UTF-8，CAD 软件会按头部声明的代码页
-    # 去读，中文就成了乱码。
-    errors = "strict" if encoding == "utf-8" else "dxf_unicode_escape"
-    with path.open("w", encoding=encoding, errors=errors, newline="") as stream:
-        stream.write(text)
-
-
 class CadTranslator(Protocol):
     """Translate source strings, optionally using matched terminology."""
 
@@ -323,6 +315,18 @@ class DxfRecord:
     line_ending: str = "\n"
     code_text: str = ""
     code_line_ending: str = ""
+
+
+@dataclass(frozen=True, slots=True)
+class DxfValueRecord:
+    """只读用的记录：只有组码和值，没有写回要用的行尾和组码原文。
+
+    写好的译文图纸读回来校验时只数文字、查特性，不再写回；大图纸上千万条，每条少
+    三个字段，省下几百 MB。
+    """
+
+    code: int
+    value: str
 
 
 @dataclass(frozen=True)
@@ -381,7 +385,7 @@ def _read_scan_records(path: Path) -> list[DxfRecord]:
     if path.suffix.lower() != ".dxf":
         raise CadPipelineError(f"不支持这种图纸格式：{path.suffix}（只支持 DWG 和 DXF）。")
     try:
-        return _parse_dxf(_read_dxf_text(path))
+        return _read_dxf_records(path, read_only=True)
     except UnicodeError as exc:
         raise CadPipelineError("图纸的文字编码无法识别（不是 UTF-8，也不是 GBK 等常见编码）。") from exc
 
@@ -411,7 +415,7 @@ def scan_cad_file(
         cached = cache.lookup(source) if cache else None
         if cached is not None and _small_enough_to_scan(cached):
             return _remember_summary(
-                source, options, _summarize_records(source, _parse_dxf(_read_dxf_text(cached)), options)
+                source, options, _summarize_records(source, _read_dxf_records(cached, read_only=True), options)
             )
         return _pending_summary(source, needs_conversion=not converter_available and cached is None)
     if not _small_enough_to_scan(source):
@@ -639,9 +643,9 @@ def inspect_cad_file(
                 converter.dwg_to_dxf(source, dxf_path)
                 converted = True
                 stored = cache.store(source, dxf_path) if cache else None
-                records = _parse_dxf(_read_dxf_text(stored or dxf_path))
+                records = _read_dxf_records(stored or dxf_path, read_only=True)
         else:
-            records = _parse_dxf(_read_dxf_text(cached))
+            records = _read_dxf_records(cached, read_only=True)
     else:
         records = _read_scan_records(source)
     summary = _remember_summary(source, options, _summarize_records(source, records, options))
@@ -817,7 +821,26 @@ class CadPipelineOptions:
     output_version: str = "source"
 
 
+_DXF_READ_CHUNK = 4 * 1024 * 1024
+
+
+def _read_dxf_records(path: Path, encoding: str | None = None, *, read_only: bool = False) -> list[DxfRecord]:
+    """Read and parse a DXF in chunks: ``_parse_dxf`` of the whole file, without holding its text.
+
+    整份读成一个字符串，带中文的大图纸要占文件大小的两到四倍内存，而且解析完也
+    还不回系统；分块读、边读边解析，结果完全相同。编码不对时抛 UnicodeError，同
+    ``_read_dxf_text``。``read_only`` 时记录是 :class:`DxfValueRecord`（不能写回）。
+    """
+    encoding = encoding or _detect_dxf_encoding(path)
+    with path.open("r", encoding=encoding, errors="strict", newline="") as stream:
+        return _parse_dxf_chunks(iter(lambda: stream.read(_DXF_READ_CHUNK), ""), read_only=read_only)
+
+
 def _parse_dxf(text: str) -> list[DxfRecord]:
+    return _parse_dxf_chunks((text,))
+
+
+def _parse_dxf_chunks(chunks: Iterable[str], *, read_only: bool = False) -> list[DxfRecord]:
     # DXF 只按 \n（或 \r\n）分行。str.splitlines 还会在 \x0b、\x1c、\x85、
     # 和单独的 \r 处断开，文字里带这类字符的正常图纸会被错位成「格式无法识别」。
     #
@@ -825,18 +848,51 @@ def _parse_dxf(text: str) -> list[DxfRecord]:
     # 就要好几 GB。组码只有几百种，重复的短值（0、0.0、图层名、AcDbEntity…）
     # 也大量重复，都共用同一个字符串对象，内存再省一半。
     records: list[DxfRecord] = []
-    append = records.append
     codes: dict[str, tuple[int, str]] = {}
     short_values: dict[str, str] = {}
+    pending = ""
+    for chunk in chunks:
+        if not chunk:
+            continue
+        pending = pending + chunk if pending else chunk
+        consumed = _parse_dxf_pairs(pending, records, codes, short_values, final=False, read_only=read_only)
+        pending = pending[consumed:]
+    _parse_dxf_pairs(pending, records, codes, short_values, final=True, read_only=read_only)
+    # 被截断的图纸（拷贝中断、网盘没同步完）照样能逐行配对解析，只是后半截没了：
+    # 不拦的话它会以「0 个文字实体」通过扫描，任务里还标成「已生成」，产物是一份
+    # 同样残缺的 DXF。开了 SECTION 却没有收尾的 ENDSEC，就是没读完的文件。
+    opened = sum(1 for record in records if record.code == 0 and record.value.strip() == "SECTION")
+    closed = sum(1 for record in records if record.code == 0 and record.value.strip() == "ENDSEC")
+    if opened > closed:
+        raise CadPipelineError("图纸文件不完整，可能已损坏或未完整复制，未处理。")
+    return records
+
+
+def _parse_dxf_pairs(
+    text: str,
+    records: list[DxfRecord],
+    codes: dict[str, tuple[int, str]],
+    short_values: dict[str, str],
+    *,
+    final: bool,
+    read_only: bool = False,
+) -> int:
+    """Append the complete code/value line pairs of ``text``; return how much was used.
+
+    ``final`` 为假时 ``text`` 后面还有内容：不完整的最后一对留给下一块。
+    """
+    append = records.append
     find = text.find
     end = len(text)
     position = 0
     while position < end:
         code_end = find("\n", position)
+        value_end = find("\n", code_end + 1) if code_end >= 0 else -1
+        if not final and value_end < 0:
+            break
         if code_end < 0 or code_end + 1 >= end:
             # 组码行后面没有值行：行数是奇数。
             raise CadPipelineError("图纸中有一段内容格式无法识别，可能已损坏，未处理。")
-        value_end = find("\n", code_end + 1)
         if value_end < 0:
             # 最后一行没有换行符：原样保留，不带行尾。
             value = text[code_end + 1:]
@@ -863,26 +919,33 @@ def _parse_dxf(text: str) -> list[DxfRecord]:
             parsed = codes[code_text] = (code, code_text)
         if len(value) <= 16:
             value = short_values.setdefault(value, value)
-        append(DxfRecord(parsed[0], value, ending, parsed[1], code_ending))
+        append(DxfValueRecord(parsed[0], value) if read_only else DxfRecord(parsed[0], value, ending, parsed[1], code_ending))
         position = value_end + 1
-    # 被截断的图纸（拷贝中断、网盘没同步完）照样能逐行配对解析，只是后半截没了：
-    # 不拦的话它会以「0 个文字实体」通过扫描，任务里还标成「已生成」，产物是一份
-    # 同样残缺的 DXF。开了 SECTION 却没有收尾的 ENDSEC，就是没读完的文件。
-    opened = sum(1 for record in records if record.code == 0 and record.value.strip() == "SECTION")
-    closed = sum(1 for record in records if record.code == 0 and record.value.strip() == "ENDSEC")
-    if opened > closed:
-        raise CadPipelineError("图纸文件不完整，可能已损坏或未完整复制，未处理。")
-    return records
+    return position
+
+
+def _record_text(record: DxfRecord) -> str:
+    code = record.code_text or str(record.code)
+    code_eol = record.code_line_ending or record.line_ending or "\n"
+    return f"{code}{code_eol}{record.value}{record.line_ending}"
 
 
 def _serialize_dxf(records: Iterable[DxfRecord]) -> str:
-    result: list[str] = []
-    for record in records:
-        code = record.code_text or str(record.code)
-        code_eol = record.code_line_ending or record.line_ending or "\n"
-        value_eol = record.line_ending
-        result.append(f"{code}{code_eol}{record.value}{value_eol}")
-    return "".join(result)
+    return "".join(map(_record_text, records))
+
+
+def _write_dxf_records(path: Path, records: Sequence[DxfRecord], encoding: str = "utf-8") -> None:
+    """Write ``_serialize_dxf(records)`` to ``path`` in slices.
+
+    整份拼成一个字符串再写，大图纸要多占两份文件大小的内存（上千万个小片段加拼好的
+    结果）；分段拼、分段写，结果逐字节相同。按源文件的编码写回：老格式 DXF 改存成
+    UTF-8，CAD 软件会按头部声明的代码页去读，中文就成了乱码。
+    """
+    errors = "strict" if encoding == "utf-8" else "dxf_unicode_escape"
+    step = 65536
+    with path.open("w", encoding=encoding, errors=errors, newline="") as stream:
+        for start in range(0, len(records), step):
+            stream.write("".join(map(_record_text, records[start:start + step])))
 
 
 def _decode_mbcs_escape(match: re.Match[str]) -> str:
@@ -1858,7 +1921,7 @@ def read_profile_inputs(dxf: str | Path, options: CadPipelineOptions) -> tuple[l
     翻译时提前请求下一张的说明；这张图没有要翻译的文字时返回 None（不请求说明）。
     """
     path = Path(dxf)
-    records = _parse_dxf(_read_dxf_text(path, _detect_dxf_encoding(path)))
+    records = _read_dxf_records(path)
     restore_previous_run(records)
     units = extract_cad_text_units(
         records,
@@ -2204,10 +2267,9 @@ class CadTranslationPipeline:
             shutil.copy2(work_dxf, evidence_dir / "source.dxf")
             try:
                 dxf_encoding = _detect_dxf_encoding(work_dxf)
-                dxf_text = _read_dxf_text(work_dxf, dxf_encoding)
+                records = _read_dxf_records(work_dxf, dxf_encoding)
             except UnicodeError as exc:
                 raise CadPipelineError("图纸的文字编码无法识别（不是 UTF-8，也不是 GBK 等常见编码）。") from exc
-            records = _parse_dxf(dxf_text)
             # 新格式（UTF-8）DXF 的译文直接写字符；老格式按代码页读，仍写 \U+XXXX。
             escape_unicode = not _writes_real_unicode(records, dxf_encoding)
             restored = restore_previous_run(records)
@@ -2469,7 +2531,7 @@ class CadTranslationPipeline:
             sync_start_points(records, signatures_before, _plain_text)
             write_started = time.perf_counter()
             translated_dxf = temp_root / f"{source.stem}_translated.dxf"
-            _write_dxf_text(translated_dxf, _serialize_dxf(records), dxf_encoding)
+            _write_dxf_records(translated_dxf, records, dxf_encoding)
             shutil.copy2(translated_dxf, evidence_dir / "translated.dxf")
             persisted_work_dxf = output.with_suffix(output.suffix + ".work.dxf")
             if options.keep_work_dxf:
@@ -2513,7 +2575,10 @@ class CadTranslationPipeline:
                 )
             if options.verify_roundtrip:
                 self._check_stop()
-                output_records = _parse_dxf(_read_dxf_text(verification_dxf))
+                # 译文已经写进文件，往下只核对读回来的那一份：先放掉内存里这一份（job 里
+                # 也引用着同一个列表，所以清空而不是 del），大图纸不必同时装着两份。
+                records.clear()
+                output_records = _read_dxf_records(verification_dxf, read_only=True)
                 output_units = extract_cad_text_units(
                     output_records,
                     include_block_text=options.include_block_text,
