@@ -68,13 +68,9 @@ jobs:
           git add src-tauri/icons/Assets.car src-tauri/icons/Assets.car.source-sha256 assets/branding/macos-renders
           git commit -m "重新编译 macOS 26 图标 Assets.car（App icon 工作流自动提交）"
           git push origin "HEAD:${GITHUB_HEAD_REF}"
-      - uses: actions/upload-artifact@v7.0.1
-        if: always()
-        # The self-hosted Mac's upload can stall; the renders are in the log too.
-        continue-on-error: true
-        with:
-          name: icon-previews-macos-new
-          path: ${{ runner.temp }}/icon-previews
+      # No artifact upload here: the self-hosted Mac's network can't always
+      # fetch or run upload-artifact, and the renders are committed with
+      # Assets.car (assets/branding/macos-renders) whenever they change.
 
   macos-15:
     # actool cannot compile .icon on macOS 15 (its asset agent crashes with
