@@ -42,9 +42,11 @@ jobs:
         env:
           PYTHONUTF8: "1"
           PYTHONIOENCODING: utf-8
-        run: python scripts/oda_focus_probe.py --report oda-focus-${{ matrix.os }}.json
+        run: python scripts/oda_focus_probe.py --report oda-focus-${{ matrix.os }}.json --shots oda-focus-shots
       - uses: actions/upload-artifact@v7.0.1
         if: always()
         with:
           name: oda-focus-${{ matrix.os }}
-          path: oda-focus-${{ matrix.os }}.json
+          path: |
+            oda-focus-${{ matrix.os }}.json
+            oda-focus-shots/

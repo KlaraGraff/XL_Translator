@@ -707,3 +707,41 @@ def test_old_or_unversioned_dxf_keeps_unicode_escapes(tmp_path, acadver):
     written = output.read_text(encoding="utf-8")
     assert "Fosse d'\\U+00E9quipement" in written
     assert "é" not in written
+
+
+def test_windows_oda_runs_with_hidden_window(tmp_path, monkeypatch):
+    # 实测 Windows 上 ODA 命令行转换也会弹窗口抢前台：SW_HIDE + CREATE_NO_WINDOW 才不弹。
+    import core.cad_translation as cad
+
+    class FakeStartupInfo:
+        def __init__(self):
+            self.dwFlags = 0
+            self.wShowWindow = 1
+
+    monkeypatch.setattr(cad, "_ON_WINDOWS", True)
+    monkeypatch.setattr(cad.subprocess, "STARTUPINFO", FakeStartupInfo, raising=False)
+    monkeypatch.setattr(cad.subprocess, "STARTF_USESHOWWINDOW", 1, raising=False)
+    monkeypatch.setattr(cad.subprocess, "CREATE_NO_WINDOW", 0x08000000, raising=False)
+    monkeypatch.setattr(cad.platform, "system", lambda: "Windows")
+    captured = {}
+
+    def fake_run(command, **kwargs):
+        captured.update(kwargs)
+        (Path(command[2]) / "sample.dwg").write_text("DWG", encoding="utf-8")
+
+    monkeypatch.setattr(cad.subprocess, "run", fake_run)
+    source = tmp_path / "sample.dxf"
+    source.write_text("DXF", encoding="utf-8")
+
+    SubprocessCadConverter(tmp_path / "ODAFileConverter.exe").dxf_to_dwg(source, tmp_path / "sample.dwg")
+
+    assert captured["creationflags"] == 0x08000000
+    assert captured["startupinfo"].dwFlags & 1
+    assert captured["startupinfo"].wShowWindow == 0
+
+
+def test_non_windows_oda_gets_no_window_options(monkeypatch):
+    import core.cad_translation as cad
+
+    monkeypatch.setattr(cad, "_ON_WINDOWS", False)
+    assert cad._hidden_window_options() == {}

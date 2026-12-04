@@ -20,8 +20,9 @@ import sys
 import tempfile
 import threading
 import time
+from collections.abc import Callable
 from pathlib import Path
-from typing import Any, Callable
+from typing import Any, Self
 
 ROOT = Path(__file__).resolve().parents[1]
 if str(ROOT) not in sys.path:
@@ -30,53 +31,84 @@ if str(ROOT) not in sys.path:
 
 # ---- 看前台 ----
 
-def _mac_front() -> dict[str, str]:
-    asn = subprocess.run(["lsappinfo", "front"], capture_output=True, text=True).stdout.strip()
-    if not asn:
-        return {}
-    info = subprocess.run(["lsappinfo", "info", "-only", "name", asn], capture_output=True, text=True).stdout
-    return {"front": info.strip()}
-
-
-def _mac_oda_apps() -> list[str]:
-    """lsappinfo 里所有 ODA 进程的类型（Foreground = Dock 里有图标，可被激活）。"""
-    out = subprocess.run(["lsappinfo", "list"], capture_output=True, text=True).stdout
-    found: list[str] = []
-    block: list[str] = []
-    for line in out.splitlines() + [""]:
-        if line and not line[0].isspace() and block:
-            text = "\n".join(block)
-            if "ODA" in text:
-                kind = next((part for part in text.split() if part.startswith("type=")), "")
-                found.append(kind or "?")
-            block = []
-        if line:
-            block.append(line)
-    return found
-
-
-_MAC_WINDOWS_SWIFT = r"""
+_MAC_WATCH_SWIFT = r"""
+import AppKit
 import CoreGraphics
-let opts = CGWindowListOption(arrayLiteral: .optionOnScreenOnly, .excludeDesktopElements)
-if let list = CGWindowListCopyWindowInfo(opts, kCGNullWindowID) as? [[String: Any]] {
-  for w in list {
-    let owner = w[kCGWindowOwnerName as String] as? String ?? ""
-    let layer = w[kCGWindowLayer as String] as? Int ?? 0
-    if owner.contains("ODA") { print("\(owner) layer=\(layer)") }
+// 每 15 ms 看一次：前台程序、ODA 的屏上窗口（位置大小、透明度、在所有普通窗口里排第几）。
+// 有变化才打一行，标准输入关掉就退出。
+var last = ""
+setvbuf(stdout, nil, _IOLBF, 0)
+DispatchQueue.global().async { while readLine() != nil {}; exit(0) }
+while true {
+  let front = NSWorkspace.shared.frontmostApplication?.localizedName ?? ""
+  var parts: [String] = []
+  let opts = CGWindowListOption(arrayLiteral: .optionOnScreenOnly, .excludeDesktopElements)
+  if let list = CGWindowListCopyWindowInfo(opts, kCGNullWindowID) as? [[String: Any]] {
+    var rank = 0
+    for w in list {
+      let layer = w[kCGWindowLayer as String] as? Int ?? 0
+      if layer != 0 { continue }
+      rank += 1
+      let owner = w[kCGWindowOwnerName as String] as? String ?? ""
+      if owner.contains("ODA") || owner == "TextEdit" {
+        let b = w[kCGWindowBounds as String] as? [String: Any] ?? [:]
+        let alpha = w[kCGWindowAlpha as String] as? Double ?? -1
+        parts.append("\(owner)#\(rank) \(b["Width"] ?? 0)x\(b["Height"] ?? 0)@\(b["X"] ?? 0),\(b["Y"] ?? 0) a=\(alpha)")
+      }
+    }
   }
+  let oda = NSWorkspace.shared.runningApplications.filter { ($0.localizedName ?? "").contains("ODA") }
+    .map { "policy=\($0.activationPolicy.rawValue) hidden=\($0.isHidden)" }
+  let line = "front=\(front) | \(parts.joined(separator: "; ")) | apps=\(oda)"
+  if line != last { print(line); last = line }
+  usleep(15000)
 }
 """
 
 
-def _mac_window_lister(work: Path) -> Callable[[], list[str]]:
-    source = work / "oda_windows.swift"
-    binary = work / "oda_windows"
-    source.write_text(_MAC_WINDOWS_SWIFT, encoding="utf-8")
-    built = subprocess.run(["swiftc", "-O", str(source), "-o", str(binary)], capture_output=True, text=True)
-    if built.returncode != 0:
-        print(f"swiftc failed, no window check: {built.stderr[-400:]}")
-        return lambda: []
-    return lambda: [line for line in subprocess.run([str(binary)], capture_output=True, text=True).stdout.splitlines() if line]
+class MacWatch:
+    """一个常驻的 swift 小程序采样，比每次起 lsappinfo 快得多，不会漏掉一闪而过的前台切换。"""
+
+    def __init__(self, binary: Path, shot: Path | None) -> None:
+        self.binary = binary
+        self.shot = shot
+        self.lines: list[str] = []
+
+    def __enter__(self) -> Self:
+        self.process = subprocess.Popen([str(self.binary)], stdin=subprocess.PIPE, stdout=subprocess.PIPE, text=True)
+        self.reader = threading.Thread(target=lambda: self.lines.extend(iter(self.process.stdout.readline, "")), daemon=True)  # type: ignore[union-attr]
+        self.reader.start()
+        time.sleep(0.5)
+        if self.shot is not None:
+            self.shooter = threading.Thread(target=self._shoot, daemon=True)
+            self.shooter.start()
+        return self
+
+    def _shoot(self) -> None:
+        # 转换开始后约 0.8 秒截一张全屏，看 ODA 窗口是不是真的盖在前台程序上面。
+        time.sleep(1.3)
+        subprocess.run(["screencapture", "-x", str(self.shot)], check=False, timeout=20)
+
+    def __exit__(self, *_: object) -> None:
+        time.sleep(0.5)
+        self.process.stdin.close()  # type: ignore[union-attr]
+        self.process.wait(timeout=10)
+        self.reader.join(timeout=5)
+        self.fronts = [line.split(" | ")[0] for line in self.lines]
+
+    def stole(self) -> bool:
+        return any("ODA" in line.split(" | ")[0] for line in self.lines)
+
+    def windows(self) -> list[str]:
+        return sorted({line.split(" | ")[1] for line in self.lines if "ODA" in line.split(" | ")[1]})
+
+
+def _mac_watch_binary(work: Path) -> Path:
+    source = work / "oda_watch.swift"
+    binary = work / "oda_watch"
+    source.write_text(_MAC_WATCH_SWIFT, encoding="utf-8")
+    subprocess.run(["swiftc", "-O", str(source), "-o", str(binary)], check=True)
+    return binary
 
 
 def _win_sampler() -> Callable[[], dict[str, Any]]:
@@ -150,7 +182,7 @@ class Watch:
             self.kinds.update(data.get("kinds") or [])
             time.sleep(0.02)
 
-    def __enter__(self) -> "Watch":
+    def __enter__(self) -> Self:
         self._thread.start()
         time.sleep(0.3)
         return self
@@ -178,6 +210,8 @@ def _convert_with(runner: Callable[[list[str]], None], sample_dxf: Path, work: P
 
 def _mac_variants(executable: Path, work: Path) -> dict[str, Callable[[list[str]], None]]:
     app = next(parent for parent in executable.parents if parent.suffix == ".app")
+    plugins = sorted(str(path.relative_to(app)) for path in (app / "Contents").rglob("*") if "plugin" in str(path).lower())
+    print("bundle plugins:", plugins[:80])
 
     def via_open(flags: list[str], bundle: Path) -> Callable[[list[str]], None]:
         return lambda args: subprocess.run(["open", "-n", *flags, "-W", "-a", str(bundle), "--args", *args],
@@ -192,7 +226,7 @@ def _mac_variants(executable: Path, work: Path) -> dict[str, Callable[[list[str]
         info[key] = True
         with info_path.open("wb") as handle:
             plistlib.dump(info, handle)
-        signed = subprocess.run(["codesign", "--force", "--deep", "--sign", "-", str(copy)], capture_output=True, text=True)
+        signed = subprocess.run(["codesign", "--force", "--deep", "--sign", "-", str(copy)], check=False, capture_output=True, text=True)
         print(f"codesign {key}: rc={signed.returncode} {signed.stderr.strip()[-300:]}")
         return copy
 
@@ -213,6 +247,8 @@ def _mac_variants(executable: Path, work: Path) -> dict[str, Callable[[list[str]
         "LSUIElement copy, open -g -j": via_open(["-g", "-j"], patched("LSUIElement")),
         "LSBackgroundOnly copy, open -g -j": via_open(["-g", "-j"], patched("LSBackgroundOnly")),
         "direct exec": direct,
+        "open -g -j, QT_QPA_PLATFORM=minimal": via_open(["-g", "-j", "--env", "QT_QPA_PLATFORM=minimal"], app),
+        "open -g -j, QT_QPA_PLATFORM=offscreen": via_open(["-g", "-j", "--env", "QT_QPA_PLATFORM=offscreen"], app),
     }
 
 
@@ -253,6 +289,7 @@ def main() -> int:
     parser.add_argument("--report", default="oda-focus.json")
     parser.add_argument("--strict", action="store_true")
     parser.add_argument("--rounds", type=int, default=2)
+    parser.add_argument("--shots", default="oda-focus-shots")
     options = parser.parse_args()
     for stream in (sys.stdout, sys.stderr):
         if hasattr(stream, "reconfigure"):
@@ -269,35 +306,37 @@ def main() -> int:
     sample = work / "focus-sample.dxf"
     sample.write_text(oda._SAMPLE_DXF, encoding="ascii")
 
+    shots = Path(options.shots)
+    shots.mkdir(parents=True, exist_ok=True)
     if sys.platform == "darwin":
-        windows = _mac_window_lister(work)
-
-        def sample_fn() -> dict[str, Any]:
-            return {**_mac_front(), "windows": windows(), "kinds": _mac_oda_apps()}
-
+        binary = _mac_watch_binary(work)
         variants = _mac_variants(executable, work)
     else:
         sample_fn = _win_sampler()
         variants = _win_variants(executable)
 
-    _bring_other_app_forward()
-    print(f"before: {sample_fn()}")
     results: list[dict[str, Any]] = []
     for name, runner in variants.items():
         for round_no in range(options.rounds):
             _bring_other_app_forward()
             started = time.monotonic()
             error = ""
-            with Watch(sample_fn) as watch:
+            if sys.platform == "darwin":
+                slug = "".join(ch if ch.isalnum() else "_" for ch in name)
+                watch: Any = MacWatch(binary, shots / f"{slug}_{round_no}.png")
+            else:
+                watch = Watch(sample_fn)
+            with watch:
                 try:
                     ok = _convert_with(runner, sample, work, DWG_DEFAULT_OUTPUT)
                 except Exception as exc:  # noqa: BLE001 - probe only
                     ok, error = False, repr(exc)[-400:]
             row = {
                 "variant": name, "round": round_no, "converted": ok, "error": error,
-                "seconds": round(time.monotonic() - started, 2), "samples": watch.count,
-                "stole_front": watch.stole(), "fronts": watch.fronts,
-                "oda_windows": sorted(watch.windows), "oda_app_types": sorted(watch.kinds),
+                "seconds": round(time.monotonic() - started, 2),
+                "stole_front": watch.stole(),
+                "oda_windows": watch.windows() if sys.platform == "darwin" else sorted(watch.windows),
+                "trace": getattr(watch, "lines", None) or watch.fronts,
             }
             results.append(row)
             print(json.dumps(row, ensure_ascii=False))
