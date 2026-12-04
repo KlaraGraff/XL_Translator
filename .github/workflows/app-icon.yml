@@ -16,6 +16,12 @@ on:
 permissions:
   contents: read
 
+# A new push to the same branch cancels the older run, so pushes do not pile up
+# in the Mac's queue.
+concurrency:
+  group: app-icon-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
   sources:
     name: Icon sources match the generators
@@ -38,7 +44,7 @@ jobs:
     uses: ./.github/workflows/mac-route.yml
     with:
       want: ${{ vars.MAC_RUNNER }}
-      label: xl-translator-mac
+      label: xl-translator-mac-window
 
   macos-new:
     # Compiles Translator.icon with actool (Xcode 26 or newer), renders every
@@ -46,7 +52,7 @@ jobs:
     # icon a bundle shows. GitHub's macos-26 queue is very long, so this runs
     # on maple's Mac whenever the shared route picks it (no sudo there; its
     # default Xcode is new enough), else on GitHub's macos-26. It asks Finder,
-    # so it keeps the whole Mac to itself (no `shared-` id). The timeout
+    # so on the Mac it takes the window lane (xl-translator-mac-window). The timeout
     # includes the wait for the Mac.
     name: macOS 26+ icon renders (actool, ictool, Finder)
     needs: mac-route

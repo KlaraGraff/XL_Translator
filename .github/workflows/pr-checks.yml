@@ -235,8 +235,8 @@ jobs:
   # 三个手动 Mac 检查走 maple 的 Mac 还是 GitHub 的 Mac：用本仓库的 mac-route.yml（从 Lantern 复制）
   # （三个项目共用那台 Mac，规则见 AGENTS.md「maple's Mac as a runner」）。仓库变量
   # MAC_RUNNER=self 且那台 Mac 最近一小时测速通过才走它，否则走 GitHub。
-  # 走 GitHub 时这里仍用 macos-15（和发布构建机同一版）。这三项都不开窗口，作业 id 以
-  # shared- 开头，可以和别的仓库的普通作业同时在那台 Mac 上跑；name 保持原来的检查名。
+  # 走 GitHub 时这里仍用 macos-15（和发布构建机同一版）。这三项都不开窗口，走并行道
+  # xl-translator-mac-build（作业 id 的 shared- 前缀是旧规则留下的，现在不看它）。
   mac-route:
     if: github.event_name == 'workflow_dispatch'
     permissions:
@@ -244,7 +244,7 @@ jobs:
     uses: ./.github/workflows/mac-route.yml
     with:
       want: ${{ vars.MAC_RUNNER }}
-      label: xl-translator-mac
+      label: xl-translator-mac-build
 
   # 「图纸转换工具」一键安装要从 ODA 官网真下载、在 macOS / Windows 上真解包和转换，
   # 依赖外部网站，不放进每个 PR 的必跑检查：改了 core/oda_component_install.py 时
