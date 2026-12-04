@@ -69,7 +69,9 @@ OUTCOME_ACCEPTED = "accepted"
 OUTCOME_FIXED = "fixed"
 OUTCOME_REJECTED = "rejected"
 
-_REPLACEMENT_CHARS = frozenset({"�", "□"})
+#: 译文里出现就算乱码的字符（显示不出的 �、方框 □）。所有文件类型都只通过
+#: :func:`has_garbled_chars` 判断，不在各处另写一份。
+REPLACEMENT_CHARS = frozenset({"\ufffd", "□"})
 _REASON_LANGUAGES = {"zh": "简体中文", "en": "English", "fr": "français"}
 
 
@@ -239,12 +241,27 @@ class RepairOutcome:
 # ── 规则这一侧 ────────────────────────────────────────────────────────────
 
 
-def hard_failure(translation: str) -> str:
-    """不值得问模型的硬伤：译文为空、有乱码。返回原因，没有硬伤时为空串。"""
+def has_garbled_chars(translation: str, source: str) -> bool:
+    """译文里有原文没有的乱码字符（�、□）：各文件类型共用这一条规则。
+
+    原文本来就有的符号照抄进译文不算乱码，只有比原文多出来的才算：设计说明里「□有 □无」
+    这类勾选框就是 □，译文保留它才对。以前只要译文里有 □ 就判乱码、整段不用，原文带
+    勾选框的段落永远译不出来。``source`` 必须给：不带原文就没法判断哪些是原文本来有的。
+    """
+    value = str(translation or "")
+    original = str(source or "")
+    return any(value.count(char) > original.count(char) for char in REPLACEMENT_CHARS)
+
+
+def hard_failure(translation: str, source: str) -> str:
+    """不值得问模型的硬伤：译文为空、有乱码。返回原因，没有硬伤时为空串。
+
+    ``source`` 是原文：原文本来有的 □ 等字符译文照抄不算乱码（见 :func:`has_garbled_chars`）。
+    """
     value = str(translation or "").strip()
     if not value:
         return "译文为空"
-    if any(char in value for char in _REPLACEMENT_CHARS):
+    if has_garbled_chars(value, source):
         return "译文中有乱码"
     return ""
 
@@ -705,7 +722,7 @@ def review_and_repair(
         for source, value in zip(redo_sources, new_values):
             previous, reason = redo[source]
             candidate = str(value or "").strip()
-            if not candidate or hard_failure(candidate):
+            if not candidate or hard_failure(candidate, source):
                 # 上一稿复查判过「不一致」（所以才重译），这一版是复查看过的
                 outcomes[source] = RepairOutcome(
                     OUTCOME_REJECTED, previous, reason, rounds, draft=_usable_draft(source, previous)
@@ -726,7 +743,7 @@ def review_and_repair(
 
 def _usable_draft(source: str, translation: str) -> bool:
     """能当「最后一版」写进文件的：有字、没有乱码、不是原样还回的原文。"""
-    return bool(str(translation or "").strip()) and not hard_failure(translation) and not is_kept_as_is(
+    return bool(str(translation or "").strip()) and not hard_failure(translation, source) and not is_kept_as_is(
         source, translation
     )
 

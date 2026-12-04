@@ -75,6 +75,16 @@ def has_cjk(text: str) -> bool:
     return bool(_CJK_RE.search(text))
 
 
+# 西文 SHX 字体画不出、只有中文大字体里才有的符号：带圈数字 ①、制表线、□■○●△ 这类几何图形、
+# ★、✓、※。原文的勾选框「□」照抄进译文时，用译文专用的西文样式会显示成问号。
+_BIG_FONT_SYMBOL_RE = re.compile(r"[\u203b\u2460-\u27bf]")
+
+
+def needs_big_font(text: str) -> bool:
+    """这段译文要不要留在原文样式（带中文大字体）里写：有汉字，或有只有大字体才画得出的符号。"""
+    return has_cjk(text) or bool(_BIG_FONT_SYMBOL_RE.search(text))
+
+
 def _entity_ranges(records: Sequence[Any]) -> list[tuple[int, int]]:
     starts = [index for index, record in enumerate(records) if record.code == 0]
     starts.append(len(records))

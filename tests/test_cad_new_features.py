@@ -549,3 +549,18 @@ def test_bilingual_line_that_still_contains_chinese_keeps_the_source_style(tmp_p
     texts = {_field(body, 1): body for body in _entities(output, "TEXT")}
     assert _field(texts["Immeuble 盛泰"], 7) == "Standard"
     assert _field(texts["Fosse"], 7) == TRANSLATION_STYLE
+
+
+def test_source_checkbox_is_translated_and_kept_in_the_source_style(tmp_path):
+    """原文带勾选框「□」的段落以前被当成乱码、整段未译出；译文保留 □ 时也不能换成画不出 □ 的西文样式。"""
+    source_text = "□无设置水箱"
+    drawing = _drawing(*_text("20", source_text, x=0, y=100), *_text("21", "设备基坑", x=0, y=50))
+    result, output, _messages = _translate(
+        tmp_path, drawing, {source_text: "□ Without water tank", "设备基坑": "Equipment pit"},
+        target_lang="en", display_mode="source_first", translation_font="compatible",
+    )
+    assert result.unresolved == []
+    assert result.stats.replacement_characters == 0
+    texts = {_field(body, 1): body for body in _entities(output, "TEXT")}
+    assert _field(texts["□ Without water tank"], 7) == "Standard"
+    assert _field(texts["Equipment pit"], 7) == TRANSLATION_STYLE
