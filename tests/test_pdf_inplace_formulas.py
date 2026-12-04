@@ -122,3 +122,30 @@ def test_a_formula_line_does_not_join_the_sentence_below():
     assert grouped.get("∆σ(z, ti) = Kr E(ti) αT") is True, grouped
     assert any(text.startswith("where") and not formula for text, formula in grouped.items()), grouped
 
+
+
+def _word_pieces(words, y, size=10.0, font="NimbusRomNo9L-Regu"):
+    """[(字, 外框, span)] 一截一个词，词的位置照 words 里的 (x0, 词)。"""
+    span = {"font": font, "size": size, "color": 0}
+    pieces = []
+    for x0, word in words:
+        piece = [(ch, fitz.Rect(x0 + 5 * n, y, x0 + 5 * (n + 1), y + size), span) for n, ch in enumerate(word)]
+        pieces.append((piece, 0, 1.0, 0.0))
+    return pieces
+
+
+def test_a_justified_line_stored_word_by_word_is_one_line():
+    # 第 2 页「where E_a is the apparent activation energy, R =」：LaTeX 撑开了词距，PDF 里一个词一截，
+    # 「is」原样留着、其余一个词一个词分开翻。排满这一栏（两头和别的整行对齐）的才接回一行
+    from core.pdf_vector.extract import _join_spread_lines
+
+    full_lines = [p for y in (100, 112) for p in _word_pieces([(54, "x" * 49)], y)]  # 54–299 的整行
+    spread = _word_pieces([(54, "where"), (88, "the"), (111, "apparent"), (159, "activation"),
+                           (217, "energy,"), (260, "and"), (284, "the")], 124)
+    out = _join_spread_lines(full_lines + spread, drawings=[])
+    texts = ["".join(c for c, _b, _s in piece) for piece, *_ in out]
+    assert "where the apparent activation energy, and the" in texts, texts
+    # 表格一行：两头没和整行对齐，各格照旧分开
+    cells = _word_pieces([(54, "Cement"), (120, "content"), (190, "kg")], 140)
+    out = _join_spread_lines(full_lines + cells, drawings=[])
+    assert len(out) == len(full_lines) + 3

@@ -147,6 +147,68 @@ def _union(boxes):
     return r
 
 
+def _join_spread_lines(pieces, drawings):
+    """Put back together a justified line that the PDF stores word by word.  LaTeX stretches the
+    gaps of a line that has a formula in it, and PyMuPDF then hands out each word as a line of its
+    own: README 样本论文第 2 页「where E_a is the apparent activation energy, R =」拆成九截，
+    「is」原样留着、「the apparent activation energy」一个词一个词分开翻，下面那行图注也因为找不到
+    这一栏的右边而接不上。
+
+    Only a run that fills the column exactly is joined: its ends match the ends of at least two
+    other lines, its words sit on one baseline, each gap is under 1.5 em, and the gaps are of a
+    size (a table row's cells are not)."""
+    def ext(piece):
+        inked = [(c, b, s) for c, b, s in piece if not c.isspace()]
+        box = _union([b for _c, b, _s in inked])
+        return box, _body_size(inked), inked[0][2].get("color")
+
+    info = {i: ext(p) for i, (p, rot, _vx, _vy) in enumerate(pieces) if rot == 0}
+    ends = Counter((round(e[0].x0), round(e[0].x1)) for e in info.values())
+
+    def column(x0, x1) -> bool:
+        return sum(n for (a, b), n in ends.items() if abs(a - x0) <= 1 and abs(b - x1) <= 1) >= 2
+
+    order = sorted(info, key=lambda i: info[i][0].x0)
+    chains: list[list[int]] = []
+    for i in order:
+        box, size, colour = info[i]
+        for chain in chains:
+            pbox, psize, pcolour = info[chain[-1]]
+            gap = box.x0 - pbox.x1
+            if (abs(size - psize) <= 0.2 and colour == pcolour and 0 < gap <= 1.5 * size
+                    and abs((box.y0 + box.y1) / 2 - (pbox.y0 + pbox.y1) / 2) <= 0.35 * size
+                    and not _graphic_between(pbox, box, drawings, pbox | box)):
+                chain.append(i)
+                break
+        else:
+            chains.append([i])
+    joined: dict[int, list] = {}
+    dropped: set[int] = set()
+    for chain in chains:
+        if len(chain) < 3:
+            continue
+        boxes = [info[i][0] for i in chain]
+        gaps = [b.x0 - a.x1 for a, b in zip(boxes, boxes[1:])]
+        text = " ".join("".join(c for c, _b, _s in pieces[i][0]).strip() for i in chain)
+        if max(gaps) > 2.0 * min(gaps) or not is_prose(text):
+            continue
+        x0, x1 = boxes[0].x0, boxes[-1].x1
+        if not column(x0, x1):
+            continue
+        merged: list = []
+        for i in chain:
+            if merged:
+                merged.append((" ", fitz.Rect(merged[-1][1]), merged[-1][2]))
+            merged.extend(pieces[i][0])
+        joined[chain[0]] = merged
+        dropped.update(chain[1:])
+    out = []
+    for i, (piece, rot, vx, vy) in enumerate(pieces):
+        if i not in dropped:
+            out.append((joined.get(i, piece), rot, vx, vy))
+    return out
+
+
 def native_rows(page: fitz.Page, dpi: float) -> list[dict]:
     """One row per text line (or per label, where a drawing separates the words).
 
@@ -159,6 +221,7 @@ def native_rows(page: fitz.Page, dpi: float) -> list[dict]:
     d = page.get_text("rawdict")
     drawings = None
     fills: list = []
+    pieces: list[tuple] = []
     for b in d["blocks"]:
         if b.get("type") != 0:
             continue
@@ -176,26 +239,30 @@ def native_rows(page: fitz.Page, dpi: float) -> list[dict]:
             if rot is None:
                 rot = 0  # oblique native text: written horizontal, flagged
             for piece in _line_pieces(ln, drawings, fills):
-                inked = [(c, box, s) for c, box, s in piece if not c.isspace()]
-                spans = list({id(s): s for _c, _b, s in inked}.values())
-                text = norm_text("".join(c for c, _b, _s in piece))
-                r = _union([box for _c, box, _s in inked]) * rm
-                body = _body_size(inked)
-                rb = _union([box for _c, box, sp in inked if round(sp["size"], 1) == body]) * rm
-                col = spans[0]["color"]
-                out.append({
-                    "formula": _formula_only(inked),
-                    "origin": "native", "source_text": text,
-                    "display_box": [round(v * k, 1) for v in (r.x0, r.y0, r.x1, r.y1)],
-                    "display_rotation": rot, "oblique": not any(abs(v) > 0.99 for v in (vx, vy)),
-                    "font_size_pt": max(s["size"] for s in spans),
-                    "body_box": [round(v * k, 1) for v in (rb.x0, rb.y0, rb.x1, rb.y1)],
-                    "font": spans[0]["font"],
-                    "font_families": sorted({font_family(s["font"]) for s in spans} - {""}),
-                    "font_flags": int(spans[0].get("flags") or 0),
-                    "color": [((col >> 16) & 255) / 255, ((col >> 8) & 255) / 255, (col & 255) / 255],
-                    "ocr_score": None, "source_passes": ["native"],
-                })
+                pieces.append((piece, rot, vx, vy))
+    if drawings is not None and not page.rotation:
+        pieces = _join_spread_lines(pieces, drawings)
+    for piece, rot, vx, vy in pieces:
+        inked = [(c, box, s) for c, box, s in piece if not c.isspace()]
+        spans = list({id(s): s for _c, _b, s in inked}.values())
+        text = norm_text("".join(c for c, _b, _s in piece))
+        r = _union([box for _c, box, _s in inked]) * rm
+        body = _body_size(inked)
+        rb = _union([box for _c, box, sp in inked if round(sp["size"], 1) == body]) * rm
+        col = spans[0]["color"]
+        out.append({
+            "formula": _formula_only(inked),
+            "origin": "native", "source_text": text,
+            "display_box": [round(v * k, 1) for v in (r.x0, r.y0, r.x1, r.y1)],
+            "display_rotation": rot, "oblique": not any(abs(v) > 0.99 for v in (vx, vy)),
+            "font_size_pt": max(s["size"] for s in spans),
+            "body_box": [round(v * k, 1) for v in (rb.x0, rb.y0, rb.x1, rb.y1)],
+            "font": spans[0]["font"],
+            "font_families": sorted({font_family(s["font"]) for s in spans} - {""}),
+            "font_flags": int(spans[0].get("flags") or 0),
+            "color": [((col >> 16) & 255) / 255, ((col >> 8) & 255) / 255, (col & 255) / 255],
+            "ocr_score": None, "source_passes": ["native"],
+        })
     return out
 
 
