@@ -34,7 +34,6 @@ from collections.abc import Callable, Hashable
 
 from loguru import logger
 
-from core.internal_switches import CONCURRENCY_RECOVERY, is_enabled
 
 # 【初始值】，见细则 3.1；校准后写回细则。
 REDUCE_FACTOR = 0.7
@@ -51,10 +50,6 @@ STABLE_LEVEL_MEMORY_SECONDS = 600.0
 def _now() -> float:
     """Module-level clock so tests can replace it."""
     return time.monotonic()
-
-
-def recovery_enabled() -> bool:
-    return is_enabled(CONCURRENCY_RECOVERY)
 
 
 def reduced_capacity(capacity: int) -> int:

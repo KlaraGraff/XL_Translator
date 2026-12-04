@@ -21,7 +21,6 @@ os.environ.setdefault("TRANSLATOR_APP_DATA_DIR", tempfile.mkdtemp(prefix="xl-tra
 from core import http_pool
 from core import text_transport as transport
 
-_ON = {"TRANSLATOR_SWITCH_PERSISTENT_TRANSPORT": "1"}
 
 
 def _chat_body(text: str = "OK") -> bytes:
@@ -135,7 +134,6 @@ def _ask(base, user="u", **kwargs):
     )
 
 
-@patch.dict(os.environ, _ON)
 class PersistentConnectionTests(unittest.TestCase):
     def setUp(self) -> None:
         transport.clear_protocol_cache()
@@ -154,16 +152,6 @@ class PersistentConnectionTests(unittest.TestCase):
             server.close()
         self.assertEqual(len(server.ports), 5)
         self.assertEqual(len(set(server.ports)), 1)
-
-    def test_switch_off_opens_a_new_connection_per_request(self) -> None:
-        server = _Server()
-        try:
-            with patch.dict(os.environ, {"TRANSLATOR_SWITCH_PERSISTENT_TRANSPORT": "0"}):
-                for index in range(3):
-                    self.assertEqual(_ask(server.base, user=f"u{index}")[0], "OK")
-        finally:
-            server.close()
-        self.assertEqual(len(set(server.ports)), 3)
 
     def test_connection_dropped_on_reuse_is_resent_once_on_a_new_one(self) -> None:
         server = _StaleServer()
@@ -291,7 +279,6 @@ class PersistentConnectionTests(unittest.TestCase):
             self.assertLess(wall, 1.5, mode)
 
 
-@patch.dict(os.environ, _ON)
 class RouteSharingTests(unittest.TestCase):
     def setUp(self) -> None:
         transport.clear_protocol_cache()
@@ -317,20 +304,6 @@ class RouteSharingTests(unittest.TestCase):
             time.sleep(0.05)
             _ask("https://service.test/v1", user="later")
         self.assertGreater(entry.expires, first)
-
-    def test_switch_off_keeps_the_old_ten_minute_expiry(self) -> None:
-        def send(route, api_key, payload, budget):
-            budget.take()
-            return "OK"
-
-        with patch.dict(os.environ, {"TRANSLATOR_SWITCH_PERSISTENT_TRANSPORT": "0"}), \
-                patch.object(transport, "_send", side_effect=send):
-            _ask("https://service.test/v1", user="leader")
-            (entry,) = transport._CACHE.values()
-            first = entry.expires
-            time.sleep(0.05)
-            _ask("https://service.test/v1", user="later")
-        self.assertEqual(entry.expires, first)
 
     def test_waiter_on_a_wrong_first_route_uses_the_route_the_leader_found(self) -> None:
         sent: list[tuple[str, str]] = []

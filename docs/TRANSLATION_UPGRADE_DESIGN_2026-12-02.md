@@ -1527,6 +1527,17 @@ E1 是 maple 说的「用最新的模型再测一下」。
 | 并发回升、常驻连接、流式接收、有序组批、带编号返回、上下文档位、自适应批大小、先翻骨架、采样温度、排印规则、新流程按格式切换 | 不可见。内部开关，出问题时用来回退 |
 | 全文审校、审校模型 | 可见。默认开、跟随翻译模型 |
 
+**开关清理（5.6，2026-12-04，11.0.0 发版后）**：中期审核说内部开关没有清理计划，这里补上。规则：一个开关在一个正式版里默认开着发出去、没出问题，就连同关掉时走的旧写法一起删；只用来做实验、默认关着的留着给尺子再量。
+
+| 处理 | 开关 |
+|---|---|
+| 已删（#487、#489） | `unified_core_pptx/text/subtitle/extensions/excel/word/pdf_inplace/cad`：每种格式只剩统一核心一条流程 |
+| 已删（第三个 PR） | `concurrency_recovery`、`persistent_transport`、`streaming_receive`、`docx_fast_text`、`document_terms_fast`：只管快慢和连接，不改译文 |
+| 下一个正式版发出去、没有译文退步的反馈后一起删 | 会改译文的：`ordered_batching`、`ordered_columns`、`numbered_return`、`context_pack`、`context_neighbours`、`adaptive_batch`、`full_review`、`align_*`（7 个）、`typography_rules`、`strong_last_retry`、`document_terms_rounds`。11.0.0 才第一次带着它们发出去，先留一个版本当回退 |
+| 再晚一个版本 | 12-03、12-04 批测才默认开的：`full_review_retry`、`pdf_reflow_glued_words`、`grid_context`、`context_column_strict` |
+| 留着（实验，默认关） | `skeleton_first`（E6）、`json_output`（E1）、`sampling_temperature`（E5）：量过没用，留着给尺子以后再量 |
+| 不删 | 环境变量 `TRANSLATOR_WORD_STYLE_CACHE`、`TRANSLATOR_TM_ON_DEMAND`、`TRANSLATOR_TASK_HISTORY_CACHE`、`TRANSLATOR_STARTUP_LAZY_IMPORTS`、`TRANSLATOR_XLSX_SHARED_FORMULA_FAST`：关掉时走的原写法就是测试拿来逐字节比对的标准答案，删了测试就没得比 |
+
 ### 13.2 设置文件
 
 - 全部是新增的可选字段，带默认值。旧设置（现在是第 42 版）读进来自动补齐并盖上新版本号。

@@ -13,8 +13,7 @@
 ``add_br``，生成的 XML 逐字节相同（``xml:space="preserve"`` 仍由 ``add_t`` 按每一段
 自己判断）。
 
-开关：内部开关 ``TRANSLATOR_SWITCH_DOCX_FAST_TEXT``（:mod:`core.internal_switches`），
-默认开，进程启动时读一次；关掉就不替换，完全是 python-docx 原来的写法。
+进程里第一次用到 Word 时替换一次（以前有内部开关 docx_fast_text 可以关掉，2026-12-04 统一核心 5.6 清开关时删了）。
 
 python-docx 升级时要复核：``tests/test_docx_fast_text.py`` 拿原写法逐段比对，原写法的
 挑选规则变了这里的测试会失败。
@@ -25,7 +24,6 @@ from __future__ import annotations
 import re
 import threading
 
-from core import internal_switches
 
 _lock = threading.Lock()
 _installed = False
@@ -36,13 +34,11 @@ _SPLIT_RE = re.compile(r"([\t\r\n])")
 
 
 def install_docx_fast_text() -> bool:
-    """按开关替换 python-docx 读写段落 / run 文字的实现；返回是否替换了。可重复调用。"""
+    """替换 python-docx 读写段落 / run 文字的实现；返回是否替换了（总是 True）。可重复调用。"""
     global _installed
     with _lock:
         if _installed:
             return True
-        if not internal_switches.is_enabled(internal_switches.DOCX_FAST_TEXT):
-            return False
 
         from docx.oxml.ns import qn
         from docx.oxml.text.hyperlink import CT_Hyperlink
