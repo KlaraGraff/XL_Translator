@@ -6,7 +6,6 @@ from unittest.mock import patch
 from core.update_checker import (
     build_update_result_from_release_payload,
     check_for_updates,
-    is_major_upgrade,
     is_newer_version,
     major_version,
     normalized_architecture,
@@ -88,8 +87,6 @@ class UpdateCheckerTests(unittest.TestCase):
 
     def test_major_version_helpers_require_parseable_semver(self) -> None:
         self.assertEqual(major_version("v5.1.2"), 5)
-        self.assertTrue(is_major_upgrade("6.0", "5.2.1"))
-        self.assertFalse(is_major_upgrade("5.3", "5.2.1"))
         self.assertIsNone(major_version("release-2026.05"))
 
     def test_normalized_architecture_mac_apple_silicon_only(self) -> None:

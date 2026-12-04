@@ -195,37 +195,6 @@ def resolve_custom_output_dir(custom_output_dir: str | Path | None) -> Path | No
     return Path(normalized).expanduser()
 
 
-def _find_blocking_existing_path(target_path: Path) -> Path | None:
-    """Find the first existing ancestor that blocks directory creation."""
-    current = target_path
-    while not current.exists():
-        parent = current.parent
-        if parent == current:
-            return None
-        current = parent
-    return None if current.is_dir() else current
-
-
-def get_custom_output_dir_error(custom_output_dir: str | Path | None) -> str | None:
-    """Return a user-friendly validation error for a custom output root."""
-    output_root = resolve_custom_output_dir(custom_output_dir)
-    if output_root is None:
-        return "自定义输出目录不能为空"
-
-    if output_root.exists():
-        if output_root.is_dir():
-            return None
-        return f"输出位置「{output_root.name}」是文件而非文件夹，请另选输出目录。"
-
-    blocking_path = _find_blocking_existing_path(output_root)
-    if blocking_path is not None:
-        return (
-            f"输出位置中的「{blocking_path.name}」是文件，无法在其下创建文件夹，请另选输出目录。"
-        )
-
-    return None
-
-
 def build_output_dir(source_dir: str | Path, custom_output_dir: str | Path | None = None) -> Path:
     """生成带时间戳的输出目录路径（不创建目录）。
     

@@ -9,7 +9,7 @@ from unittest.mock import patch
 from fastapi.testclient import TestClient
 
 from api.app import create_app
-from core.language_preflight import parse_preflight_response, preflight_files_source_languages
+from core.language_preflight import parse_preflight_response
 from core.language_registry import (
     AUTO_SOURCE_LANG,
     append_custom_target_lang,
@@ -36,29 +36,6 @@ class Phase1LanguageTests(unittest.TestCase):
         self.assertFalse(any(item["code"] == code for item in get_source_language_options(languages)))
         target_codes = {item["code"] for item in get_target_language_options(languages)}
         self.assertIn(code, target_codes)
-
-    def test_preflight_is_once_per_file_and_omits_empty_files(self) -> None:
-        calls: list[list[str]] = []
-
-        def detector(_system: str, user: str) -> object:
-            calls.append([user])
-            return {"source_langs": ["zh"]}
-
-        result = preflight_files_source_languages(
-            {
-                "one.xlsx": ["=SUM(A1:A2)", "123", "工程进度说明", "工程进度说明"],
-                "empty.xlsx": ["", "2026-01-01", "=A1"],
-                "two.xlsx": ["Bonjour le monde"],
-            },
-            target_lang="en",
-            request=detector,
-        )
-        self.assertEqual(len(calls), 2)
-        self.assertTrue(result["one.xlsx"].requested)
-        self.assertFalse(result["empty.xlsx"].requested)
-        self.assertEqual(result["one.xlsx"].source_langs, ("zh",))
-        self.assertIn("工程进度说明", calls[0][0])
-        self.assertNotIn("=SUM", calls[0][0])
 
     def test_preflight_parser_returns_at_most_two_real_codes(self) -> None:
         codes, uncertain, error = parse_preflight_response(

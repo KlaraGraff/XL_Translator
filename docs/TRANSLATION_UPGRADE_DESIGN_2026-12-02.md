@@ -1535,6 +1535,7 @@ E1 是 maple 说的「用最新的模型再测一下」。
 | 已删（#490） | `concurrency_recovery`、`persistent_transport`、`streaming_receive`、`docx_fast_text`、`document_terms_fast`：只管快慢和连接，不改译文 |
 | 下一个正式版发出去、没有译文退步的反馈后一起删 | 会改译文的：`ordered_batching`、`ordered_columns`、`numbered_return`、`context_pack`、`context_neighbours`、`adaptive_batch`、`full_review`、`align_*`（7 个）、`typography_rules`、`strong_last_retry`、`document_terms_rounds`。11.0.0 才第一次带着它们发出去，先留一个版本当回退 |
 | 再晚一个版本 | 12-03、12-04 批测才默认开的：`full_review_retry`、`pdf_reflow_glued_words`、`grid_context`、`context_column_strict` |
+| 再晚一个版本 | `pdf_inline_math`（#488，12-04 在 11.0.0 之后合并，默认开）：只改 PDF 原位替换里句中公式怎么画，不改送去翻译的文字和译文。跟着下一个正式版第一次发出去，再下一个正式版没有排版退步的反馈后删 |
 | 留着（实验，默认关） | `skeleton_first`（E6）、`json_output`（E1）、`sampling_temperature`（E5）：量过没用，留着给尺子以后再量 |
 | 不删 | 环境变量 `TRANSLATOR_WORD_STYLE_CACHE`、`TRANSLATOR_TM_ON_DEMAND`、`TRANSLATOR_TASK_HISTORY_CACHE`、`TRANSLATOR_STARTUP_LAZY_IMPORTS`、`TRANSLATOR_XLSX_SHARED_FORMULA_FAST`：关掉时走的原写法就是测试拿来逐字节比对的标准答案，删了测试就没得比 |
 
