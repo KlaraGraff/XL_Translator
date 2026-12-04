@@ -487,8 +487,8 @@ def _window_flaky(fail_first: int):
     return FakeEngine(answer)
 
 
-def test_window_retry_off_by_default_keeps_old_behaviour(monkeypatch):
-    monkeypatch.delenv("TRANSLATOR_SWITCH_FULL_REVIEW_RETRY", raising=False)
+def test_window_retry_off_keeps_old_behaviour(monkeypatch):
+    monkeypatch.setenv("TRANSLATOR_SWITCH_FULL_REVIEW_RETRY", "0")
     engine = _window_flaky(1)
     result = fr.run_full_review(_units(5), engine=engine, source_lang="zh", target_lang="en")
     assert result.failed == 1 and result.adopted == {} and len(engine.calls) == 1
