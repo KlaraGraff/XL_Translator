@@ -259,7 +259,7 @@ class WordFlowHarness(IsolatedAppDataTestCase):
         )
         with ExitStack() as stack:
             stack.enter_context(patch.dict("os.environ", {env_name(FULL_REVIEW): "1" if review else "0"}))
-            # 全文审校的小测验结果按模型存在应用数据里，新旧两遍共用会让请求次数不同；这里当它已通过。
+            # 全文审校的小测验结果按模型存在应用数据里，两遍共用会让请求次数不同；这里当它已通过。
             stack.enter_context(patch("core.review_quiz.model_can_review", return_value=(True, {})))
             stack.enter_context(patch("core.full_review.too_short", return_value=False))
             stack.enter_context(patch("core.word_task_runner.TaskLogger", return_value=MagicMock(task_id="core-word")))
@@ -328,19 +328,19 @@ class WordCoreFlowTests(WordFlowHarness):
     def _compare(self, name: str) -> dict[str, Any]:
         scenario = SCENARIOS[name]
         # 同一场景跑两遍：两遍逐字节相同（假模型是确定性的），返回第一遍。
-        old = self._run(run="first", **scenario)
-        new = self._run(run="second", **scenario)
-        self.assertTrue(old["outputs"], scenario)
-        self.assertEqual(old["outputs"].keys(), new["outputs"].keys(), scenario)
-        for file_name in old["outputs"]:
-            self.assertEqual(old["outputs"][file_name], new["outputs"][file_name], (scenario, file_name))
+        first = self._run(run="first", **scenario)
+        second = self._run(run="second", **scenario)
+        self.assertTrue(first["outputs"], scenario)
+        self.assertEqual(first["outputs"].keys(), second["outputs"].keys(), scenario)
+        for file_name in first["outputs"]:
+            self.assertEqual(first["outputs"][file_name], second["outputs"][file_name], (scenario, file_name))
         for key in ("memory", "issues", "kpi", "file_results"):
-            self.assertEqual(old[key], new[key], (scenario, key))
+            self.assertEqual(first[key], second[key], (scenario, key))
         # 送模型那一步里，普通批和夹杂多种语言的那一路同时在跑，两路的日志和
         # 请求先后不固定；比的是同样的日志、同样的请求一条不多一条不少。
         for key in ("logs", "calls"):
-            self.assertEqual(sorted(map(repr, old[key])), sorted(map(repr, new[key])), (scenario, key))
-        return new
+            self.assertEqual(sorted(map(repr, first[key])), sorted(map(repr, second[key])), (scenario, key))
+        return first
 
     def test_bilingual_plain(self) -> None:
         new = self._compare("bilingual_plain")

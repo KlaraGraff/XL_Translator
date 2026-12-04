@@ -5,6 +5,10 @@ one switch so it can be turned back off without a code change if it misbehaves
 in the field.  The default is what ships; the environment variable
 ``TRANSLATOR_SWITCH_<NAME>`` (``1/0``, ``on/off``, ``true/false``) overrides it
 for tests, measurements and emergency rollback.
+
+Once a behaviour has been on in a release without trouble its switch can be removed with the old code path
+(design doc §10.3, 5.6).  A removed switch's environment variable is simply ignored.  Removed so far: the eight
+``unified_core_*`` switches (2026-12-04, #487/#489) – every format now runs through ``core.translation_core`` only.
 """
 
 from __future__ import annotations

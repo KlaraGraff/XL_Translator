@@ -244,19 +244,19 @@ class ExcelCoreFlowTests(IsolatedAppDataTestCase):
 
     def _compare(self, **scenario: bool) -> dict[str, Any]:
         """同一场景跑两遍：两遍逐字节相同（假模型是确定性的），返回第一遍。"""
-        old = self._run(run="first", **scenario)
-        new = self._run(run="second", **scenario)
-        self.assertTrue(old["outputs"], scenario)
-        self.assertEqual(old["outputs"].keys(), new["outputs"].keys(), scenario)
-        for name in old["outputs"]:
-            self.assertEqual(old["outputs"][name], new["outputs"][name], (scenario, name))
+        first = self._run(run="first", **scenario)
+        second = self._run(run="second", **scenario)
+        self.assertTrue(first["outputs"], scenario)
+        self.assertEqual(first["outputs"].keys(), second["outputs"].keys(), scenario)
+        for name in first["outputs"]:
+            self.assertEqual(first["outputs"][name], second["outputs"][name], (scenario, name))
         for key in ("memory", "issues", "kpi"):
-            self.assertEqual(old[key], new[key], (scenario, key))
+            self.assertEqual(first[key], second[key], (scenario, key))
         # 送模型那一步里，普通批和夹杂多种语言的那一路同时在跑，两路的日志和
         # 请求先后不固定；比的是同样的日志、同样的请求一条不多一条不少。
         for key in ("logs", "calls"):
-            self.assertEqual(sorted(map(repr, old[key])), sorted(map(repr, new[key])), (scenario, key))
-        return new
+            self.assertEqual(sorted(map(repr, first[key])), sorted(map(repr, second[key])), (scenario, key))
+        return first
 
     def test_bilingual_plain(self) -> None:
         new = self._compare(bilingual=True, smart=False, auto=False, rich=True)
