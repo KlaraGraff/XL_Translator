@@ -523,7 +523,9 @@ def test_bilingual_line_in_a_tight_table_shrinks_into_the_gap_above_the_next_row
         *_text("22", "窗", x=0, y=93.2),
     )
     translations = {"木门": "Porte bois", "钢门": "Porte acier", "窗": "Fenetre"}
-    result, output, messages = _translate(tmp_path, drawing, translations, display_mode="source_first")
+    # 只看缩英文这一步；原文也缩的见 tests/test_cad_source_shrink.py。
+    result, output, messages = _translate(tmp_path, drawing, translations, display_mode="source_first",
+                                          shrink_source=False)
     texts = {_field(body, 1): body for body in _entities(output, "TEXT")}
     wood = texts["Porte bois"]
     # 原文底边 100，下一行顶边 98.5：译文行缩到 0.4 倍原文字高（1.0），离原文留 0.375 的空，

@@ -25,6 +25,7 @@
 from __future__ import annotations
 
 import bisect
+import json
 import math
 from array import array
 import re
@@ -1251,6 +1252,10 @@ def fit_added_lines(
     plain_text: Callable[[str], str],
     settings: FitSettings | None = None,
     unresolved: list[dict[str, str]] | None = None,
+    *,
+    shrink_source: bool = False,
+    mark_scaled: Callable[[Any, str], list[Any]] | None = None,
+    scaled: list[dict[str, Any]] | None = None,
 ) -> int:
     """Shrink and move bilingual translation lines that would cover the next line or cell border.
 
@@ -1259,135 +1264,273 @@ def fit_added_lines(
     原文下方另起的一行会压到下一行的原文上：这时先把两行之间的空收窄，再按设置的
     档位（相对原文字号）缩小译文行，让它落在原文和下一行之间。到最小比例仍放不下的
     停在最小比例，记进 ``unresolved``。返回调整过的行数。
+
+    ``shrink_source``：只缩译文仍放不下、或译文要小于原文 6 成时，把这一列的原文也一档档
+    缩小（见 core.cad_source_shrink），原文顶边不动，译文贴着它。缩过的原文记进 ``scaled``
+    （``{"source", "scale"}``），``mark_scaled(原文第一条记录, 原坐标和字高的 JSON)`` 给它加
+    隐藏标记，再翻一次时恢复原字号。
     """
     if not added:
         return 0
     settings = (settings or FitSettings()).normalized()
-    entities = _collect_entities(records, plain_text)
-    by_no = {entity.entity_no: entity for entity in entities}
-    # 每段文字现在的外框：挪过的随时更新，后面的行按挪过之后的位置躲。
-    current = {entity.entity_no: _box(entity) for entity in entities}
-    groups: dict[tuple[tuple[str, str], float], list[int]] = {}
-    for entity in entities:
-        groups.setdefault((entity.container, round(entity.rotation, 1)), []).append(entity.entity_no)
+    plan = _AddedLinePlan(records, added, plain_text)
+    result = plan.solve(settings)
+    scales: dict[int, float] = {}
+    if shrink_source:
+        from core.cad_source_shrink import choose_source_scales
 
-    segments = _line_segments(records)
-    cell_indexes: dict[tuple[tuple[str, str], float], _CellIndex] = {}
+        scales = choose_source_scales(plan, settings, result.lines)
+        if scales:
+            result = plan.solve(settings, scales)
+    if unresolved is not None:
+        unresolved.extend(result.unresolved)
 
-    # (实体, 新字高或 None, 上下挪多少)：译文行缩字并挪位置，原文只挪位置。
-    moves: list[tuple[_TextEntity, float | None, float]] = []
-    fitted = 0
-    # 从上往下排（译文在上时从下往上）：一行挪完，下一行按它的新位置让开。
-    order = sorted(
-        (item for item in added.items() if item[0] in by_no and item[1][0] in by_no),
-        key=lambda item: -current[item[1][0]].top if item[1][1] else current[item[1][0]].bottom,
-    )
-    for added_no, (source_no, below) in order:
-        line, source = by_no[added_no], by_no[source_no]
-        line_box, source_box = current[added_no], current[source_no]
-        source_height = source.height
-        obstacles = []
-        group = (line.container, round(line.rotation, 1))
-        if group not in cell_indexes:
-            boxes = [current[number] for number in groups[group]]
-            cell_indexes[group] = _CellIndex(
-                segments.get(line.container, ()), line.rotation,
-                (min(box.left for box in boxes), max(box.right for box in boxes),
-                 min(box.bottom for box in boxes), max(box.top for box in boxes)),
-            )
-        # 原文在表格格子里：译文行也留在格子里，连 p、g 这类下伸的笔画都不压到格子的横线上。
-        cell = cell_indexes[group].cell(source_box)
-        # 译文行在下方、又有 p、g 这类往下伸的字母时，它下面要多留下伸的深度（随字高缩放）。
-        drop = _DESCENDER if below and _has_descender(line.text) else 0.0
-        descender = drop * line.height
-        if cell is not None:
-            if below and cell.bottom > line_box.bottom - descender:
-                obstacles.append(cell.bottom)
-            elif not below and cell.top < line_box.top:
-                obstacles.append(cell.top)
-        for box in (current[number] for number in groups[group]):
-            if box.entity_no in {added_no, source_no}:
-                continue
-            # 和原文在同一行的（左右相邻的文字）不算，那是横向防重叠管的。
-            same_line = min(box.top, source_box.top) - max(box.bottom, source_box.bottom)
-            if same_line > 0.3 * min(box.top - box.bottom, source_height):
-                continue
-            if min(box.right, line_box.right) - max(box.left, line_box.left) <= 0.1 * source_height:
-                continue
-            if below and box.top > line_box.bottom - descender and box.bottom < source_box.bottom:
-                obstacles.append(box.top)
-            elif not below and box.bottom < line_box.top and box.top > source_box.top:
-                obstacles.append(box.bottom)
-        if not obstacles:
-            continue
-        if below:
-            available = source_box.bottom - max(obstacles)
+    # 同一个实体可能既缩字又挪位置（缩原文 + 格子里上挪）：合并成一次改动。
+    merged: dict[int, tuple[_TextEntity, float | None, float]] = {}
+    for entity, new_height, shift in result.moves:
+        old = merged.get(entity.entity_no)
+        if old is None:
+            merged[entity.entity_no] = (entity, new_height, shift)
         else:
-            available = min(obstacles) - source_box.top
-        line_height = line.height
-        min_gap = _MIN_LINE_GAP * source_height
-        # 下面那道空（下伸笔画）按字高算进去：放得下要 ``available - min_gap >= 字高 × reach``。
-        reach = 1 + drop
-        if cell is not None and available - min_gap < line_height * reach:
-            # 格子里原文另一侧还有空（表格行高往往是字高的两三倍，原文居中）：原文往那边挪，
-            # 给译文行腾地方，挪到离格线或那边的文字还留一道空为止。
-            if below:
-                limit = cell.top - min_gap
-                for box in (current[number] for number in groups[group]):
-                    if box.entity_no not in {added_no, source_no} and source_box.top <= box.bottom < limit and \
-                            min(box.right, source_box.right) - max(box.left, source_box.left) > 0:
-                        limit = box.bottom - min_gap
-                room = limit - source_box.top
-            else:
-                limit = cell.bottom + min_gap
-                for box in (current[number] for number in groups[group]):
-                    if box.entity_no not in {added_no, source_no} and limit < box.top <= source_box.bottom and \
-                            min(box.right, source_box.right) - max(box.left, source_box.left) > 0:
-                        limit = box.top + min_gap
-                room = source_box.bottom - limit
-            lift = max(0.0, min(room, line_height * reach + min_gap - available))
-            if lift:
-                available += lift
-                shift = lift if below else -lift
-                source_box = replace(source_box, bottom=source_box.bottom + shift, top=source_box.top + shift)
-                current[source_no] = source_box
-                moves.append((source, None, shift))
-        if available - min_gap >= line_height * reach:
-            new_height = line_height
-            fits = True
-        else:
-            fit = max(available - min_gap, 0.0) / reach / source_height
-            tiers = [tier * source_height for tier in settings.tiers() if tier * source_height < line_height]
-            tiers = tiers or [min(line_height, settings.min_scale * source_height)]
-            new_height = next((height for height in tiers if height <= fit * source_height + 1e-9), tiers[-1])
-            fits = new_height <= fit * source_height + 1e-9
-        if not fits and unresolved is not None:
-            unresolved.append({"source": source.text, "translation": line.text, "entity": added_no})
-        current_gap = source_box.bottom - line_box.top if below else line_box.bottom - source_box.top
-        # 放得下时，挤出来的空上下各留一半，不贴着任何一边。
-        gap = min(current_gap, max(min_gap, (available - new_height * reach) / 2)) if fits else min_gap
-        if below:
-            new_top = source_box.bottom - gap
-            new_bottom = new_top - new_height
-        else:
-            new_bottom = source_box.top + gap
-            new_top = new_bottom + new_height
-        bottom, top = _vertical_span(line.valign, _local(line)[1], line_height)
-        new_anchor = {3: new_top, 2: (new_bottom + new_top) / 2}.get(line.valign, new_bottom)
-        old_anchor = {3: top, 2: (bottom + top) / 2}.get(line.valign, bottom)
-        moves.append((line, new_height, new_anchor - old_anchor))
-        ratio = new_height / line_height if line_height else 1.0
-        x = _local(line)[0]
-        current[added_no] = _TextBox(added_no, *_horizontal_span(line.halign, x, (line_box.right - line_box.left) * ratio),
-                                     new_bottom, new_top)
-        fitted += 1
-
+            merged[entity.entity_no] = (entity, new_height if new_height is not None else old[1], old[2] + shift)
+    marks: dict[int, str] = {}
+    for source_no, scale in scales.items():
+        source = plan.by_no[source_no]
+        if scaled is not None:
+            scaled.append({"source": source.text, "scale": scale})
+        if mark_scaled is not None:
+            marks[source_no] = json.dumps(_original_geometry(records, source.start, source.end), ensure_ascii=False)
     # 改字高可能多插一条记录，从后往前改，前面实体的位置不受影响。
-    for entity, new_height, shift in sorted(moves, key=lambda item: item[0].start, reverse=True):
+    for entity, new_height, shift in sorted(merged.values(), key=lambda item: item[0].start, reverse=True):
+        if entity.entity_no in marks and mark_scaled is not None:
+            records[entity.end:entity.end] = mark_scaled(records[entity.start], marks[entity.entity_no])
         _shift_entity(records, entity.start, entity.end, entity.rotation, shift)
         if new_height is not None:
             _write_size(records, entity.start, entity.end, new_height, entity.width_factor)
-    return fitted
+    return result.fitted
+
+
+# 再翻一次时恢复缩过的原文：记下这几个组码原来的值（插入点、对齐点、字高）。
+_GEOMETRY_CODES = (10, 20, 11, 21, 40)
+
+
+def _original_geometry(records: Sequence[Any], start: int, end: int) -> dict[str, str]:
+    found: dict[str, str] = {}
+    for record in records[start + 1:end]:
+        if record.code == 101:
+            break
+        if record.code in _GEOMETRY_CODES and str(record.code) not in found:
+            found[str(record.code)] = record.value
+    return found
+
+
+class _Overlay(dict):
+    """试排时改过的外框记在自己这里，没改过的从原外框里读：不用每试一次就复制整张表。"""
+
+    def __init__(self, base: Mapping[int, _TextBox]) -> None:
+        super().__init__()
+        self.base = base
+
+    def __missing__(self, key: int) -> _TextBox:
+        return self.base[key]
+
+
+@dataclass
+class _FitResult:
+    moves: list[tuple[_TextEntity, float | None, float]]
+    fitted: int
+    unresolved: list[dict[str, Any]]
+    # 译文行序号 → (放不放得下, 新字高, 原文现在的字高)
+    lines: dict[int, tuple[bool, float, float]]
+
+
+class _AddedLinePlan:
+    """双语新增行排版要用的东西只量一遍；``solve`` 可以带不同的原文缩放比例反复试。"""
+
+    def __init__(self, records: list[Any], added: Mapping[int, tuple[int, bool]],
+                 plain_text: Callable[[str], str]) -> None:
+        self.entities = _collect_entities(records, plain_text)
+        self.by_no = {entity.entity_no: entity for entity in self.entities}
+        self.boxes = {entity.entity_no: _box(entity) for entity in self.entities}
+        self.groups: dict[tuple[tuple[str, str], float], list[int]] = {}
+        for entity in self.entities:
+            self.groups.setdefault((entity.container, round(entity.rotation, 1)), []).append(entity.entity_no)
+        self.segments = _line_segments(records)
+        self.cell_indexes: dict[tuple[tuple[str, str], float], _CellIndex] = {}
+        # 从上往下排（译文在上时从下往上）：一行挪完，下一行按它的新位置让开。
+        self.order = sorted(
+            (item for item in added.items() if item[0] in self.by_no and item[1][0] in self.by_no),
+            key=lambda item: -self.boxes[item[1][0]].top if item[1][1] else self.boxes[item[1][0]].bottom,
+        )
+        self.lines_of: dict[int, list[tuple[int, bool]]] = {}
+        for added_no, (source_no, below) in self.order:
+            self.lines_of.setdefault(source_no, []).append((added_no, below))
+
+    def cell_index(self, group: tuple[tuple[str, str], float], container: tuple[str, str],
+                   rotation: float) -> _CellIndex:
+        if group not in self.cell_indexes:
+            boxes = [self.boxes[number] for number in self.groups[group]]
+            self.cell_indexes[group] = _CellIndex(
+                self.segments.get(container, ()), rotation,
+                (min(box.left for box in boxes), max(box.right for box in boxes),
+                 min(box.bottom for box in boxes), max(box.top for box in boxes)),
+            )
+        return self.cell_indexes[group]
+
+    def _scaled_boxes(self, scales: Mapping[int, float]) -> tuple[dict[int, _TextBox], list[tuple[_TextEntity, float | None, float]]]:
+        """原文按比例缩小（顶边不动，译文在上时底边不动）、译文行跟着缩并贴回去之后的外框。"""
+        current: dict[int, _TextBox] = _Overlay(self.boxes)
+        moves: list[tuple[_TextEntity, float | None, float]] = []
+        for source_no, scale in scales.items():
+            if scale >= 1.0:
+                continue
+            for added_no, below in self.lines_of.get(source_no, ()):
+                self._scale_pair(current, moves, added_no, source_no, below, scale)
+        return current, moves
+
+    def _scale_pair(self, current: dict[int, _TextBox], moves: list[tuple[_TextEntity, float | None, float]],
+                    added_no: int, source_no: int, below: bool, scale: float) -> None:
+        source, line = self.by_no[source_no], self.by_no[added_no]
+        source_box, line_box = self.boxes[source_no], self.boxes[added_no]
+        source_x, line_x = _local(source)[0], _local(line)[0]
+        height = source.height * scale
+        if below:
+            bottom, top = source_box.top - height, source_box.top
+        else:
+            bottom, top = source_box.bottom, source_box.bottom + height
+        current[source_no] = _TextBox(source_no, *_horizontal_span(
+            source.halign, source_x, (source_box.right - source_box.left) * scale), bottom, top)
+        old_bottom, old_top = _vertical_span(source.valign, _local(source)[1], source.height)
+        old_anchor = {3: old_top, 2: (old_bottom + old_top) / 2}.get(source.valign, old_bottom)
+        new_anchor = {3: top, 2: (bottom + top) / 2}.get(source.valign, bottom)
+        moves.append((source, height, new_anchor - old_anchor))
+        gap = (source_box.bottom - line_box.top if below else line_box.bottom - source_box.top) * scale
+        line_height = line.height * scale
+        if below:
+            line_top = bottom - gap
+            line_bottom = line_top - line_height
+        else:
+            line_bottom = top + gap
+            line_top = line_bottom + line_height
+        current[added_no] = _TextBox(added_no, *_horizontal_span(
+            line.halign, line_x, (line_box.right - line_box.left) * scale), line_bottom, line_top)
+
+    def solve(self, settings: FitSettings, scales: Mapping[int, float] | None = None,
+              only: set[int] | None = None) -> _FitResult:
+        """按 ``scales``（原文序号 → 比例）排一遍；``only`` 只排这些译文行（试比例时用）。"""
+        scales = scales or {}
+        by_no, groups = self.by_no, self.groups
+        # 每段文字现在的外框：挪过的随时更新，后面的行按挪过之后的位置躲。
+        current, moves = self._scaled_boxes(scales)
+        fitted = 0
+        unresolved: list[dict[str, Any]] = []
+        lines: dict[int, tuple[bool, float, float]] = {}
+        for added_no, (source_no, below) in self.order:
+            if only is not None and added_no not in only:
+                continue
+            line, source = by_no[added_no], by_no[source_no]
+            line_box, source_box = current[added_no], current[source_no]
+            scale = scales.get(source_no, 1.0)
+            source_height = source.height * scale
+            line_height = line.height * scale
+            obstacles = []
+            group = (line.container, round(line.rotation, 1))
+            # 原文在表格格子里：译文行也留在格子里，连 p、g 这类下伸的笔画都不压到格子的横线上。
+            # 格子按原文原来的位置找，缩过的原文仍在同一个格子里。
+            cell = self.cell_index(group, line.container, line.rotation).cell(self.boxes[source_no])
+            # 译文行在下方、又有 p、g 这类往下伸的字母时，它下面要多留下伸的深度（随字高缩放）。
+            drop = _DESCENDER if below and _has_descender(line.text) else 0.0
+            descender = drop * line_height
+            if cell is not None:
+                if below and cell.bottom > line_box.bottom - descender:
+                    obstacles.append(cell.bottom)
+                elif not below and cell.top < line_box.top:
+                    obstacles.append(cell.top)
+            for box in (current[number] for number in groups[group]):
+                if box.entity_no in {added_no, source_no}:
+                    continue
+                # 和原文在同一行的（左右相邻的文字）不算，那是横向防重叠管的。
+                same_line = min(box.top, source_box.top) - max(box.bottom, source_box.bottom)
+                if same_line > 0.3 * min(box.top - box.bottom, source_height):
+                    continue
+                if min(box.right, line_box.right) - max(box.left, line_box.left) <= 0.1 * source_height:
+                    continue
+                if below and box.top > line_box.bottom - descender and box.bottom < source_box.bottom:
+                    obstacles.append(box.top)
+                elif not below and box.bottom < line_box.top and box.top > source_box.top:
+                    obstacles.append(box.bottom)
+            current_gap = source_box.bottom - line_box.top if below else line_box.bottom - source_box.top
+            if not obstacles:
+                if scale >= 1.0:
+                    lines[added_no] = (True, line.height, source.height)
+                    continue
+                # 原文缩了：译文行没碰到别的，只跟着缩、贴回原文旁边。
+                new_height, fits, gap = line_height, True, current_gap
+            else:
+                if below:
+                    available = source_box.bottom - max(obstacles)
+                else:
+                    available = min(obstacles) - source_box.top
+                min_gap = _MIN_LINE_GAP * source_height
+                # 下面那道空（下伸笔画）按字高算进去：放得下要 ``available - min_gap >= 字高 × reach``。
+                reach = 1 + drop
+                if cell is not None and available - min_gap < line_height * reach:
+                    # 格子里原文另一侧还有空（表格行高往往是字高的两三倍，原文居中）：原文往那边挪，
+                    # 给译文行腾地方，挪到离格线或那边的文字还留一道空为止。
+                    if below:
+                        limit = cell.top - min_gap
+                        for box in (current[number] for number in groups[group]):
+                            if box.entity_no not in {added_no, source_no} and source_box.top <= box.bottom < limit and \
+                                    min(box.right, source_box.right) - max(box.left, source_box.left) > 0:
+                                limit = box.bottom - min_gap
+                        room = limit - source_box.top
+                    else:
+                        limit = cell.bottom + min_gap
+                        for box in (current[number] for number in groups[group]):
+                            if box.entity_no not in {added_no, source_no} and limit < box.top <= source_box.bottom and \
+                                    min(box.right, source_box.right) - max(box.left, source_box.left) > 0:
+                                limit = box.top + min_gap
+                        room = source_box.bottom - limit
+                    lift = max(0.0, min(room, line_height * reach + min_gap - available))
+                    if lift:
+                        available += lift
+                        shift = lift if below else -lift
+                        source_box = replace(source_box, bottom=source_box.bottom + shift, top=source_box.top + shift)
+                        current[source_no] = source_box
+                        moves.append((source, None, shift))
+                if available - min_gap >= line_height * reach:
+                    new_height = line_height
+                    fits = True
+                else:
+                    fit = max(available - min_gap, 0.0) / reach / source_height
+                    tiers = [tier * source_height for tier in settings.tiers() if tier * source_height < line_height]
+                    tiers = tiers or [min(line_height, settings.min_scale * source_height)]
+                    new_height = next((height for height in tiers if height <= fit * source_height + 1e-9), tiers[-1])
+                    fits = new_height <= fit * source_height + 1e-9
+                if not fits:
+                    unresolved.append({"source": source.text, "translation": line.text, "entity": added_no})
+                current_gap = source_box.bottom - line_box.top if below else line_box.bottom - source_box.top
+                # 放得下时，挤出来的空上下各留一半，不贴着任何一边。
+                gap = min(current_gap, max(min_gap, (available - new_height * reach) / 2)) if fits else min_gap
+            lines[added_no] = (fits, new_height, source_height)
+            if below:
+                new_top = source_box.bottom - gap
+                new_bottom = new_top - new_height
+            else:
+                new_bottom = source_box.top + gap
+                new_top = new_bottom + new_height
+            bottom, top = _vertical_span(line.valign, _local(line)[1], line.height)
+            new_anchor = {3: new_top, 2: (new_bottom + new_top) / 2}.get(line.valign, new_bottom)
+            old_anchor = {3: top, 2: (bottom + top) / 2}.get(line.valign, bottom)
+            moves.append((line, new_height, new_anchor - old_anchor))
+            ratio = new_height / line.height if line.height else 1.0
+            line_original = self.boxes[added_no]
+            current[added_no] = _TextBox(
+                added_no, *_horizontal_span(line.halign, _local(line)[0], (line_original.right - line_original.left) * ratio),
+                new_bottom, new_top,
+            )
+            fitted += 1
+        return _FitResult(moves, fitted, unresolved, lines)
 
 
 def _shift_entity(records: list[Any], start: int, end: int, rotation: float, shift: float) -> None:

@@ -4406,6 +4406,8 @@ function buildPayload(surface: Surface, st: SurfaceState): JsonObject {
     payload.cad_translation_font = cadChoice("translation_font", CAD_FONT_CHOICES, "compatible");
     payload.cad_output_version = cadChoice("output_version", CAD_OUTPUT_VERSIONS, "source");
     payload.cad_outside_order = cadOutsideOrder().join(",");
+    // 没存过（旧设置）按默认开。
+    payload.cad_shrink_source = cadOutputValue("shrink_source") !== false;
     payload.cad_locked_blocks = cadLockText("blocks");
     payload.cad_locked_layers = cadLockText("layers");
     if (st.useCustomOutputDir && st.customOutputDir.trim()) payload.cad_output_dir = normalizeUserPath(st.customOutputDir);
@@ -5821,7 +5823,15 @@ function buildCadScaleFields(st: SurfaceState, active: boolean): HTMLElement {
     onChange: (value) => persistCadOutput(keys.minKey, Number(value), t("最小字号比例")),
   });
   row.append(first.root, last.root);
-  group.append(row, ...buildCadOutsideOrderRows(active));
+  // 双语时只缩英文仍放不下：这一列中文也缩一点（顺序：只缩英文 → 中英一起缩 → 分栏说明才挪到图框外）。
+  const shrinkSource = createSwitchRow({
+    label: t("双语放不下时允许缩小原文"),
+    hint: t("原文和译文上下排的双语里，行距太密、译文缩到原文的 60% 仍放不下时，把这一列原文也缩小：按 90%、80%、70%、60% 逐档试，停在第一档放得下的；同一列用同一个比例，原文顶边不动，以冒号结尾的标题不缩。到 60% 仍放不下时照旧按最小字号写入并列入报告。分栏的设计说明在原文缩到 60% 仍放不下时，才挪到图框外。只在双语模式下起作用；再次翻译同一张图时原文恢复原字号。"),
+    checked: cadOutputValue("shrink_source") !== false,
+    disabled: active,
+    onChange: (checked) => persistCadOutput("shrink_source", checked, t("双语放不下时允许缩小原文")),
+  });
+  group.append(row, shrinkSource, ...buildCadOutsideOrderRows(active));
   return group;
 }
 

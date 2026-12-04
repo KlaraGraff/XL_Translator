@@ -257,6 +257,9 @@ def test_task_option_reaches_the_pipeline():
         "above", "below", "right", "left",
     )
     assert cad_layout_options(TaskOptions())["output_version"] == "source"
+    # 双语放不下时缩小原文：默认开，任务参数关掉就不缩。
+    assert cad_layout_options(TaskOptions())["shrink_source"] is True
+    assert cad_layout_options(TaskOptions(cad_shrink_source=False))["shrink_source"] is False
 
 
 def test_fit_scales_default_by_target_language_when_not_sent():

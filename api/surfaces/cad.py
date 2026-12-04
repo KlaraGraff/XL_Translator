@@ -64,6 +64,7 @@ _CAD_OPTION_FIELDS = (
     "cad_translation_font",
     "cad_output_version",
     "cad_outside_order",
+    "cad_shrink_source",
 )
 
 
@@ -94,6 +95,7 @@ def cad_layout_options(options: TaskOptions, target_lang: str = "") -> dict[str,
         "translation_font": "original" if options.cad_translation_font == "original" else "compatible",
         "output_version": options.cad_output_version if options.cad_output_version in CAD_OUTPUT_VERSIONS else "source",
         "outside_order": outside_order(options.cad_outside_order),
+        "shrink_source": bool(options.cad_shrink_source),
     }
 
 
@@ -145,6 +147,7 @@ class CadSurface(Surface):
             else "compatible",
             "cad_output_version": cad.output_version if cad.output_version in CAD_OUTPUT_VERSIONS else "source",
             "cad_outside_order": ",".join(outside_order(cad.outside_order)),
+            "cad_shrink_source": bool(cad.shrink_source),
             "cad_locked_blocks": cad.locked_blocks,
             "cad_locked_layers": cad.locked_layers,
         }
@@ -339,6 +342,7 @@ class CadSurface(Surface):
                 "translation_font": options.cad_translation_font,
                 "output_version": options.cad_output_version,
                 "outside_order": ",".join(outside_order(options.cad_outside_order)),
+                "shrink_source": bool(options.cad_shrink_source),
             },
             "tm": {"enabled": options.cad_use_memory, "priority": "user_memory_first"},
             "target_lang_display": get_target_lang_display(settings.target_lang),

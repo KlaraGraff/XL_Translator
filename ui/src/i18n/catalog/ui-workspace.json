@@ -2098,5 +2098,13 @@
   "等待超时，没有收到答复。": {
     "en": "Timed out waiting for a response.",
     "fr": "Délai dépassé : aucune réponse reçue."
+  },
+  "双语放不下时允许缩小原文": {
+    "en": "Shrink the source text when the bilingual line won't fit",
+    "fr": "Réduire le texte source si la ligne bilingue ne tient pas"
+  },
+  "原文和译文上下排的双语里，行距太密、译文缩到原文的 60% 仍放不下时，把这一列原文也缩小：按 90%、80%、70%、60% 逐档试，停在第一档放得下的；同一列用同一个比例，原文顶边不动，以冒号结尾的标题不缩。到 60% 仍放不下时照旧按最小字号写入并列入报告。分栏的设计说明在原文缩到 60% 仍放不下时，才挪到图框外。只在双语模式下起作用；再次翻译同一张图时原文恢复原字号。": {
+    "en": "In bilingual drawings with source and translation stacked, when the lines are too tight and the translation still won't fit at 60% of the source size, the source text in that column is shrunk too: 90%, 80%, 70%, then 60%, stopping at the first size that fits. The whole column uses the same size, the top edge of the source stays put, and headings ending in a colon are left alone. If it still won't fit at 60%, the translation is written at the minimum size and listed in the report as before. Multi-column design notes move outside the frame only when shrinking the source to 60% is not enough. Bilingual mode only; translating the same drawing again restores the original size.",
+    "fr": "Dans les plans bilingues où source et traduction sont superposées, si les lignes sont trop serrées et que la traduction ne tient toujours pas à 60 % de la taille du texte source, le texte source de cette colonne est réduit aussi : 90 %, 80 %, 70 %, puis 60 %, en s'arrêtant à la première taille qui convient. Toute la colonne prend la même taille, le bord supérieur du texte source ne bouge pas et les titres finissant par deux-points restent intacts. Si cela ne tient toujours pas à 60 %, la traduction est écrite à la taille minimale et signalée dans le rapport, comme avant. Les notes de conception en colonnes ne sont déplacées hors du cadre que si la réduction à 60 % ne suffit pas. Mode bilingue uniquement ; retraduire le même plan rétablit la taille d'origine."
   }
 }

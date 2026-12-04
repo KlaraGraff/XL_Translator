@@ -81,7 +81,8 @@ def _load(path: Path) -> tuple[list[_Text], dict]:
         key = (entity.container, round(entity.rotation, 1), round(x, 1), round(y, 1))
         texts.append(_Text(entity, key, left, right, bottom, top))
     lines, curves = _geometry(records)
-    return texts, {key: lines.get(key, []) + curves.get(key, []) for key in set(lines) | set(curves)}
+    # _geometry 给的是 _Segments（紧凑存储），先转成列表再拼。
+    return texts, {key: list(lines.get(key, ())) + list(curves.get(key, ())) for key in set(lines) | set(curves)}
 
 
 def _overlap(a: _Text, b: _Text) -> bool:
