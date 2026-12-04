@@ -247,10 +247,8 @@ jobs:
     timeout-minutes: ${{ matrix.os == 'macos-15' && vars.MAC_RUNNER == 'self' && 90 || 30 }}
     steps:
       - uses: actions/checkout@v6.0.3
-      - uses: actions/setup-python@v6.2.0
+      - uses: ./.github/actions/setup-python-311
         with:
-          python-version: "3.11"
-          cache: pip
           cache-dependency-path: |
             requirements.txt
             constraints-release-py311.txt
@@ -278,10 +276,8 @@ jobs:
     timeout-minutes: ${{ matrix.os == 'macos-15' && vars.MAC_RUNNER == 'self' && 105 || 45 }}
     steps:
       - uses: actions/checkout@v6.0.3
-      - uses: actions/setup-python@v6.2.0
+      - uses: ./.github/actions/setup-python-311
         with:
-          python-version: "3.11"
-          cache: pip
           cache-dependency-path: |
             requirements.txt
             constraints-release-py311.txt
@@ -319,10 +315,8 @@ jobs:
     timeout-minutes: ${{ matrix.os == 'macos-15' && vars.MAC_RUNNER == 'self' && 75 || 15 }}
     steps:
       - uses: actions/checkout@v6.0.3
-      - uses: actions/setup-python@v6.2.0
+      - uses: ./.github/actions/setup-python-311
         with:
-          python-version: "3.11"
-          cache: pip
           cache-dependency-path: |
             requirements.txt
             constraints-release-py311.txt
