@@ -28,35 +28,13 @@ compile() {  # <icon dir> <out dir>
     --minimum-deployment-target 26.0 --platform macosx || true
   test -f "$2/Assets.car"
 }
-if ! compile "$ICON" "$TMP/car"; then
-  echo "::error::actool 没有生成 Assets.car，下面逐个试 icon.json 的简化版找原因"
-  python3 - "$ICON" "$TMP/diag" <<'PY'
-import json, shutil, sys
-from pathlib import Path
-src, dst = Path(sys.argv[1]), Path(sys.argv[2])
-base = json.loads((src / "icon.json").read_text())
-def make(name, edit):
-    doc = json.loads(json.dumps(base)); edit(doc)
-    out = dst / name; shutil.copytree(src, out)
-    (out / "icon.json").write_text(json.dumps(doc, indent=2))
-make("a-squares-shared", lambda d: d.__setitem__("supported-platforms", {"squares": "shared"}))
-make("b-no-platforms", lambda d: d.pop("supported-platforms"))
-def nospec(d):
-    d.pop("fill-specializations"); d["fill"] = {"solid": "srgb:0.93333,0.94510,0.96471,1.00000"}
-    for l in d["groups"][0]["layers"]: l.pop("fill-specializations")
-make("c-no-specializations", nospec)
-def minimal(d):
-    nospec(d); d["supported-platforms"] = {"squares": "shared"}
-    d["groups"] = [{"layers": [{"image-name": l["image-name"], "name": l["name"]} for l in d["groups"][0]["layers"]]}]
-make("d-minimal", minimal)
-PY
-  for x in /Applications/Xcode_26*.app; do
-    if DEVELOPER_DIR="$x/Contents/Developer" compile "$ICON" "$TMP/xc-out" >/dev/null 2>&1; then
-      echo "::notice::$(basename "$x") 能编译"; else echo "::warning::$(basename "$x") 不能编译"; fi
-  done
-  for v in "$TMP"/diag/*; do
-    if compile "$v" "$TMP/diag-out"; then echo "::notice::$(basename "$v") 能编译"; else echo "::warning::$(basename "$v") 也不能编译"; fi
-  done
+if [[ -n "${PRECOMPILED_CAR:-}" ]]; then
+  # macOS 15: actool's asset agent crashes on .icon documents there (every
+  # Xcode 26 on the runner image), so the release build runs on macOS 26 and
+  # this job only checks that Finder on macOS 15 falls back to icon.icns.
+  mkdir -p "$TMP/car"; cp "$PRECOMPILED_CAR" "$TMP/car/Assets.car"
+elif ! compile "$ICON" "$TMP/car"; then
+  echo "::error::actool 没有生成 Assets.car"
   exit 1
 fi
 xcrun assetutil --info "$TMP/car/Assets.car" > "$OUT/assetutil-info.json"
@@ -69,6 +47,7 @@ PY
 cp "$TMP/car/Assets.car" "$OUT/Assets.car"
 
 # 2. Every appearance.
+if [[ -z "${PRECOMPILED_CAR:-}" ]]; then
 for r in Default Dark TintedLight TintedDark ClearLight ClearDark; do
   "$ICTOOL" "$ICON" --export-preview macOS "$r" 512 512 1 -45 "$OUT/rendition-$r.png"
 done
@@ -104,6 +83,8 @@ for v in "$TMP"/variants/*.icon; do
     "$ICTOOL" "$v" --export-preview macOS "$r" 512 512 1 -45 "$OUT/glass-$n-$r.png"
   done
 done
+
+fi
 
 # 4. What Finder shows for a bundle carrying Assets.car + the legacy icns.
 APP="$TMP/Probe.app"

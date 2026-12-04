@@ -126,8 +126,11 @@ jobs:
         include:
           # Apple Silicon only: the runner is native, not cross-compiled or
           # a Rosetta build. Intel (x86_64) DMGs are no longer distributed.
+          # macos-26: actool there compiles the macOS 26 app icon
+          # (icons/Translator.icon); on macos-15 it crashes. The deployment
+          # target stays macOS 12 (MACOSX_DEPLOYMENT_TARGET below).
           - architecture: arm64
-            runner: macos-15
+            runner: macos-26
     env:
       MACOS_ARCH: ${{ matrix.architecture }}
       MACOS_MINIMUM_SYSTEM_VERSION: "12.0"
@@ -235,8 +238,8 @@ jobs:
       - name: Confirm the embedded key is no longer the dev fallback
         run: ./.venv/bin/python3 scripts/verify_release_metadata.py --require-embedded-key
       # 图标：Tauri 用 Xcode 26 的 actool 把 icons/Translator.icon 编成
-      # Assets.car（macOS 26 的玻璃图标）；默认 Xcode 低于 26 时它会悄悄跳过。
-      - name: Use Xcode 26 for the macOS 26 app icon
+      # Assets.car（macOS 26 的玻璃图标）；Xcode 低于 26 时它会悄悄跳过。
+      - name: Use the newest Xcode 26 for the macOS 26 app icon
         shell: bash
         run: |
           set -euo pipefail

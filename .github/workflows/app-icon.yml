@@ -29,25 +29,40 @@ jobs:
       - run: python scripts/app_icon/wen_to_a_mark.py --check
       - run: python -m pytest -q tests/test_app_icon.py
 
-  macos:
-    name: macOS ${{ matrix.runner }} icon renders
-    runs-on: ${{ matrix.runner }}
+  macos-26:
+    name: macOS 26 icon renders (actool, ictool, Finder)
+    runs-on: macos-26
     timeout-minutes: 20
-    strategy:
-      fail-fast: false
-      matrix:
-        # macos-26: the Liquid Glass icon; macos-15: older macOS must fall
-        # back to icon.icns.
-        runner: [macos-26, macos-15]
     steps:
       - uses: actions/checkout@v6.0.3
-      - name: Use Xcode 26
-        run: |
-          xcode="$(ls -d /Applications/Xcode_26*.app | sort -V | tail -n 1)"
-          sudo xcode-select -s "$xcode"
+      - name: Use the newest Xcode 26
+        run: sudo xcode-select -s "$(ls -d /Applications/Xcode_26*.app | sort -V | tail -n 1)"
       - run: bash scripts/app_icon/macos_icon_previews.sh "$RUNNER_TEMP/icon-previews"
       - uses: actions/upload-artifact@v7.0.1
         if: always()
         with:
-          name: icon-previews-${{ matrix.runner }}
+          name: icon-previews-macos-26
+          path: ${{ runner.temp }}/icon-previews
+
+  macos-15:
+    # actool cannot compile .icon on macOS 15 runners (its asset agent
+    # crashes with every Xcode 26 there), so this job takes the Assets.car
+    # built on macOS 26 and checks that Finder on macOS 15 shows icon.icns.
+    name: macOS 15 falls back to icon.icns
+    needs: macos-26
+    runs-on: macos-15
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v6.0.3
+      - uses: actions/download-artifact@v8.0.0
+        with:
+          name: icon-previews-macos-26
+          path: ${{ runner.temp }}/from-26
+      - run: bash scripts/app_icon/macos_icon_previews.sh "$RUNNER_TEMP/icon-previews"
+        env:
+          PRECOMPILED_CAR: ${{ runner.temp }}/from-26/Assets.car
+      - uses: actions/upload-artifact@v7.0.1
+        if: always()
+        with:
+          name: icon-previews-macos-15
           path: ${{ runner.temp }}/icon-previews
