@@ -26,9 +26,10 @@ from __future__ import annotations
 
 import bisect
 import math
+from array import array
 import re
 import unicodedata
-from collections.abc import Callable, Mapping, Sequence
+from collections.abc import Callable, Iterable, Mapping, Sequence
 from dataclasses import dataclass, replace
 from typing import Any
 
@@ -405,6 +406,46 @@ def _bulge_chords(x1: float, y1: float, x2: float, y2: float, bulge: float) -> l
     return _arc_chords(cx, cy, math.hypot(x1 - cx, y1 - cy), math.atan2(y1 - cy, x1 - cx), 4 * math.atan(bulge))
 
 
+class _Segments:
+    """一个容器里的线段 ``(x1, y1, x2, y2)``，紧凑地存成一串双精度数。
+
+    图块一层层展开后，一张大图纸有几百万段；每段存成一个四元组要一百六十多字节，
+    这里每段 32 字节。读出来还是同样的四元组、同样的浮点数，用法和列表一样（遍历、
+    取长度、切片、追加）。
+    """
+
+    __slots__ = ("_values",)
+
+    def __init__(self, segments: Any = ()) -> None:
+        self._values = array("d")
+        self.extend(segments)
+
+    def append(self, segment: _Segment) -> None:
+        self._values.extend(segment)
+
+    def extend(self, segments: Any) -> None:
+        if isinstance(segments, _Segments):
+            self._values.extend(segments._values)
+            return
+        for segment in segments:
+            self._values.extend(segment)
+
+    def __len__(self) -> int:
+        return len(self._values) // 4
+
+    def __iter__(self) -> Any:
+        values = iter(self._values)
+        return zip(values, values, values, values)
+
+    def __getitem__(self, index: slice) -> _Segments:
+        if not isinstance(index, slice) or index.step not in (None, 1):
+            raise TypeError("_Segments only supports contiguous slices")
+        start, stop, _step = index.indices(len(self))
+        result = _Segments()
+        result._values = self._values[4 * start:4 * max(start, stop)]
+        return result
+
+
 def _line_segments(records: Sequence[Any]) -> dict[tuple[str, str], list[_Segment]]:
     """每个容器（模型空间、图纸空间、各个图块）里的直线段，换算到该容器的坐标。"""
     return _geometry(records)[0]
@@ -521,18 +562,18 @@ def _geometry(
         elif not flags & _POLYLINE_NOT_FLAT:
             polyline = (container, bool(flags & 1), [])
 
-    def resolver(source: dict[tuple[str, str], list[_Segment]]) -> dict[tuple[str, str], list[_Segment]]:
-        resolved: dict[tuple[str, str], list[_Segment]] = {}
+    def resolver(source: dict[tuple[str, str], list[_Segment]]) -> dict[tuple[str, str], _Segments]:
+        resolved: dict[tuple[str, str], _Segments] = {}
         in_progress: set[tuple[str, str]] = set()
 
-        def resolve(container: tuple[str, str]) -> list[_Segment]:
+        def resolve(container: tuple[str, str]) -> _Segments:
             if container in resolved:
                 return resolved[container]
             if container in in_progress:
                 # 图块互相插入：不再往下找。
-                return []
+                return _Segments()
             in_progress.add(container)
-            result = list(source.get(container, []))
+            result = _Segments(source.get(container, []))
             for name, x, y, scale_x, scale_y, rotation in inserts.get(container, []):
                 if len(result) >= _MAX_SEGMENTS:
                     break
@@ -558,8 +599,11 @@ def _geometry(
         for resolved in (segments, curves):
             shown = _viewport_segments(viewport, resolved.get(model, ()))
             if shown:
-                resolved[container] = [*resolved.get(container, []), *shown][:_MAX_SEGMENTS]
-    return segments, curves
+                merged = _Segments(resolved.get(container, ()))
+                merged.extend(shown)
+                resolved[container] = merged[:_MAX_SEGMENTS]
+    # 里面装的是 _Segments：用法和 list[_Segment] 一样（遍历、长度、切片、追加），只是存得紧凑。
+    return segments, curves  # pyright: ignore[reportReturnType]
 
 
 @dataclass(frozen=True)
@@ -620,7 +664,7 @@ def _clip(segment: _Segment, left: float, bottom: float, right: float, top: floa
     return x1 + low * dx, y1 + low * dy, x1 + high * dx, y1 + high * dy
 
 
-def _viewport_segments(viewport: _Viewport, model: Sequence[_Segment]) -> list[_Segment]:
+def _viewport_segments(viewport: _Viewport, model: Iterable[_Segment]) -> list[_Segment]:
     """模型空间的线经过这个视口显示在纸面上的那几段（纸面坐标）。"""
     left, right = viewport.center_x - viewport.half_width, viewport.center_x + viewport.half_width
     bottom, top = viewport.center_y - viewport.half_height, viewport.center_y + viewport.half_height
@@ -643,13 +687,22 @@ class _ObstacleIndex:
     def __init__(self, segments: Sequence[_Segment], rotation: float, bottom: float, top: float) -> None:
         self.low = bottom
         self.size = max((top - bottom) / self._BUCKETS, 1e-9)
-        self.buckets: dict[int, list[tuple[float, float, float, float]]] = {}
+        # 每条存成一串双精度数（每段 4 个），见 :meth:`segments`；大图纸一组几十万段，存成元组要多占好几倍内存。
+        self.buckets: dict[int, array] = {}
         for x1, y1, x2, y2 in segments:
             a, b = _to_local(x1, y1, rotation), _to_local(x2, y2, rotation)
             first = max(math.floor((min(a[1], b[1]) - self.low) / self.size), 0)
             last = min(math.floor((max(a[1], b[1]) - self.low) / self.size), self._BUCKETS)
             for bucket in range(first, last + 1):
-                self.buckets.setdefault(bucket, []).append((*a, *b))
+                values = self.buckets.get(bucket)
+                if values is None:
+                    values = self.buckets[bucket] = array("d")
+                values.extend((*a, *b))
+
+    def segments(self, bucket: int) -> Any:
+        """这一条里的线段 ``(x1, y1, x2, y2)``，按加入的先后。"""
+        values = iter(self.buckets.get(bucket, ()))
+        return zip(values, values, values, values)
 
     def limits(self, band: tuple[float, float], old: tuple[float, float],
                new: tuple[float, float]) -> tuple[float, float]:
@@ -660,7 +713,7 @@ class _ObstacleIndex:
         last = min(math.floor((band[1] - self.low) / self.size), self._BUCKETS)
         seen: set[tuple[float, float, float, float]] = set()
         for bucket in range(first, last + 1):
-            for segment in self.buckets.get(bucket, ()):
+            for segment in self.segments(bucket):
                 if segment in seen:
                     continue
                 seen.add(segment)
@@ -699,7 +752,7 @@ def _shoulder(
     first = max(math.floor((band[0] - index.low) / index.size), 0)
     last = min(math.floor((band[1] - index.low) / index.size), index._BUCKETS)
     for bucket in range(first, last + 1):
-        for ax, ay, bx, by in index.buckets.get(bucket, ()):
+        for ax, ay, bx, by in index.segments(bucket):
             if abs(ay - by) > 1e-6 * max(1.0, abs(ax - bx)) or not band[0] <= ay <= band[1]:
                 continue
             low, high = min(ax, bx), max(ax, bx)
@@ -891,7 +944,16 @@ def fit_translated_texts(
 
     edits: list[tuple[_TextEntity, float, float]] = []
     splits: list[_WrapPlan] = []
-    for entity in entities:
+    # 格线和障碍线的索引按（容器、方向）建一次；这一组最后一段文字处理完就放掉。大图纸几十组、
+    # 每组几十万条线，全留到最后要多占一两 GB 内存。放掉的组后面不会再用到，结果不变。
+    last_use = {(entity.container, round(entity.rotation, 1)): number for number, entity in enumerate(entities)}
+    for number, entity in enumerate(entities):
+        if number:
+            previous = entities[number - 1]
+            done = (previous.container, round(previous.rotation, 1))
+            if last_use[done] == number - 1:
+                cell_indexes.pop(done, None)
+                obstacle_indexes.pop(done, None)
         original = originals.get(entity.entity_no)
         if original is None or entity.entity_type not in _SINGLE_LINE_TYPES or entity.halign not in {0, 1, 2, 4}:
             # 72=3（对齐）/5（布满）由 CAD 自己挤进两点之间，不会伸出去。
