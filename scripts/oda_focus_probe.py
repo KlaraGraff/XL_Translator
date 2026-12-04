@@ -76,7 +76,13 @@ class MacWatch:
 
     def __enter__(self) -> Self:
         self.process = subprocess.Popen([str(self.binary)], stdin=subprocess.PIPE, stdout=subprocess.PIPE, text=True)
-        self.reader = threading.Thread(target=lambda: self.lines.extend(iter(self.process.stdout.readline, "")), daemon=True)  # type: ignore[union-attr]
+        self.t0 = time.monotonic()
+
+        def read() -> None:
+            for line in iter(self.process.stdout.readline, ""):  # type: ignore[union-attr]
+                self.lines.append(f"{time.monotonic() - self.t0:.2f}s {line.strip()}")
+
+        self.reader = threading.Thread(target=read, daemon=True)
         self.reader.start()
         time.sleep(0.5)
         if self.shot is not None:
@@ -95,6 +101,7 @@ class MacWatch:
         self.process.wait(timeout=10)
         self.reader.join(timeout=5)
         self.fronts = [line.split(" | ")[0] for line in self.lines]
+        self.lines = [line.split(" | apps=")[0] for line in self.lines]
 
     def stole(self) -> bool:
         return any("ODA" in line.split(" | ")[0] for line in self.lines)
@@ -208,6 +215,13 @@ def _convert_with(runner: Callable[[list[str]], None], sample_dxf: Path, work: P
     return produced.is_file() and produced.read_bytes()[:4] == b"AC10"
 
 
+def _names(pids: list[str]) -> list[str]:
+    if not pids:
+        return []
+    out = subprocess.run(["ps", "-o", "pid=,comm=", "-p", ",".join(pids)], check=False, capture_output=True, text=True)
+    return [line.strip()[:80] for line in out.stdout.splitlines()]
+
+
 def _mac_variants(executable: Path, work: Path) -> dict[str, Callable[[list[str]], None]]:
     app = next(parent for parent in executable.parents if parent.suffix == ".app")
     plugins = sorted(str(path.relative_to(app)) for path in (app / "Contents" / "PlugIns").rglob("*.dylib"))
@@ -241,8 +255,58 @@ def _mac_variants(executable: Path, work: Path) -> dict[str, Callable[[list[str]
         finally:
             cad._MacAppHider.stop = stop  # type: ignore[method-assign]
 
+    def jxa_original(args: list[str]) -> None:
+        """第三轮的原样复现：pgrep 找到的第一个进程交给 JXA 循环 hide，并打出 JXA 看到了什么。"""
+        launched = subprocess.Popen(["open", "-n", "-g", "-W", "-a", str(app), "--args", *args])
+        script = (
+            "ObjC.import('AppKit'); function run(argv) { var pid = parseInt(argv[0]); var t = 0; var log = [];"
+            " while (t < 3000) { var a = $.NSRunningApplication.runningApplicationWithProcessIdentifier(pid);"
+            " if (a.isNil()) { if (t > 50) break; } else if (!a.terminated) { var r = a.hide; if (t % 20 == 0) log.push(t + ':' + r + ':' + a.hidden); }"
+            " delay(0.01); t++; } return 'pid=' + pid + ' t=' + t + ' ' + log.join(','); }"
+        )
+        helper = None
+        all_found: list[str] = []
+        deadline = time.monotonic() + 30
+        while launched.poll() is None and time.monotonic() < deadline:
+            found = subprocess.run(["pgrep", "-f", args[0]], check=False, capture_output=True, text=True).stdout.split()
+            if found:
+                all_found = found
+                helper = subprocess.Popen(["osascript", "-l", "JavaScript", "-e", script, found[0]],
+                                          stdout=subprocess.PIPE, text=True)
+                break
+            time.sleep(0.01)
+        launched.wait(timeout=180)
+        if helper is not None:
+            helper.terminate()
+            print(f"  jxa: pgrep={all_found} names={_names(all_found)} -> {helper.communicate(timeout=10)[0].strip()[:600]}")
+
+    def ctypes_instrumented(args: list[str]) -> None:
+        from core import cad_translation as cad
+
+        hide = cad._mac_hide_function()
+        log: list[str] = []
+        launched = subprocess.Popen(["open", "-n", "-g", "-W", "-a", str(app), "--args", *args])
+        started = time.monotonic()
+        target = None
+        while launched.poll() is None:
+            if target is None:
+                pids = [int(p) for p in subprocess.run(["pgrep", "-f", args[0]], check=False, capture_output=True,
+                                                       text=True).stdout.split()]
+                for pid in pids:
+                    ok = hide(pid)
+                    log.append(f"{time.monotonic() - started:.2f}s try {pid}={ok}")
+                    if ok:
+                        target = pid
+                        break
+            else:
+                hide(target)
+            time.sleep(0.01)
+        print(f"  ctypes: {log[:12]}")
+
     variants: dict[str, Callable[[list[str]], None] | None] = {
         "app_code": app_code,
+        "JXA original reproduction": jxa_original,
+        "ctypes instrumented": ctypes_instrumented,
         "open -g via Popen, no hider (control)": popen_control,
     }
     return {name: runner for name, runner in variants.items() if runner is not None}
