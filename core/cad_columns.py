@@ -69,8 +69,25 @@ _EXCERPT = 12
 _ITEM_NUMBER_RE = re.compile(
     r"^\s*(（\s*\d+\s*）|\(\s*\d+\s*\)|[一二三四五六七八九十百]+、|\d+(?:\.\d+)*(?=[、.．\s]|$))"
 )
-# 先放图框下边，再右、左、上（maple 2026-12-04 定的顺序）。
-_OUTSIDE_SIDES = ("below", "right", "left", "above")
+# 图框外那一块找空地时挨个试图框四边的顺序，CAD 设置里可以改（「图框外放置顺序」）。
+# 默认先放下边，再右、左、上（maple 2026-12-04）。
+OUTSIDE_SIDES = ("below", "right", "left", "above")
+
+
+def outside_order(value: object) -> tuple[str, ...]:
+    """设置里存的图框外放置顺序（``"below,right,left,above"``，或一串边）→ 四边都在、不重复的顺序。
+
+    认不出的边丢掉，重复的只留第一次，没写到的边按默认顺序补在后面。
+    """
+    parts = value.split(",") if isinstance(value, str) else list(value) if isinstance(value, (list, tuple)) else []
+    order: list[str] = []
+    for part in parts:
+        side = str(part).strip().lower()
+        if side in OUTSIDE_SIDES and side not in order:
+            order.append(side)
+    return (*order, *(side for side in OUTSIDE_SIDES if side not in order))
+
+
 # 不按坐标点算占地方的实体：文字另按估算的框算；构造线（无限长）不算。
 _POINT_SKIP = frozenset({"TEXT", "MTEXT", "ATTRIB", "ATTDEF", "SEQEND", "VIEWPORT", "XLINE", "RAY"})
 # 这些组码是方向、相对位置（向量），不是图上的点。填充的第一个 10/20 是标高点（0,0）。
@@ -694,6 +711,7 @@ def _place_outside(
     scale: float,
     labels: OutsideLabels,
     encode: Callable[[str], str],
+    sides: Sequence[str] = OUTSIDE_SIDES,
 ) -> tuple[str, list[tuple[float, float, list[str]]], float, _Box] | None:
     """图框外找一块空地把这几段英文按顺序排进去：``(哪一边, [(左, 上, 各段内容)], 字高, 占的地方)``。
 
@@ -738,7 +756,7 @@ def _place_outside(
         "below": (anchor_left, anchor_bottom - gap),
         "left": (anchor_left - gap - block_width, anchor_top),
     }
-    for side in _OUTSIDE_SIDES:
+    for side in sides:
         left, top = corners[side]
         margin = gap / 2
         region = (left - margin, left + block_width + margin, top - block_height - margin, top + margin)
@@ -765,6 +783,7 @@ def place_column_translations(
     outside: list[dict[str, Any]] | None = None,
     labels: OutsideLabels | Callable[[], OutsideLabels] | None = None,
     encode: Callable[[str], str] = lambda text: text,
+    sides: Sequence[str] = OUTSIDE_SIDES,
 ) -> tuple[int, int]:
     """把改成双语的分栏多行文字的英文排上去：``(新增的段数, 缩小了英文的条数)``。
 
@@ -775,8 +794,8 @@ def place_column_translations(
     （标题、每段英文前的对应中文按 ``labels`` 标；传函数时真要往图框外放才调用一次，
     译文语言那半可能要问模型），记进 ``outside``
     （``{"source", "translation", "entity", "side", "title"}``，``title`` 是中文标题）。
-    图框四边都没有空地的不写，记进 ``unresolved``（``{"source", "translation", "entity",
-    "omitted": True}``）。``encode`` 把标题、对应中文这些纯文字转成多行文字内容（老版本 DXF
+    图框四边按 ``sides`` 的顺序挨个试（见 :func:`outside_order`），都没有空地的不写，记进
+    ``unresolved``（``{"source", "translation", "entity", "omitted": True}``）。``encode`` 把标题、对应中文这些纯文字转成多行文字内容（老版本 DXF
     里汉字要写成 ``\\U+XXXX``）。
     """
     if not pending:
@@ -855,7 +874,7 @@ def place_column_translations(
         added += _place_unfit(
             records, unfit, segments, geometry[1], obstacles, additions,
             scale=bilingual_scale, new_handle=new_handle, marker=marker,
-            unresolved=unresolved, outside=outside, labels=labels, encode=encode,
+            unresolved=unresolved, outside=outside, labels=labels, encode=encode, sides=sides,
         )
     # 从后往前插：前面实体的位置不受影响。
     for end, pieces in sorted(additions, key=lambda item: item[0], reverse=True):
@@ -878,6 +897,7 @@ def _place_unfit(
     outside: list[dict[str, Any]] | None,
     labels: OutsideLabels | Callable[[], OutsideLabels] | None,
     encode: Callable[[str], str],
+    sides: Sequence[str],
 ) -> int:
     """原位放不下的几段：按所在图框分组，各组放到自己图框外的空地上。返回新增了几段文字。"""
     points = _entity_points(records) if outside is not None else {}
@@ -919,7 +939,7 @@ def _place_unfit(
             occupied.extend(placed_blocks.get(space, []))
             result = _place_outside(
                 members, anchors[(space, frame)], occupied, scale=scale, labels=current_labels(),
-                encode=encode,
+                encode=encode, sides=outside_order(sides),
             )
         if result is None:
             unresolved.extend(

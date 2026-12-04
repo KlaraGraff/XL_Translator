@@ -36,6 +36,7 @@ from core.cad_cache import CadDxfCache
 from core.source_stats import SOURCE_STATS_MEMO
 from core.cad_list_layout import fit_bilingual_lists
 from core.cad_columns import (
+    OUTSIDE_SIDES,
     ColumnTranslation,
     OutsideLabels,
     column_mtext_count,
@@ -821,6 +822,8 @@ class CadPipelineOptions:
     translation_font: str = "original"
     # DWG 译文图纸存成哪个版本：source 跟随原图（比 2000 老的存 2000），或 2018/2013/…/2000。
     output_version: str = "source"
+    # 分栏说明的英文原位放不下、挪到图框外时，挨个试图框四边的顺序（见 core.cad_columns.outside_order）。
+    outside_order: tuple[str, ...] = OUTSIDE_SIDES
 
 
 _DXF_READ_CHUNK = 4 * 1024 * 1024
@@ -2720,6 +2723,7 @@ class CadTranslationPipeline:
                     outside=bilingual_outside,
                     labels=lambda: self._outside_labels(options),
                     encode=lambda text: _encode_dxf_text(text, multiline=False, escape=escape_unicode),
+                    sides=options.outside_order,
                 )
                 handles.finish()
                 stats.bilingual_added += pieces

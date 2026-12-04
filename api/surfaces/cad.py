@@ -33,6 +33,7 @@ from core.cad_translation import (
     scan_cad_paths,
 )
 from core.cad_cache import default_cad_cache
+from core.cad_columns import outside_order
 from core.aligned_quality_steps import ServiceQualitySteps
 from core.document_terms import make_term_picker
 from core.output_metadata import is_translation_output
@@ -62,6 +63,7 @@ _CAD_OPTION_FIELDS = (
     "cad_locked_layers",
     "cad_translation_font",
     "cad_output_version",
+    "cad_outside_order",
 )
 
 
@@ -91,6 +93,7 @@ def cad_layout_options(options: TaskOptions, target_lang: str = "") -> dict[str,
         "locked_layers": parse_lock_patterns(options.cad_locked_layers),
         "translation_font": "original" if options.cad_translation_font == "original" else "compatible",
         "output_version": options.cad_output_version if options.cad_output_version in CAD_OUTPUT_VERSIONS else "source",
+        "outside_order": outside_order(options.cad_outside_order),
     }
 
 
@@ -141,6 +144,7 @@ class CadSurface(Surface):
             if cad.translation_font in {"compatible", "original"}
             else "compatible",
             "cad_output_version": cad.output_version if cad.output_version in CAD_OUTPUT_VERSIONS else "source",
+            "cad_outside_order": ",".join(outside_order(cad.outside_order)),
             "cad_locked_blocks": cad.locked_blocks,
             "cad_locked_layers": cad.locked_layers,
         }
@@ -334,6 +338,7 @@ class CadSurface(Surface):
                 "locked_layers": options.cad_locked_layers,
                 "translation_font": options.cad_translation_font,
                 "output_version": options.cad_output_version,
+                "outside_order": ",".join(outside_order(options.cad_outside_order)),
             },
             "tm": {"enabled": options.cad_use_memory, "priority": "user_memory_first"},
             "target_lang_display": get_target_lang_display(settings.target_lang),

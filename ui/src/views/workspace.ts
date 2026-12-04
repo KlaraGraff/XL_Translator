@@ -4391,6 +4391,7 @@ function buildPayload(surface: Surface, st: SurfaceState): JsonObject {
     payload.cad_display_mode = cadChoice("display_mode", CAD_DISPLAY_MODES, "translation");
     payload.cad_translation_font = cadChoice("translation_font", CAD_FONT_CHOICES, "compatible");
     payload.cad_output_version = cadChoice("output_version", CAD_OUTPUT_VERSIONS, "source");
+    payload.cad_outside_order = cadOutsideOrder().join(",");
     payload.cad_locked_blocks = cadLockText("blocks");
     payload.cad_locked_layers = cadLockText("layers");
     if (st.useCustomOutputDir && st.customOutputDir.trim()) payload.cad_output_dir = normalizeUserPath(st.customOutputDir);
@@ -5603,6 +5604,9 @@ const CAD_FONT_CHOICES = ["compatible", "original"] as const;
 const CAD_OUTPUT_VERSIONS = ["source", "2018", "2013", "2010", "2007", "2004", "2000"] as const;
 const CAD_DEFAULT_SCALES = ["1", "0.9", "0.8", "0.7", "0.6", "0.5"];
 const CAD_MIN_SCALES = ["0.7", "0.6", "0.5", "0.4", "0.3"];
+/** 分栏说明的英文挪到图框外时试图框四边的顺序，默认下、右、左、上（同后端 core.cad_columns.OUTSIDE_SIDES）。 */
+const CAD_OUTSIDE_SIDES = ["below", "right", "left", "above"] as const;
+type CadOutsideSide = (typeof CAD_OUTSIDE_SIDES)[number];
 const CAD_AUTO_COUNT_MAX_FILES = 10;
 const CAD_AUTO_COUNT_MAX_BYTES = 50 * 1024 * 1024;
 
@@ -5672,6 +5676,18 @@ function cadFitScales(targetLang: string): { defaultScale: number; minScale: num
 function cadChoice<T extends string>(key: string, choices: readonly T[], fallback: T): T {
   const value = cadOutputValue(key);
   return typeof value === "string" && (choices as readonly string[]).includes(value) ? (value as T) : fallback;
+}
+
+/** 存的图框外放置顺序补齐成四边（同后端 outside_order）：认不出的丢掉，重复的只留第一次，没写到的按默认顺序补在后面。 */
+function cadOutsideOrder(): CadOutsideSide[] {
+  const order: CadOutsideSide[] = [];
+  for (const part of text(cadOutputValue("outside_order")).split(",")) {
+    const side = part.trim().toLowerCase();
+    if ((CAD_OUTSIDE_SIDES as readonly string[]).includes(side) && !order.includes(side as CadOutsideSide)) {
+      order.push(side as CadOutsideSide);
+    }
+  }
+  return [...order, ...CAD_OUTSIDE_SIDES.filter((side) => !order.includes(side))];
 }
 
 function cadLockNames(kind: CadLockKind): string[] {
@@ -5791,8 +5807,43 @@ function buildCadScaleFields(st: SurfaceState, active: boolean): HTMLElement {
     onChange: (value) => persistCadOutput(keys.minKey, Number(value), t("最小字号比例")),
   });
   row.append(first.root, last.root);
-  group.append(row);
+  group.append(row, ...buildCadOutsideOrderRows(active));
   return group;
+}
+
+/** 图框外放置顺序：四个位次各一个下拉框，两两一行。选了别的位次已有的那一边，两个位次互换，四边始终各出现一次。 */
+function buildCadOutsideOrderRows(active: boolean): HTMLElement[] {
+  const names: Record<CadOutsideSide, string> = {
+    below: t("图框下边"),
+    right: t("图框右边"),
+    left: t("图框左边"),
+    above: t("图框上边"),
+  };
+  const slots = [t("图框外先放"), t("其次"), t("再次"), t("最后")];
+  const order = cadOutsideOrder();
+  const fields = order.map((side, index) => createSelectField({
+    label: slots[index],
+    hint: index === 0
+      ? t("原文在上的双语里，分栏的设计说明的译文在原位缩到最小字号比例仍放不下时，整块挪到图框外新开的「设计说明英文译文」里，每段前标对应的中文。按这里的顺序挨个试图框四边，哪一边整块地方没有别的字、线和图形就放哪边；四边都没有空地时不写进图纸，列入报告。只打印图框内时这块打不出来。")
+      : undefined,
+    options: CAD_OUTSIDE_SIDES.map((value) => ({ value, label: names[value] })),
+    value: side,
+    disabled: active,
+    onChange: (value) => {
+      const next = [...order];
+      const from = next.indexOf(value as CadOutsideSide);
+      if (from < 0 || from === index) return;
+      [next[index], next[from]] = [next[from], next[index]];
+      persistCadOutput("outside_order", next.join(","), t("图框外放置顺序"));
+    },
+  }));
+  const rows: HTMLElement[] = [];
+  for (let index = 0; index < fields.length; index += 2) {
+    const row = el("div", "rp-pair");
+    row.append(...fields.slice(index, index + 2).map((field) => field.root));
+    rows.push(row);
+  }
+  return rows;
 }
 
 // PDF 原位替换的译文字体和两档字号比例：规则与 CAD「译文写回」相同（放不下先压窄、再按 0.1 一档缩小，

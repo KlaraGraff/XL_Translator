@@ -5,11 +5,13 @@
 from __future__ import annotations
 
 from core.cad_columns import (
+    OUTSIDE_SIDES,
     OutsideLabels,
     _entity_points,
     _reference,
     column_mtext_count,
     mtext_columns,
+    outside_order,
     split_columns,
 )
 from core.cad_translation import _parse_dxf, _plain_text
@@ -64,13 +66,13 @@ def _crowded():
     )
 
 
-def _run(tmp_path, *extra, notes=NOTES, target_lang="en", words=None, labels=None):
+def _run(tmp_path, *extra, notes=NOTES, target_lang="en", words=None, labels=None, **options):
     words = ENGLISH if words is None else words
     drawing = _drawing(*_frame(), *_column_mtext("30", notes), *extra)
     translations = {**words, "\n".join(notes): "\n".join(words[note] for note in notes), **(labels or {})}
     return _translate(
         tmp_path, drawing, translations, source_lang="zh", target_lang=target_lang,
-        display_mode="source_first", fit_layout=True, fit_default_scale=0.7, fit_min_scale=0.4,
+        display_mode="source_first", fit_layout=True, fit_default_scale=0.7, fit_min_scale=0.4, **options,
     )
 
 
@@ -169,6 +171,25 @@ def test_outside_block_tries_left_then_above_last(tmp_path):
     assert [item["side"] for item in result.bilingual_outside] == ["above"]
     x, y, _raw = next(text for text in _mtexts(output) if "英文译文" in text[2])
     assert x == 0 and y > 200
+
+
+def test_outside_order_comes_from_the_setting(tmp_path):
+    # 设置里把上边排第一：下边空着也先放上边。
+    result, output, _messages = _run(tmp_path, *_crowded(), outside_order=outside_order("above,below"))
+
+    assert [item["side"] for item in result.bilingual_outside] == ["above"]
+    x, y, _raw = next(text for text in _mtexts(output) if "英文译文" in text[2])
+    assert x == 0 and y > 200
+
+
+def test_outside_order_setting_is_completed_and_cleaned():
+    assert OUTSIDE_SIDES == ("below", "right", "left", "above")
+    assert outside_order("") == OUTSIDE_SIDES
+    assert outside_order(None) == OUTSIDE_SIDES
+    assert outside_order("Above, left") == ("above", "left", "below", "right")
+    # 认不出的丢掉，重复的只留第一次。
+    assert outside_order("up,right,right,below") == ("right", "below", "left", "above")
+    assert outside_order(["left", "above"]) == ("left", "above", "below", "right")
 
 
 def test_english_is_left_out_and_reported_when_no_side_is_free(tmp_path):

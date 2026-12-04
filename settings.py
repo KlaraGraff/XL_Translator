@@ -944,6 +944,9 @@ class CadOutputSettings(BaseModel):
     # DWG 译文图纸的版本：source 跟随原图，或 2018/2013/2010/2007/2004/2000。旧文件没有这个键时
     # 按默认值补齐；不升版本号，老版本应用读到这个键也只是忽略。
     output_version: str = "source"
+    # 分栏说明的英文原位放不下、挪到图框外时，挨个试图框四边的顺序（逗号分隔的
+    # below/right/left/above）。旧文件没有这个键时按默认值补齐（加法改动，不升版本号）。
+    outside_order: str = "below,right,left,above"
 
     @model_validator(mode="before")
     @classmethod
@@ -976,6 +979,9 @@ class CadOutputSettings(BaseModel):
             self.translation_font = "compatible"
         if self.output_version not in {"source", "2018", "2013", "2010", "2007", "2004", "2000"}:
             self.output_version = "source"
+        from core.cad_columns import outside_order
+
+        self.outside_order = ",".join(outside_order(self.outside_order))
         self.locked_blocks = str(self.locked_blocks or "")[:4000]
         self.locked_layers = str(self.locked_layers or "")[:4000]
         return self
