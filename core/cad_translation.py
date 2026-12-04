@@ -86,7 +86,6 @@ from core.aligned_quality_steps import residual_reason
 from core.document_profile import is_context_sensitive
 from core.internal_switches import (
     ALIGN_RESIDUAL_REPAIR,
-    ALIGN_STORE_SENTENCES,
     GRID_CONTEXT,
     is_enabled,
 )
@@ -3369,62 +3368,9 @@ class CadTranslationPipeline:
                 fraction=1.0,
             )
 
-    def _drawing_terms_not_applied(self, job: DrawingJob) -> None:
-        """R5.11：没采用「始终采用」词条设定译法的（已重译仍不符），译文照常写进图纸，在对照表里标需复核。"""
-        if self._term_session is None:
-            return
-        for text in sorted(self._term_session.not_applied_texts()):
-            if text in job.translations:
-                job.term_review[text] = self._term_session.not_applied_detail(text)
-        job.stats.term_not_applied = len(job.term_review)
-
-    def _drawing_store_sentences(self, job: DrawingJob) -> None:
-        """R9.1：整句最终译文存进记忆库（R9.2 入库口照样拦），下次翻同一张图直接复用。"""
-        if self._term_session is None:
-            return
-        translations = job.translations
-        self._store_sentences(
-            {
-                text: translations[text]
-                for text in job.remaining
-                if text in translations
-                and text not in job.review_accepted
-                and text not in job.review_drafts
-                and text not in job.term_review
-                and text not in job.quality_review
-                and text not in job.kept_texts
-            },
-            options=job.options,
-        )
-
     def _drawing_done(self, job: DrawingJob) -> None:
         timings = job.timings
         timings["translate"] = round(time.perf_counter() - job.started_at - timings["scan"] - timings["match"], 4)
-
-    def _store_sentences(self, pairs: Mapping[str, str], *, options: CadPipelineOptions) -> None:
-        """整句最终译文存进记忆库（R9.1、R9.2）。调用方已排除需复核、复查后才采用的。"""
-        if (
-            self.quality_steps is None
-            or self.term_memory is None
-            or self._term_session is None
-            or not is_enabled(ALIGN_STORE_SENTENCES)
-        ):
-            return
-        smart = bool(getattr(self.term_memory, "smart_mode", False))
-        # 「自动识别场景」下离开上下文会译错的短词另存成带备注的词条，这里不存。
-        kept = {
-            text: value
-            for text, value in pairs.items()
-            if value and value.strip() != text.strip() and not (smart and is_context_sensitive(text))
-        }
-        if kept:
-            self.quality_steps.store_sentences(
-                kept,
-                pair_for_text=self.term_memory.pair_for(self._term_session),
-                target_lang=options.target_lang,
-                log=self._term_log,
-            )
-
 
 def _discard_evidence(evidence_dir: Path) -> None:
     """Drop the evidence DXF copies of a drawing that passed verification.

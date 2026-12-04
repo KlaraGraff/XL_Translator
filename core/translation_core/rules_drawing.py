@@ -10,7 +10,8 @@
 
 from __future__ import annotations
 
-from core.internal_switches import ALIGN_CAD_KEY_INFO, is_enabled
+from core.document_profile import is_context_sensitive
+from core.internal_switches import ALIGN_CAD_KEY_INFO, ALIGN_STORE_SENTENCES, is_enabled
 from core.key_info_check import REVIEW_PROBLEM as KEY_INFO_PROBLEM
 from core.key_info_check import find_key_info_issues, review_detail
 from core.review_context import neighbour_contexts
@@ -84,8 +85,17 @@ def key_info(job: DrawingJob) -> None:
 
 
 def terms_not_applied(job: DrawingJob) -> None:
-    """R5.11：「始终采用」的词条重译后仍没采用：照常写进图纸、标需复核。"""
-    job.shell._drawing_terms_not_applied(job)
+    """R5.11：「始终采用」的词条重译后仍没采用：照常写进图纸、在对照表里标需复核。
+
+    判断和另外几种走法是同一份（记忆库会话的 ``not_applied_texts`` / ``not_applied_detail``）。
+    """
+    session = job.shell._term_session
+    if session is None:
+        return
+    for text in sorted(session.not_applied_texts()):
+        if text in job.translations:
+            job.term_review[text] = session.not_applied_detail(text)
+    job.stats.term_not_applied = len(job.term_review)
 
 
 # ── ⑨ 进不进记忆库 ──
@@ -110,5 +120,33 @@ def close_memory(job: DrawingJob) -> None:
 
 
 def store_sentences(job: DrawingJob) -> None:
-    """R9.1：整句最终译文存进记忆库。"""
-    job.shell._drawing_store_sentences(job)
+    """R9.1：整句最终译文存进记忆库（内部开关 align_store_sentences），下次翻同一张图直接复用。
+
+    存法和按文件走是同一份（``aligned_quality_steps.store_final_sentences``，R9.2 入库口照样拦）。
+    不存：复查后才采用的、写最后一版的、术语没照用的、有质量问题的、保留原文的、与原文相同的，
+    以及「自动识别场景」下离开上下文会译错的短词（它们另存成带备注的词条）。
+    """
+    shell = job.shell
+    session = shell._term_session
+    if session is None or shell.quality_steps is None or shell.term_memory is None:
+        return
+    if not is_enabled(ALIGN_STORE_SENTENCES):
+        return
+    smart = bool(getattr(shell.term_memory, "smart_mode", False))
+    kept = {
+        text: value
+        for text, value in final_for_session(job).items()
+        if text not in job.term_review
+        and text not in job.quality_review
+        and text not in job.kept_texts
+        and value
+        and value.strip() != text.strip()
+        and not (smart and is_context_sensitive(text))
+    }
+    if kept:
+        shell.quality_steps.store_sentences(
+            kept,
+            pair_for_text=shell.term_memory.pair_for(session),
+            target_lang=job.options.target_lang,
+            log=shell._term_log,
+        )
