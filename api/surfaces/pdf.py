@@ -44,6 +44,7 @@ from core.model_roles import (
     unsupported_capability_message,
 )
 from core.pdf_models import SUPPORTED_IMAGE_SUFFIXES, SUPPORTED_PDF_SUFFIXES
+from core.source_stats import ScanBudget
 from settings import AppSettings
 
 
@@ -94,7 +95,8 @@ class PdfSurface(Surface):
 
         return scan_pdf_path(root, include_images=options.include_images)
 
-    def scan_sources(self, root: Path, request: Any) -> Any:
+    # PDF 读取只读页数和每页尺寸，不解析内容（1000 页约 1.7 秒），不设 scan_budget。
+    def scan_sources(self, root: Path, request: Any, budget: ScanBudget | None = None) -> Any:
         from core.pdf_image_translation import scan_pdf_sources  # 用到时再加载（工作包 1.9）
 
         return scan_pdf_sources(root, include_images=request.include_images)

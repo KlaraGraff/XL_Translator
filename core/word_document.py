@@ -28,6 +28,7 @@ from loguru import logger
 
 from config import REVIEW_MARK_COLOR_DEFAULTS
 from core.safe_filename import clean_filename_fragment
+from core.source_stats import DEFAULT_TIME_BUDGET_SECONDS, ScanBudget, xml_parts_size
 from core.zh_hant import is_chinese_lang
 from core.bilingual_writer import bilingual_output_name, build_output_dir
 from core.language_registry import get_target_lang_display
@@ -236,6 +237,8 @@ class WordFileItem:
     needs_conversion: bool = False
     statistics_status: str = "known"
     risk: dict[str, object] = field(default_factory=dict)
+    # 读取时没打开它数（见 core/source_stats.py）：计数还不知道，界面显示「统计中」。
+    counts_pending: bool = False
 
 
 @dataclass(frozen=True)
@@ -258,7 +261,11 @@ class WordScanResult:
 
     @property
     def summary(self) -> dict[str, int]:
-        known_items = [item for item in self.items if item.statistics_status == "known"]
+        known_items = [
+            item
+            for item in self.items
+            if item.statistics_status == "known" and not item.counts_pending
+        ]
         doc_count = sum(1 for item in self.items if item.format == "doc")
         return {
             "scanned_count": len(self.items),
@@ -278,6 +285,7 @@ class WordScanResult:
                 int(item.tracked_change_count or 0) for item in self.items
             ),
             "skipped_count": len(self.skipped),
+            "counts_pending_count": sum(1 for item in self.items if item.counts_pending),
         }
 
     @property
@@ -427,13 +435,32 @@ def is_supported_word_file(path: str | Path) -> bool:
     )
 
 
-def scan_word_path(path: str | Path) -> list[WordFileItem]:
+def scan_word_path(path: str | Path, *, budget: ScanBudget | None = None) -> list[WordFileItem]:
     """Compatibility entry point returning only selectable Word files."""
-    return scan_word_sources(path).items
+    return scan_word_sources(path, budget=budget).items
 
 
-def scan_word_sources(path: str | Path) -> WordScanResult:
-    """Scan Word input while preserving skipped-file and unknown-stat evidence."""
+# 读取时单个文件最多数这么多：word/ 下 XML 解压后的大小。云端实测约 0.9 秒/MB（要按
+# 翻译时的规则抽一遍正文），3 万段的文档有 7.7 MB，读取里数要 7 秒。
+WORD_SCAN_MAX_XML_BYTES = int(1.5 * 1024 * 1024)
+
+
+def word_scan_budget(*, list_only: bool = False) -> ScanBudget:
+    """Word 页读取的规则；``list_only`` 时只用记住的结果（点开始时）。"""
+    return ScanBudget(
+        kind="word",
+        max_cost=WORD_SCAN_MAX_XML_BYTES,
+        cost=xml_parts_size(("word/",)),
+        time_budget=0.0 if list_only else DEFAULT_TIME_BUDGET_SECONDS,
+    )
+
+
+def scan_word_sources(path: str | Path, *, budget: ScanBudget | None = None) -> WordScanResult:
+    """Scan Word input while preserving skipped-file and unknown-stat evidence.
+
+    ``budget`` (core/source_stats.py) decides which documents are counted now;
+    the others come back with ``counts_pending`` for the per-file count.
+    """
     source = Path(path).expanduser()
     root = source if source.is_dir() else source.parent
     result = WordScanResult(root=root)
@@ -446,7 +473,7 @@ def scan_word_sources(path: str | Path) -> WordScanResult:
     if source.is_file():
         if is_translation_output(source):
             return result
-        _scan_one_word_file(source, source.parent, result)
+        _scan_one_word_file(source, source.parent, result, budget)
     elif source.is_dir():
         for candidate in sorted(source.rglob("*")):
             if not candidate.is_file():
@@ -465,7 +492,7 @@ def scan_word_sources(path: str | Path) -> WordScanResult:
                 continue
             if is_translation_output(candidate):
                 continue
-            _scan_one_word_file(candidate, source, result)
+            _scan_one_word_file(candidate, source, result, budget)
     else:
         result.skipped.append(
             WordScanSkippedItem(
@@ -1939,7 +1966,9 @@ def docx_has_possible_automatic_numbering(source_path: str | Path) -> bool:
     )
 
 
-def _scan_one_word_file(path: Path, root: Path, result: WordScanResult) -> None:
+def _scan_one_word_file(
+    path: Path, root: Path, result: WordScanResult, budget: ScanBudget | None = None
+) -> None:
     if not is_supported_word_file(path):
         result.skipped.append(
             WordScanSkippedItem(
@@ -1951,7 +1980,28 @@ def _scan_one_word_file(path: Path, root: Path, result: WordScanResult) -> None:
         )
         return
     try:
-        result.items.append(_build_word_file_item(path, root=root))
+        if budget is None or is_legacy_word_doc(path):
+            # .doc 本来就不在读取里打开（转换后才数得出），照旧。
+            result.items.append(_build_word_file_item(path, root=root))
+            return
+        remembered = budget.remembered(path)
+        if remembered is not None:
+            result.items.append(
+                replace(remembered, path=path, relative_path=_relative_word_path(path, root))
+            )
+        elif budget.allows(path):
+            result.items.append(budget.count(path, lambda: _build_word_file_item(path, root=root)))
+        else:
+            result.items.append(
+                WordFileItem(
+                    path=path,
+                    name=path.stem,
+                    size_kb=round(path.stat().st_size / 1024, 1),
+                    relative_path=_relative_word_path(path, root),
+                    format="docx",
+                    counts_pending=True,
+                )
+            )
     except Exception as exc:  # scan errors must remain visible and non-fatal
         # 这句会原样出现在「查看扫描报告」里，和 Excel 扫描一样换成看得懂的一句话
         # （原来是 Package not found at '…' 这类英文库报错）。

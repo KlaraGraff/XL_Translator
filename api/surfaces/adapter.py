@@ -42,10 +42,12 @@ from core.format_adapter import (
     AdapterHost,
     AdapterManifest,
     InProcessAdapterHost,
+    ScanItem,
     discover_adapters,
 )
 from core.language_registry import get_target_lang_display
 from core.output_metadata import is_translation_output
+from core.source_stats import DEFAULT_TIME_BUDGET_SECONDS, ScanBudget
 from core.surface_settings import EXTENSION_PAGE_KEY, extension_settings
 from core.user_facing_errors import user_facing_reason
 from core.text_translation_service import TextTranslationService
@@ -57,6 +59,10 @@ AdapterOrigin = Literal["bundled", "installed"]
 
 #: Added by the app to every type that writes both outputs, so the switch reads
 #: the same on every page; ``core/adapter_runner.py`` maps it to the write mode.
+# 读取时单个文件最多数这么大（文件字节数）；更大的留给逐个统计。40 MB 的纯文本读取里
+# 要数 9 秒、占 690 MB 内存；演示文稿压缩过，4 MB 的 .pptx 已经是几百页。
+ADAPTER_SCAN_MAX_BYTES = 4 * 1024 * 1024
+
 BILINGUAL_OPTION = OptionDef(
     BILINGUAL_OPTION_KEY,
     {"zh": "双语对照", "en": "Bilingual", "fr": "Bilingue"},
@@ -79,6 +85,8 @@ class AdapterFileItem:
     #: Units the adapter's ``scan`` counted; ``None`` before counting (task start).
     unit_count: int | None = None
     warnings: list[str] = field(default_factory=list)
+    #: 读取时没数（文件大、要先转换，或这次读取已经数了够久），界面显示「统计中」。
+    counts_pending: bool = False
 
 
 @dataclass
@@ -265,15 +273,24 @@ class AdapterSurface(Surface):
         # Starting a task only lists the files; the runner reads each one.
         return list(self._items(root))
 
-    def scan_sources(self, root: Path, request: Any) -> AdapterScanResult:
+    def scan_sources(self, root: Path, request: Any, budget: ScanBudget | None = None) -> AdapterScanResult:
         result = AdapterScanResult(root=Path(root))
-        # 扫描也带上页面存的开关和目标语言：开关会改变要翻的内容（关掉备注就不数备注）。
-        settings = load_settings()
-        target_lang = str(getattr(request, "target_language", "") or "") or extension_settings(settings, self.key).target_lang
-        options = {**self.resolve_options(settings, None), TARGET_LANG_OPTION_KEY: target_lang}
+        options = self._scan_options(request)
+        if budget is not None:
+            budget.options_key = self._options_key(options)
         for item in self._items(root):
             try:
-                scanned = self.host.scan(item.path, options)
+                if budget is None:
+                    scanned = self.host.scan(item.path, options)
+                else:
+                    scanned = budget.remembered(item.path)
+                    if scanned is None:
+                        if not budget.allows(item.path) or item.path.suffix.lower() in self._scan_later():
+                            # 「统计中」：界面随后逐个统计（/api/sources/inspect）。
+                            item.counts_pending = True
+                            result.items.append(item)
+                            continue
+                        scanned = budget.count(item.path, lambda path=item.path: self.host.scan(path, options))
             except AdapterError as exc:
                 logger.warning(f"[{self.key}] 无法读取 {item.name}：{exc}")
                 result.skipped.append(
@@ -290,6 +307,42 @@ class AdapterSurface(Surface):
             item.warnings = list(scanned.warnings)
             result.items.append(item)
         return result
+
+    def _scan_options(self, request: Any) -> dict[str, Any]:
+        # 扫描也带上页面存的开关和目标语言：开关会改变要翻的内容（关掉备注就不数备注）。
+        settings = load_settings()
+        target_lang = str(getattr(request, "target_language", "") or "") or extension_settings(settings, self.key).target_lang
+        return {**self.resolve_options(settings, None), TARGET_LANG_OPTION_KEY: target_lang}
+
+    def _options_key(self, options: dict[str, Any]) -> tuple[Any, ...]:
+        # 记住的条数随开关和目标语言变；适配器换了版本也要重数。
+        return (self.manifest.version, tuple(sorted((key, str(value)) for key, value in options.items())))
+
+    def inspect_source(self, path: Path, request: Any) -> AdapterScanResult:
+        result = self.scan_sources(path, request, None)
+        if result.items:
+            item = result.items[0]
+            budget = self.scan_budget()
+            if budget is not None:
+                budget.options_key = self._options_key(self._scan_options(request))
+                budget.remember(path, ScanItem(unit_count=item.unit_count or 0, warnings=list(item.warnings)))
+        return result
+
+    def scan_budget(self, *, list_only: bool = False) -> ScanBudget | None:
+        return ScanBudget(
+            kind=self.key,
+            max_cost=ADAPTER_SCAN_MAX_BYTES,
+            time_budget=0.0 if list_only else DEFAULT_TIME_BUDGET_SECONDS,
+        )
+
+    def _scan_later(self) -> frozenset[str]:
+        # 只有随应用发布的适配器（同一进程里）能声明；装上的第三方类型都按大小判断。
+        if not isinstance(self.host, InProcessAdapterHost):
+            return frozenset()
+        try:
+            return self.host.scan_later_extensions()
+        except AdapterError:
+            return frozenset()
 
     # ── task start ───────────────────────────────────────────────────────
 
