@@ -164,12 +164,12 @@ _DEFAULTS: dict[str, bool] = {
     DOCUMENT_TERMS_FAST: True,
     TYPOGRAPHY_RULES: True,
     FULL_REVIEW: True,
-    FULL_REVIEW_RETRY: False,
+    FULL_REVIEW_RETRY: True,
     STRONG_LAST_RETRY: True,
     DOCUMENT_TERMS_ROUNDS: True,
-    PDF_REFLOW_GLUED_WORDS: False,
+    PDF_REFLOW_GLUED_WORDS: True,
     GRID_CONTEXT: True,
-    CONTEXT_COLUMN_STRICT: False,
+    CONTEXT_COLUMN_STRICT: True,
 }
 
 _TRUE = {"1", "true", "on", "yes"}

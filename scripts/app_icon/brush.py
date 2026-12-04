@@ -1,6 +1,6 @@
 """Hand-drawn brush strokes as filled SVG polygons (1024 canvas).
 
-Used only by ``reflection_mark.py`` to redraw the app icon artwork; needs numpy.
+Used only by ``wen_to_a_mark.py`` to redraw the app icon artwork; needs numpy.
 """
 
 import itertools

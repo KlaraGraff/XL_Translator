@@ -12,6 +12,11 @@ on:
     branches:
       - main
   workflow_dispatch:
+    inputs:
+      self_hosted_mac:
+        description: "三个 Mac 安装/代理检查改在 maple 的 Mac 上跑（要仓库变量 MAC_RUNNER=self）。默认用 GitHub Mac：这几项要真下载几百 MB，家里网速下要 40 分钟以上"
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -242,14 +247,13 @@ jobs:
       fail-fast: false
       matrix:
         os: [macos-15, windows-latest]
-    runs-on: ${{ matrix.os }}
-    timeout-minutes: 30
+    # 走 maple 的 Mac 时：整台 Mac 一次只跑一个任务，排队时间也算进超时，所以多给 60 分钟。
+    runs-on: ${{ matrix.os == 'macos-15' && fromJSON(vars.MAC_RUNNER == 'self' && github.event_name == 'workflow_dispatch' && inputs.self_hosted_mac && '["self-hosted","macOS","ARM64","xl-translator-mac"]' || '"macos-15"') || matrix.os }}
+    timeout-minutes: ${{ matrix.os == 'macos-15' && vars.MAC_RUNNER == 'self' && github.event_name == 'workflow_dispatch' && inputs.self_hosted_mac && 90 || 30 }}
     steps:
       - uses: actions/checkout@v6.0.3
-      - uses: actions/setup-python@v6.2.0
+      - uses: ./.github/actions/setup-python-311
         with:
-          python-version: "3.11"
-          cache: pip
           cache-dependency-path: |
             requirements.txt
             constraints-release-py311.txt
@@ -272,14 +276,13 @@ jobs:
       fail-fast: false
       matrix:
         os: [macos-15, windows-latest]
-    runs-on: ${{ matrix.os }}
-    timeout-minutes: 45
+    # 走 maple 的 Mac 时：整台 Mac 一次只跑一个任务，排队时间也算进超时，所以多给 60 分钟。
+    runs-on: ${{ matrix.os == 'macos-15' && fromJSON(vars.MAC_RUNNER == 'self' && github.event_name == 'workflow_dispatch' && inputs.self_hosted_mac && '["self-hosted","macOS","ARM64","xl-translator-mac"]' || '"macos-15"') || matrix.os }}
+    timeout-minutes: ${{ matrix.os == 'macos-15' && vars.MAC_RUNNER == 'self' && github.event_name == 'workflow_dispatch' && inputs.self_hosted_mac && 105 || 45 }}
     steps:
       - uses: actions/checkout@v6.0.3
-      - uses: actions/setup-python@v6.2.0
+      - uses: ./.github/actions/setup-python-311
         with:
-          python-version: "3.11"
-          cache: pip
           cache-dependency-path: |
             requirements.txt
             constraints-release-py311.txt
@@ -312,14 +315,13 @@ jobs:
       fail-fast: false
       matrix:
         os: [macos-15, windows-latest]
-    runs-on: ${{ matrix.os }}
-    timeout-minutes: 15
+    # 走 maple 的 Mac 时：整台 Mac 一次只跑一个任务，排队时间也算进超时，所以多给 60 分钟。
+    runs-on: ${{ matrix.os == 'macos-15' && fromJSON(vars.MAC_RUNNER == 'self' && github.event_name == 'workflow_dispatch' && inputs.self_hosted_mac && '["self-hosted","macOS","ARM64","xl-translator-mac"]' || '"macos-15"') || matrix.os }}
+    timeout-minutes: ${{ matrix.os == 'macos-15' && vars.MAC_RUNNER == 'self' && github.event_name == 'workflow_dispatch' && inputs.self_hosted_mac && 75 || 15 }}
     steps:
       - uses: actions/checkout@v6.0.3
-      - uses: actions/setup-python@v6.2.0
+      - uses: ./.github/actions/setup-python-311
         with:
-          python-version: "3.11"
-          cache: pip
           cache-dependency-path: |
             requirements.txt
             constraints-release-py311.txt
