@@ -61,6 +61,7 @@ from core.cad_layout import (
 from core.cad_writeback import (
     MARK_ADDED,
     MARK_COMBINED,
+    MARK_SCALED,
     MARK_TABLE,
     TRANSLATION_STYLE,
     HandleAllocator,
@@ -745,6 +746,8 @@ class CadTranslationStats:
     bilingual_outside: int = 0
     # 分栏说明的英文原位放不下、图框外也没有空地，没写进图纸的条数（整段英文列在报告里）。
     bilingual_omitted: int = 0
+    # 双语放不下、原文也缩小了的条数（见 core.cad_source_shrink）。
+    source_scaled: int = 0
     # 按设置该存的 DWG 版本（如 ACAD2007）存了会丢字、改存成 2018 时，记下原来要存的版本。
     output_version_fallback: str = ""
     # 改用兼容字体写回的译文条数。
@@ -821,6 +824,8 @@ class CadPipelineOptions:
     output_version: str = "source"
     # 分栏说明的英文原位放不下、挪到图框外时，挨个试图框四边的顺序（见 core.cad_columns.outside_order）。
     outside_order: tuple[str, ...] = OUTSIDE_SIDES
+    # 双语时只缩译文仍放不下（或译文要小于原文 6 成）：这一列原文也按 90/80/70/60% 缩（见 core.cad_source_shrink）。
+    shrink_source: bool = True
 
 
 _DXF_READ_CHUNK = 4 * 1024 * 1024
@@ -1690,6 +1695,16 @@ def _same_as_source(source: str, translation: str) -> bool:
 _CJK_TRANSLATION_FONTS = (compatible_font("zh"), compatible_font("zh_hant"))
 # 双语时译文比原文小一号；多行文字里用相对字高写。
 _BILINGUAL_SCALE = 0.8
+
+
+def _source_scaled_message(scaled: list[dict[str, Any]]) -> str:
+    """「原文缩小：12 处缩到 70%，3 处缩到 60%」。"""
+    counts: dict[int, int] = {}
+    for item in scaled:
+        percent = round(float(item["scale"]) * 100)
+        counts[percent] = counts.get(percent, 0) + 1
+    parts = "，".join(f"{count} 处缩到 {percent}%" for percent, count in sorted(counts.items(), reverse=True))
+    return f"只缩译文仍放不下，原文也已缩小（顶边不动，同一列同一比例）：{parts}"
 _ATTRIB_SEPARATOR = " / "
 # 图框外「设计说明英文译文」那块的标题、每段开头「对应中文」的译文那半（maple 2026-12-04：
 # 也要双语）。英文固定写法；别的语言让同一个模型翻这两句，没翻成只标中文。
@@ -2695,6 +2710,7 @@ class CadTranslationPipeline:
             handles.finish()
             layout_unresolved: list[dict[str, str]] = []
             layout_wrapped: list[dict[str, str]] = []
+            source_scaled: list[dict[str, Any]] = []
             bilingual_omitted: list[dict[str, Any]] = []
             bilingual_outside: list[dict[str, Any]] = []
             if column_pending:
@@ -2754,7 +2770,14 @@ class CadTranslationPipeline:
                     _plain_text,
                     FitSettings(options.fit_default_scale, options.fit_min_scale),
                     layout_unresolved,
+                    # 只缩译文还放不下：这一列原文也缩一点，标上原字高，再翻一次时恢复。
+                    shrink_source=bilingual and can_mark and options.shrink_source,
+                    mark_scaled=(lambda head, payload: marker_records(head, MARK_SCALED, payload)) if can_mark else None,
+                    scaled=source_scaled,
                 )
+                stats.source_scaled = len(source_scaled)
+                if source_scaled:
+                    self._emit("write", 0, 1, _source_scaled_message(source_scaled))
                 # 一列上下排的说明（每条一段多行文字）：双语的译文接在原文后面，会压到下一条，
                 # 整列重新往下排开（见 core.cad_list_layout）。
                 if bilingual:
@@ -3025,6 +3048,7 @@ class CadTranslationPipeline:
                     if _count_kind(quality_review, "key_info")
                     else []
                 ),
+                *([f"- {_source_scaled_message(source_scaled)}"] if source_scaled else []),
                 f"- 缩到最小字号比例仍与相邻文字重叠或超出图框：{stats.layout_unresolved} 处",
                 f"- 写入后读回核对，和写进去的不一致（可能丢字）：{len(content_lost)} 处",
                 *(

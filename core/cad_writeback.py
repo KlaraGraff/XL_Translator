@@ -16,6 +16,7 @@
 from __future__ import annotations
 
 import json
+import logging
 import math
 import re
 from collections.abc import Callable, Sequence
@@ -24,12 +25,15 @@ from typing import Any
 
 from core.zh_hant import is_traditional_chinese
 
+logger = logging.getLogger(__name__)
+
 APP_NAME = "XL_TRANSLATOR"
 TRANSLATION_STYLE = "XLT_TRANSLATION"
 # 扩展数据里第一个字符串说明这段文字是怎么来的。
 MARK_ADDED = "added"          # 双语时新增的译文文字：再翻一次时整个删掉
 MARK_COMBINED = "combined"    # 原文和译文写在同一段里：后面跟着原文，再翻一次时恢复
 MARK_TABLE = "table"          # 表格单元格改成了双语：后面跟着 {双语值: 原值} 的 JSON
+MARK_SCALED = "scaled"        # 双语放不下时缩小过的原文：后面跟着 {组码: 原值} 的 JSON，再翻一次时恢复原字号和位置
 _XDATA_CHUNK = 240
 
 # 译文专用样式的字体：都是 AutoCAD 安装自带的（AutoCAD 2026 for Mac 的安装清单与
@@ -404,11 +408,31 @@ def restore_previous_run(records: list[Any]) -> int:
         cleaned = strip_marker(list(body))
         if kind == MARK_COMBINED and payload:
             cleaned = _restore_text(records[start].value.strip().upper(), cleaned, payload)
+        if kind == MARK_SCALED and payload:
+            cleaned = _restore_geometry(cleaned, payload)
         records[start + 1:end] = cleaned
         if kind == MARK_TABLE and payload:
             # 标记拿掉后实体变短：内容对象在 OBJECTS 段，范围按新的位置重新找。
             _restore_cells(records, start, start + 1 + len(cleaned), payload)
     return touched
+
+
+def _restore_geometry(body: list[Any], payload: str) -> list[Any]:
+    """缩过的原文：插入点、对齐点、字高改回标记里记的原值（每个组码只改第一个）。"""
+    try:
+        original = {int(code): str(value) for code, value in json.loads(payload).items()}
+    except (ValueError, TypeError, AttributeError) as exc:
+        logger.debug("缩过的原文标记读不出原字高，保持现状：%s", exc)
+        return body
+    out = list(body)
+    done: set[int] = set()
+    for index, record in enumerate(out):
+        if record.code == 101:
+            break
+        if record.code in original and record.code not in done:
+            out[index] = _copy(record, value=original[record.code])
+            done.add(record.code)
+    return out
 
 
 TABLE_CELL_CODES = frozenset({1, 302})

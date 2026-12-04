@@ -132,6 +132,8 @@ class TaskOptions:
     cad_output_version: str = "source"
     # 分栏说明的英文挪到图框外时试图框四边的顺序（逗号分隔，见 core.cad_columns.outside_order）。
     cad_outside_order: str = "below,right,left,above"
+    # 双语时只缩英文仍放不下：这一列中文原文也缩一点（见 core.cad_source_shrink）。
+    cad_shrink_source: bool = True
     # 运行时注册的类型（ext:<id>）自己的开关，键见它的描述符 options；内置页面不用。
     options: Mapping[str, bool | int | float | str] | None = None
 

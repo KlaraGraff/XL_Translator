@@ -66,6 +66,7 @@ def test_cad_sends_its_whole_saved_output_group():
     cad.translation_font = "original"
     cad.output_version = "2013"
     cad.outside_order = "right,below"
+    cad.shrink_source = False
     cad.locked_blocks = "TITLE*, 图框"
     cad.locked_layers = "DIM"
 
@@ -86,6 +87,7 @@ def test_cad_sends_its_whole_saved_output_group():
         "cad_output_version": "2013",
         # 只存了前两个时，其余按默认顺序补齐。
         "cad_outside_order": "right,below,left,above",
+        "cad_shrink_source": False,
         "cad_locked_blocks": "TITLE*, 图框",
         "cad_locked_layers": "DIM",
     }

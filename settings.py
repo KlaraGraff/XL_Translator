@@ -928,6 +928,9 @@ class CadOutputSettings(BaseModel):
     # 分栏说明的英文原位放不下、挪到图框外时，挨个试图框四边的顺序（逗号分隔的
     # below/right/left/above）。旧文件没有这个键时按默认值补齐（加法改动，不升版本号）。
     outside_order: str = "below,right,left,above"
+    # 双语时只缩英文仍放不下（或英文要小于中文 6 成）：这一列中文原文也按 90/80/70/60% 缩小。
+    # 旧文件没有这个键时按默认值补齐（加法改动，不升版本号）。
+    shrink_source: bool = True
 
     @model_validator(mode="before")
     @classmethod
