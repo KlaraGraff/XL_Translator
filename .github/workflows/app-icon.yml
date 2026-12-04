@@ -29,38 +29,40 @@ jobs:
       - run: python scripts/app_icon/wen_to_a_mark.py --check
       - run: python -m pytest -q tests/test_app_icon.py
 
-  macos-26:
-    name: macOS 26 icon renders (actool, ictool, Finder)
-    runs-on: macos-26
+  macos-new:
+    # Compiles Translator.icon with actool (Xcode 26 or newer), renders every
+    # appearance and the glass variants with ictool, and asks Finder which
+    # icon a bundle shows. GitHub's macos-26 queue is very long, so with
+    # MAC_RUNNER=self this runs on the project's own Mac (no sudo there; its
+    # default Xcode is new enough).
+    name: macOS 26+ icon renders (actool, ictool, Finder)
+    runs-on: ${{ fromJSON(vars.MAC_RUNNER == 'self' && github.event.pull_request.head.repo.full_name == github.repository && '["self-hosted","macOS","ARM64","xl-translator-mac"]' || '"macos-26"') }}
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@v6.0.3
       - name: Use the newest Xcode 26
+        if: runner.environment == 'github-hosted'
         run: sudo xcode-select -s "$(ls -d /Applications/Xcode_26*.app | sort -V | tail -n 1)"
       - run: bash scripts/app_icon/macos_icon_previews.sh "$RUNNER_TEMP/icon-previews"
       - uses: actions/upload-artifact@v7.0.1
         if: always()
         with:
-          name: icon-previews-macos-26
+          name: icon-previews-macos-new
           path: ${{ runner.temp }}/icon-previews
 
   macos-15:
-    # actool cannot compile .icon on macOS 15 runners (its asset agent
-    # crashes with every Xcode 26 there), so this job takes the Assets.car
-    # built on macOS 26 and checks that Finder on macOS 15 shows icon.icns.
+    # actool cannot compile .icon on macOS 15 (its asset agent crashes with
+    # every Xcode 26 there). This checks that the committed Assets.car is a
+    # valid app icon catalog and that Finder on macOS 15 falls back to
+    # icon.icns.
     name: macOS 15 falls back to icon.icns
-    needs: macos-26
     runs-on: macos-15
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@v6.0.3
-      - uses: actions/download-artifact@v8.0.0
-        with:
-          name: icon-previews-macos-26
-          path: ${{ runner.temp }}/from-26
       - run: bash scripts/app_icon/macos_icon_previews.sh "$RUNNER_TEMP/icon-previews"
         env:
-          PRECOMPILED_CAR: ${{ runner.temp }}/from-26/Assets.car
+          PRECOMPILED_CAR: src-tauri/icons/Assets.car
       - uses: actions/upload-artifact@v7.0.1
         if: always()
         with:

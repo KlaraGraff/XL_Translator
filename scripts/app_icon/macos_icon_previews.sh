@@ -30,9 +30,9 @@ compile() {  # <icon dir> <out dir>
 }
 if [[ -n "${PRECOMPILED_CAR:-}" ]]; then
   # macOS 15: actool's asset agent crashes on .icon documents there (every
-  # Xcode 26 on the runner image), so the release build runs on macOS 26 and
-  # this job only checks that Finder on macOS 15 falls back to icon.icns.
-  mkdir -p "$TMP/car"; cp "$PRECOMPILED_CAR" "$TMP/car/Assets.car"
+  # Xcode 26 on the runner image), so this only checks the committed
+  # Assets.car and that Finder on macOS 15 falls back to icon.icns.
+  mkdir -p "$TMP/car"; cp "$ROOT/$PRECOMPILED_CAR" "$TMP/car/Assets.car"
 elif ! compile "$ICON" "$TMP/car"; then
   echo "::error::actool 没有生成 Assets.car"
   exit 1
@@ -108,5 +108,5 @@ ls -l "$OUT"
 # Artifacts are not reachable from every reviewer's network; the renders are
 # also printed into the log (tar.gz, base64) between these markers.
 echo "-----BEGIN ICON PREVIEWS-----"
-tar -C "$OUT" -czf - $(cd "$OUT" && ls *.png) | base64
+tar -C "$OUT" -czf - $(cd "$OUT" && ls *.png Assets.car) | base64
 echo "-----END ICON PREVIEWS-----"

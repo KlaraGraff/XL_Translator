@@ -46,8 +46,7 @@ class Phase8ReleaseContractsTests(unittest.TestCase):
         workflow = (
             ROOT / ".github" / "workflows" / "build-distributions.yml"
         ).read_text(encoding="utf-8")
-        # macos-26: only its actool can compile the macOS 26 app icon.
-        self.assertIn("runner: macos-26\n", workflow)
+        self.assertIn("runner: macos-15\n", workflow)
         self.assertIn("architecture: arm64", workflow)
         # macOS distribution is Apple Silicon only; the Intel matrix leg must
         # not come back silently.
