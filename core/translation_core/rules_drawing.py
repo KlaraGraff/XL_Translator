@@ -11,12 +11,15 @@
 from __future__ import annotations
 
 from core.document_profile import is_context_sensitive
-from core.internal_switches import ALIGN_CAD_KEY_INFO, ALIGN_STORE_SENTENCES, is_enabled
+from core import typography_step
+from core.aligned_quality_steps import residual_reason
+from core.internal_switches import ALIGN_CAD_KEY_INFO, ALIGN_RESIDUAL_REPAIR, ALIGN_STORE_SENTENCES, is_enabled
 from core.key_info_check import REVIEW_PROBLEM as KEY_INFO_PROBLEM
 from core.key_info_check import find_key_info_issues, review_detail
 from core.review_context import neighbour_contexts
 from core.translation_core.drawing_job import DrawingJob
 from core.translation_core.rules_memory import final_for_session
+from core.translation_core.wording import REASON_RESIDUAL
 
 # ── ③ 上下文 ──
 
@@ -46,13 +49,53 @@ def confirm_language(job: DrawingJob) -> None:
 
 
 def repair_residuals(job: DrawingJob) -> None:
-    """R6.2：译文里还夹着原文的，带着残留片段请模型补译。"""
-    job.shell._drawing_repair_residuals(job)
+    """R6.2：译文里还夹着原文的，带着残留片段请模型补译（内部开关 align_residual_repair）。
+
+    阶梯和按文件走是同一份（``aligned_quality_steps.repair_residuals``）。补译改好的直接更新译文，
+    但只收这张图纸自己的数字检查也过得了的（图纸格式的规矩，``shell._check_translation``）。
+    """
+    shell = job.shell
+    translations, found, source = job.translations, job.quality_review, job.source
+    model_texts = job.model_texts
+    if shell.quality_steps is None or not model_texts or not is_enabled(ALIGN_RESIDUAL_REPAIR):
+        return
+    shell._check_stop()
+    repaired = shell.quality_steps.repair_residuals(
+        [(text, translations[text]) for text in model_texts],
+        target_lang=job.options.target_lang,
+        document_note=shell.document_profile,
+        should_stop=shell.stop_requested,
+        log=lambda level, message: shell._emit("translate", 1, 1, message, fraction=1.0, level=level),
+        label=source.name,
+    )
+    for text, value in repaired.fixes.items():
+        valid, _reason = shell._check_translation(text, value)
+        if valid:
+            translations[text] = value
+        elif text not in repaired.remaining:
+            found[text] = ("residual", f"{REASON_RESIDUAL}：补译后的译文没有通过图纸的数字检查")
+    for text, spans in repaired.remaining.items():
+        found[text] = ("residual", residual_reason(spans, REASON_RESIDUAL))
+    for item in repaired.released:
+        found.setdefault(item.source_text, ("residual", REASON_RESIDUAL))
 
 
 def typography(job: DrawingJob) -> None:
-    """Q7：按目标语言把标点和空格归一，只动这次模型译的；SHX 字体用普通空格。"""
-    job.shell._drawing_typography(job)
+    """Q7 排印规则（内部开关 typography_rules）：残留修复之后、关键信息核对之前，只动这次模型译的。
+
+    规则和另外几种走法是同一份（``core.typography_step``）；图纸的 SHX 字体里常没有不换行空格，
+    加进来的空格一律用普通空格。
+    """
+    translations = job.translations
+    own = {text: translations[text] for text in job.model_texts if text in translations}
+    changed = typography_step.apply(own, job.options.target_lang, plain_spaces=True)
+    if changed:
+        for text in changed:
+            translations[text] = own[text]
+        job.shell._emit(
+            "translate", 1, 1, f"{job.source.name}：{typography_step.log_line(len(changed))}",
+            fraction=1.0,
+        )
 
 
 # ── ⑤ 定稿后的检查 ──

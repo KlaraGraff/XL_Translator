@@ -82,16 +82,14 @@ from core.cad_writeback import (
     TABLE_CELL_CODES,
     shx_safe,
 )
-from core.aligned_quality_steps import residual_reason
 from core.document_profile import is_context_sensitive
 from core.internal_switches import (
-    ALIGN_RESIDUAL_REPAIR,
     GRID_CONTEXT,
     is_enabled,
 )
 from core.grid_context import grid_context_block
-from core import typography_step
 from core.translation_core.drawing_job import DrawingJob
+from core.translation_core.wording import REASON_RESIDUAL
 from core.key_info_check import REVIEW_PROBLEM as KEY_INFO_PROBLEM
 from core.cad_language import (
     NON_LATIN_SCRIPT_RE as _NON_LATIN_SCRIPT_RE,
@@ -110,7 +108,7 @@ from core.language_registry import get_target_lang_display
 
 # 摘要表格给人看；manifest / report 里仍存内部状态码。
 _UNIT_STATUS_LABELS = {"translated": "已翻译", "unresolved": "未译出", "kept": "已是目标语言", "review": "需复核"}
-_RESIDUAL_PROBLEM = "译文中仍有原文"
+_RESIDUAL_PROBLEM = REASON_RESIDUAL  # 与另外几种格式同一句（core.translation_core.wording）
 #: 补齐的质量工序标需复核时，报告「问题」一栏写什么。
 _QUALITY_PROBLEMS = {"residual": _RESIDUAL_PROBLEM, "key_info": KEY_INFO_PROBLEM}
 
@@ -3320,53 +3318,6 @@ class CadTranslationPipeline:
         job.checked_texts = [
             text for text in job.texts if text in translations and text not in job.glossary_hits
         ]
-
-    # 补齐的质量工序（docs/UNIFIED_CORE_STEP_INVENTORY_2026-12-02.md）：只标需复核，不丢译文。
-
-    def _drawing_repair_residuals(self, job: DrawingJob) -> None:
-        """R6.2：译文里还夹着原文的，带着残留片段请模型补译。
-
-        补译改好的直接更新译文（只收这张图纸自己的数字规则也过得了的）。
-        """
-        translations, found, source = job.translations, job.quality_review, job.source
-        model_texts = job.model_texts
-        if self.quality_steps is None or not model_texts or not is_enabled(ALIGN_RESIDUAL_REPAIR):
-            return
-        self._check_stop()
-        repaired = self.quality_steps.repair_residuals(
-            [(text, translations[text]) for text in model_texts],
-            target_lang=job.options.target_lang,
-            document_note=self.document_profile,
-            should_stop=self.stop_requested,
-            log=lambda level, message: self._emit("translate", 1, 1, message, fraction=1.0, level=level),
-            label=source.name,
-        )
-        for text, value in repaired.fixes.items():
-            valid, _reason = self._check_translation(text, value)
-            if valid:
-                translations[text] = value
-            elif text not in repaired.remaining:
-                found[text] = ("residual", f"{_RESIDUAL_PROBLEM}：补译后的译文没有通过图纸的数字检查")
-        for text, spans in repaired.remaining.items():
-            found[text] = ("residual", residual_reason(spans, _RESIDUAL_PROBLEM))
-        for item in repaired.released:
-            found.setdefault(item.source_text, ("residual", _RESIDUAL_PROBLEM))
-
-    def _drawing_typography(self, job: DrawingJob) -> None:
-        """Q7 排印规则（内部开关 typography_rules）：残留修复之后、关键信息核对之前，只动这次模型译的。
-
-        图纸的 SHX 字体里常没有不换行空格，加进来的空格一律用普通空格。
-        """
-        translations = job.translations
-        own = {text: translations[text] for text in job.model_texts if text in translations}
-        changed = typography_step.apply(own, job.options.target_lang, plain_spaces=True)
-        if changed:
-            for text in changed:
-                translations[text] = own[text]
-            self._emit(
-                "translate", 1, 1, f"{job.source.name}：{typography_step.log_line(len(changed))}",
-                fraction=1.0,
-            )
 
     def _drawing_done(self, job: DrawingJob) -> None:
         timings = job.timings
