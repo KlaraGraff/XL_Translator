@@ -287,8 +287,19 @@ def _locate_ends(texts: Mapping[int, _ColumnText], calibration: float) -> None:
             # 只用了一栏：AutoCAD 记着实际多高，不用估。
             text.end_column, text.end_used = 0, columns.extents_height
             continue
-        lines = _lines(text.paragraphs, text.entity.height, columns.width, text.entity.font_class, calibration)
+        # 末尾的空行看不见，不算占地方：英文接在最后一行字后面（奥特佳水图第 3 段末尾有 12 个
+        # 空行，以前当成字算，那一栏下面的空地少算了约六分之一栏）。
+        paragraphs = _visible_paragraphs(text.paragraphs)
+        lines = _lines(paragraphs, text.entity.height, columns.width, text.entity.font_class, calibration)
         text.end_column, text.end_used = _flow_end(lines, text.spacing, columns.height, columns.count)
+
+
+def _visible_paragraphs(paragraphs: Sequence[tuple[float, str]]) -> list[tuple[float, str]]:
+    """去掉末尾只有空白的段落。"""
+    end = len(paragraphs)
+    while end and not paragraphs[end - 1][1].strip():
+        end -= 1
+    return list(paragraphs[:end])
 
 
 def _top_paragraphs(raw: str) -> list[str]:

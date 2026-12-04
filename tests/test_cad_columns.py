@@ -6,7 +6,11 @@ from __future__ import annotations
 
 from core.cad_columns import (
     OutsideLabels,
+    _calibration,
+    _collect_entities,
+    _column_texts,
     _entity_points,
+    _locate_ends,
     _reference,
     column_mtext_count,
     mtext_columns,
@@ -100,6 +104,38 @@ def test_english_goes_under_its_own_chinese_when_there_is_room(tmp_path):
     # 排在中文这一栏、中文下面，图框里面。
     assert x == LEFT and y < TOP
     assert not result.bilingual_outside and not result.bilingual_omitted
+
+
+def test_blank_lines_at_the_end_of_the_chinese_do_not_take_room():
+    def end(notes):
+        records = _parse_dxf(_drawing(*_frame(), *_column_mtext("30", notes, extents=COLUMN_HEIGHT)))
+        texts = _column_texts(records, _collect_entities(records, _plain_text), _plain_text)
+        _locate_ends(texts, _calibration(list(texts.values())))
+        (text,) = texts.values()
+        return text.end_column, text.end_used
+
+    # 奥特佳水图第 3 段末尾有 12 个空行：看不见，英文接在最后一行字后面，不接在空行后面。
+    assert end([*NOTES, *[""] * 12]) == end(NOTES)
+    # 中间的空行（给表格留的位置）照算。
+    assert end([NOTES[0], *[""] * 12, *NOTES[1:]])[1] > end(NOTES)[1]
+
+
+def test_english_starts_right_under_the_last_visible_chinese_line(tmp_path):
+    notes = [*NOTES, *[""] * 12]
+    words = {**ENGLISH, "\n".join(notes).strip(): "\n".join(ENGLISH[note] for note in NOTES)}
+    drawing = _drawing(*_frame(), *_column_mtext("30", notes, extents=COLUMN_HEIGHT))
+    translations = {**words, "\n".join(notes): words["\n".join(notes).strip()]}
+    result, output, _messages = _translate(
+        tmp_path, drawing, translations, source_lang="zh", target_lang="en",
+        display_mode="source_first", fit_layout=True, fit_default_scale=0.7, fit_min_scale=0.4,
+    )
+
+    english = [text for text in _mtexts(output) if "Design notes" in text[2]]
+    assert len(english) == 1
+    x, y, _raw = english[0]
+    # 4 行中文约 15 高；12 个空行再算进去要到 65 高。
+    assert x == LEFT and TOP - 20 < y < TOP
+    assert not result.bilingual_outside
 
 
 def test_english_that_does_not_fit_goes_outside_the_frame_with_a_title_and_reference(tmp_path):
