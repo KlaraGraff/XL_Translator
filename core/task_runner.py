@@ -108,17 +108,17 @@ from core.residual_classifier import (
     check_heading_consistency,
     is_section_heading_source,
 )
-from core.residual_pipeline import ResidualPassResult, run_residual_pass
+from core.residual_pipeline import ResidualPassResult
 from core.residual_repair import (
     DEFAULT_REPAIR_BREAKER_THRESHOLD,
     DEFAULT_REPAIR_MAX_UNITS,
     REPAIR_METHOD_LABELS,
-    run_repair_ladder,
 )
 from core.tm_hygiene import sanitize_tm_pairs, tm_hygiene_log_lines
 from engines.base_engine import engine_supports_chat
 from core.translation_protocol import should_store_translation_in_tm
 from core.internal_switches import ALIGN_POST_WRITE_CHECK, is_enabled
+from core.translation_core.rules_task import ResidualRepairOutcome
 from core.translation_core.task_flow import TaskCoreFlow
 from core.translation_core.task_job import TaskJob
 from core.post_write_check import ISSUE_LIMIT as POST_WRITE_ISSUE_LIMIT
@@ -2975,34 +2975,17 @@ class TaskRunner(TextRunnerSharedMixin, BaseTaskRunner):
                 process_path, file_item, is_resume_baseline=is_resume_baseline
             )
 
-    def _repair_residuals(
+    def _report_residuals(
         self,
+        outcome: ResidualRepairOutcome,
         *,
-        global_translations: dict[str, str],
-        target_lang: str,
         quality_issues: list[dict],
-        engine,
-        rate_limited: list[ApiKeyTemporarilyUnavailableError],
-        phase_total: int,
         excel_review_marks: dict[str, str],
-        repair_concurrency: int = 1,
-        document_note: str = "",
-        api_scheduler=None,
-    ) -> ResidualPassResult:
-        """残留中文体检 + 确定性序号修复 + 修复阶梯；改得了的直接改词典，改不了的标记复核。"""
-        residual_result = run_residual_pass(
-            global_translations.items(), target_lang=target_lang
-        )
+    ) -> None:
+        """R6.2 的结果写进复核清单（流程在 ``rules_task.run_residual_repair``）：改好的各记一行提示，
+        改不了的格子标需复核，原因汇总成一行。"""
+        residual_result = outcome.residual
         if residual_result.fixes:
-            global_translations.update(residual_result.fixes)
-            logger.info(
-                f"残留序号确定性修复 {len(residual_result.fixes)} 条"
-                f"（序号惯例：{residual_result.convention}）"
-            )
-            self._log(
-                "OK",
-                f"已自动修正 {len(residual_result.fixes)} 处未翻译的编号。",
-            )
             quality_issues.append(
                 {
                     "type": "residual_numbering_autofixed",
@@ -3013,89 +2996,19 @@ class TaskRunner(TextRunnerSharedMixin, BaseTaskRunner):
                     ),
                 }
             )
-        # 修复阶梯：外科修补 → 带反馈重译（验收不过绝不覆盖原译文）。
-        # 上限/熔断/进度护栏在 run_repair_ladder 里，与 Word 主流程共用。
-        still_needs_review = list(residual_result.needs_review)
-        repair_method_counts: dict[str, int] = {}
-        # 拒收理由跟着源文走：残留告警里「为什么没修上」必须逐条可查
-        repair_reject_reasons: dict[str, tuple[str, ...]] = {}
-        # 超限/熔断要写进结果报告：只在日志里提会被滚走，用户就不知道
-        # 「这批单元根本没尝试修复，重跑还有救」
-        repair_over_cap_count = 0
-        repair_breaker_tripped = False
-        # 停止导致的「没来得及修」跟「超限/熔断没修成」是三种不同的成因——
-        # 审计批次 2 第④条：这批未完成的内容不该被说成「修复失败」，用户按了
-        # 停止不算失败。判据用 ladder.stopped_count（阶梯逐单元记录「停止时还
-        # 没开跑」的条数），不用事后探停止标志：停止落在最后一个单元的请求
-        # 进行中时，remaining 全是真拒收、标志却已置位，事后探会把归因算反。
-        repair_stopped_by_user = False
-        if still_needs_review and engine_supports_chat(engine) and not rate_limited:
-
-            def _on_repair_progress(done: int, total: int) -> None:
-                # done 是已经修完（拿到回复）的条数；几条同时在修，按返回的算。
-                self._translate_progress.report("repair", done, total)
-                self._queue.put(StatusMsg(
-                    phase_desc=(
-                        f"状态：[阶段 2/{phase_total}] 正在补译遗留的原文（{done}/{total}）…"
-                    )
-                ))
-
-            _on_repair_progress(0, min(len(still_needs_review), _RESIDUAL_REPAIR_MAX_UNITS))
-
-            ladder = run_repair_ladder(
-                still_needs_review,
-                target_lang=target_lang,
-                send=engine.chat,
-                convention=residual_result.convention,
-                document_note=document_note,
-                max_units=_RESIDUAL_REPAIR_MAX_UNITS,
-                breaker_threshold=_RESIDUAL_REPAIR_BREAKER_THRESHOLD,
-                should_stop=self._stop_event.is_set,
-                on_progress=_on_repair_progress,
-                max_workers=repair_concurrency,
-                api_scheduler=api_scheduler,
-            )
-            if ladder.over_cap_count:
-                self._log(
-                    "WARN",
-                    (
-                        f"遗留原文的译文有 {len(still_needs_review)} 条，超出单次自动补译上限（{_RESIDUAL_REPAIR_MAX_UNITS} 条），"
-                        f"超出的 {ladder.over_cap_count} 条本次未自动补译，已标为待复核。"
-                    ),
-                )
-            if ladder.breaker_tripped:
-                self._log(
-                    "WARN",
-                    (
-                        f"自动补译连续 {_RESIDUAL_REPAIR_BREAKER_THRESHOLD} 次失败，"
-                        "已停止自动补译，剩下的已标为待复核。"
-                    ),
-                )
-            global_translations.update(ladder.accepted)
-            repair_method_counts = ladder.method_counts
-            repair_reject_reasons = ladder.reject_reasons
-            repair_over_cap_count = ladder.over_cap_count
-            repair_breaker_tripped = ladder.breaker_tripped
-            still_needs_review = ladder.remaining
-            # 跟「超限」「熔断」不冲突，三个成因可能同时出现，下面拼消息时各说各的。
-            repair_stopped_by_user = ladder.stopped_count > 0
-        repaired_total = sum(repair_method_counts.values())
+        repaired_total = outcome.repaired_total
         if repaired_total:
-            method_desc = "、".join(
-                f"{_RESIDUAL_REPAIR_METHOD_LABELS.get(method, method)} {count} 处"
-                for method, count in sorted(repair_method_counts.items())
-            )
-            self._log("OK", f"已自动补译 {repaired_total} 处遗留的原文（{method_desc}）")
             quality_issues.append(
                 {
                     "type": "residual_repaired",
                     "severity": "info",
                     "count": repaired_total,
                     "message": (
-                        f"有 {repaired_total} 条译文中遗留的原文已自动补译（{method_desc}），均已通过自动检查。"
+                        f"有 {repaired_total} 条译文中遗留的原文已自动补译（{outcome.method_desc()}），均已通过自动检查。"
                     ),
                 }
             )
+        still_needs_review = outcome.still_needs_review
         if still_needs_review:
             for unit in still_needs_review:
                 _set_excel_review_mark(
@@ -3112,7 +3025,7 @@ class TaskRunner(TextRunnerSharedMixin, BaseTaskRunner):
                     # 停止导致的」单独处理时读这个字段，不用去猜 message 里的措辞；
                     # 旧任务记录没有这个键，读取方按缺省 False（当作非停止）处理即可，
                     # 不影响旧数据可读——新增字段只加不改，兼容旧结果契约。
-                    "caused_by_stop": repair_stopped_by_user,
+                    "caused_by_stop": outcome.stopped_by_user,
                     "message": (
                         f"有 {len(still_needs_review)} 条译文中仍有未翻译的原文片段，"
                         + (
@@ -3120,7 +3033,7 @@ class TaskRunner(TextRunnerSharedMixin, BaseTaskRunner):
                             # 不是「模型改了还是不对」。放在最前面说，不然用户会把它跟
                             # 下面「熔断/超限」这些真正尝试过、没修成的情况混为一谈。
                             "其中部分内容在任务停止时尚未自动补译（并非补译失败），"
-                            if repair_stopped_by_user
+                            if outcome.stopped_by_user
                             else ""
                         )
                         + (
@@ -3134,15 +3047,15 @@ class TaskRunner(TextRunnerSharedMixin, BaseTaskRunner):
                             else "已在输出文件中标记需复核的位置。"
                         )
                         + (
-                            f"其中 {repair_over_cap_count} 条超出单次自动补译上限（{_RESIDUAL_REPAIR_MAX_UNITS} 条），本次未尝试补译，"
+                            f"其中 {outcome.over_cap_count} 条超出单次自动补译上限（{_RESIDUAL_REPAIR_MAX_UNITS} 条），本次未尝试补译，"
                             "重新运行任务可继续补译。"
-                            if repair_over_cap_count
+                            if outcome.over_cap_count
                             else ""
                         )
                         + (
                             "自动补译连续失败，已停止，部分内容未尝试补译；"
                             "请确认网络和模型连接正常后重新运行任务，以继续补译。"
-                            if repair_breaker_tripped
+                            if outcome.breaker_tripped
                             else ""
                         )
                         + (
@@ -3151,9 +3064,9 @@ class TaskRunner(TextRunnerSharedMixin, BaseTaskRunner):
                             # 翻译（已入库的译文会经记忆库直接复用）。
                             "全部重新翻译时，已完成的译文将直接从记忆库取用，"
                             "遗留的原文将重新尝试自动补译。"
-                            if repair_stopped_by_user
-                            and not repair_over_cap_count
-                            and not repair_breaker_tripped
+                            if outcome.stopped_by_user
+                            and not outcome.over_cap_count
+                            and not outcome.breaker_tripped
                             else ""
                         )
                     ),
@@ -3166,9 +3079,9 @@ class TaskRunner(TextRunnerSharedMixin, BaseTaskRunner):
                                 + (
                                     "；自动补译没有通过："
                                     + "；".join(
-                                        repair_reject_reasons[unit.source_text]
+                                        outcome.reject_reasons[unit.source_text]
                                     )
-                                    if unit.source_text in repair_reject_reasons
+                                    if unit.source_text in outcome.reject_reasons
                                     else ""
                                 )
                             ),
@@ -3188,26 +3101,25 @@ class TaskRunner(TextRunnerSharedMixin, BaseTaskRunner):
                     f"有 {len(still_needs_review)} 条译文中仍有未翻译的原文，"
                     + (
                         "其中部分内容在任务停止时尚未自动补译，"
-                        if repair_stopped_by_user
+                        if outcome.stopped_by_user
                         else ""
                     )
                     + "已列入待复核。"
                 ),
             )
-        if residual_result.released_notes:
+        if outcome.residual.released_notes:
             # 万/亿等数量单位残留：不拦发布，但报告里留痕
             quality_issues.append(
                 {
                     "type": "residual_quantity_unit",
                     "severity": "info",
-                    "count": len(residual_result.released_notes),
+                    "count": len(outcome.residual.released_notes),
                     "message": (
-                        f"有 {len(residual_result.released_notes)} 条译文保留了「万/亿」等数量单位，通常不影响理解；如需统一，"
+                        f"有 {len(outcome.residual.released_notes)} 条译文保留了「万/亿」等数量单位，通常不影响理解；如需统一，"
                         "请手动调整。"
                     ),
                 }
             )
-        return residual_result
 
     def _normalize_heading_style(
         self,
@@ -4644,19 +4556,18 @@ class _ExcelCoreShell:
         # 补译遗留原文按翻译的并发设置同时修；本地引擎的并发交给引擎自己。
         return self.concurrency if not settings_runs_locally(self.settings) else 1
 
-    def repair_residuals(self, job: TaskJob):
-        return self.runner._repair_residuals(
-            global_translations=job.translations,
-            target_lang=self.target_lang,
-            quality_issues=job.issues,
-            engine=self.engine,
-            rate_limited=job.rate_limited,
-            phase_total=self.phase_total,
-            excel_review_marks=job.marks,
-            repair_concurrency=self._repair_concurrency(),
-            document_note=job.profile,
-            api_scheduler=self.shared_scheduler,
-        )
+    def progress(self, stage: str, done: int, total: int) -> None:
+        self.runner._translate_progress.report(stage, done, total)
+
+    def repair_concurrency(self) -> int:
+        return self._repair_concurrency()
+
+    @property
+    def scheduler(self):
+        return self.shared_scheduler
+
+    def report_residuals(self, job: TaskJob, outcome: ResidualRepairOutcome) -> None:
+        self.runner._report_residuals(outcome, quality_issues=job.issues, excel_review_marks=job.marks)
 
     def full_review(self, job: TaskJob) -> None:
         settings = self.settings

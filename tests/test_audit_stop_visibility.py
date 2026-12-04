@@ -182,10 +182,10 @@ class ExcelStopNotRepairedWordingTests(unittest.TestCase):
                     )
                 )
                 stack.enter_context(
-                    patch("core.task_runner.run_residual_pass", return_value=residual_stub)
+                    patch("core.translation_core.rules_task.run_residual_pass", return_value=residual_stub)
                 )
                 stack.enter_context(
-                    patch("core.task_runner.run_repair_ladder", side_effect=fake_run_repair_ladder)
+                    patch("core.translation_core.rules_task.run_repair_ladder", side_effect=fake_run_repair_ladder)
                 )
                 writer = stack.enter_context(
                     patch("core.task_runner.bilingual_writer.write_bilingual_file")
@@ -259,10 +259,10 @@ class ExcelStopNotRepairedWordingTests(unittest.TestCase):
                     )
                 )
                 stack.enter_context(
-                    patch("core.task_runner.run_residual_pass", return_value=residual_stub)
+                    patch("core.translation_core.rules_task.run_residual_pass", return_value=residual_stub)
                 )
                 stack.enter_context(
-                    patch("core.task_runner.run_repair_ladder", side_effect=fake_run_repair_ladder)
+                    patch("core.translation_core.rules_task.run_repair_ladder", side_effect=fake_run_repair_ladder)
                 )
                 stack.enter_context(patch("core.task_runner.bilingual_writer.write_bilingual_file"))
 

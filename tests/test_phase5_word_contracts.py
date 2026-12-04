@@ -1150,7 +1150,7 @@ class WordTaskResultContractTests(IsolatedAppDataTestCase):
                 )
                 stack.enter_context(
                     patch(
-                        "core.word_task_runner.run_residual_pass",
+                        "core.translation_core.rules_task.run_residual_pass",
                         return_value=SimpleNamespace(
                             fixes={src: fixed},
                             needs_review=[],

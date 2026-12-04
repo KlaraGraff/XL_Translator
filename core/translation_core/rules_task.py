@@ -10,12 +10,26 @@
 
 from __future__ import annotations
 
+from collections.abc import Callable
+from dataclasses import dataclass, field
+from typing import Any
+
+from loguru import logger
+
 from config import REVIEW_MARK_TERM_NOT_APPLIED
 from core.context_pack import with_context_note
 from core.document_terms import make_term_picker
 from core.mixed_language import MIXED_MARK_UNRESOLVED, split_mixed_language_sources
+from core.residual_pipeline import ResidualPassResult, ResidualUnitReport, run_residual_pass
+from core.residual_repair import (
+    DEFAULT_REPAIR_BREAKER_THRESHOLD,
+    DEFAULT_REPAIR_MAX_UNITS,
+    REPAIR_METHOD_LABELS,
+    run_repair_ladder,
+)
 from core.translation_core.task_job import TaskJob
 from core.unit_order import with_order_note
+from engines.base_engine import engine_supports_chat
 
 # ── ① 去重后的原文：走不走专门通道 ─────────────────────────────────────────
 
@@ -96,9 +110,124 @@ def mark_echoes(job: TaskJob) -> None:
 # ── ⑥ 修复、⑦ 全文级、⑤ 定稿后检查、⑨ 记忆库、② 补标记：实现还在执行器里 ──────────
 
 
+@dataclass
+class ResidualRepairOutcome:
+    """R6.2 跑完的结果。改好的已经写回译文表；怎么写进需复核清单是格式的事（``shell.report_residuals``）。"""
+
+    #: 残留体检（含 R6.1 确定性修复的序号惯例，存记忆库时还要用）。
+    residual: ResidualPassResult
+    #: 补译后仍带残留、要标需复核的。
+    still_needs_review: list[ResidualUnitReport]
+    #: 模型补译验收通过的原文，按通过的先后。
+    accepted_sources: list[str] = field(default_factory=list)
+    #: 补译通过的条数，按方法分。
+    method_counts: dict[str, int] = field(default_factory=dict)
+    #: 补译没通过的理由，跟着原文走（需复核清单里逐条写明为什么没修上）。
+    reject_reasons: dict[str, tuple[str, ...]] = field(default_factory=dict)
+    #: 超出单次补译上限、这次没试的条数。
+    over_cap_count: int = 0
+    #: 连续失败熔断了。
+    breaker_tripped: bool = False
+    #: 停止时还有没轮到补译的（不是补译失败）。
+    stopped_by_user: bool = False
+
+    @property
+    def repaired_total(self) -> int:
+        return sum(self.method_counts.values())
+
+    def method_desc(self) -> str:
+        return "、".join(
+            f"{REPAIR_METHOD_LABELS.get(method, method)} {count} 处" for method, count in sorted(self.method_counts.items())
+        )
+
+
+def run_residual_repair(
+    translations: dict[str, str],
+    *,
+    target_lang: str,
+    engine: Any,
+    should_stop: Callable[[], bool],
+    on_progress: Callable[[int, int], None],
+    log: Callable[[str, str], None],
+    allowed: bool = True,
+    repair_concurrency: int = 1,
+    document_note: str = "",
+    api_scheduler: Any = None,
+) -> ResidualRepairOutcome:
+    """R6.2（含 R5.13 体检、R6.1 确定性修复）的整段流程，Excel 和 Word 只此一份。
+
+    体检 → 序号这种能确定改的直接改 → 其余带着残留片段请模型补译（外科修补 → 带反馈重译，验收不过
+    绝不覆盖原译文；上限、熔断、并发、进度护栏在 ``run_repair_ladder``）。``allowed`` 为假（Excel 这次
+    碰上了额度用尽）时不补译。改好的直接写回 ``translations``。
+    """
+    residual_result = run_residual_pass(translations.items(), target_lang=target_lang)
+    if residual_result.fixes:
+        translations.update(residual_result.fixes)
+        logger.info(f"残留序号确定性修复 {len(residual_result.fixes)} 条（序号惯例：{residual_result.convention}）")
+        log("OK", f"已自动修正 {len(residual_result.fixes)} 处未翻译的编号。")
+    outcome = ResidualRepairOutcome(residual_result, list(residual_result.needs_review))
+    still_needs_review = outcome.still_needs_review
+    if still_needs_review and engine_supports_chat(engine) and allowed:
+        on_progress(0, min(len(still_needs_review), DEFAULT_REPAIR_MAX_UNITS))
+        ladder = run_repair_ladder(
+            still_needs_review,
+            target_lang=target_lang,
+            send=engine.chat,
+            convention=residual_result.convention,
+            document_note=document_note,
+            max_units=DEFAULT_REPAIR_MAX_UNITS,
+            breaker_threshold=DEFAULT_REPAIR_BREAKER_THRESHOLD,
+            should_stop=should_stop,
+            on_progress=on_progress,
+            max_workers=repair_concurrency,
+            api_scheduler=api_scheduler,
+        )
+        if ladder.over_cap_count:
+            log(
+                "WARN",
+                f"遗留原文的译文有 {len(still_needs_review)} 条，超出单次自动补译上限（{DEFAULT_REPAIR_MAX_UNITS} 条），"
+                f"超出的 {ladder.over_cap_count} 条本次未自动补译，已标为待复核。",
+            )
+        if ladder.breaker_tripped:
+            log("WARN", f"自动补译连续 {DEFAULT_REPAIR_BREAKER_THRESHOLD} 次失败，已停止自动补译，剩下的已标为待复核。")
+        translations.update(ladder.accepted)
+        outcome.accepted_sources = list(ladder.accepted.keys())
+        outcome.method_counts = ladder.method_counts
+        outcome.reject_reasons = ladder.reject_reasons
+        outcome.over_cap_count = ladder.over_cap_count
+        outcome.breaker_tripped = ladder.breaker_tripped
+        outcome.still_needs_review = list(ladder.remaining)
+        # 停止导致的「没来得及修」和超限、熔断是不同的成因，可能同时出现。判据用阶梯逐条记的
+        # stopped_count，不事后探停止标志：停止落在最后一条请求进行中时，事后探会把归因算反。
+        outcome.stopped_by_user = ladder.stopped_count > 0
+    if outcome.repaired_total:
+        log("OK", f"已自动补译 {outcome.repaired_total} 处遗留的原文（{outcome.method_desc()}）")
+    return outcome
+
+
 def repair_residuals(job: TaskJob) -> None:
     """R6.2（含 R6.1）：残留体检，能确定改的直接改，其余带着残留片段请模型补译，补不上的标需复核。"""
-    job.residual = job.shell.repair_residuals(job)
+    shell = job.shell
+
+    def on_progress(done: int, total: int) -> None:
+        # done 是已经修完（拿到回复）的条数；几条同时在修，按返回的算。
+        shell.progress("repair", done, total)
+        shell.status(f"正在补译遗留的原文（{done}/{total}）…")
+
+    outcome = run_residual_repair(
+        job.translations,
+        target_lang=shell.target_lang,
+        engine=shell.engine,
+        should_stop=shell.stop_event.is_set,
+        on_progress=on_progress,
+        log=shell.log,
+        allowed=not job.rate_limited,
+        repair_concurrency=shell.repair_concurrency(),
+        document_note=job.profile,
+        api_scheduler=shell.scheduler,
+    )
+    shell.report_residuals(job, outcome)
+    job.residual = outcome.residual
 
 
 def full_review(job: TaskJob) -> None:
