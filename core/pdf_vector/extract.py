@@ -242,6 +242,9 @@ def native_rows(page: fitz.Page, dpi: float) -> list[dict]:
                 pieces.append((piece, rot, vx, vy))
     if drawings is not None and not page.rotation:
         pieces = _join_spread_lines(pieces, drawings)
+    from .inline_math import atoms_of_piece, enabled as inline_math_enabled
+
+    with_atoms = inline_math_enabled() and not page.rotation
     for piece, rot, vx, vy in pieces:
         inked = [(c, box, s) for c, box, s in piece if not c.isspace()]
         spans = list({id(s): s for _c, _b, s in inked}.values())
@@ -263,6 +266,10 @@ def native_rows(page: fitz.Page, dpi: float) -> list[dict]:
             "color": [((col >> 16) & 255) / 255, ((col >> 8) & 255) / 255, (col & 255) / 255],
             "ocr_score": None, "source_passes": ["native"],
         })
+        if with_atoms and rot == 0 and not out[-1]["formula"]:
+            atoms = atoms_of_piece(piece, drawings or ())
+            if atoms:
+                out[-1]["math_atoms"] = atoms
     return out
 
 
@@ -1009,6 +1016,8 @@ def group_paragraphs(rows, V, Hs):
                     # → 「蕴含。」), this one may start right after it instead of leaving the gap
                     **({"run_in_after": rows[run_in_heads[g[0]]]["display_box"]} if g[0] in run_in_heads else {}),
                     "formula": all(m.get("formula") for m in mem),
+                    **({"math_atoms": atoms} if (atoms := [a for m in mem for a in (m.get("math_atoms") or [])])
+                       else {}),
                     "ocr_score": (sum(scores) / len(scores)) if scores else None,
                     "words": [w for m in mem for w in (m.get("words") or [])] or None, "source_passes": sorted({p for m in mem for p in m["source_passes"]})})
     for r in out:
