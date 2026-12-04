@@ -31,6 +31,7 @@ from core.mixed_language import (
 from core.residual_pipeline import run_residual_pass
 from core.review_context import contexts_by_block, sent_blocks
 from core.translation_core.job import FileJob
+from core.translation_core.rules_memory import final_for_session
 from core.translation_core.rules_units import same_text
 from core.translation_core.wording import (
     REASON_KEY_INFO,
@@ -342,11 +343,5 @@ def close_memory_session(job: FileJob) -> None:
         return
     mixed = set(job.mixed)
     job.shell.term_memory.close(
-        session,
-        {
-            text: job.translations[text]
-            for text in job.remaining
-            if text in job.translations and text not in job.review_accepted and text not in job.review_drafts
-        },
-        counts=Counter(text for text in job.sent.values() if text not in mixed),
+        session, final_for_session(job), counts=Counter(text for text in job.sent.values() if text not in mixed)
     )

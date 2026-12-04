@@ -82,19 +82,15 @@ from core.cad_writeback import (
     TABLE_CELL_CODES,
     shx_safe,
 )
-from core.aligned_quality_steps import residual_reason
 from core.document_profile import is_context_sensitive
 from core.internal_switches import (
-    ALIGN_RESIDUAL_REPAIR,
-    ALIGN_STORE_SENTENCES,
     GRID_CONTEXT,
     is_enabled,
 )
 from core.grid_context import grid_context_block
-from core import typography_step
 from core.translation_core.drawing_job import DrawingJob
+from core.translation_core.wording import REASON_RESIDUAL
 from core.key_info_check import REVIEW_PROBLEM as KEY_INFO_PROBLEM
-from core.review_context import neighbour_contexts
 from core.cad_language import (
     NON_LATIN_SCRIPT_RE as _NON_LATIN_SCRIPT_RE,
     TARGET as _LANG_TARGET,
@@ -112,7 +108,7 @@ from core.language_registry import get_target_lang_display
 
 # 摘要表格给人看；manifest / report 里仍存内部状态码。
 _UNIT_STATUS_LABELS = {"translated": "已翻译", "unresolved": "未译出", "kept": "已是目标语言", "review": "需复核"}
-_RESIDUAL_PROBLEM = "译文中仍有原文"
+_RESIDUAL_PROBLEM = REASON_RESIDUAL  # 与另外几种格式同一句（core.translation_core.wording）
 #: 补齐的质量工序标需复核时，报告「问题」一栏写什么。
 _QUALITY_PROBLEMS = {"residual": _RESIDUAL_PROBLEM, "key_info": KEY_INFO_PROBLEM}
 
@@ -3193,10 +3189,6 @@ class CadTranslationPipeline:
         )
         job.remaining = [text for text in remaining if text not in translations]
 
-    def _drawing_review_contexts(self, job: DrawingJob) -> None:
-        """R3.2：复查时带前后各 3 条文字，按图纸里文字实体的先后取，与 Word 同一个取法。"""
-        self._review_contexts = neighbour_contexts(job.texts)
-
     def _drawing_route(self, job: DrawingJob) -> None:
         """S5：程序拿不准语种的，交给会回报语种的翻译器；其余走普通翻译。"""
         job.checked = (
@@ -3327,130 +3319,9 @@ class CadTranslationPipeline:
             text for text in job.texts if text in translations and text not in job.glossary_hits
         ]
 
-    # 补齐的质量工序（docs/UNIFIED_CORE_STEP_INVENTORY_2026-12-02.md）：只标需复核，不丢译文。
-
-    def _drawing_repair_residuals(self, job: DrawingJob) -> None:
-        """R6.2：译文里还夹着原文的，带着残留片段请模型补译。
-
-        补译改好的直接更新译文（只收这张图纸自己的数字规则也过得了的）。
-        """
-        translations, found, source = job.translations, job.quality_review, job.source
-        model_texts = job.model_texts
-        if self.quality_steps is None or not model_texts or not is_enabled(ALIGN_RESIDUAL_REPAIR):
-            return
-        self._check_stop()
-        repaired = self.quality_steps.repair_residuals(
-            [(text, translations[text]) for text in model_texts],
-            target_lang=job.options.target_lang,
-            document_note=self.document_profile,
-            should_stop=self.stop_requested,
-            log=lambda level, message: self._emit("translate", 1, 1, message, fraction=1.0, level=level),
-            label=source.name,
-        )
-        for text, value in repaired.fixes.items():
-            valid, _reason = self._check_translation(text, value)
-            if valid:
-                translations[text] = value
-            elif text not in repaired.remaining:
-                found[text] = ("residual", f"{_RESIDUAL_PROBLEM}：补译后的译文没有通过图纸的数字检查")
-        for text, spans in repaired.remaining.items():
-            found[text] = ("residual", residual_reason(spans, _RESIDUAL_PROBLEM))
-        for item in repaired.released:
-            found.setdefault(item.source_text, ("residual", _RESIDUAL_PROBLEM))
-
-    def _drawing_typography(self, job: DrawingJob) -> None:
-        """Q7 排印规则（内部开关 typography_rules）：残留修复之后、关键信息核对之前，只动这次模型译的。
-
-        图纸的 SHX 字体里常没有不换行空格，加进来的空格一律用普通空格。
-        """
-        translations = job.translations
-        own = {text: translations[text] for text in job.model_texts if text in translations}
-        changed = typography_step.apply(own, job.options.target_lang, plain_spaces=True)
-        if changed:
-            for text in changed:
-                translations[text] = own[text]
-            self._emit(
-                "translate", 1, 1, f"{job.source.name}：{typography_step.log_line(len(changed))}",
-                fraction=1.0,
-            )
-
-    def _drawing_terms_not_applied(self, job: DrawingJob) -> None:
-        """R5.11：没采用「始终采用」词条设定译法的（已重译仍不符），译文照常写进图纸，在对照表里标需复核。"""
-        if self._term_session is None:
-            return
-        for text in sorted(self._term_session.not_applied_texts()):
-            if text in job.translations:
-                job.term_review[text] = self._term_session.not_applied_detail(text)
-        job.stats.term_not_applied = len(job.term_review)
-
-    def _drawing_close_memory(self, job: DrawingJob) -> None:
-        """R9.3：收尾记忆库会话，模型新译的短词在「自动识别场景」下自动保存（R9.5）；
-        复查后采用、写最后一版的不当标准译法。"""
-        if self._term_session is None:
-            return
-        translations = job.translations
-        self._term_stage = "translate"
-        occurrences: dict[str, int] = {}
-        for unit in job.candidates:
-            for run in unit.runs or (CadTextRun(0, len(unit.plain_text), unit.plain_text),):
-                occurrences[run.text] = occurrences.get(run.text, 0) + 1
-        self.term_memory.close(
-            self._term_session,
-            {
-                text: translations[text]
-                for text in job.remaining
-                if text in translations and text not in job.review_accepted and text not in job.review_drafts
-            },
-            counts=occurrences,
-        )
-
-    def _drawing_store_sentences(self, job: DrawingJob) -> None:
-        """R9.1：整句最终译文存进记忆库（R9.2 入库口照样拦），下次翻同一张图直接复用。"""
-        if self._term_session is None:
-            return
-        translations = job.translations
-        self._store_sentences(
-            {
-                text: translations[text]
-                for text in job.remaining
-                if text in translations
-                and text not in job.review_accepted
-                and text not in job.review_drafts
-                and text not in job.term_review
-                and text not in job.quality_review
-                and text not in job.kept_texts
-            },
-            options=job.options,
-        )
-
     def _drawing_done(self, job: DrawingJob) -> None:
         timings = job.timings
         timings["translate"] = round(time.perf_counter() - job.started_at - timings["scan"] - timings["match"], 4)
-
-    def _store_sentences(self, pairs: Mapping[str, str], *, options: CadPipelineOptions) -> None:
-        """整句最终译文存进记忆库（R9.1、R9.2）。调用方已排除需复核、复查后才采用的。"""
-        if (
-            self.quality_steps is None
-            or self.term_memory is None
-            or self._term_session is None
-            or not is_enabled(ALIGN_STORE_SENTENCES)
-        ):
-            return
-        smart = bool(getattr(self.term_memory, "smart_mode", False))
-        # 「自动识别场景」下离开上下文会译错的短词另存成带备注的词条，这里不存。
-        kept = {
-            text: value
-            for text, value in pairs.items()
-            if value and value.strip() != text.strip() and not (smart and is_context_sensitive(text))
-        }
-        if kept:
-            self.quality_steps.store_sentences(
-                kept,
-                pair_for_text=self.term_memory.pair_for(self._term_session),
-                target_lang=options.target_lang,
-                log=self._term_log,
-            )
-
 
 def _discard_evidence(evidence_dir: Path) -> None:
     """Drop the evidence DXF copies of a drawing that passed verification.
