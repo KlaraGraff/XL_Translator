@@ -41,6 +41,7 @@ export const ICON_NAMES = [
   "link",
   "trans",
   "star",
+  "rules",
 ] as const;
 
 export type IconName = (typeof ICON_NAMES)[number];
@@ -215,6 +216,11 @@ const SYMBOLS: Record<IconName, { viewBox: string; body: string }> = {
     viewBox: "0 0 24 24",
     // 五角星：设置「更新与关于」页「去点 Star」按钮和旁边的 Star 数。
     body: '<path d="m12 3.8 2.5 5.1 5.6.8-4.05 3.95.95 5.6L12 16.6l-5 2.65.95-5.6L3.9 9.7l5.6-.8Z"/>',
+  },
+  // 「我的规则」：三行带勾的清单。
+  rules: {
+    viewBox: "0 0 24 24",
+    body: '<path d="M10 6h10.5M10 12h10.5M10 18h10.5"/><path d="M3.5 6l1.4 1.4L7.5 4.8M3.5 12l1.4 1.4 2.6-2.6M3.5 18l1.4 1.4 2.6-2.6"/>',
   },
 };
 

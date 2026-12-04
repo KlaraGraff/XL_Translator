@@ -29,6 +29,7 @@ const FILTERS: Record<string, { name: string; extensions: string[] }> = localize
   xltprompt: { name: t("Translator 提示词"), extensions: ["xltprompt"] },
   xltmem: { name: t("Translator 记忆库备份"), extensions: ["xltmem"] },
   xltpair: { name: t("Translator 记忆库（单个语言对）"), extensions: ["xltpair"] },
+  xltrules: { name: t("Translator 规则包"), extensions: ["xltrules"] },
 }));
 
 function filtersFor(defaultFilename: string): Array<{ name: string; extensions: string[] }> {

@@ -129,7 +129,22 @@ class WordBatchIntegrityError(RuntimeError):
     """Raised when a Word batch response cannot be mapped back to every input."""
 
 
-def translate_word_texts(
+def translate_word_texts(texts: list[str], engine: TranslationEngine, *args, **kwargs) -> dict[str, str]:
+    """见 ``_translate_word_texts_plain``。有「我的规则」时：保留原文的不送、原样交回；送出去的
+    每批经 ``RuleEngine`` 遮住受保护片段、附上命中的附加要求。核对、免于复核在
+    ``core.word_recovery_pool._evaluate_word_translation`` 里（Word 的复查重译走那里）。"""
+    from core.user_rules.session import RuleEngine, current as current_rules
+
+    session = current_rules()
+    if session is None or not texts:
+        return _translate_word_texts_plain(texts, engine, *args, **kwargs)
+    send, kept = session.split_kept(list(texts))
+    results = _translate_word_texts_plain(send, RuleEngine(engine, session), *args, **kwargs) if send else {}  # pyright: ignore[reportArgumentType] 包装同接口
+    results.update({text: text for text in kept})
+    return results
+
+
+def _translate_word_texts_plain(
     texts: list[str],
     engine: TranslationEngine,
     target_lang: str,

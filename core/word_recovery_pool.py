@@ -47,6 +47,7 @@ from core.translation_review import (
     review_translations,
 )
 from core.word_batching import WordBatchRunStats, translate_word_texts
+from core.user_rules.session import USER_RULE_ISSUE, current as current_rules
 from core.zh_hant import lang_base
 from engines.base_engine import engine_supports_chat
 
@@ -218,6 +219,41 @@ def _unexpected_script_issue(fragments: list[str]) -> TranslationValidationIssue
 
 
 def _evaluate_word_translation(
+    source: str,
+    translated: str | None,
+    *,
+    source_lang: str,
+    target_lang: str,
+    allow_recovery: bool,
+) -> _WordRetryEvaluation:
+    """Word 的译文检查。有「我的规则」时：保留原文的原样回来算通过；官方检查报的问题被「免于复核」
+    放行时算通过；通过了还要过受保护片段和「核对」，没过的和官方检查没过一样重译、复查，
+    最后仍不行的标需复核。"""
+    evaluation = _evaluate_word_translation_plain(
+        source, translated, source_lang=source_lang, target_lang=target_lang, allow_recovery=allow_recovery
+    )
+    session = current_rules()
+    if session is None or not str(source or "").strip():
+        return evaluation
+    candidate = _candidate_validation_text(translated)
+    if session.keeps_source(source) and candidate.strip() == str(source).strip():
+        return _WordRetryEvaluation(True, TranslationValidationResult())
+    if not evaluation.accepted and session.waive(source, {issue.code for issue in evaluation.validation.issues}):
+        evaluation = _WordRetryEvaluation(True, TranslationValidationResult())
+    if evaluation.accepted:
+        problem = session.judge(source, candidate)
+        if problem:
+            return _WordRetryEvaluation(
+                False,
+                TranslationValidationResult(
+                    status=VALIDATION_STATUS_FAIL,
+                    issues=(TranslationValidationIssue(code=USER_RULE_ISSUE, message=problem),),
+                ),
+            )
+    return evaluation
+
+
+def _evaluate_word_translation_plain(
     source: str,
     translated: str | None,
     *,

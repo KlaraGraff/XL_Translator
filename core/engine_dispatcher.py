@@ -3,6 +3,8 @@
 根据用户配置实例化对应引擎，对外暴露统一的 translate_batch() 接口。
 云端引擎使用 ThreadPoolExecutor 并发发送批次，Ollama 保持原有 asyncio 逻辑不变。
 """
+import contextvars
+import inspect
 import math
 import random
 import re
@@ -10,7 +12,7 @@ import threading
 import time
 from collections.abc import Callable, Mapping, Sequence
 from concurrent.futures import FIRST_COMPLETED, ThreadPoolExecutor, wait
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 
 from loguru import logger
 
@@ -61,6 +63,7 @@ from core.numbered_batch import PartialBatchError, numbered_enabled
 from core.batch_tiers import FixedSizer, report_error, report_ok, text_feed
 from core.unit_order import UnitOrder, plan_batches
 from core.context_pack import ContextPack
+from core.user_rules.session import RuleEngine, RuleSession, current as current_rules
 from core.strong_retry import StrongRetry
 from core.surface_settings import is_extension_key, surface_setting
 from core.translation_protocol import should_apply_quality_filter
@@ -591,7 +594,7 @@ def activate_translation_surface(settings: AppSettings, surface: str) -> AppSett
     return settings
 
 
-def translate_texts(
+def _translate_texts_plain(
     texts: list[str],
     engine: TranslationEngine,
     target_lang: str,
@@ -882,7 +885,7 @@ def _attach_partial_results(exc: BaseException, results: dict) -> None:
         pass
 
 
-def translate_texts_with_sources(
+def _translate_texts_with_sources_plain(
     texts: list[str],
     engine: TranslationEngine,
     target_lang: str,
@@ -1947,14 +1950,21 @@ def quality_rule_problem(
     *,
     source_lang: str = "zh",
     extra_check: Callable[[str, str], str] | None = None,
+    user_rules: RuleSession | None = None,
 ) -> str:
-    """规则检查：通过返回空串，没通过返回给模型看的一句话。"""
+    """规则检查：通过返回空串，没通过返回给模型看的一句话。
+
+    ``user_rules``：「我的规则」里的「免于复核」命中、且问题都在放行范围内的，不算没通过。"""
     problems: list[str] = []
     result = validate_translation(
         source, translation, target_lang=target_lang, source_lang=source_lang,
         profile=VALIDATION_PROFILE_STRICT,
     )
-    if result.is_fail and not _harmless_echo(source, result, source_lang, target_lang):
+    if (
+        result.is_fail
+        and not _harmless_echo(source, result, source_lang, target_lang)
+        and not (user_rules and user_rules.waive(source, {issue.code for issue in result.issues}))
+    ):
         problems.append(describe_validation(result) or "译文没有通过自动检查")
     if extra_check is not None:
         extra = str(extra_check(source, translation) or "").strip()
@@ -2027,6 +2037,7 @@ def _apply_quality_filter(
     恢复成原文不允许静默：每条都记入 ``stats.quality_reset_reasons``，由任务层汇入结果报告。
     """
     stats = stats if stats is not None else TranslationBatchRunStats()
+    rules = _RULES.get()
     already_untranslated = stats.untranslated_sources | stats.stopped_sources
     failures: list[RuleFailure] = []
     reset_count = 0
@@ -2057,7 +2068,7 @@ def _apply_quality_filter(
         if not should_apply_quality_filter(results[src]):
             continue
         problem = quality_rule_problem(
-            src, results[src], target_lang, source_lang=source_lang, extra_check=extra_check,
+            src, results[src], target_lang, source_lang=source_lang, extra_check=extra_check, user_rules=rules,
         )
         if not problem and check_length:
             problem = length_anomaly(src, results[src])
@@ -2081,7 +2092,7 @@ def _apply_quality_filter(
                 failures,
                 engine=review.engine,
                 rule_problem=lambda s, t: quality_rule_problem(
-                    s, t, target_lang, source_lang=source_lang, extra_check=extra_check,
+                    s, t, target_lang, source_lang=source_lang, extra_check=extra_check, user_rules=rules,
                 ),
                 retranslate=lambda s, prev, why: _retranslate_one(
                     s, prev, why, review=review, target_lang=target_lang, source_lang=source_lang,
@@ -2143,3 +2154,100 @@ def _apply_quality_filter(
         logger.warning(f"因质量校验未通过，已强制保留 {reset_count} 条原文")
     if fatal is not None:
         raise fatal
+
+
+# ── 我的规则（工作包 6.1，细则 10.8，core.user_rules） ─────────────────────────
+#
+# 各格式的文字翻译都经过下面这两个函数，「我的规则」只在这里接一次：同一条规则在 Excel、Word、
+# PDF、CAD 和扩展格式上效果一样。没有规则（或内部开关关着）时原样调原来的函数，输出逐字节不变。
+
+#: 规则检查（``_apply_quality_filter``）要知道这次用哪一份规则：在调用方的线程里设、用完就还原。
+_RULES: contextvars.ContextVar[RuleSession | None] = contextvars.ContextVar("engine_dispatcher_rules", default=None)
+
+_PLAIN_SIGNATURE = inspect.signature(_translate_texts_plain)
+_SOURCES_SIGNATURE = inspect.signature(_translate_texts_with_sources_plain)
+
+
+def translate_texts(*args, user_rules: RuleSession | None = None, **kwargs) -> dict[str, str]:
+    """见 ``_translate_texts_plain``。``user_rules``：这次任务的「我的规则」（不给时看当前线程的）。"""
+    session = user_rules if user_rules is not None else current_rules()
+    if not session:
+        return _translate_texts_plain(*args, **kwargs)
+    bound = _PLAIN_SIGNATURE.bind(*args, **kwargs)
+    bound.apply_defaults()
+    params = bound.arguments
+    stats = params.get("stats") or TranslationBatchRunStats()
+    send, kept = session.split_kept(list(params["texts"] or []))
+    results: dict[str, str] = {}
+    if send:
+        params.update(
+            texts=send,
+            engine=RuleEngine(params["engine"], session),
+            extra_check=session.compose_check(params.get("extra_check")),
+            stats=stats,
+        )
+        token = _RULES.set(session)
+        try:
+            results = _translate_texts_plain(**params)
+        finally:
+            _RULES.reset(token)
+        _finish_user_rules(session, results, stats)
+    results.update({text: text for text in kept})
+    return results
+
+
+def translate_texts_with_sources(
+    *args, user_rules: RuleSession | None = None, **kwargs
+) -> dict[str, TranslationLanguageResult]:
+    """见 ``_translate_texts_with_sources_plain``。这一路没有规则检查：「核对」没通过的另走一遍
+    ``translate_texts``（复查、重译，仍不行的保留原文、标需复核）。"""
+    session = user_rules if user_rules is not None else current_rules()
+    if not session:
+        return _translate_texts_with_sources_plain(*args, **kwargs)
+    bound = _SOURCES_SIGNATURE.bind(*args, **kwargs)
+    bound.apply_defaults()
+    params = bound.arguments
+    stats = params.get("stats") or TranslationBatchRunStats()
+    plain_engine = params["engine"]
+    send, kept = session.split_kept(list(params["texts"] or []))
+    results: dict[str, TranslationLanguageResult] = {}
+    if send:
+        params.update(texts=send, engine=RuleEngine(plain_engine, session), stats=stats)
+        results = _translate_texts_with_sources_plain(**params)
+        failing = [
+            source for source, value in results.items()
+            if source not in stats.untranslated_sources and session.check(source, str(value.translation or ""))
+        ]
+        if failing:
+            logger.info(f"我的规则：{len(failing)} 条译文不符合「核对」规则，正在请模型复查")
+            again = translate_texts(
+                failing, plain_engine, params["target_lang"], params["system_prompt"], params["batch_size"],
+                params["concurrency"], None, params.get("error_callback"),
+                should_stop=params.get("should_stop"), api_scheduler=params.get("api_scheduler"),
+                stats=stats, throughput_unlocked=params.get("throughput_unlocked", False),
+                transient_retries=params.get("transient_retries", DEFAULT_TRANSIENT_RETRIES),
+                max_chars=params.get("max_chars"), item_retries=params.get("item_retries", 0),
+                context_label=params.get("context_label", "Excel"), user_rules=session,
+                # 重新翻一遍：这一路有规则检查，不符合的交模型复查、带着问题重译。
+                source_lang=next((str(results[s].source_lang) for s in failing if results[s].source_lang), "auto"),
+            )
+            for source in failing:
+                if source in again:
+                    results[source] = replace(results[source], translation=again[source])
+        flat = {source: str(value.translation or "") for source, value in results.items()}
+        _finish_user_rules(session, flat, stats)
+        for source, translation in flat.items():
+            if translation != results[source].translation:
+                results[source] = replace(results[source], translation=translation)
+    for text in kept:
+        results[text] = TranslationLanguageResult(source_text=text, translation=text)
+    return results
+
+
+def _finish_user_rules(session: RuleSession, results: dict[str, str], stats: TranslationBatchRunStats) -> None:
+    """定稿后：受保护片段再核对一遍（复查重译可能改过），不在的保留原文、标需复核；
+    核对复查后仍不符合、已恢复成原文的计进报告。"""
+    skip = stats.untranslated_sources | stats.stopped_sources
+    for source, reason in session.verify_protected(results, skip=skip).items():
+        stats.record_quality_reset(source, reason)
+    session.note_check_failures({**stats.review_drafts, **stats.quality_reset_reasons})

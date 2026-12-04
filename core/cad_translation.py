@@ -30,6 +30,7 @@ from typing import Any, Protocol
 
 from loguru import logger
 
+from core.user_rules.active import kept_by_user_rules
 from core.output_metadata import is_translation_output
 
 from core.cad_cache import CadDxfCache
@@ -2941,6 +2942,7 @@ class CadTranslationPipeline:
                     1 for unit in output_units
                     if _is_residual_foreign_text(unit.plain_text, options.target_lang)
                     and unit.plain_text.strip() not in flagged
+                    and not kept_by_user_rules(unit.plain_text)
                 )
             # 只数原文没有的乱码字符：原文自带的勾选框 □ 照抄进译文不算
             garbled_targets = {

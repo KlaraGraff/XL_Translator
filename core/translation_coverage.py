@@ -7,6 +7,7 @@ from dataclasses import dataclass, field
 
 from core.language_registry import AUTO_SOURCE_LANG, is_auto_source_lang
 from core.translation_filter import should_translate
+from core.user_rules.active import kept_by_user_rules
 
 #: 原文语言未知（「自动识别」没认出来）时补译判定用的源语言值。
 AUTO_COVERAGE_SOURCE = AUTO_SOURCE_LANG
@@ -516,9 +517,14 @@ def looks_like_source_text(
     source_lang: str,
     target_lang: str,
 ) -> bool:
-    """Return whether text is a credible source-language segment."""
+    """Return whether text is a credible source-language segment.
+
+    「我的规则」要求保留原文（或免于「译文与原文相同」）的段落原样留着是对的，不算未译源文。
+    """
     cleaned = clean_coverage_text(text)
     if not cleaned:
+        return False
+    if kept_by_user_rules(text):
         return False
 
     source_lang = resolve_coverage_source_lang(source_lang)

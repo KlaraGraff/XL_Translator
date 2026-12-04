@@ -225,7 +225,19 @@ def split_mixed_language_sources(
     return normal, mixed
 
 
-def translate_mixed_language_texts(
+def translate_mixed_language_texts(texts: list[str], *, system_prompt: str, **kwargs) -> dict[str, MixedLanguageResult]:
+    """混合语言翻译入口：有「我的规则」时先经 ``core.user_rules.mixed`` 处理，见那里的说明。"""
+    from core.user_rules.session import current as current_rules
+
+    session = current_rules()
+    if session is None or not texts:
+        return _translate_mixed_language_texts_plain(texts, system_prompt=system_prompt, **kwargs)
+    from core.user_rules import mixed as rules_mixed
+
+    return rules_mixed.run(session, list(texts), _translate_mixed_language_texts_plain, system_prompt, kwargs)
+
+
+def _translate_mixed_language_texts_plain(
     texts: list[str],
     *,
     engine: TranslationEngine,
@@ -434,7 +446,22 @@ def _check_mixed_result(
             result.leftover = tuple(
                 leftover_foreign_fragments(result.source, result.translation, target_lang=target_lang)
             )
+        _apply_user_exemptions(result)
     return result
+
+
+def _apply_user_exemptions(result: MixedLanguageResult) -> None:
+    """「我的规则」里的「免于复核」：官方检查报的问题都被放行时，这条按通过处理。"""
+    from core.user_rules.model import EXEMPT_RESIDUAL
+    from core.user_rules.session import current as current_rules
+
+    session = current_rules()
+    if session is None:
+        return
+    if result.validation.is_fail and session.waive(result.source, {issue.code for issue in result.validation.issues}):
+        result.validation = TranslationValidationResult()
+    if result.leftover and EXEMPT_RESIDUAL in session.exempted(result.source):
+        result.leftover = ()
 
 
 def _strip_long_body_whitelist(text: str) -> str:

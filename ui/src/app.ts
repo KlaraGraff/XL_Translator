@@ -36,6 +36,8 @@ import * as pdfView from "./views/pdf";
 import * as cadView from "./views/cad";
 import * as tasksView from "./views/tasks";
 import * as libraryView from "./views/library";
+import * as rulesView from "./views/rules";
+import { loadRules } from "./user-rules";
 import * as settingsView from "./views/settings";
 import * as helpView from "./views/help";
 import * as feedbackView from "./views/feedback";
@@ -248,6 +250,7 @@ function main(): void {
   registerView("cad", cadView);
   registerView("tasks", tasksView);
   registerView("library", libraryView);
+  registerView("rules", rulesView);
   registerView("settings", settingsView);
   registerView("help", helpView);
   registerView("feedback", feedbackView);
@@ -256,6 +259,8 @@ function main(): void {
   registerViewAlias("mcp", "extensions", { tab: "agents" });
 
   navigate("home");
+  // 「我的规则」：内部开关打开时侧栏才显示这一项，翻译页右栏也据此显示条数。读不出时不显示。
+  void loadRules().catch((error) => console.debug("user rules not loaded", error));
   // 启动三个时间点之三（另两个在引擎里记，见 core/startup_timing.py）：首页画完后告诉引擎一声，
   // 只写进 app.log，不显示。两帧之后才算真画到了屏幕上。
   window.requestAnimationFrame(() => window.requestAnimationFrame(() => void reportFirstScreen()));

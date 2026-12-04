@@ -22,6 +22,8 @@
 //   paused --end-paused（仅 PDF）--> running（等终态事件，同上落回 setup+横幅）
 // 「right column 运行时锁定」「完成横幅 + 复位」等细节见下方实现与文件尾的架构说明。
 
+import { buildUserRulesField, userRulesPayload, userRulesRecipePart } from "./workspace-user-rules";
+import { onRulesChanged } from "../user-rules";
 import { invoke } from "@tauri-apps/api/core";
 import { open } from "@tauri-apps/plugin-dialog";
 
@@ -1118,12 +1120,17 @@ function nextToken(tokens: Map<Surface, number>, surface: Surface): number {
   return next;
 }
 
+const userRulesWatch = new Map<Surface, () => void>();
+
 export function mountWorkspace(container: HTMLElement, params: ViewParams, surface: Surface): void {
   const st = stateOf(surface);
   const token = nextToken(mountTokens, surface);
   const isCurrent = () => token === mountTokens.get(surface) && st.renderer !== null;
   const taskId = text(params.taskId);
   st.renderer = () => renderInto(container, surface);
+  // 规则库读到或改了之后，右栏「我的规则」和配方句跟着变。
+  userRulesWatch.get(surface)?.();
+  userRulesWatch.set(surface, onRulesChanged(() => rerender(surface)));
   if (surface === "pdf") markPdfRouteCapsStale();
   // PDF / CAD 页顶栏的「使用说明」：随时再打开图文指引。
   if (surface === "pdf" || surface === "cad") setGuideEntry({ label: t("使用说明"), onClick: () => openGuide(surface) });
@@ -1194,6 +1201,8 @@ function cadConverterReady(st: SurfaceState): boolean {
 
 export function unmountWorkspace(surface: Surface): void {
   nextToken(mountTokens, surface);
+  userRulesWatch.get(surface)?.();
+  userRulesWatch.delete(surface);
   // 「已扫描到 N 个文件」只说这一页：人切到别的页面后不再挂着（别的提示不动，
   // 有些是故意「做完再跳页」时弹给下一页看的）。
   scanToasts.get(surface)?.remove();
@@ -3485,6 +3494,8 @@ function buildColRight(surface: Surface, st: SurfaceState, active: boolean): HTM
   if (outputMode) scroll.append(outputMode);
   // 运行时注册的类型的补充要求存在 settings.extensions[<id>].domain_preset，与「设置 · 翻译参数」里该类型的页签同一项。
   if (surface !== "pdf") scroll.append(buildDomainField(surface, st, active));
+  const userRules = buildUserRulesField(active, () => refreshRecipe(surface, st));
+  if (userRules) scroll.append(userRules);
 
   const advanced = buildAdvancedFold(surface, st, active);
   if (advanced) scroll.append(advanced);
@@ -3536,6 +3547,8 @@ function recipeParts(surface: Surface, st: SurfaceState): { lead: string; parts:
     // 「无」单独挂在后面看不出指的是什么，写成「无补充要求」。
     parts.push(st.domainPreset && st.domainPreset !== NO_EXTRA_PROMPT ? st.domainPreset : t("无补充要求"));
   }
+  const rulesPart = userRulesRecipePart();
+  if (rulesPart) parts.push(rulesPart);
   return { lead, parts };
 }
 
@@ -4352,6 +4365,7 @@ function buildPayload(surface: Surface, st: SurfaceState): JsonObject {
     selected_paths: st.files.filter((f) => st.selected.has(f.path)).map((f) => normalizeUserPath(f.path)),
     untranslated_only: Boolean(st.toggles.get("untranslated")),
     target_lang: st.targetLang,
+    ...userRulesPayload(),
   };
   // 「接着上次继续」：底稿目录跟着请求走，Excel / Word 一律按补译跑。这里不读开关的 UI
   // 状态——开关只是把这个决定显示出来，真正保证补译的是这一行。

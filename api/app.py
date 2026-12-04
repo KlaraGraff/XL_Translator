@@ -46,6 +46,7 @@ from api.routes import (
     config_transfer as config_transfer_routes,
     maintenance as maintenance_routes,
     feedback as feedback_routes,
+    user_rules as user_rules_routes,
 )
 from api.routes._shared import _json_error
 from api.routes.config_transfer import CORRUPT_IMPORT_DETAIL
@@ -280,6 +281,7 @@ def create_app(
     config_files_routes.register(app)
     maintenance_routes.register(app)
     feedback_routes.register(app)
+    user_rules_routes.register(app)
     extensions_routes.register(app)
 
 

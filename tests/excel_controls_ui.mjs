@@ -231,6 +231,12 @@ function createWorkspace() {
     showPathWithMiddleEllipsis: () => {},
     formatSizeKb: () => "",
     formatTime: () => "",
+    // 「我的规则」（user-rules.ts）：这里不读规则库，右栏不出现那一格。
+    rulesSnapshot: () => null,
+    activeRuleCount: () => 0,
+    rulesUsedThisRun: () => true,
+    setRulesUsedThisRun: () => {},
+    onRulesChanged: () => () => {},
   });
 
   vm.runInContext(loadModule("ui/src/components.ts"), context);
@@ -242,6 +248,7 @@ function createWorkspace() {
     "workspace-start-blocked",
     "workspace-pdf-route",
     "workspace-output-location",
+    "workspace-user-rules",
   ]) {
     vm.runInContext(loadModule(`ui/src/views/${part}.ts`), context);
   }
