@@ -142,7 +142,7 @@ def misplaced_rules(source_page, output_page) -> list[str]:
     for rule, sides in rules:
         now = _touching(rule, output_glyphs)
         if any(before and not before & after for before, after in zip(sides, now)):
-            if any(_carried(rule, sides, other, output_glyphs) for other in moved):
+            if any(_carried(rule, sides, other, output_glyphs) for other in moved if not _same_place(rule, other)):
                 continue
             lost.append("".join(sorted(sides[0] | sides[1])))
     return lost
@@ -154,6 +154,10 @@ def _moved_rules(output_page) -> list[tuple[float, float, float, float]]:
     from core.internal_switches import PDF_INLINE_MATH, is_enabled
 
     return _short_rules(output_page) if is_enabled(PDF_INLINE_MATH) else []
+
+
+def _same_place(rule, other) -> bool:
+    return all(abs(a - b) < 1.0 for a, b in zip(rule, other))
 
 
 def _carried(rule, sides, other, output_glyphs) -> bool:

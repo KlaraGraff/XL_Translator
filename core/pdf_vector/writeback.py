@@ -198,14 +198,15 @@ TOKEN_RE = re.compile(rf"[{_CJK_CHARS}]|[^\s{_CJK_CHARS}]+|\s+", re.S)
 NO_LINE_START = set("。，、；：！？）」』】》〕〉…—’”・,.;:!?)]}%")
 
 
-def wrap(text: str, font: fitz.Font, fs: float, widths: list[float], squeeze: float = 1.0) -> list[str] | None:
+def wrap(text: str, font: fitz.Font, fs: float, widths: list[float], squeeze: float = 1.0,
+         token_re: re.Pattern = TOKEN_RE) -> list[str] | None:
     """Greedy wrap into len(widths) lines; words, numbers and codes never split.
     ``squeeze`` narrows the glyphs (width factor), as written by place_line.
 
     A closing mark never starts a line (讲义第 18 页页尾的「。」单独掉到下一行): when it does not
     fit, the character before it goes down with it (and any marks in between, 「真。）」).
     Nothing hangs past the end of the line: 「示例」框里挂在行尾的「。）」压到了框线上."""
-    toks = TOKEN_RE.findall(text)
+    toks = token_re.findall(text)
 
     def width(s: str) -> float:
         return font.text_length(s.rstrip(), fontsize=fs) * squeeze
@@ -1076,7 +1077,7 @@ def layout_row(
         from .inline_math import SlotFont
 
         text = row["_slotted"]
-        font = SlotFont(font, row["_slots"], row["_base"])
+        font = SlotFont(font, row["_slots"], row["_base"], row.get("_em"))
     lines = row.get("line_boxes") or [row["display_box"]]
     if rot == 0 and row.get("run_in_after") and len(lines) > 1:
         lines = close_run_in_gap(row, lines, layout)
@@ -1084,6 +1085,11 @@ def layout_row(
     thick_px = statistics.median(g[3] for g in geo)
     k = dpi / 72.0
     target = row["_base"]
+    slot_tokens = {}
+    if row.get("_slots"):
+        from .inline_math import SLOT_TOKEN_RE
+
+        slot_tokens = {"token_re": SLOT_TOKEN_RE}
     multi = len(lines) > 1
     if multi:
         anchor_left = row.get("line_align") != "centre"
@@ -1142,7 +1148,7 @@ def layout_row(
     def try_fit(fs, squeeze, use_extra, height_scale=1.0):
         used = slots + extra_lines(height_scale) if use_extra else list(slots)
         widths = [(s["len"] + s["fwd"] + s["back"]) / k for s in used]
-        out = wrap(text, font, fs, widths, squeeze)
+        out = wrap(text, font, fs, widths, squeeze, **slot_tokens)
         return (out, used) if out else (None, None)
 
     sign = 1 if rot in (0, 270) else -1
@@ -1398,6 +1404,8 @@ def run(source: Path, manifest: Path, output: Path, preview: Path, report: Path,
     # rebuilding without them (never leave a hole)
     if failed:
         doc.close()
+        if formulas is not None:
+            formulas.close()
         keep_ids = {r["id"] for r in placed}
         return run_restricted(source, manifest, output, preview, report, keep_ids, skipped, data, fonts, fit,
                               overflow_policy, paint_raster)
@@ -1415,6 +1423,8 @@ def run(source: Path, manifest: Path, output: Path, preview: Path, report: Path,
     doc.subset_fonts()
     output.parent.mkdir(parents=True, exist_ok=True)
     doc.save(output, garbage=3, deflate=True)
+    if formulas is not None:
+        formulas.close()
     n_draw_out = len(page.get_drawings())
     doc.close()
     chk = fitz.open(output)
@@ -1483,11 +1493,11 @@ def _inline_formulas(src_doc, rows):
 
 def _clear_formula_rules(page, rows) -> None:
     """贴过去的公式块里的横线（「∆T」上的横线、小分数线）跟着公式块走：原处的删掉，不然留在译文上面。"""
-    clips = [fitz.Rect(atom["clip"]) for r in rows for atom in (r.get("_slots") or {}).values()]
-    if not clips:
+    rules = [fitz.Rect(rule) for r in rows for atom in (r.get("_slots") or {}).values() for rule in atom.get("rules", ())]
+    if not rules:
         return
-    for clip in clips:
-        page.add_redact_annot(clip + (-0.5, -0.5, 0.5, 0.5), fill=False)
+    for rule in rules:
+        page.add_redact_annot(rule + (-0.5, -0.8, 0.5, 0.8), fill=False)
     page.apply_redactions(images=fitz.PDF_REDACT_IMAGE_NONE, graphics=fitz.PDF_REDACT_LINE_ART_REMOVE_IF_COVERED,
                           text=fitz.PDF_REDACT_TEXT_NONE)
 
@@ -1497,7 +1507,7 @@ def _place_slotted_line(page, r, choice, line, plan, rot, start, centre, dpi, fo
     from .inline_math import SlotFont, draw_line
 
     fs, squeeze = plan["fontsize"], plan["squeeze"]
-    font = SlotFont(choice.font, r["_slots"], r["_base"])
+    font = SlotFont(choice.font, r["_slots"], r["_base"], r.get("_em"))
     _, _, bx, by = _baseline(line, fs, rot, start, centre, dpi)
     point = display_point_to_page(fitz.Point(bx, by), page)
     draw_line(page, choice.name, font, line, fs, point, r["_color"], squeeze, formulas)

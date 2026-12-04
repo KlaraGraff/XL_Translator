@@ -21,7 +21,11 @@ from .common import fitz
 
 # 写译文时每个公式块占一个私用区字符（宽度另算，画的时候换成原文那一块）
 SLOT_BASE = 0xE000
-SLOT_RE = re.compile("[-]")
+SLOT_RE = re.compile("[\\ue000-\\ue0ff]")
+# 折行用：公式块的占位字自成一截，前后都能断（「Bi = heqH/k」以前在空格处能断，换成一个字以后不能和
+# 旁边的字粘成一截宽过一行）
+_CJK = "\u3000-\u30ff\u3400-\u9fff\uf900-\ufaff\uff00-\uffef"
+SLOT_TOKEN_RE = re.compile(rf"[{_CJK}\ue000-\ue0ff]|[^\s{_CJK}\ue000-\ue0ff]+|\s+", re.S)
 _TEX_ROMAN = re.compile(r"(?:CMR|CMBX|CMTI|LMRoman)\d*(?:-\w+)?")
 _SUBSET = re.compile(r"^[A-Z]{6}\+")
 _WORDLIKE = re.compile(r"[^\W_]")
@@ -102,14 +106,17 @@ def atoms_of_piece(piece, drawings=()) -> list[dict]:
         text = "".join(x[0] for x in run).strip()
         if not text:
             continue
-        clip = fitz.Rect()
+        ink = fitz.Rect()
         for _ch, box, span, _k in marks:
             oy = span.get("origin", (0, box.y1))[1]
             size = span["size"]
-            clip |= fitz.Rect(box.x0, oy - 0.8 * size, box.x1, oy + 0.25 * size)
+            ink |= fitz.Rect(box.x0, oy - 0.8 * size, box.x1, oy + 0.25 * size)
+        clip = fitz.Rect(ink)
         # 不碰上一行和下一行
         clip.y0 = max(clip.y0, base - 0.95 * body_size)
         clip.y1 = min(clip.y1, base + 0.4 * body_size)
+        ink = fitz.Rect(clip)
+        rules = []
         for rule in drawings:
             near = 0.3 * body_size
             if (rule.height < 0.15 * body_size and rule.x0 >= clip.x0 - near and rule.x1 <= clip.x1 + near
@@ -117,9 +124,13 @@ def atoms_of_piece(piece, drawings=()) -> list[dict]:
                 # 横线的外框没有高度，并进来要按两个角算（并一个空框不起作用）；再留出线宽
                 clip.include_point(fitz.Point(rule.x0, rule.y0 - 0.5))
                 clip.include_point(fitz.Point(rule.x1, rule.y1 + 0.5))
+                rules.append([round(v, 2) for v in (rule.x0, rule.y0, rule.x1, rule.y1)])
         if clip.is_empty:
             continue
+        # clip：贴过去的范围（含横线）；ink：公式的字所在（留哪些字只看它，横线往旁边伸出去的那点不算）；
+        # rules：并进来的横线（原处要删掉的只有这些）
         out.append({"text": text, "clip": [round(v, 2) for v in (clip.x0, clip.y0, clip.x1, clip.y1)],
+                    "ink": [round(v, 2) for v in (ink.x0, ink.y0, ink.x1, ink.y1)], "rules": rules,
                     "base": round(base, 2), "size": body_size})
     return out
 
@@ -139,6 +150,10 @@ def _skeleton(text: str) -> list[tuple[str, int]]:
 
 def _is_alnum(ch: str) -> bool:
     return bool(_WORDLIKE.match(ch)) and not ("㐀" <= ch <= "鿿")
+
+
+def _is_latin(ch: str) -> bool:
+    return bool(ch) and ch.isascii() and ch.isalnum()
 
 
 def locate(translation: str, atoms: list[dict]) -> list[tuple[int, int, int]]:
@@ -171,6 +186,10 @@ def locate(translation: str, atoms: list[dict]) -> list[tuple[int, int, int]]:
             touch_after = after and sk[end][1] == sk[end - 1][1] + 1
             if ((touch_before and _is_alnum(before) and _is_alnum(needle[0]))
                     or (touch_after and _is_alnum(after) and _is_alnum(needle[-1]))):
+                continue
+            if len(needle) == 1 and _is_alnum(needle) and (_is_latin(before) or _is_latin(after)):
+                # 单个字母（c、k、H）：两边隔着空格也不能是拉丁字母，不然多半是单位或没译的词
+                # （「W/(m K)」里的 K），这样的块不贴，照旧用译文字体写
                 continue
             start_i = sk[hit][1]
             end_i = sk[end - 1][1] + 1
@@ -210,18 +229,23 @@ def with_slots(translation: str, atoms: list[dict]) -> tuple[str, dict[str, dict
 class SlotFont:
     """译文字体，量宽度时公式块按原文宽度（跟着字号缩放）算。``target`` 是这一行 100 % 的字号。"""
 
-    def __init__(self, font, slots: dict[str, dict], target: float):
+    def __init__(self, font, slots: dict[str, dict], target: float, em: float | None = None):
         self.font = font
         self.slots = slots
         self.target = target
+        # 译文 100 % 字号 target 对应原文字号 em（全大写标签写小一点时 target < em）
+        self.ratio = target / em if em else 1.0
+
+    def scale(self, ch: str, fontsize: float) -> float:
+        """公式块跟着译文缩放：译文和公式块按原文里正文和公式的比例来（原文正文字号是这块所在行的）。"""
+        return fontsize / (self.slots[ch]["size"] * self.ratio)
 
     def __getattr__(self, name):
         return getattr(self.font, name)
 
     def slot_width(self, ch: str, fontsize: float) -> float:
-        atom = self.slots[ch]
-        x0, _y0, x1, _y1 = atom["clip"]
-        return (x1 - x0) * fontsize / self.target
+        x0, _y0, x1, _y1 = self.slots[ch]["clip"]
+        return (x1 - x0) * self.scale(ch, fontsize)
 
     def text_length(self, text: str, fontsize: float = 11) -> float:
         plain = SLOT_RE.sub("", text)
@@ -229,8 +253,8 @@ class SlotFont:
         return width + sum(self.slot_width(ch, fontsize) for ch in SLOT_RE.findall(text) if ch in self.slots)
 
 
-def _keep_only(page, clips: list) -> None:
-    """页面上只留 ``clips`` 里的字和线：别的字、线、图片全删掉。"""
+def _keep_only(page, clips: list, inks: list) -> None:
+    """页面上只留 ``inks`` 里的字和 ``clips`` 里的线：别的字、线、图片全删掉。"""
     raw = page.get_text("rawdict", flags=fitz.TEXT_PRESERVE_WHITESPACE)
     # 要删的字按行连成一段一段，每段一个很扁的删除框（一个字一个框，一页几千个，要两分钟）
     runs: list[list[float]] = []
@@ -241,7 +265,7 @@ def _keep_only(page, clips: list) -> None:
                 y = round(span["origin"][1] - 0.3 * span["size"], 1)
                 for ch in span["chars"]:
                     x = (ch["bbox"][0] + ch["bbox"][2]) / 2
-                    if any(c.contains(fitz.Point(x, y)) for c in clips):
+                    if any(c.contains(fitz.Point(x, y)) for c in inks):
                         run = None
                         continue
                     if run is not None and run[2] == y:
@@ -273,16 +297,17 @@ def formula_source(source, atoms: list[dict]):
     """每个公式块一页：原文页的副本，只留这一块里的字和线，别的全删掉。贴过去的一块里只有它自己，
     译文 PDF 里不会藏着看不见的原文、整页的线和图片。第几页记在公式块的 ``_page`` 上。"""
     clips = [fitz.Rect(a["clip"]) for a in atoms]
+    inks = [fitz.Rect(a.get("ink") or a["clip"]) for a in atoms]
     # 先删成只剩所有公式块的一页（原文页字多，这一步删得最多），再每块复制一页删掉别的块
     doc = fitz.open()
     doc.insert_pdf(source, from_page=0, to_page=0)
-    _keep_only(doc[0], clips)
-    for n, (atom, clip) in enumerate(zip(atoms, clips)):
+    _keep_only(doc[0], clips, inks)
+    for n, atom in enumerate(atoms):
         if n:
             doc.fullcopy_page(0)
         atom["_page"] = n
-    for n, clip in enumerate(clips):
-        _keep_only(doc[n], [clip])
+    for n, (clip, ink) in enumerate(zip(clips, inks)):
+        _keep_only(doc[n], [clip], [ink])
     return doc
 
 
@@ -290,7 +315,6 @@ def draw_line(page, font_name: str, font: SlotFont, line: str, fs: float, point,
               squeeze: float, formulas) -> None:
     """横排一行：译文字体写字，遇到公式块就把原文那一块贴上（基线对齐）。``point`` 是基线起点（pt）。"""
     x = point.x
-    scale = fs / font.target
     for part in re.split(f"({SLOT_RE.pattern})", line):
         if not part:
             continue
@@ -298,6 +322,7 @@ def draw_line(page, font_name: str, font: SlotFont, line: str, fs: float, point,
             atom = font.slots[part]
             x0, y0, x1, y1 = atom["clip"]
             base = atom["base"]
+            scale = font.scale(part, fs)
             w = (x1 - x0) * scale * squeeze
             rect = fitz.Rect(x, point.y + (y0 - base) * scale, x + w, point.y + (y1 - base) * scale)
             page.show_pdf_page(rect, formulas, atom.get("_page", 0), clip=fitz.Rect(x0, y0, x1, y1), keep_proportion=False,

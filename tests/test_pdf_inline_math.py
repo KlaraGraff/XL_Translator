@@ -111,3 +111,28 @@ def test_a_rule_carried_with_its_formula_is_not_misplaced():
     assert not _carried(rule, sides, (218.4, 379.2, 233.9, 379.8), other)
     # 长短差太多：不是同一条
     assert not _carried(rule, sides, (218.4, 379.2, 260.0, 379.8), glyphs)
+
+
+def test_a_single_letter_next_to_latin_words_is_left_alone():
+    # 「W/(m K)」里的 K 是单位，不是公式里的 K
+    from core.pdf_vector.inline_math import locate
+
+    assert locate("导热系数 2.6 W/(m K)", [_atom("K")]) == []
+    assert locate("温度 K 为", [_atom("K")]) == [(3, 4, 0)]
+
+
+def test_the_rule_still_in_its_old_place_is_not_carried():
+    # 分子挪走了、分母还在，分数线还在原处：不能因为「下面还贴着原来的字」就放过
+    from core.pdf_babeldoc_geometry import misplaced_rules
+
+    src = fitz.open()
+    page = src.new_page(width=200, height=200)
+    page.insert_text((100, 95), "q", fontsize=10)
+    page.draw_line((99, 97.5), (107, 97.5), width=0.4)
+    page.insert_text((100, 108), "p", fontsize=10)
+    out = fitz.open()
+    page2 = out.new_page(width=200, height=200)
+    page2.insert_text((40, 95), "q", fontsize=10)
+    page2.draw_line((99, 97.5), (107, 97.5), width=0.4)
+    page2.insert_text((100, 108), "p", fontsize=10)
+    assert misplaced_rules(src[0], out[0])
