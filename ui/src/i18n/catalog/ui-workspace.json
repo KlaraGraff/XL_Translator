@@ -2050,5 +2050,13 @@
   "本文档有超过 4 级的编号，第 5 级及以下的译文编号已写成文字，原文增删条款后不会自动更新，需要手动改。": {
     "en": "This document has numbering deeper than 4 levels. From level 5 down, the numbers in the translation were written as plain text and will not update automatically if clauses are added to or removed from the original; adjust them by hand.",
     "fr": "Ce document comporte une numérotation de plus de 4 niveaux. À partir du niveau 5, les numéros de la traduction sont écrits en texte et ne se mettront pas à jour automatiquement si des clauses sont ajoutées ou supprimées dans l’original ; corrigez-les à la main."
+  },
+  "读取超过 5 分钟仍没有结果，已停止等待。可以点「重新读取」再试；文件很多时，分几批选择。": {
+    "en": "Still no result after 5 minutes of reading, so the app stopped waiting. Click Read again to retry; with many files, select them in smaller batches.",
+    "fr": "Toujours aucun résultat après 5 minutes de lecture : l’application a cessé d’attendre. Cliquez sur Relire pour réessayer ; avec beaucoup de fichiers, sélectionnez-les en plusieurs fois."
+  },
+  "等待超时，没有收到答复。": {
+    "en": "Timed out waiting for a response.",
+    "fr": "Délai dépassé : aucune réponse reçue."
   }
 }

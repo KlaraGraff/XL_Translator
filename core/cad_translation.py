@@ -23,7 +23,7 @@ import threading
 import time
 import unicodedata
 from collections.abc import Callable, Iterable, Mapping, Sequence
-from dataclasses import asdict, dataclass, field
+from dataclasses import asdict, dataclass, field, replace
 from pathlib import Path
 from typing import Any, Protocol
 
@@ -314,7 +314,9 @@ class CadLanguageTranslator(Protocol):
     def __call__(self, texts: list[str], glossary: Mapping[str, str]) -> Mapping[str, Any]: ...
 
 
-@dataclass(frozen=True)
+# slots：一张大图纸转出来的 DXF 有上千万条记录，不带 slots 时每条多一个 __dict__，
+# 156 MB 的 DXF 解析下来要 6 GB 多内存，普通电脑直接卡死在「读取中」。
+@dataclass(frozen=True, slots=True)
 class DxfRecord:
     code: int
     value: str
@@ -396,25 +398,98 @@ def scan_cad_file(
     DXF is parsed and counted.  DWG is only listed (see ``CadScanSummary``);
     ``converter_available`` says whether a converter is connected, which
     decides ``needs_conversion``.  A DWG already converted into ``cache`` (by
-    an earlier per-drawing count) is counted from that conversion.
+    an earlier per-drawing count) is counted from that conversion.  A DXF (or
+    cached conversion) over ``SCAN_PARSE_MAX_BYTES`` is left pending for the
+    per-drawing count, unless that count already ran with the same options.
     """
     options = options or CadPipelineOptions()
     source = Path(path)
+    remembered = _remembered_summary(source, options)
+    if remembered is not None:
+        return remembered
     if source.suffix.lower() == ".dwg":
         cached = cache.lookup(source) if cache else None
-        if cached is not None:
-            return _summarize_records(source, _parse_dxf(_read_dxf_text(cached)), options)
-        return CadScanSummary(
-            path=source,
-            filename=source.name,
-            format="dwg",
-            text_entity_count=None,
-            candidate_count=None,
-            needs_conversion=not converter_available,
-            uncertain_count=None,
-            counts_pending=True,
-        )
-    return _summarize_records(source, _read_scan_records(source), options)
+        if cached is not None and _small_enough_to_scan(cached):
+            return _remember_summary(
+                source, options, _summarize_records(source, _parse_dxf(_read_dxf_text(cached)), options)
+            )
+        return _pending_summary(source, needs_conversion=not converter_available and cached is None)
+    if not _small_enough_to_scan(source):
+        return _pending_summary(source, needs_conversion=False)
+    return _remember_summary(source, options, _summarize_records(source, _read_scan_records(source), options))
+
+
+# 扫描是一次没有进度的请求，界面在它回来之前一直是「读取中」的骨架屏，开始按钮也是灰的。
+# 大图纸（转出来上百 MB 的 DXF）不在扫描里解析：留成「待统计」，由逐张统计带着进度去读。
+SCAN_PARSE_MAX_BYTES = 16 * 1024 * 1024
+# 逐张统计（或之前一次扫描）数过的图纸记在这里，重扫时直接用，不再解析一遍。
+_SUMMARY_MEMO_LIMIT = 256
+_summary_memo: dict[tuple[object, ...], CadScanSummary] = {}
+_summary_memo_lock = threading.Lock()
+
+
+def _small_enough_to_scan(path: Path) -> bool:
+    try:
+        return path.stat().st_size <= SCAN_PARSE_MAX_BYTES
+    except OSError:
+        # 读不到大小就照常去读，真读不了由解析给出原因。
+        return True
+
+
+def _pending_summary(source: Path, *, needs_conversion: bool) -> CadScanSummary:
+    return CadScanSummary(
+        path=source,
+        filename=source.name,
+        format=source.suffix.lower().lstrip("."),
+        text_entity_count=None,
+        candidate_count=None,
+        needs_conversion=needs_conversion,
+        uncertain_count=None,
+        counts_pending=True,
+    )
+
+
+def _summary_memo_key(source: Path, options: CadPipelineOptions) -> tuple[object, ...] | None:
+    try:
+        stat = source.stat()
+        resolved = str(source.resolve())
+    except OSError:
+        return None
+    # 只放影响计数的选项：语言对、图块文字、锁定名单、超长和目标语言判定。
+    return (
+        resolved,
+        stat.st_size,
+        stat.st_mtime_ns,
+        options.source_lang,
+        options.target_lang,
+        options.skip_target_language,
+        options.include_block_text,
+        options.max_text_length,
+        tuple(options.locked_blocks),
+        tuple(options.locked_layers),
+    )
+
+
+def _remembered_summary(source: Path, options: CadPipelineOptions) -> CadScanSummary | None:
+    key = _summary_memo_key(source, options)
+    if key is None:
+        return None
+    with _summary_memo_lock:
+        summary = _summary_memo.get(key)
+    if summary is None:
+        return None
+    return replace(summary, path=source, filename=source.name)
+
+
+def _remember_summary(source: Path, options: CadPipelineOptions, summary: CadScanSummary) -> CadScanSummary:
+    key = _summary_memo_key(source, options)
+    if key is not None:
+        with _summary_memo_lock:
+            _summary_memo.pop(key, None)
+            _summary_memo[key] = summary
+            while len(_summary_memo) > _SUMMARY_MEMO_LIMIT:
+                _summary_memo.pop(next(iter(_summary_memo)))
+    return summary
 
 
 def _summarize_records(source: Path, records: Sequence[DxfRecord], options: CadPipelineOptions) -> CadScanSummary:
@@ -569,7 +644,7 @@ def inspect_cad_file(
             records = _parse_dxf(_read_dxf_text(cached))
     else:
         records = _read_scan_records(source)
-    summary = _summarize_records(source, records, options)
+    summary = _remember_summary(source, options, _summarize_records(source, records, options))
     containers = list_cad_text_containers(records)
     return CadInspection(summary, containers["blocks"], containers["layers"], converted)
 
@@ -745,26 +820,51 @@ class CadPipelineOptions:
 def _parse_dxf(text: str) -> list[DxfRecord]:
     # DXF 只按 \n（或 \r\n）分行。str.splitlines 还会在 \x0b、\x1c、\x85、
     # 和单独的 \r 处断开，文字里带这类字符的正常图纸会被错位成「格式无法识别」。
-    lines = text.split("\n")
-    raw_lines = [line + "\n" for line in lines[:-1]]
-    if lines[-1]:
-        raw_lines.append(lines[-1])
-    if len(raw_lines) % 2:
-        raise CadPipelineError("图纸中有一段内容格式无法识别，可能已损坏，未处理。")
+    #
+    # 逐行用 find 往后走，不先把整份文件切成行列表：大图纸有两千万行，行列表本身
+    # 就要好几 GB。组码只有几百种，重复的短值（0、0.0、图层名、AcDbEntity…）
+    # 也大量重复，都共用同一个字符串对象，内存再省一半。
     records: list[DxfRecord] = []
-    for index in range(0, len(raw_lines), 2):
-        code_line = raw_lines[index]
-        value_line = raw_lines[index + 1]
-        code_ending = "\r\n" if code_line.endswith("\r\n") else "\n" if code_line.endswith("\n") else ""
-        ending = "\r\n" if value_line.endswith("\r\n") else "\n" if value_line.endswith("\n") else ""
-        code_text = code_line[:-len(code_ending)] if code_ending else code_line
-        value = value_line[:-len(ending)] if ending else value_line
-        try:
-            code = int(code_text)
-        except ValueError as exc:
-            logger.debug(f"[CAD] DXF 代码行无效：{code_text!r}")
-            raise CadPipelineError("图纸中有一段内容格式无法识别，可能已损坏，未处理。") from exc
-        records.append(DxfRecord(code, value, ending, code_text, code_ending))
+    append = records.append
+    codes: dict[str, tuple[int, str]] = {}
+    short_values: dict[str, str] = {}
+    find = text.find
+    end = len(text)
+    position = 0
+    while position < end:
+        code_end = find("\n", position)
+        if code_end < 0 or code_end + 1 >= end:
+            # 组码行后面没有值行：行数是奇数。
+            raise CadPipelineError("图纸中有一段内容格式无法识别，可能已损坏，未处理。")
+        value_end = find("\n", code_end + 1)
+        if value_end < 0:
+            # 最后一行没有换行符：原样保留，不带行尾。
+            value = text[code_end + 1:]
+            ending = ""
+            value_end = end
+        else:
+            value = text[code_end + 1:value_end]
+            ending = "\n"
+            if value.endswith("\r"):
+                value = value[:-1]
+                ending = "\r\n"
+        code_text = text[position:code_end]
+        code_ending = "\n"
+        if code_text.endswith("\r"):
+            code_text = code_text[:-1]
+            code_ending = "\r\n"
+        parsed = codes.get(code_text)
+        if parsed is None:
+            try:
+                code = int(code_text)
+            except ValueError as exc:
+                logger.debug(f"[CAD] DXF 代码行无效：{code_text!r}")
+                raise CadPipelineError("图纸中有一段内容格式无法识别，可能已损坏，未处理。") from exc
+            parsed = codes[code_text] = (code, code_text)
+        if len(value) <= 16:
+            value = short_values.setdefault(value, value)
+        append(DxfRecord(parsed[0], value, ending, parsed[1], code_ending))
+        position = value_end + 1
     # 被截断的图纸（拷贝中断、网盘没同步完）照样能逐行配对解析，只是后半截没了：
     # 不拦的话它会以「0 个文字实体」通过扫描，任务里还标成「已生成」，产物是一份
     # 同样残缺的 DXF。开了 SECTION 却没有收尾的 ENDSEC，就是没读完的文件。

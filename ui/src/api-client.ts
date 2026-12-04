@@ -526,32 +526,59 @@ export class ApiClient {
     await this.request("/health");
   }
 
+  /**
+   * timeoutMs：等这么久还没拿到完整答复就不再等，抛 reason 为 "timeout" 的 ApiError。
+   * 后台那边不一定停下，只是界面不再无限转圈；调用方按 reason 换成自己那一页的说法。
+   */
   async request<T>(
     path: string,
-    options: RequestInit = {},
+    options: RequestInit & { timeoutMs?: number } = {},
   ): Promise<T> {
-    const headers = new Headers(options.headers);
+    const { timeoutMs, ...init } = options;
+    const headers = new Headers(init.headers);
     headers.set("X-Translator-Token", this.#token);
-    if (options.body && !headers.has("Content-Type")) {
+    if (init.body && !headers.has("Content-Type")) {
       headers.set("Content-Type", "application/json");
     }
-    const response = await fetch(`${this.#baseUrl}${path}`, {
-      ...options,
-      headers,
-    });
-    if (!response.ok) {
-      const fallback = `${response.status} ${response.statusText}`;
-      const payload = await response.json().catch(() => ({ detail: fallback }));
-      throw new ApiError(
-        errorDetail(payload, fallback),
-        response.status,
-        typeof payload.reason === "string" ? payload.reason : "",
-      );
+    let timedOut = false;
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    if (timeoutMs && timeoutMs > 0) {
+      const controller = new AbortController();
+      const outer = init.signal;
+      if (outer) {
+        if (outer.aborted) controller.abort();
+        else outer.addEventListener("abort", () => controller.abort(), { once: true });
+      }
+      timer = setTimeout(() => {
+        timedOut = true;
+        controller.abort();
+      }, timeoutMs);
+      init.signal = controller.signal;
     }
-    if (response.status === 204) {
-      return undefined as T;
+    try {
+      const response = await fetch(`${this.#baseUrl}${path}`, {
+        ...init,
+        headers,
+      });
+      if (!response.ok) {
+        const fallback = `${response.status} ${response.statusText}`;
+        const payload = await response.json().catch(() => ({ detail: fallback }));
+        throw new ApiError(
+          errorDetail(payload, fallback),
+          response.status,
+          typeof payload.reason === "string" ? payload.reason : "",
+        );
+      }
+      if (response.status === 204) {
+        return undefined as T;
+      }
+      return (await response.json()) as T;
+    } catch (error) {
+      if (timedOut) throw new ApiError("等待超时，没有收到答复。", 0, "timeout"); // i18n-ignore 作为后端原话进 ApiError，构造时由 tx() 翻译
+      throw error;
+    } finally {
+      if (timer !== undefined) clearTimeout(timer);
     }
-    return (await response.json()) as T;
   }
 
   /**
