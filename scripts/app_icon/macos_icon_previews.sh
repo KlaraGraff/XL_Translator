@@ -19,13 +19,42 @@ sw_vers
 xcrun actool --version --output-format human-readable-text
 
 # 1. Same actool call as tauri-bundler 2.10 (macos/icon.rs).
-cp -R "$ICON" "$TMP/Icon.icon"
-mkdir -p "$TMP/car"
-xcrun actool "$TMP/Icon.icon" --compile "$TMP/car" --output-format human-readable-text \
-  --notices --warnings --output-partial-info-plist "$TMP/car/partial.plist" \
-  --app-icon Icon --include-all-app-icons --accent-color AccentColor \
-  --enable-on-demand-resources NO --development-region en --target-device mac \
-  --minimum-deployment-target 26.0 --platform macosx
+compile() {  # <icon dir> <out dir>
+  rm -rf "$TMP/Icon.icon" "$2"; cp -R "$1" "$TMP/Icon.icon"; mkdir -p "$2"
+  xcrun actool "$TMP/Icon.icon" --compile "$2" --output-format human-readable-text \
+    --notices --warnings --errors --output-partial-info-plist "$2/partial.plist" \
+    --app-icon Icon --include-all-app-icons --accent-color AccentColor \
+    --enable-on-demand-resources NO --development-region en --target-device mac \
+    --minimum-deployment-target 26.0 --platform macosx || true
+  test -f "$2/Assets.car"
+}
+if ! compile "$ICON" "$TMP/car"; then
+  echo "::error::actool 没有生成 Assets.car，下面逐个试 icon.json 的简化版找原因"
+  python3 - "$ICON" "$TMP/diag" <<'PY'
+import json, shutil, sys
+from pathlib import Path
+src, dst = Path(sys.argv[1]), Path(sys.argv[2])
+base = json.loads((src / "icon.json").read_text())
+def make(name, edit):
+    doc = json.loads(json.dumps(base)); edit(doc)
+    out = dst / name; shutil.copytree(src, out)
+    (out / "icon.json").write_text(json.dumps(doc, indent=2))
+make("a-squares-shared", lambda d: d.__setitem__("supported-platforms", {"squares": "shared"}))
+make("b-no-platforms", lambda d: d.pop("supported-platforms"))
+def nospec(d):
+    d.pop("fill-specializations"); d["fill"] = {"solid": "srgb:0.93333,0.94510,0.96471,1.00000"}
+    for l in d["groups"][0]["layers"]: l.pop("fill-specializations")
+make("c-no-specializations", nospec)
+def minimal(d):
+    nospec(d); d["supported-platforms"] = {"squares": "shared"}
+    d["groups"] = [{"layers": [{"image-name": l["image-name"], "name": l["name"]} for l in d["groups"][0]["layers"]]}]
+make("d-minimal", minimal)
+PY
+  for v in "$TMP"/diag/*; do
+    if compile "$v" "$TMP/diag-out"; then echo "::notice::$(basename "$v") 能编译"; else echo "::warning::$(basename "$v") 也不能编译"; fi
+  done
+  exit 1
+fi
 xcrun assetutil --info "$TMP/car/Assets.car" > "$OUT/assetutil-info.json"
 python3 - "$OUT/assetutil-info.json" <<'PY'
 import json, sys
