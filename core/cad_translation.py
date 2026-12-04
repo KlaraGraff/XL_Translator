@@ -37,6 +37,7 @@ from core.source_stats import SOURCE_STATS_MEMO
 from core.cad_list_layout import fit_bilingual_lists
 from core.cad_columns import (
     ColumnTranslation,
+    OutsideLabels,
     column_mtext_count,
     mtext_columns,
     place_column_translations,
@@ -1690,6 +1691,11 @@ _CJK_TRANSLATION_FONTS = (compatible_font("zh"), compatible_font("zh_hant"))
 # 双语时译文比原文小一号；多行文字里用相对字高写。
 _BILINGUAL_SCALE = 0.8
 _ATTRIB_SEPARATOR = " / "
+# 图框外「设计说明英文译文」那块的标题、每段开头「对应中文」的译文那半（maple 2026-12-04：
+# 也要双语）。英文固定写法；别的语言让同一个模型翻这两句，没翻成只标中文。
+_OUTSIDE_TITLE_SOURCE = "设计说明译文"
+_OUTSIDE_REFERENCE_SOURCE = "对应中文"
+_OUTSIDE_LABELS_EN = ("English Translation of Design Notes", "Chinese ref.")
 
 
 def _loose_attdef_as_text(records: list[DxfRecord], unit: CadTextUnit, start: int) -> bool:
@@ -2184,6 +2190,33 @@ class CadTranslationPipeline:
         self._wait_if_paused()
         if self.stop_requested and self.stop_requested():
             raise CadStopRequested("已停止；已完成的部分已保留。")
+
+    def _outside_labels(self, options: CadPipelineOptions) -> OutsideLabels:
+        """图框外那块的标题、每段开头的「对应中文」：中文后面跟一遍译文语言。
+
+        英文用固定写法；译文是中文时只标中文；别的语言让翻译器翻
+        「设计说明译文」「对应中文」两句（真要往图框外放时才问，一张图只问一次），
+        没有翻译器、出错或没翻出来就只标中文。
+        """
+        title = f"设计说明{get_target_lang_display(options.target_lang)}译文"
+        target = _base_lang(options.target_lang)
+        if target == "en":
+            return OutsideLabels(title, _OUTSIDE_REFERENCE_SOURCE, *_OUTSIDE_LABELS_EN)
+        if target == "zh" or self.translator is None:
+            return OutsideLabels(title, _OUTSIDE_REFERENCE_SOURCE)
+        sources = [_OUTSIDE_TITLE_SOURCE, _OUTSIDE_REFERENCE_SOURCE]
+        try:
+            translated = self.translator(sources, {})
+        except Exception as exc:  # noqa: BLE001 — 只是标注，翻不成照样出图
+            logger.warning("图框外译文块的标注没翻成，只标中文：{}", exc)
+            return OutsideLabels(title, _OUTSIDE_REFERENCE_SOURCE)
+        foreign = [" ".join(str((translated or {}).get(source) or "").split()) for source in sources]
+        if not all(foreign) or any(
+            value == source or has_garbled_chars(value, source) for value, source in zip(foreign, sources, strict=True)
+        ):
+            logger.warning("图框外译文块的标注没翻出来，只标中文：{}", foreign)
+            return OutsideLabels(title, _OUTSIDE_REFERENCE_SOURCE)
+        return OutsideLabels(title, _OUTSIDE_REFERENCE_SOURCE, foreign[0], foreign[1])
 
     def _emit(
         self,
@@ -2685,7 +2718,7 @@ class CadTranslationPipeline:
                     marker=lambda head: marker_records(head, MARK_ADDED) if can_mark else [],
                     unresolved=bilingual_omitted,
                     outside=bilingual_outside,
-                    title=f"设计说明{get_target_lang_display(options.target_lang)}译文",
+                    labels=lambda: self._outside_labels(options),
                     encode=lambda text: _encode_dxf_text(text, multiline=False, escape=escape_unicode),
                 )
                 handles.finish()
