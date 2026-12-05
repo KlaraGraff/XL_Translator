@@ -405,6 +405,15 @@ jobs:
           name: Translator_Windows_x64_${{ needs.validate-release.outputs.artifact_channel }}
           path: release-upload
 
+  # Windows 完整 pytest（windows-tests.yml）：测试包和正式发布都跑一次，和打包同时进行。
+  # 正式发布要等它通过；测试包不等它，但它没过整次运行就是红的。
+  windows-tests:
+    # 被调的工作流里有「每晚失败开 issue」的任务（这里不会跑），权限要给到它声明的那么多。
+    permissions:
+      contents: read
+      issues: write
+    uses: ./.github/workflows/windows-tests.yml
+
   release:
     name: Publish release
     if: needs.validate-release.outputs.formal_release == '1' || needs.validate-release.outputs.temporary_signing == '1'
@@ -412,6 +421,7 @@ jobs:
       - validate-release
       - macos
       - windows
+      - windows-tests
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v6.0.3

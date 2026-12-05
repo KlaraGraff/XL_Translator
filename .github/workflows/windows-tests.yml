@@ -53,8 +53,8 @@ jobs:
           PYTHONIOENCODING: utf-8
           PYTHONUTF8: "1"
           TRANSLATOR_TEMPLATE_REPO: .runtime/extension-template
-        # -n auto：多核同时跑；-rs 把跳过的用例和原因列出来，方便看哪些只在 Mac/Linux 跑。
-        run: python -m pytest -q -p no:cacheprovider -n auto -rs tests
+        # -n auto：多核同时跑；-rfEs 在末尾列出失败、出错和跳过的用例（跳过的带原因，方便看哪些只在 Mac/Linux 跑）。
+        run: python -m pytest -q -p no:cacheprovider -n auto -rfEs --tb=short tests
 
   # 只有每晚定时跑失败时才开 issue（同一个标题已开着就加一条评论，不重复开）。
   report:

@@ -443,6 +443,8 @@ status | stop`（源码里 `./.venv/bin/python3 -m cli …`）。`scripts/launch
   然后 `./.venv/bin/python3 -m pytest tests`，界面 `cd ui && npm run check`。
 - 每个 PR 和推到 `main` 时，GitHub Actions（`.github/workflows/pr-checks.yml`）在 Python 3.11
   上跑 ruff、pytest，在 Node 24 上跑 TypeScript 检查。
+- Windows 完整 pytest（`.github/workflows/windows-tests.yml`）：每晚一次、打测试包和正式发布时各一次，
+  不进每个 PR；每晚失败自动开 issue「Windows 完整测试失败（每晚定时）」。
 - 打版本标签前另跑 `bash scripts/run_release_env_tests.sh`（见 `AGENTS.md` 第 8 条）。
 - 升级 tauri 或其插件时按 `TAURI_UPGRADE_CHECKLIST.md` 逐条复核。
 
