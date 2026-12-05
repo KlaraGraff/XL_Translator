@@ -224,6 +224,8 @@ class CoreFlow:
         if not texts:
             return
         job.lang_pairs = self._lang_pairs(job)
+        if self.resume_writer is not None:
+            self.resume_writer.file(str(path), len(texts))
 
         if service.smart_mode and not stop.is_set():
             shell.progress(index, EXTRACT_SHARE, STAGE_TRANSLATE, "正在通读文档，概括文档说明")
@@ -482,6 +484,7 @@ class CoreFlow:
             pairs,
             marked,
             {text: resume_ledger.term_signature(terms, text) for text in pairs},
+            file=str(job.path),
         )
 
     def _lang_pairs(self, job: FileJob) -> list[str] | None:

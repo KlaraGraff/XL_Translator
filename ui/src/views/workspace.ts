@@ -182,12 +182,17 @@ type ResumeSummary = {
   last_time_label: string | null;
 };
 
+/** PPT、文本、字幕按续译记录接着翻（core/ledger_resume_detection.py）：已定稿几段、还差几段。 */
+type ResumeLedger = { done: number; left: number; interrupted: boolean };
+
 export interface PreviousOutput {
   target_lang: string;
   candidates: ResumeCandidate[];
   selected_dir: string | null;
   files: ResumeFileInfo[];
   summary: ResumeSummary;
+  /** 只有按续译记录检测时有；Excel、Word、PDF 认上次的产物，这里是 null。 */
+  ledger: ResumeLedger | null;
 }
 
 type TogglePathKind = "none" | "flat" | "output";
@@ -4009,8 +4014,12 @@ function parsePreviousOutput(raw: unknown): PreviousOutput | null {
       page_done: numOrNull(item.page_done),
       page_total: numOrNull(item.page_total),
     }));
+  const ledgerRaw = obj.ledger && typeof obj.ledger === "object" && !Array.isArray(obj.ledger) ? record(obj.ledger) : null;
   return {
     target_lang: text(obj.target_lang),
+    ledger: ledgerRaw
+      ? { done: num(ledgerRaw.done), left: num(ledgerRaw.left), interrupted: ledgerRaw.interrupted === true }
+      : null,
     candidates,
     selected_dir: text(obj.selected_dir) || null,
     files,
@@ -4142,7 +4151,10 @@ function buildResumeBanner(surface: Surface, st: SurfaceState): HTMLElement | nu
   const code = el("code");
   code.textContent = basename(dir);
   const done = info.summary.page_done;
-  if (surface === "pdf" && done !== null && done > 0) {
+  if (info.ledger) {
+    const when = info.summary.last_time_label ? tx(info.summary.last_time_label) : "";
+    sub.textContent = t("按 {0} 的翻译记录接着翻：已定稿的 {1} 段直接用，只翻剩下的；结果存入新的输出文件夹。", when, info.ledger.done);
+  } else if (surface === "pdf" && done !== null && done > 0) {
     sub.append(document.createTextNode(t("以 ")), code, document.createTextNode(t(" 里已完成的 {0} 页为底稿，只生成剩下的页；结果存入新的输出文件夹。", done)));
   } else {
     sub.append(document.createTextNode(t("以 ")), code, document.createTextNode(t(" 里的译文为底稿，只补缺失的部分；结果存入新的输出文件夹。")));
