@@ -87,12 +87,18 @@ def main() -> int:
     docx, pdf = _inputs(inputs)
     problems: list[str] = []
     for source in (docx, pdf):
-        _run([str(sidecar), "translate", str(source), "--from", "en", "--to", "zh", "--wait", "--yes", "--json"],
-             env, 1800)
+        try:
+            _run([str(sidecar), "translate", str(source), "--from", "en", "--to", "zh", "--wait", "--yes", "--json"],
+                 env, 1800)
+        except SystemExit as error:
+            problems.append(f"{source.name}: {error}")
         history = json.loads((app_data / "task_history.json").read_text(encoding="utf-8"))
         result = (history[0] if history else {}).get("result") or {}
         files = result.get("files") or []
-        if not files or not Path(files[0]["output"]).is_file():
+        report = result.get("report_path")
+        if report and Path(report).is_file():
+            print(Path(report).read_text(encoding="utf-8")[-4000:])
+        if not files or not files[0].get("output") or not Path(files[0]["output"]).is_file():
             problems.append(f"{source.name}: no output file ({result})")
             continue
         output = Path(files[0]["output"])
