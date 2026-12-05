@@ -143,7 +143,8 @@ def test_cli_check_and_compare(tmp_path, capsys):
     assert main(["--notes", str(notes), "--version", "10.0.1", "--assets", str(assets)]) == 1
 
     readback = tmp_path / "readback.md"
-    readback.write_text(_notes().replace("\n", "\r\n").rstrip(), encoding="utf-8")
+    # 写字节：Windows 上 write_text 会把 \n 再换成 \r\n，变成 \r\r\n。
+    readback.write_bytes(_notes().replace("\n", "\r\n").rstrip().encode("utf-8"))
     assert main(["--notes", str(notes), "--compare", str(readback)]) == 0
     readback.write_text(_notes() + "多出来一行\n", encoding="utf-8")
     assert main(["--notes", str(notes), "--compare", str(readback)]) == 1

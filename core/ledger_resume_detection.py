@@ -130,6 +130,12 @@ def _result(
     target_lang: str,
 ) -> dict[str, Any]:
     output_dir = str(metadata.get("output_dir") or "")
+    if output_dir:
+        # 记录里存的是比对用的写法（Windows 上全小写）；弹窗显示、交回执行器的用磁盘上的真实写法。
+        try:
+            output_dir = str(Path(output_dir).resolve())
+        except OSError as exc:
+            logger.debug(f"上次输出文件夹取真实路径失败，按记录的写法用：{exc!r}")
     created = datetime.fromtimestamp(int(metadata.get("created_ns") or 0) / 1e9)
     label = created.strftime("%m-%d %H:%M")
     return {

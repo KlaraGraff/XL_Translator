@@ -261,7 +261,8 @@ class PersistentConnectionTests(unittest.TestCase):
 
     def test_thirty_parallel_first_requests_go_out_together(self) -> None:
         # 评审实测：30 个请求同时发、每个 2 秒，以前 4.23 秒（另外 29 个等第一个回来才出发）。
-        # 这里每个 1 秒，应当 1.5 秒内全部回来；auto 和 chat 都一样。
+        # 这里每个 1 秒：一起出发约 1 秒回来，排队等第一个则至少 2 秒。限 1.9 秒，给满载的
+        # 运行器留余量（Windows 完整测试里多核同跑时实测 1.51 秒）；auto 和 chat 都一样。
         for mode in ("auto", "chat"):
             transport.clear_protocol_cache()
             server = _Server(delay=1.0)
@@ -276,7 +277,7 @@ class PersistentConnectionTests(unittest.TestCase):
             finally:
                 server.close()
             self.assertEqual(answers, ["OK"] * 30)
-            self.assertLess(wall, 1.5, mode)
+            self.assertLess(wall, 1.9, mode)
 
 
 class RouteSharingTests(unittest.TestCase):

@@ -26,7 +26,9 @@ class MacOdaEndedWithTheEngineTests(unittest.TestCase):
             return SimpleNamespace(returncode=0)
 
         converter = SubprocessCadConverter("/Applications/ODAFileConverter.app/Contents/MacOS/ODAFileConverter")
-        with patch("core.cad_translation.subprocess.run", side_effect=fake_run):
+        # Windows 上 shutil.which("open") 可能找到别的程序，这里固定成 Mac 的 open。
+        with patch("core.cad_translation.subprocess.run", side_effect=fake_run), \
+                patch("core.cad_translation.shutil.which", return_value="/usr/bin/open"):
             with self.assertRaises(CadPipelineError):
                 converter._run_macos_app(
                     Path("/Applications/ODAFileConverter.app"),

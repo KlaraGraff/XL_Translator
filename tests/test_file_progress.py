@@ -129,7 +129,7 @@ class FileProgressTests(IsolatedAppDataTestCase):
 
     def test_relative_source_path_matches_without_name_guess(self) -> None:
         result = self.manager._complete_file_progress(self.task, {
-            "files": [{"name": "report", "source_relative_path": "two/report.pdf", "output": "/output/two.pdf"}],
+            "files": [{"name": "report", "source_relative_path": str(Path("two/report.pdf")), "output": "/output/two.pdf"}],
         }, "stopped")
         entry = result["files"][0]
         self.assertEqual(entry["file_id"], file_progress_id(self.files[1].path))

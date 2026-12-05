@@ -286,7 +286,8 @@ def test_macos_oda_does_not_force_missing_offscreen_qt_plugin(tmp_path, monkeypa
     destination = tmp_path / "sample.dwg"
     captured = {}
 
-    def fake_run(command, *, check, timeout, cwd, env, stdout, stderr, text):
+    # 在 Windows 上跑时，转换器还会加隐藏窗口的参数（startupinfo、creationflags），一并接住。
+    def fake_run(command, *, check, timeout, cwd, env, stdout, stderr, text, **_windows_only):
         captured["env"] = env
         output_dir = Path(command[2])
         (output_dir / "sample.dwg").write_text("DWG", encoding="utf-8")
@@ -338,8 +339,8 @@ def test_macos_oda_app_is_launched_through_launchservices_and_waited_for(tmp_pat
     assert command[:7] == [
         "/usr/bin/open", "-n", "-g", "-W", "-a", str(app_executable.parent.parent.parent), "--args"
     ]
-    assert command[7].endswith("/in")
-    assert command[8].endswith("/out")
+    assert Path(command[7]).name == "in"
+    assert Path(command[8]).name == "out"
     assert calls[0][1]["timeout"] == 2
 
 

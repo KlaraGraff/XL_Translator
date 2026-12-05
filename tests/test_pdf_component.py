@@ -162,6 +162,8 @@ def _fake_manifest(monkeypatch) -> dict[str, bytes]:
     }
     files = tuple(_remote(name, data) for name, data in wheels.items())
     monkeypatch.setattr(installer, "manifest_files", lambda: files)
+    # 假清单里没有 NumPy 的 wheel；在 Windows 上要拷的 VC 运行库（RUNTIME_COPIES）另有用例专测。
+    monkeypatch.setattr(installer, "RUNTIME_COPIES", {})
     routes = {f"https://primary.test/{name}": data for name, data in wheels.items()}
     monkeypatch.setattr(installer, "_http_client", lambda: _client(routes))
     return wheels

@@ -198,7 +198,11 @@ Cloud threads cannot reach maple's Mac, so there is no local-machine tier.
    pre-checked by converting it with headless LibreOffice and reading the result.
 2. GitHub hosted runners, on demand, for the shipped platforms (macOS on Apple silicon, Windows x64): packaging and the frozen
    smoke test (a manual run of `build-distributions.yml` builds an unsigned test package and never touches a Release),
-   the one-click component installs, the SOCKS proxy check and the Windows file-name tests. The real-model check
+   the one-click component installs, the SOCKS proxy check and the Windows file-name tests.
+   The full pytest suite also runs on Windows (`.github/workflows/windows-tests.yml`): nightly, and with every test package and formal
+   release (a formal release waits for it). Not on each PR. A failed nightly run opens or comments on the issue
+   「Windows 完整测试失败（每晚定时）」; whoever sees it open fixes it first. A test that truly only applies to macOS or
+   Linux is skipped on Windows with the reason in the skip message, never to make the run green. The real-model check
    (`live-model` in `pr-checks.yml`) translates a tiny synthetic workbook and document with a real model; it reads the
    `ANTHROPIC_API_KEY` Actions secret, never runs for pull requests from forks, and skips with a notice when the secret is missing.
 3. maple's handover list (only what no runner can do): real Microsoft Word and Excel behaviour (accepting or rejecting revisions,

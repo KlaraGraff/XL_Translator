@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import os
 import tempfile
 import unittest
 from datetime import datetime
@@ -319,7 +320,9 @@ class BilingualOutputNameTests(unittest.TestCase):
     def test_source_stem_is_kept_verbatim_but_language_is_sanitised(self) -> None:
         """原文件名主干原样保留——它是磁盘上已经存在的名字，再洗一遍只会凭空
         制造和源文件对不上的风险。语言是用户在设置里填的，必须洗。"""
+        # 冒号在 macOS 文件名里合法；Windows 文件名里不可能有冒号（「a:b」是盘符路径），换一个它允许的符号。
+        stem = "a#b" if os.name == "nt" else "a:b"
         self.assertEqual(
-            bilingual_output_name("a:b.xlsx", "zh/CN"),
-            "a:b_zh_CN_双语.xlsx",
+            bilingual_output_name(f"{stem}.xlsx", "zh/CN"),
+            f"{stem}_zh_CN_双语.xlsx",
         )

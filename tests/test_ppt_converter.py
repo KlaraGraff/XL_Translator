@@ -478,6 +478,8 @@ class MacPowerPointTests(_Workspace):
         with (
             patch.object(ppt_converter.subprocess, "run", side_effect=run),
             patch.object(ppt_converter.time, "sleep"),
+            # 在 Windows 上跑时，PATH 里可能有别的 pgrep（Git 自带的），固定用 Mac 的路径。
+            patch.object(ppt_converter.shutil, "which", return_value=None),
         ):
             ppt_converter._convert_with_macos_powerpoint(self.source, self.root / "out.pptx")
         return scripts, checks

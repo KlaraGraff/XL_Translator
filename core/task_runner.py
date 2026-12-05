@@ -2968,7 +2968,7 @@ class TaskRunner(TextRunnerSharedMixin, BaseTaskRunner):
                 )
             self._log("OK", f"文件完成：{file_item.name}")
         except Exception as e:
-            logger.debug(f"文件写入失败 {file_item.name} 原始错误：{e!r}")
+            logger.opt(exception=e).debug(f"文件写入失败 {file_item.name} 原始错误：{e!r}")
             write_reason = user_facing_reason(
                 e,
                 fallback="译文文件未能写出，请检查输出目录的剩余空间和写入权限。",
