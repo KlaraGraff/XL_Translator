@@ -1,0 +1,133 @@
+{
+ "doc": "zh-c1",
+ "source": "zh",
+ "targets": [
+  "en",
+  "fr"
+ ],
+ "picked": 11,
+ "entries": [
+  {
+   "unit": "p4",
+   "kind": "trap",
+   "source": "基坑周边回填土应分层夯实，每层厚度不大于 300 mm。",
+   "variant": "基坑周边回填土不得分层夯实，每层厚度不大于 300 mm。",
+   "translations": {
+    "en": "Backfill around the foundation pit shall not be compacted in layers, with the thickness of each layer not exceeding 300 mm.",
+    "fr": "Le remblai autour de la fouille ne doit pas être compacté par couches, l’épaisseur de chaque couche ne devant pas dépasser 300 mm."
+   },
+   "manual": true
+  },
+  {
+   "unit": "p5",
+   "kind": "word",
+   "source": "回填土中不得含有淤泥、腐殖土和冻土。",
+   "variant": "回填土中不得含有杂填土、腐殖土和冻土。",
+   "translations": {
+    "en": "The backfill soil shall not contain miscellaneous fill, humus soil, or frozen soil.",
+    "fr": "Le remblai ne doit contenir ni matériaux de remblai divers, ni terre humifère, ni sol gelé."
+   },
+   "manual": true
+  },
+  {
+   "unit": "p8",
+   "kind": "trap",
+   "source": "抗渗等级试块应在浇筑地点随机取样制作。",
+   "variant": "抗渗等级试块不得在浇筑地点随机取样制作。",
+   "translations": {
+    "en": "Test specimens for the impermeability grade shall not be randomly sampled and prepared at the concreting location.",
+    "fr": "Les éprouvettes destinées à déterminer la classe d’imperméabilité ne doivent pas être prélevées et confectionnées aléatoirement au lieu de coulage."
+   },
+   "manual": false
+  },
+  {
+   "unit": "p9",
+   "kind": "word",
+   "source": "池壁设一道伸缩缝，缝宽 30 mm，内填聚乙烯闭孔泡沫板。",
+   "variant": "池壁设一道伸缩缝，缝宽 30 mm，内嵌聚乙烯闭孔泡沫板。",
+   "translations": {
+    "en": "One expansion joint shall be provided in the pool wall, with a joint width of 30 mm, and filled with closed-cell polyethylene foam board.",
+    "fr": "Un joint de dilatation doit être prévu dans la paroi de la cuve, avec une largeur de joint de 30 mm, et rempli d’un panneau de mousse de polyéthylène à cellules fermées."
+   },
+   "manual": false
+  },
+  {
+   "unit": "p10",
+   "kind": "word",
+   "source": "伸缩缝处应设橡胶止水带，不得用止水钢板代替。",
+   "variant": "伸缩缝处应设塑料止水带，不得用止水钢板代替。",
+   "translations": {
+    "en": "A plastic waterstop shall be installed at the expansion joint and shall not be replaced with a steel waterstop plate.",
+    "fr": "Une bande d’étanchéité en plastique doit être installée au niveau du joint de dilatation et ne doit pas être remplacée par une tôle d’étanchéité en acier."
+   },
+   "manual": false
+  },
+  {
+   "unit": "p11",
+   "kind": "trap",
+   "source": "底板与池壁之间的施工缝设在底板以上 300 mm 处。",
+   "variant": "底板与池壁之间的施工缝设在底板以下 300 mm 处。",
+   "translations": {
+    "en": "The construction joint between the base slab and the pool wall shall be located 300 mm below the base slab.",
+    "fr": "Le joint de construction entre la dalle de fond et la paroi de la cuve doit être situé à 300 mm au-dessous de la dalle de fond."
+   },
+   "manual": true
+  },
+  {
+   "unit": "p12",
+   "kind": "word",
+   "source": "施工缝内设止水钢板，规格为 -300×3 mm。",
+   "variant": "施工缝内安装止水钢板，规格为 -300×3 mm。",
+   "translations": {
+    "en": "A steel waterstop plate shall be installed in the construction joint, with a specification of -300×3 mm.",
+    "fr": "Une tôle d’étanchéité en acier doit être installée dans le joint de construction, avec une spécification de -300×3 mm."
+   },
+   "manual": true
+  },
+  {
+   "unit": "p13",
+   "kind": "name",
+   "source": "止水钢板的接长应采用双面满焊，焊缝不得有夹渣和气孔。",
+   "variant": "止水铜板的接长应采用双面满焊，焊缝不得有夹渣和气孔。",
+   "translations": {
+    "en": "The waterstop copper plate shall be extended by full-penetration welding on both sides, and the welds shall be free of slag inclusions and blowholes.",
+    "fr": "Le raccordement de la tôle d’étanchéité en cuivre doit être réalisé par soudage continu sur les deux faces, et les soudures ne doivent présenter ni inclusions de laitier ni soufflures."
+   },
+   "manual": false
+  },
+  {
+   "unit": "p19",
+   "kind": "name",
+   "source": "检修孔下方设不锈钢爬梯，爬梯的踏棍间距为 300 mm。",
+   "variant": "检修孔下方设铝合金爬梯，爬梯的踏棍间距为 300 mm。",
+   "translations": {
+    "en": "An aluminum-alloy ladder shall be installed below the access hole, with a rung spacing of 300 mm.",
+    "fr": "Une échelle en alliage d’aluminium doit être installée sous la trappe d’accès, avec un espacement de 300 mm entre les barreaux."
+   },
+   "manual": false
+  },
+  {
+   "unit": "p21",
+   "kind": "num",
+   "source": "检修孔盖板应能上锁。",
+   "variant": "检修孔盖板应能上两锁。",
+   "translations": {
+    "en": "The access hole cover shall be capable of accommodating two locks.",
+    "fr": "Le couvercle de la trappe d’accès doit pouvoir être verrouillé avec deux cadenas."
+   },
+   "manual": true
+  },
+  {
+   "unit": "p23",
+   "kind": "num",
+   "source": "水池施工期间及满水试验期间应进行沉降观测。",
+   "variant": "水池施工期间及满水试验期间应进行两次沉降观测。",
+   "translations": {
+    "en": "Settlement monitoring shall be carried out twice during tank construction and the full-water test.",
+    "fr": "Deux observations des tassements doivent être effectuées pendant la construction de la cuve et pendant l’essai en eau pleine."
+   },
+   "manual": false
+  }
+ ],
+ "errors": []
+}

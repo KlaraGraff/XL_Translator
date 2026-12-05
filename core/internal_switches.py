@@ -68,6 +68,11 @@ SKIP_TARGET_LANGUAGE = "skip_target_language"
 # 文本、字幕里，前面文件定了稿的句子后面的文件直接沿用，不再问模型（以前每个文件各翻一遍，同一句可能两种译法）。
 # 整体审查 12-05 第 15 条②。会改译文：先默认关，等批测（docs/VERIFICATION_BATCHES.md）。
 DEDUP_ACROSS_FILES = "dedup_across_files"
+# 「按文件」的走法续译记账（core.translation_core.resume_ledger）：PPT、文本、字幕翻译时把模型每批的回答和每个文件的
+# 定稿记进任务过程文件夹；停止、出错、额度用完后「继续上次翻译」，定稿的直接用、付过钱的回答不再付一次。
+# 整体审查 12-05 第 15 条①（maple 12-05 15:49、16:03 定）。不开时不记不读、输出不变；开了接着翻的译文
+# 会和重新翻的不同，先默认关，等批测（docs/VERIFICATION_BATCHES.md）。
+RESUME_LEDGER = "resume_ledger"
 
 # 长文档的统一用词按规模加量（细则第十一节 Q3，core.document_terms.term_rounds）：每 3 万折算字多定一轮词，
 # 最多 6 轮，后一轮带上前几轮已定的词。不到 3 万折算字的文档不受影响。2026-12-03 用 7.2 万折算字的长样本 zh-x2
@@ -136,6 +141,15 @@ PDF_INPLACE_COLUMN_UNIFORM = "pdf_inplace_column_uniform"
 # 标题路径、封面保护到哪，会改译文，先默认关等批测（docs/VERIFICATION_BATCHES.md）。复核表的位置显示不跟开关，
 # 一直用新判定（core/word_positions.py）。
 WORD_HEADING_SENTENCE_RULE = "word_heading_sentence_rule"
+# Excel、Word 里图表和 SmartArt 的文字（core/office_graphics.py，取字和写回和 PPT 共用 core/pptx_charts.py、
+# core/pptx_smartart.py）：以前不翻也不提示，翻完图表标题、坐标轴还是原文。Excel 图表里链接到格子的系列名、
+# 类别名照格子写完的译文写。会改译文（多翻了这些字），先默认关等批测（docs/VERIFICATION_BATCHES.md）。
+OFFICE_CHARTS = "office_charts"
+
+# 记忆库里相似的句子当参考例子（细则第十一节 Q8，core.tm_fuzzy）：翻每批之前给批里每句找记忆库里最相似的
+# 一两条旧译文（整句不同），随批附上当参考，用户改过的优先，不直接套用。maple 2026-12-05「先测试看看效果」：
+# 实验，默认关；maple 看过尺子结果再定开不开，定之前不登记批测。
+TM_FUZZY_EXAMPLES = "tm_fuzzy_examples"
 
 _DEFAULTS: dict[str, bool] = {
     ORDERED_BATCHING: True,
@@ -160,6 +174,7 @@ _DEFAULTS: dict[str, bool] = {
     FULL_REVIEW_BY_FILE: False,
     SKIP_TARGET_LANGUAGE: False,
     DEDUP_ACROSS_FILES: False,
+    RESUME_LEDGER: False,
     STRONG_LAST_RETRY: True,
     DOCUMENT_TERMS_ROUNDS: True,
     PDF_REFLOW_GLUED_WORDS: True,
@@ -169,6 +184,8 @@ _DEFAULTS: dict[str, bool] = {
     PDF_INLINE_MATH: True,
     PDF_INPLACE_COLUMN_UNIFORM: True,
     WORD_HEADING_SENTENCE_RULE: False,
+    OFFICE_CHARTS: False,
+    TM_FUZZY_EXAMPLES: False,
 }
 
 _TRUE = {"1", "true", "on", "yes"}

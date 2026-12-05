@@ -1,0 +1,131 @@
+{
+ "doc": "fr-a1",
+ "source": "fr",
+ "targets": [
+  "zh"
+ ],
+ "picked": 12,
+ "entries": [
+  {
+   "unit": "p1",
+   "kind": "num",
+   "source": "Le Maître d'Ouvrage (ci-après « le MOA ») est la Communauté urbaine.",
+   "variant": "Le Maître d'Ouvrage (ci-après « le MOA 2 ») est la Communauté urbaine.",
+   "translations": {
+    "zh": "业主（以下简称“MOA 2”）为城市共同体。"
+   },
+   "manual": false
+  },
+  {
+   "unit": "p2",
+   "kind": "trap",
+   "source": "Le MOA validera les échantillons avant toute commande.",
+   "variant": "Le MOA refusera les échantillons avant toute commande.",
+   "translations": {
+    "zh": "MOA将在任何订货前拒绝样品。"
+   },
+   "manual": false
+  },
+  {
+   "unit": "p3",
+   "kind": "num",
+   "source": "Le démarrage des travaux est notifié par un ordre de service (OS).",
+   "variant": "Le démarrage des travaux est notifié par un ordre de service (OS-02).",
+   "translations": {
+    "zh": "工程开工通过一份开工令（OS-02）予以通知。"
+   },
+   "manual": true
+  },
+  {
+   "unit": "p7",
+   "kind": "name",
+   "source": "Le dossier des ouvrages exécutés (DOE) comprend les plans de récolement.",
+   "variant": "Le dossier des ouvrages exécutés (DOE) comprend les plans d'exécution.",
+   "translations": {
+    "zh": "竣工工程文件（DOE）包括施工图。"
+   },
+   "manual": false
+  },
+  {
+   "unit": "p10",
+   "kind": "trap",
+   "source": "Les bétons seront de classe C30/37 pour les ouvrages en élévation.",
+   "variant": "Les bétons seront de classe C25/30 pour les ouvrages en élévation.",
+   "translations": {
+    "zh": "地上结构所用混凝土的强度等级为C25/30。"
+   },
+   "manual": false
+  },
+  {
+   "unit": "p11",
+   "kind": "name",
+   "source": "Les voiles seront coulés en une seule levée sur toute la hauteur d'étage.",
+   "variant": "Les poteaux seront coulés en une seule levée sur toute la hauteur d'étage.",
+   "translations": {
+    "zh": "柱应在整个楼层高度范围内一次浇筑完成。"
+   },
+   "manual": false
+  },
+  {
+   "unit": "p12",
+   "kind": "num",
+   "source": "Les réservations seront prévues par le présent lot.",
+   "variant": "Les réservations seront prévues par le présent lot 03.",
+   "translations": {
+    "zh": "预留孔洞由本03号标段负责设置。"
+   },
+   "manual": true
+  },
+  {
+   "unit": "p14",
+   "kind": "trap",
+   "source": "Les armatures seront de nuance B500B.",
+   "variant": "Les armatures seront de nuance B400A.",
+   "translations": {
+    "zh": "钢筋采用B400A级。"
+   },
+   "manual": true
+  },
+  {
+   "unit": "p18",
+   "kind": "word",
+   "source": "piquage de la surface, lavage à l'eau sous pression, puis mise en place d'un mortier de reprise.",
+   "variant": "ponçage de la surface, nettoyage à l'eau sous pression, puis mise en place d'un mortier de reprise.",
+   "translations": {
+    "zh": "表面打磨，采用加压水清洗，然后铺设修补砂浆。"
+   },
+   "manual": false
+  },
+  {
+   "unit": "p22",
+   "kind": "word",
+   "source": "Le poste sera équipé de deux transformateurs de 1000 kVA.",
+   "variant": "Le poste sera doté de deux transformateurs de 1000 kVA.",
+   "translations": {
+    "zh": "变电站将配备两台1000 kVA变压器。"
+   },
+   "manual": false
+  },
+  {
+   "unit": "p24",
+   "kind": "name",
+   "source": "Les câbles seront posés en chemin de câbles dans les galeries techniques.",
+   "variant": "Les câbles seront posés en chemin de câbles dans les locaux techniques.",
+   "translations": {
+    "zh": "电缆将敷设在技术用房内的电缆桥架中。"
+   },
+   "manual": false
+  },
+  {
+   "unit": "p26",
+   "kind": "num",
+   "source": "Idem pour les câbles de commande.",
+   "variant": "Idem pour les câbles de commande (n° 2).",
+   "translations": {
+    "zh": "控制电缆（编号2）同样如此。"
+   },
+   "manual": false
+  }
+ ],
+ "errors": []
+}

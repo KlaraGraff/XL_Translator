@@ -1,0 +1,91 @@
+{
+ "doc": "fr-a2",
+ "source": "fr",
+ "targets": [
+  "zh"
+ ],
+ "picked": 8,
+ "entries": [
+  {
+   "unit": "p2",
+   "kind": "num",
+   "source": "L'Entreprise est tenue de souscrire une assurance décennale.",
+   "variant": "L'Entreprise est tenue de souscrire une assurance quinquennale.",
+   "translations": {
+    "zh": "企业必须购买五年期责任保险。"
+   },
+   "manual": true
+  },
+  {
+   "unit": "p4",
+   "kind": "num",
+   "source": "L'ordonnancement, le pilotage et la coordination (OPC) sont assurés par un prestataire distinct.",
+   "variant": "L'ordonnancement, le pilotage et la coordination (OPC2) sont assurés par un prestataire distinct.",
+   "translations": {
+    "zh": "施工进度安排、管理和协调（OPC2）由另一家服务提供商负责。"
+   },
+   "manual": false
+  },
+  {
+   "unit": "p6",
+   "kind": "word",
+   "source": "Article 2 – Prix et règlement",
+   "variant": "Article 2 – Coût et paiement",
+   "translations": {
+    "zh": "第2条——费用与付款"
+   },
+   "manual": true
+  },
+  {
+   "unit": "p8",
+   "kind": "num",
+   "source": "Une avance de 5 % est versée au titulaire à la notification du marché.",
+   "variant": "Une avance de 10 % est versée au titulaire à la notification du marché.",
+   "translations": {
+    "zh": "合同通知时向合同承包人支付10%的预付款。"
+   },
+   "manual": true
+  },
+  {
+   "unit": "p10",
+   "kind": "num",
+   "source": "Une retenue de garantie de 5 % est appliquée sur chaque acompte.",
+   "variant": "Une retenue de garantie de 10 % est appliquée sur chaque acompte.",
+   "translations": {
+    "zh": "每笔进度款均扣留10%的保证金。"
+   },
+   "manual": false
+  },
+  {
+   "unit": "p11",
+   "kind": "word",
+   "source": "Elle peut être remplacée par une caution bancaire.",
+   "variant": "Elle peut être remplacée par une garantie financière.",
+   "translations": {
+    "zh": "可由金融担保替代。"
+   },
+   "manual": true
+  },
+  {
+   "unit": "p17",
+   "kind": "word",
+   "source": "Pendant ce délai, le titulaire répare tous les désordres signalés.",
+   "variant": "Pendant ce délai, le titulaire corrige tous les défauts signalés.",
+   "translations": {
+    "zh": "在此期限内，承包人修复所有报告的缺陷。"
+   },
+   "manual": false
+  },
+  {
+   "unit": "p18",
+   "kind": "name",
+   "source": "Les autres dispositions sont celles du CCAG Travaux.",
+   "variant": "Les autres dispositions sont celles du CCAG Fournitures.",
+   "translations": {
+    "zh": "其他规定按照《货物类工程合同通用行政条款》执行。"
+   },
+   "manual": false
+  }
+ ],
+ "errors": []
+}

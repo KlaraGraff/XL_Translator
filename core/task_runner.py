@@ -117,9 +117,10 @@ from core.residual_repair import (
 from core.tm_hygiene import sanitize_tm_pairs, tm_hygiene_log_lines
 from engines.base_engine import engine_supports_chat
 from core.translation_protocol import should_store_translation_in_tm
-from core.internal_switches import ALIGN_POST_WRITE_CHECK, is_enabled
+from core.internal_switches import ALIGN_POST_WRITE_CHECK, OFFICE_CHARTS, RESUME_LEDGER, is_enabled
 from core.translation_core.rules_memory import final_text, store_pairs, write_memory_safely
 from core.translation_core.rules_task import ResidualRepairOutcome
+from core.translation_core import resume_ledger
 from core.translation_core.task_flow import TaskCoreFlow
 from core.review_edit import replay as review_replay
 from core.translation_core.task_job import TaskJob
@@ -613,6 +614,7 @@ class TaskRunner(TextRunnerSharedMixin, BaseTaskRunner):
 
         try:
             process_artifacts = ProcessArtifacts.create("excel", output_dir, self.task_id)
+            self._process_work_dir = process_artifacts.work_dir
         except Exception as exc:  # process evidence is best effort
             logger.warning("Excel 过程目录创建失败，继续输出成果文件：{}", exc)
 
@@ -1384,7 +1386,22 @@ class TaskRunner(TextRunnerSharedMixin, BaseTaskRunner):
         """阶段 2 交给统一核心（``core.translation_core.task_flow``）走一遍。"""
         shell = _ExcelCoreShell(self, job, **task)
         job.shell = shell
-        TaskCoreFlow(shell, mode=_excel_output_mode(self._settings.excel_output)).translate(job)
+        # 续译记账（内部开关 resume_ledger，默认关）：记进这次的过程目录，接着翻时读上次那份。
+        writer, replay = resume_ledger.open_for_task(
+            getattr(self, "_process_work_dir", None),
+            kind="excel",
+            surface="excel",
+            target_lang=shell.target_lang,
+            files=self._files,
+            resume_output_dir=self._resume_output_dir,
+            log=self._log,
+        )
+        TaskCoreFlow(
+            shell,
+            mode=_excel_output_mode(self._settings.excel_output),
+            resume_writer=writer,
+            resume_replay=replay,
+        ).translate(job)
 
     def _preflight_source_languages(
         self,
@@ -1691,6 +1708,10 @@ class TaskRunner(TextRunnerSharedMixin, BaseTaskRunner):
                 """
                 partial = getattr(exc, "partial_results", None) or {}
                 if not partial:
+                    return
+                if is_enabled(RESUME_LEDGER):
+                    # 续译记账开着时付过钱的回答已经记在续译记录里，接着翻时直接交回、照常过检查；
+                    # 不再把没过检查的译文先存进记忆库（maple 12-05 16:03 选「撤掉先存记忆库」）。
                     return
                 if auto_source_lang:
                     language_partial, plain_partial = dict(partial), {}
@@ -4257,12 +4278,44 @@ class TaskRunner(TextRunnerSharedMixin, BaseTaskRunner):
                 shape_count += 1
             else:
                 comment_count += 1
+        texts |= self._collect_chart_texts(path, item_name, target_lang=target_lang, source_lang=source_lang, coverage=coverage_langs)
         if shape_count and comment_count:
             self._log("INFO", f"  → {item_name}：另有文本框 {shape_count} 段、批注 {comment_count} 条待翻译")
         elif shape_count:
             self._log("INFO", f"  → {item_name}：另有文本框 {shape_count} 段待翻译")
         elif comment_count:
             self._log("INFO", f"  → {item_name}：另有批注 {comment_count} 条待翻译")
+        return texts
+
+    def _collect_chart_texts(
+        self,
+        path: Path,
+        item_name: str,
+        *,
+        target_lang: str,
+        source_lang: str,
+        coverage: tuple[str, str] | None,
+    ) -> set[str]:
+        """图表和 SmartArt 里的字（内部开关 office_charts，core/xlsx_charts.py），同样过「值不值得翻」。"""
+        if not is_enabled(OFFICE_CHARTS):
+            return set()
+        from core.xlsx_charts import collect_chart_units
+
+        try:
+            units, new_charts = collect_chart_units(path, coverage=coverage)
+        except Exception as exc:  # noqa: BLE001 - 读不出来就不翻图表，不连累整个文件
+            logger.debug(f"读取图表失败 {item_name}：{exc!r}")
+            self._log("WARN", f"{item_name}：图表读取失败，图表里的文字保持原文。")
+            return set()
+        texts = {
+            unit.text
+            for unit in units
+            if should_translate(unit.text, target_lang=target_lang, source_lang=source_lang)
+        }
+        if texts:
+            self._log("INFO", f"  → {item_name}：另有图表文字 {len(texts)} 处待翻译")
+        if new_charts:
+            self._log("WARN", f"  → {item_name}：{new_charts} 个新式图表（瀑布图、旭日图等）暂不支持翻译，保持原文")
         return texts
 
     @staticmethod
@@ -4298,6 +4351,9 @@ class TaskRunner(TextRunnerSharedMixin, BaseTaskRunner):
             comments=comments,
             translations=translations,
             allowed_keys=allowed,
+            charts=is_enabled(OFFICE_CHARTS),
+            target_lang=target_lang,
+            chart_coverage=(resolve_coverage_source_lang(source_lang), target_lang) if coverage else None,
         )
 
     @staticmethod
@@ -4528,7 +4584,7 @@ class _ExcelCoreShell:
             auto_source_lang=self.auto_source,
             batch_size=self.batch_size,
             concurrency=self.concurrency,
-            engine=job.term_session.wrap(runner._mark_engine(self.engine)),
+            engine=job.term_session.wrap(job.engine_for_model(runner._mark_engine(self.engine))),
             excel_review_marks=job.marks,
             file_texts=self.file_texts,
             global_unique_texts=job.texts,

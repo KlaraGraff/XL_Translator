@@ -22,6 +22,7 @@ from loguru import logger
 
 from core.review_edit import record as review_record
 from core.review_edit import replay as review_replay
+from core.translation_core import resume_ledger
 from core.translation_core.hooks import TASK_POSITION_ORDER, DedupScope, Position
 from core.translation_core.registry import StepSheet, TaskFacts, step_sheet
 from core.translation_core.task_job import TaskJob, TaskScopeShell
@@ -32,9 +33,20 @@ class TaskCoreFlow:
 
     dedup_scope = DedupScope.TASK
 
-    def __init__(self, shell: TaskScopeShell, *, mode: str = "") -> None:
+    def __init__(
+        self,
+        shell: TaskScopeShell,
+        *,
+        mode: str = "",
+        resume_writer: resume_ledger.LedgerWriter | None = None,
+        resume_replay: resume_ledger.Replay | None = None,
+    ) -> None:
+        """``resume_writer`` / ``resume_replay``：续译（内部开关 resume_ledger）这次记到哪里、上次记了什么。"""
         self.shell = shell
         self.mode = mode
+        self.resume_writer = resume_writer
+        self.resume_replay = resume_replay
+        self._fp = ""
 
     def sheet(self, job: TaskJob) -> StepSheet:
         """本次工序单。条件看语言方向、输出方式、场景、内部开关和格式报的类型标签（整个任务有哪些）；
@@ -95,7 +107,8 @@ class TaskCoreFlow:
         job.term_session = shell.open_term_session(job)
         job.hits = job.term_session.resolve(job.memory_pairs, profile=job.profile)
         hits = job.hits
-        job.misses = [text for text in job.normal if text not in hits]
+        self._resume(job)
+        job.misses = [text for text in job.normal if text not in hits and text not in job.resumed]
         job.tm_hit_count = len(hits)
         job.api_call_count = len(job.misses) + len(job.mixed)
 
@@ -108,11 +121,76 @@ class TaskCoreFlow:
         shell.translate(job)
 
         # 定下每段的译文：记忆库命中优先于模型。
-        job.translations = {**job.api_translations, **hits}
+        job.translations = {**job.api_translations, **job.resumed, **hits}
         self._run(sheet, Position.RECEIVE, job)
 
         self._run(sheet, Position.FIX, job)
         self._run(sheet, Position.WHOLE, job)
         self._run(sheet, Position.FINAL_CHECK, job)
         self._run(sheet, Position.MEMORY, job)
+        self._record_finals(job)
         self._run(sheet, Position.UNIT_MARKS, job)
+
+    # ── 续译（内部开关 resume_ledger，整体审查 12-05 第 15 条①）──
+
+    def _fingerprint(self, job: TaskJob) -> str:
+        """目标语言、源语言、提示词（去掉每次通读重写的文档说明）、我的规则；模型不算。"""
+        from core.user_rules.active import ACTIVE_RULES
+
+        prompt = job.prompt.replace(job.profile, "") if job.profile else job.prompt
+        return resume_ledger.fingerprint(
+            target_lang=str(self.shell.target_lang or ""),
+            source_lang=str(self.shell.source_lang or ""),
+            prompt=prompt,
+            rules=ACTIVE_RULES.get(),
+        )
+
+    @staticmethod
+    def _fixed_terms(job: TaskJob) -> list[tuple[str, str]]:
+        from core.tm_terms import USAGE_ALWAYS
+
+        index = getattr(job.term_session, "index", None)
+        entries = getattr(index, "entries", None) or ()
+        return [(e.source, e.target) for e in entries if e.origin == "manual" or e.usage == USAGE_ALWAYS]
+
+    def _resume(self, job: TaskJob) -> None:
+        """记忆库没命中、上次已经定稿的直接用；送模型的引擎包一层，记过的回答交回、新的记下。"""
+        if self.resume_writer is None and self.resume_replay is None:
+            return
+        # 在提示词规则（④）往后接说明之前算：下次接着翻时在同一个位置算，才对得上。
+        self._fp = fp = self._fingerprint(job)
+        if self.resume_writer is not None:
+            self.resume_writer.file("*", len(job.texts))
+        replay = self.resume_replay
+        if replay is not None:
+            terms = self._fixed_terms(job)
+            for text in job.normal:
+                if text in job.hits:
+                    continue
+                final = replay.final(fp, text)
+                if final is not None and final[2] == resume_ledger.term_signature(terms, text):
+                    job.resumed[text] = final[0]
+            if job.resumed:
+                self.shell.log("INFO", f"{len(job.resumed)} 段上次已经翻好，接着用")
+        writer = self.resume_writer
+        job.wrap_engine = lambda engine: resume_ledger.ReplayEngine(engine, fp=fp, replay=replay, writer=writer)
+
+    def _record_finals(self, job: TaskJob) -> None:
+        """模型翻的（或上次沿用的）、不需复核的定稿记下来；记忆库命中的不记（下次照样命中）。"""
+        if self.resume_writer is None:
+            return
+        pairs = {
+            text: value
+            for text, value in job.translations.items()
+            if value and text not in job.hits and text not in job.marks
+            and (text in job.api_translations or text in job.resumed)
+        }
+        if not pairs:
+            return
+        terms = self._fixed_terms(job)
+        self.resume_writer.finals(
+            self._fp,
+            pairs,
+            terms={text: resume_ledger.term_signature(terms, text) for text in pairs},
+            file="*",
+        )

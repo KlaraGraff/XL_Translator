@@ -2094,5 +2094,61 @@
   "已改存到桌面": {
     "en": "Saved to the Desktop",
     "fr": "Enregistré sur le Bureau"
+  },
+  "上次的翻译记录 · {0}": {
+    "en": "Last translation record · {0}",
+    "fr": "Dernier enregistrement · {0}"
+  },
+  "上次的翻译记录 · {0} · 中途退出": {
+    "en": "Last translation record · {0} · app closed midway",
+    "fr": "Dernier enregistrement · {0} · interrompu"
+  },
+  "已定稿 {0} 段": {
+    "en": "{0} {0|segment|segments} done",
+    "fr": "{0} {0|segment terminé|segments terminés}"
+  },
+  "还差 {0} 段": {
+    "en": "{0} {0|segment|segments} left",
+    "fr": "{0} {0|segment restant|segments restants}"
+  },
+  "此文件上次未翻译完成": {
+    "en": "This file was not finished last time",
+    "fr": "Ce fichier n'a pas été terminé la dernière fois"
+  },
+  "这批文件上次未翻译完成": {
+    "en": "These files were not finished last time",
+    "fr": "Ces fichiers n'ont pas été terminés la dernière fois"
+  },
+  "已定稿的 {0} 段直接用，只翻剩下的 {1} 段，最后写出完整的文件。已付费的译文不会重复花钱，换了模型也能接着翻。": {
+    "en": "The {0} finished {0|segment|segments} {0|is|are} reused; only the remaining {1} are translated, then the complete file is written. Translations already paid for are not paid again, even if you switch models.",
+    "fr": "Les {0} {0|segment terminé|segments terminés} {0|est réutilisé|sont réutilisés} ; seuls les {1} restants sont traduits, puis le fichier complet est écrit. Les traductions déjà payées ne sont pas repayées, même si vous changez de modèle."
+  },
+  "已定稿的 {0} 段直接用，只翻剩下的内容，最后写出完整的文件。已付费的译文不会重复花钱，换了模型也能接着翻。": {
+    "en": "The {0} finished {0|segment|segments} {0|is|are} reused; only the rest is translated, then the complete files are written. Translations already paid for are not paid again, even if you switch models.",
+    "fr": "Les {0} {0|segment terminé|segments terminés} {0|est réutilisé|sont réutilisés} ; seul le reste est traduit, puis les fichiers complets sont écrits. Les traductions déjà payées ne sont pas repayées, même si vous changez de modèle."
+  },
+  "已定稿的 {0} 段直接用，不再问模型，重新写出完整的文件。": {
+    "en": "The {0} finished {0|segment|segments} {0|is|are} reused without asking the model again, and the complete file is written.",
+    "fr": "Les {0} {0|segment terminé|segments terminés} {0|est réutilisé|sont réutilisés} sans redemander au modèle, et le fichier complet est écrit."
+  },
+  "按 {0} 的翻译记录接着翻：已定稿的 {1} 段直接用，只翻剩下的；结果存入新的输出文件夹。": {
+    "en": "Continuing from the {0} translation record: the {1} finished {1|segment|segments} {1|is|are} reused and only the rest is translated; results go to a new output folder.",
+    "fr": "Reprise à partir de l'enregistrement du {0} : les {1} {1|segment terminé|segments terminés} {1|est réutilisé|sont réutilisés}, seul le reste est traduit ; les résultats vont dans un nouveau dossier de sortie."
+  },
+  "已定稿 {0} 格": {
+    "en": "{0} {0|cell|cells} done",
+    "fr": "{0} {0|cellule terminée|cellules terminées}"
+  },
+  "还差 {0} 格": {
+    "en": "{0} {0|cell|cells} left",
+    "fr": "{0} {0|cellule restante|cellules restantes}"
+  },
+  "已定稿的 {0} 格直接用，只翻剩下的内容，最后写出完整的表格。已付费的译文不会重复花钱，换了模型也能接着翻。": {
+    "en": "The {0} finished {0|cell|cells} {0|is|are} reused; only the rest is translated, then the complete workbook is written. Translations already paid for are not paid again, even if you switch models.",
+    "fr": "Les {0} {0|cellule terminée|cellules terminées} {0|est réutilisée|sont réutilisées} ; seul le reste est traduit, puis le classeur complet est écrit. Les traductions déjà payées ne sont pas repayées, même si vous changez de modèle."
+  },
+  "按 {0} 的翻译记录接着翻：已定稿的 {1} 格直接用，只翻剩下的；结果存入新的输出文件夹。": {
+    "en": "Continuing from the {0} translation record: the {1} finished {1|cell|cells} {1|is|are} reused and only the rest is translated; results go to a new output folder.",
+    "fr": "Reprise à partir de l'enregistrement du {0} : les {1} {1|cellule terminée|cellules terminées} {1|est réutilisée|sont réutilisées}, seul le reste est traduit ; les résultats vont dans un nouveau dossier de sortie."
   }
 }

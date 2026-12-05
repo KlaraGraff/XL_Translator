@@ -654,7 +654,37 @@ def extract_word_segments(
         seen.add(segment.source)
         segments.append(segment)
 
+    for segment in _collect_chart_segments(path, target_lang=target_lang, source_lang=source_lang):
+        if segment.source in seen:
+            continue
+        seen.add(segment.source)
+        segments.append(segment)
+
     return segments
+
+
+def _collect_chart_segments(
+    path: str | Path, *, target_lang: str, source_lang: str, untranslated_only: bool = False
+) -> list[WordSegment]:
+    """图表和 SmartArt 里的字（内部开关 office_charts，core/word_charts.py），同样过「值不值得翻」。"""
+    from core import word_charts
+    from core.translation_coverage import resolve_coverage_source_lang
+
+    if not word_charts.enabled():
+        return []
+    coverage = (resolve_coverage_source_lang(source_lang), target_lang) if untranslated_only else None
+    try:
+        segments, new_charts = word_charts.collect_chart_segments(path, coverage=coverage)
+    except Exception as exc:  # noqa: BLE001 - 图表读不出来不该拖垮正文翻译
+        logger.warning(f"读取 Word 图表和 SmartArt 失败：{exc!r}")
+        return []
+    if new_charts:
+        logger.info(f"Word 图表：{Path(path).name} 有 {new_charts} 个新式图表不翻")
+    return [
+        segment
+        for segment in segments
+        if should_translate(segment.source, target_lang=target_lang, source_lang=source_lang)
+    ]
 
 
 def _collect_content_control_segments(
@@ -755,6 +785,9 @@ def extract_word_story_segments(
             untranslated_only=True,
             include_headers_footers=include_headers_footers,
         )
+    )
+    candidates.extend(
+        _collect_chart_segments(path, target_lang=target_lang, source_lang=source_lang, untranslated_only=True)
     )
     if normalize_revision_mode(revision_mode) == REVISION_MODE_TRANSLATE:
         candidates.extend(
@@ -1306,9 +1339,15 @@ _WORD_TEXT_PART_TYPES = (
 
 
 def _check_untouched_parts(source_path, staged_path: Path) -> None:
-    """保存后核对：没改的部件和原文件一致，不一致就报出部件名（输出不替换）。"""
+    """保存后核对：没改的部件和原文件一致，不一致就报出部件名（输出不替换）。
+
+    图表开关（office_charts）开着时，图表、SmartArt 和图表的内嵌数据表也会改（core/word_charts.py）。
+    """
+    from core import word_charts
+
+    allowed = _WORD_TEXT_PART_TYPES + (word_charts.CHART_PART_TYPES if word_charts.enabled() else ())
     changed = changed_untouched_parts(
-        source_path, staged_path, lambda _name, content_type: content_type.endswith(_WORD_TEXT_PART_TYPES)
+        source_path, staged_path, lambda _name, content_type: content_type.endswith(allowed)
     )
     if changed:
         raise PackagePartsChanged(changed)
@@ -1755,6 +1794,16 @@ def write_bilingual_docx(
     _trim_trailing_empty_body_paragraphs(doc)
     renumber_duplicate_revision_ids(doc)
     doc.save(str(out_path))
+    from core.word_charts import write_charts_after_save
+
+    write_charts_after_save(
+        out_path,
+        translations,
+        target_lang=target_lang,
+        source_lang=source_lang,
+        translation_only=output_translation_only,
+        log_callback=log_callback,
+    )
     if marked_write_count:
         logger.info(f"Word 写回：{out_path.name} 有 {marked_write_count} 处按标记保留了段内格式")
     if flagged_count:
