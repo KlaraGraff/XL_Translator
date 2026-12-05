@@ -45,6 +45,7 @@ def main() -> int:
         app_data = work / "app-data"
         env = {**os.environ, "TRANSLATOR_APP_DATA_DIR": str(app_data)}
         env.pop("TRANSLATOR_SIDECAR_PARENT_PID", None)
+        env["TRANSLATOR_BABELDOC_DUMP"] = str(app_data / "babeldoc_requests.jsonl")
         # switches 输入里的 TRANSLATOR_SWITCH_X=1 等，按环境变量传给翻译（看开关后面的效果）
         for pair in os.environ.get("README_ENV", "").replace(",", " ").split():
             key, _, value = pair.partition("=")
@@ -104,6 +105,21 @@ def main() -> int:
                 report = result.get("report_path")
                 if report and Path(report).exists():
                     shutil.copy2(report, OUT / f"{Path(name).stem}_{dst}_report.md")
+            # 查问题用：这一份的运行日志、段落重排接统一核心时的段落定稿（开关 pdf_reflow_core）
+            stem = f"{Path(name).stem}_{dst}"
+            (OUT / f"{stem}_stderr.log").write_text(done.stderr[-400000:], encoding="utf-8")
+            engine_log = app_data / "run" / "cli-engine.log"  # 翻译引擎进程的 stderr（诊断细节在这里）
+            if engine_log.is_file():
+                shutil.copy2(engine_log, OUT / f"{stem}_engine.log")
+            if (app_data / "app.log").is_file():
+                shutil.copy2(app_data / "app.log", OUT / f"{stem}_task.log")
+            dump = app_data / "babeldoc_requests.jsonl"
+            if dump.is_file():
+                shutil.move(str(dump), OUT / f"{stem}_babeldoc_requests.jsonl")
+            for index, found in enumerate(sorted(app_data.rglob("candidates/page_*.pdf"))):
+                shutil.copy2(found, OUT / f"{stem}_reflow_{index}_{found.name}")  # 段落重排没过检查的那一页
+            for index, found in enumerate(sorted(app_data.rglob("*_paragraphs.json"))):
+                shutil.copy2(found, OUT / f"{stem}_paragraphs_{index}.json")
             print(json.dumps(item, ensure_ascii=False))
             summary.append(item)
     (OUT / "summary.json").write_text(json.dumps(summary, ensure_ascii=False, indent=2), encoding="utf-8")

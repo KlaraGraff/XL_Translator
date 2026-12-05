@@ -245,6 +245,50 @@ def _placeholder_methods(cls):
     return cls
 
 
+def _dumping(call: Callable[[str, str], str]) -> Callable[[str, str], str]:
+    """查问题用：设了 ``TRANSLATOR_BABELDOC_DUMP``（一个文件路径）时，BabelDOC 每次要的原文逐行记进去
+    （README 样本运行开着它，看段落重排两种走法给的原文有什么不同）。"""
+    path = os.environ.get("TRANSLATOR_BABELDOC_DUMP", "")
+    if not path:
+        return call
+
+    def wrapped(kind: str, text: str) -> str:
+        with open(path, "a", encoding="utf-8") as dump:
+            dump.write(json.dumps({"kind": kind, "text": text}, ensure_ascii=False) + "\n")
+        return call(kind, text)
+
+    return wrapped
+
+
+#: BabelDOC 整批翻译提示词里，段落表（JSON 数组，每项 id、input、layout_label）前面的那一行。
+_BATCH_MARKER = "## Here is the input:"
+
+
+def batch_items(prompt: str) -> list[tuple[Any, str]] | None:
+    """从 BabelDOC 的整批翻译提示词里取出段落表：[(id, 原文)]；不是整批翻译的提示词（比如提取术语）返回 None。"""
+    head, marker, tail = prompt.rpartition(_BATCH_MARKER)
+    if not marker:
+        return None
+    try:
+        rows = json.loads(tail.strip())
+    except ValueError:
+        return None
+    if not isinstance(rows, list) or not all(isinstance(row, dict) and "id" in row and isinstance(row.get("input"), str)
+                                             for row in rows):
+        return None
+    return [(row["id"], row["input"]) for row in rows]
+
+
+#: BabelDOC 单段翻译提示词（整批里译文和原文一样的段，它再单独问一次）最后一行说明，后面空一行就是原文。
+_SINGLE_MARKER = "Now translate the following text:\n\n"
+
+
+def single_item(prompt: str) -> str | None:
+    """从 BabelDOC 的单段翻译提示词里取出这一段原文；不是单段翻译的提示词返回 None。"""
+    head, marker, tail = prompt.rpartition(_SINGLE_MARKER)
+    return tail if marker and tail.strip() else None
+
+
 def _make_translators():
     from babeldoc.translator.translator import BaseTranslator  # pyright: ignore[reportMissingImports]  # only in the component
 
@@ -253,14 +297,26 @@ def _make_translators():
         # BabelDOC 的缓存表里引擎名最长 20 个字符；缓存不用（ignore_cache），每次都问模型。
         name = "translator-app"
 
-        def __init__(self, lang_in: str, lang_out: str, call: Callable[[str, str], str]) -> None:
+        def __init__(self, lang_in: str, lang_out: str, call: Callable[[str, str], str], *,
+                     plain_only: bool = False) -> None:
             super().__init__(lang_in, lang_out, True)
             self.model = "app"
-            self._call = call
+            self._call = _dumping(call)
+            self._plain_only = plain_only
 
         def do_llm_translate(self, text, rate_limit_params=None):
             if text is None:
                 return None  # BabelDOC 用它探测「能不能整批翻」
+            if self._plain_only:
+                # 段落交给统一翻译核心时：整批提示词不发给模型，只取出末尾的段落表，一段一段要译文。
+                # 不改走 BabelDOC 的逐段翻译：那条路给的原文没有段内样式（上标、加粗的 <style> 标记）。
+                items = batch_items(str(text))
+                if items is not None:
+                    return json.dumps([{"id": key, "output": self._call("plain", source)} for key, source in items],
+                                      ensure_ascii=False)
+                single = single_item(str(text))
+                if single is not None:
+                    return self._call("plain", single)
             return self._call("llm", str(text))
 
         def do_translate(self, text, rate_limit_params=None):
@@ -297,15 +353,32 @@ def _probe_pdf(path: Path) -> None:
     doc.close()
 
 
-async def _consume(events: Any, protocol: _Protocol) -> Any:
+#: 只取段落时，BabelDOC 的这一步做完就停（之后的排版、写 PDF 用不上）。
+TRANSLATE_STAGE = "Translate Paragraphs"
+#: 只取段落、走完翻译那一步就停时 ``_consume`` 的返回值。
+_COLLECTED = object()
+
+
+async def _consume(events: Any, protocol: _Protocol, *, stop_after: str = "") -> Any:
     """把 BabelDOC 的进度转给翻译引擎，拿到 finish 就停，返回它的结果。
 
     BabelDOC 发出 finish 后，事件流要再过约 10 毫秒才标成结束；这期间再要下一个事件会一直等下去
     （它自己的命令行也是拿到 finish 就停）。
+
+    ``stop_after``：这一步结束（它的 progress_end，或者已经进了别的步骤）就停，返回 ``_COLLECTED``。
     """
     last = -1.0
+    seen = False
     async for event in events:
         kind = event.get("type")
+        if stop_after and kind in ("progress_start", "progress_update", "progress_end"):
+            stage = str(event.get("stage") or "")
+            if stage == stop_after:
+                seen = True
+                if kind == "progress_end":
+                    return _COLLECTED
+            elif seen:
+                return _COLLECTED
         if kind in ("progress_update", "progress_end"):
             overall = float(event.get("overall_progress") or 0.0)
             if overall - last >= 0.5 or kind == "progress_end":
@@ -341,7 +414,7 @@ def _run_babeldoc(protocol: _Protocol, job: dict[str, Any]) -> dict[str, Any]:
         translator = echo_translator(lang_in, lang_out)
     else:
         calls = _Calls(protocol)
-        translator = app_translator(lang_in, lang_out, calls.call)
+        translator = app_translator(lang_in, lang_out, calls.call, plain_only=bool(job.get("plain_only")))
     protocol.send({"ready": True, "version": str(version)})
     workers = max(1, int(job.get("workers") or 1))
     glossary_entries = [GlossaryEntry(str(source_text), str(target_text))
@@ -366,10 +439,22 @@ def _run_babeldoc(protocol: _Protocol, job: dict[str, Any]) -> dict[str, Any]:
         skip_scanned_detection=True,
         custom_system_prompt=str(job.get("custom_prompt") or "") or None,
         glossaries=[Glossary("translator-terms", glossary_entries)] if glossary_entries else None,
-        auto_extract_glossary=not probe,
+        # 段落交给统一核心时，统一用词由核心定；BabelDOC 自己的术语提取也要整批问模型，用不上。
+        auto_extract_glossary=not probe and not job.get("plain_only"),
     )
 
-    result = asyncio.run(_consume(high_level.async_translate(config), protocol))
+    stop_after = TRANSLATE_STAGE if job.get("collect_only") else ""
+
+    async def main() -> Any:
+        result = await _consume(high_level.async_translate(config), protocol, stop_after=stop_after)
+        if result is _COLLECTED:
+            # 段落取完了：BabelDOC 的排版还在后台线程里跑（它只认取消，不认事件流关掉），asyncio.run 收尾时
+            # 会一直等它排完、写完 PDF。说完就退出，不等。
+            protocol.send({"done": {"collected": True, "version": str(version)}})
+            _exit(0)
+        return result
+
+    result = asyncio.run(main())
     mono = getattr(result, "mono_pdf_path", None) or getattr(result, "no_watermark_mono_pdf_path", None)
     if not mono or not Path(str(mono)).is_file():
         raise RuntimeError("BabelDOC did not write a translated PDF")
@@ -526,9 +611,15 @@ def translate_pdf(
     progress: Callable[[float], None] | None = None,
     should_stop: Callable[[], bool] | None = None,
     paths: tuple[Path, Path, Path] | None = None,
+    plain_only: bool = False,
+    collect_only: bool = False,
 ) -> BabelDocResult:
     """用 BabelDOC 翻译 ``source`` 的 ``pages``（从 1 数）。输出的 PDF 与原文页数相同，没选的页
-    原样留着。``progress`` 收 0–100。"""
+    原样留着。``progress`` 收 0–100。
+
+    ``plain_only``：BabelDOC 一段一段要译文（``translate`` 收到的 kind 是 "plain"，text 是这一段原文，带
+    ``{v1}``、``<style id='1'>`` 占位符），不问模型整批翻、不自己提取术语；取不出段落表的提示词仍按 "llm" 交来。``collect_only``：BabelDOC 走完翻译那一步就停，不排版、不写 PDF，
+    成功时 ``output_pdf`` 为空（只为拿到全部段落，见 core/pdf_reflow_core.py）。"""
     paths = paths or component_paths()
     if paths is None:
         return BabelDocResult(False, error="未安装「段落重排组件」")
@@ -547,6 +638,8 @@ def translate_pdf(
         "workers": max(1, int(workers)),
         "custom_prompt": custom_prompt,
         "glossary": [list(pair) for pair in glossary or []],
+        "plain_only": bool(plain_only or collect_only),
+        "collect_only": bool(collect_only),
     }
     try:
         worker = _Worker(job, work_dir / "job.json")
@@ -612,7 +705,9 @@ def translate_pdf(
             elif "done" in message:
                 done = message.get("done") or {}
                 output = Path(str(done.get("mono") or ""))
-                if output.is_file():
+                if collect_only and done.get("collected"):
+                    result.ok = True
+                elif output.is_file():
                     result.ok = True
                     result.output_pdf = str(output)
                 else:

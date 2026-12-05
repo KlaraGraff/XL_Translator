@@ -453,6 +453,7 @@ def _inplace_hooks(settings: AppSettings, connection_ids: tuple[str, ...], *, ap
         fixed_terms=fixed_terms,
         chat_concurrency=max(1, int(service.rate.concurrency)),
         chat_retries=max(0, int(service.rate.request_retry)),
+        text_service=service,
     )
 
     try:
