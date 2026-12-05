@@ -17,7 +17,7 @@
 
 </div>
 
-![Drop a folder: files are listed by type and started together](docs/images/readme/app-batch.png)
+![Drop a folder: files are listed by type and started together](docs/images/readme/en/app-batch.png)
 
 - **Your file format stays intact**: translations are written back into the original file, keeping layout, equations and numbering as far as possible; bilingual or translation only.
 - **Formats are extensible**: Excel, Word, PowerPoint, PDF, CAD, subtitles and text are built in; for anything else, write an extension and it gets the same full translation pipeline.
@@ -90,7 +90,7 @@ Each rule can be limited to language pairs and file types, and before saving it 
 
 | | |
 |---|---|
-| ![My rules](docs/images/readme/app-rules.png) | ![New rule](docs/images/readme/app-rules-edit.png) |
+| ![My rules](docs/images/readme/en/app-rules.png) | ![New rule](docs/images/readme/en/app-rules-edit.png) |
 | Rule list: status, scope and hits in the last task | New rule: try it on a sample sentence before saving |
 
 ## Models
@@ -109,9 +109,9 @@ Files are read and written on your computer. Only the text to translate (page im
 
 | | |
 |---|---|
-| ![Excel](docs/images/readme/app-excel.png) | ![PDF and images](docs/images/readme/app-pdf.png) |
+| ![Excel](docs/images/readme/en/app-excel.png) | ![PDF and images](docs/images/readme/en/app-pdf.png) |
 | Excel: pick files, choose languages and output on the right | PDF: results per page; any page can be regenerated |
-| ![CAD drawings](docs/images/readme/app-cad.png) | ![Tasks](docs/images/readme/app-tasks.png) |
+| ![CAD drawings](docs/images/readme/en/app-cad.png) | ![Tasks](docs/images/readme/en/app-tasks.png) |
 | CAD: write-back options on the right | Tasks: run several at once; a stopped task can finish only what is left |
 
 ## Download and install
