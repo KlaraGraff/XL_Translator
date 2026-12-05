@@ -391,7 +391,7 @@ class AdapterTaskRunner(BaseTaskRunner):
 
         path = Path(item.path)
         if self._core is None:
-            # 一个任务里同一句只翻一次（内部开关 dedup_across_files，默认关）。
+            # 一个任务里同一句只翻一次（内部开关 dedup_across_files，默认开）。
             scope = DedupScope.TASK if is_enabled(DEDUP_ACROSS_FILES) else DedupScope.FILE
             self._core = CoreFlow(
                 _RunnerShell(self),

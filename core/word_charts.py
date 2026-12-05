@@ -1,4 +1,4 @@
-"""Word 里图表和 SmartArt 的文字（在内部开关 ``office_charts`` 后面，默认关）。
+"""Word 里图表和 SmartArt 的文字（在内部开关 ``office_charts`` 后面，第 2 批测后默认开）。
 
 取字和写回是 PPT 那一份（``core/office_graphics.py`` 说怎么找）。Word 的图表和 PPT 一样，数据在
 图表自带的内嵌工作簿里：缓存和内嵌工作簿一起改，用户在 Word 里「编辑数据」不会变回原文。

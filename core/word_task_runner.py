@@ -1192,7 +1192,7 @@ class WordTaskRunner(TextRunnerSharedMixin, BaseTaskRunner):
             )
             core_job.shell = core_shell
             try:
-                # 续译记账（内部开关 resume_ledger，默认关）：记进这次的过程目录，接着翻时读上次那份。
+                # 续译记账（内部开关 resume_ledger，默认开）：记进这次的过程目录，接着翻时读上次那份。
                 resume_writer, resume_replay = resume_ledger.open_for_task(
                     getattr(self, "_process_work_dir", None),
                     kind="word",

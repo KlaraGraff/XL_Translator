@@ -1386,7 +1386,7 @@ class TaskRunner(TextRunnerSharedMixin, BaseTaskRunner):
         """阶段 2 交给统一核心（``core.translation_core.task_flow``）走一遍。"""
         shell = _ExcelCoreShell(self, job, **task)
         job.shell = shell
-        # 续译记账（内部开关 resume_ledger，默认关）：记进这次的过程目录，接着翻时读上次那份。
+        # 续译记账（内部开关 resume_ledger，默认开）：记进这次的过程目录，接着翻时读上次那份。
         writer, replay = resume_ledger.open_for_task(
             getattr(self, "_process_work_dir", None),
             kind="excel",
