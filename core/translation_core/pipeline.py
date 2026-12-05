@@ -140,6 +140,9 @@ class CoreFlow:
         shell.log("INFO", f"{name}：共 {len(units)} 段，需要翻译 {len(job.sent)} 段")
         if literals:
             shell.log("INFO", f"{name}：{literals} 段只是型号代码、标准号或网址路径，原样保留")
+        target_kept = sum(1 for reason in job.skipped.values() if reason == "target_language")
+        if target_kept:
+            shell.log("INFO", f"{name}：{target_kept} 段已经是目标语言，原样保留")
         shell.progress(index, EXTRACT_SHARE, STAGE_READ, "读取完成")
 
         try:

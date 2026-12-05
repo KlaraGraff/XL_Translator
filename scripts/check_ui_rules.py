@@ -10,6 +10,10 @@
   keyframes 页面样式里自己定义的 @keyframes
   backdrop  页面样式里自己铺满窗口的遮罩（position: fixed 加 inset: 0）
 
+另查一条界面代码（ui/src 下的 .ts，不看名单，有就报红）：
+- 导入导出图标：按钮文字以「导入」开头的图标必须是 down（箭头进框），以「导出」开头的必须是 upload
+  （箭头出框），全软件同一种画法（记忆库、设置、我的规则、任务详情、复核译文）。
+
 做法是「只许减少」：现有的数量记在 scripts/ui_rules_baseline.json，哪个文件的哪一类比名单多了就报红。
 改少了不会报红；顺手运行 `python scripts/check_ui_rules.py --update` 把名单收紧。
 新文件没有名单，一处都不许有。确实需要一个新数值时，先到 tokens.css 加一档并在 docs/UI_DESIGN.md 登记。
@@ -64,6 +68,32 @@ def count_file(path: Path, rel: str) -> dict[str, int]:
     return {key: value for key, value in counts.items() if value}
 
 
+IO_ICONS = {"导入": "down", "导出": "upload"}
+_LABEL = r'label\s*:\s*t\(\s*"(导入|导出)[^"]*"\s*\)'
+_ICON = r'icon\s*:\s*"([\w-]+)"'
+IO_LABEL_FIRST = re.compile(_LABEL + r"[^{}]*?" + _ICON)
+IO_ICON_FIRST = re.compile(_ICON + r"[^{}]*?" + _LABEL)
+
+
+def check_io_icons() -> list[str]:
+    """按钮文字以「导入」「导出」开头时，图标必须是对应的那个（同一个对象字面量里，不跨大括号）。"""
+    problems: list[str] = []
+    for path in sorted(UI.rglob("*.ts")):
+        source = path.read_text(encoding="utf-8")
+        rel = path.relative_to(ROOT).as_posix()
+        found: list[tuple[int, str, str]] = []
+        for match in IO_LABEL_FIRST.finditer(source):
+            found.append((match.start(), match.group(1), match.group(2)))
+        for match in IO_ICON_FIRST.finditer(source):
+            found.append((match.start(), match.group(2), match.group(1)))
+        for start, verb, icon_name in found:
+            want = IO_ICONS[verb]
+            if icon_name != want:
+                line = source.count("\n", 0, start) + 1
+                problems.append(f"{rel}:{line}: 「{verb}」按钮的图标是 {icon_name}，应为 {want}（导入用箭头进框 down，导出用箭头出框 upload）")
+    return problems
+
+
 def scan() -> dict[str, dict[str, int]]:
     result: dict[str, dict[str, int]] = {}
     for path in sorted(UI.rglob("*.css")):
@@ -99,13 +129,14 @@ def main() -> int:
         for kind, allowed in counts.items():
             if now.get(rel, {}).get(kind, 0) < allowed:
                 fewer += 0 if rel in now and kind in now[rel] else 1
-    for problem in problems:
+    io_problems = check_io_icons()
+    for problem in problems + io_problems:
         print(problem)
     total = sum(sum(c.values()) for c in now.values())
     print(f"样式文件 {len(now)} 个里共有 {total} 处记在名单上，新增 {len(problems)} 类。规范见 docs/UI_DESIGN.md。")
     if fewer and not problems:
         print(f"有 {fewer} 类比名单少了：运行 python scripts/check_ui_rules.py --update 收紧名单。")
-    return 1 if problems else 0
+    return 1 if problems or io_problems else 0
 
 
 if __name__ == "__main__":

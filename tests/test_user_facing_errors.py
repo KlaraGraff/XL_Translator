@@ -3,7 +3,12 @@ from __future__ import annotations
 import unittest
 
 from core.task_runner import user_facing_reason
-from core.user_facing_errors import humanize_error, strip_error_noise
+from core.user_facing_errors import (
+    QUOTA_EXHAUSTED_SENTENCE,
+    humanize_error,
+    is_quota_problem,
+    strip_error_noise,
+)
 
 
 class HumanizeErrorTests(unittest.TestCase):
@@ -93,6 +98,55 @@ class HumanizeErrorTests(unittest.TestCase):
 
     def test_strip_error_noise_collapses_whitespace(self) -> None:
         self.assertEqual(strip_error_noise("  a\n  b \t c "), "a b c")
+
+
+class QuotaBeforeKeyAndPermissionTests(unittest.TestCase):
+    """new-api 这类中转站额度用完时回 401/403，不能被说成密钥错或没权限。"""
+
+    TOKEN_EXHAUSTED_401 = (
+        'HTTP 401: {"error":{"message":"该令牌额度已用尽 TokenStatusExhausted[sk-abc***xyz]",'
+        '"type":"new_api_error"}}'
+    )
+    USER_QUOTA_403 = (
+        'HTTP 403: {"error":{"message":"user quota is not enough","type":"new_api_error",'
+        '"code":"insufficient_user_quota"}}'
+    )
+    SDK_401 = (
+        "Error code: 401 - {'error': {'message': '该令牌额度已用尽 TokenStatusExhausted[sk-abc***xyz]', "
+        "'type': 'new_api_error'}}"
+    )
+    SDK_403 = (
+        "Error code: 403 - {'error': {'message': 'user quota is not enough', "
+        "'type': 'new_api_error', 'code': 'insufficient_user_quota'}}"
+    )
+
+    def test_relay_quota_messages_get_the_quota_sentence(self) -> None:
+        for raw in (self.TOKEN_EXHAUSTED_401, self.USER_QUOTA_403, self.SDK_401, self.SDK_403):
+            with self.subTest(raw=raw):
+                self.assertEqual(humanize_error(raw), QUOTA_EXHAUSTED_SENTENCE)
+                self.assertTrue(is_quota_problem(raw))
+
+    def test_plain_401_and_403_keep_their_own_sentences(self) -> None:
+        self.assertIn("密钥", humanize_error("HTTP 401: invalid api key"))
+        self.assertIn("访问权限", humanize_error("Error code: 403 - {'error': {'message': 'forbidden'}}"))
+        self.assertFalse(is_quota_problem("HTTP 401: invalid api key"))
+
+    def test_openai_insufficient_quota_on_429_is_quota_not_rate(self) -> None:
+        raw = (
+            "Error code: 429 - {'error': {'message': 'You exceeded your current quota, please check your "
+            "plan and billing details.', 'type': 'insufficient_quota'}}"
+        )
+        self.assertEqual(humanize_error(raw), QUOTA_EXHAUSTED_SENTENCE)
+
+    def test_per_minute_quota_is_still_a_rate_limit(self) -> None:
+        raw = "HTTP 429: Quota exceeded for metric: generate_content_requests, limit: 15 per minute"
+        self.assertIn("过于频繁", humanize_error(raw))
+        self.assertFalse(is_quota_problem(raw))
+
+    def test_load_balance_wording_is_not_a_quota_problem(self) -> None:
+        raw = "HTTP 503: load balance failed, no available upstream"
+        self.assertNotEqual(humanize_error(raw), QUOTA_EXHAUSTED_SENTENCE)
+        self.assertFalse(is_quota_problem(raw))
 
 
 class UserFacingReasonTests(unittest.TestCase):

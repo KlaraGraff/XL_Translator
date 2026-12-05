@@ -197,8 +197,8 @@ function render(): void {
   top.append(search, el("div", "sp"));
   top.append(
     createButton({ label: t("新建规则"), icon: "plus", variant: "primary", onClick: () => openEditor(null, null) }),
-    createButton({ label: t("导入"), icon: "upload", onClick: () => pickImportFile() }),
-    createBusyButton({ label: t("导出"), busyLabel: t("导出中…"), busyKey: "export:rules", icon: "down", onClick: () => exportPacks([]) }),
+    createButton({ label: t("导入"), icon: "down", onClick: () => pickImportFile() }),
+    createBusyButton({ label: t("导出"), busyLabel: t("导出中…"), busyKey: "export:rules", icon: "upload", onClick: () => exportPacks([]) }),
   );
   const more = createButton({ label: t("更多"), icon: "chev" });
   more.addEventListener("click", () => openMenu(more, [{ label: t("新建规则包"), onSelect: () => void createPack() }]));

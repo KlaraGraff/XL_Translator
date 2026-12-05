@@ -19,8 +19,19 @@ const NO_LINE_START = /^[，。、；：？！）」』》〉】〕〗”’…�
 const NO_LINE_END = /[（「『《〈【〔〖“‘([{]$/u;
 /** 单独成词时跟着前一个词走的字（「翻译的」「好了」不在「的」「了」前断）。 */
 const CLINGY = /^[的了着过吗呢吧啊呀嘛地得们]$/u;
+/** 单独成词时和后一个词连着的字（「未 / 开始」「已 / 完成」不在中间断）。 */
+const PREFIX = /[未已]/u;
 /** 这些地方的字不动：代码、可编辑区、图形里的字。 */
 const SKIP = "script, style, textarea, pre, code, svg, [contenteditable], .no-word-wrap";
+/**
+ * 界面常用词，分词词典会切开它们（「单元 / 格」「工作 / 表」「审 / 校」），这里整个不拆。
+ * 新加界面用词被切开时（ui_text_fit_check 的「中文词中间断行」看不出来，词典认为那是词界），往这里加。
+ */
+export const KEEP_WORDS = [
+  "单元格", "工作表", "工作簿", "工作区", "记忆库", "术语表", "文本框", "文件夹", "页眉", "页脚", // i18n-ignore
+  "审校", "进行中", "排队中", "翻译中", "读取中", "处理中", "导入中", "导出中", // i18n-ignore
+];
+const KEEP_RE = new RegExp(KEEP_WORDS.join("|"), "gu");
 
 interface Split {
   /** 切开前的全文。 */
@@ -47,9 +58,14 @@ function getSegmenter(): Intl.Segmenter | null {
 export function phraseChunks(text: string): string[] {
   const seg = getSegmenter();
   if (!seg || !HAN.test(text)) return [text];
+  // KEEP_WORDS 里每个词内部的位置都不许断。
+  const keep = new Set<number>();
+  for (const match of text.matchAll(KEEP_RE)) {
+    for (let i = 1; i < match[0].length; i += 1) keep.add((match.index ?? 0) + i);
+  }
   const chunks: string[] = [];
   let current = "";
-  for (const { segment } of seg.segment(text)) {
+  for (const { segment, index } of seg.segment(text)) {
     if (!current) {
       current = segment;
       continue;
@@ -63,6 +79,8 @@ export function phraseChunks(text: string): string[] {
       !NO_LINE_START.test(segment) &&
       !NO_LINE_END.test(current) &&
       !CLINGY.test(segment) &&
+      !PREFIX.test(prevChar) &&
+      !keep.has(index) &&
       // 数字和后面的量词、单位连着（「7 项」「3页」）。
       !(/\p{N}$/u.test(current) && HAN.test(nextChar) && segment.length === 1);
     if (breakable) {
@@ -74,6 +92,18 @@ export function phraseChunks(text: string): string[] {
   }
   if (current) chunks.push(current);
   return chunks;
+}
+
+/**
+ * 本来就不换行的元素（white-space: nowrap / pre，表头、状态徽章、按钮）里不插断行点：
+ * Chromium（Windows 版的 WebView2 同内核）在 nowrap 里也会在 <wbr> 处断行，
+ * 「单元格外内容」「未开始」就被拆成两三行。white-space 会继承，看父元素的计算样式就够。
+ */
+function noWrap(parent: Element): boolean {
+  const style = getComputedStyle(parent);
+  const mode = (style as CSSStyleDeclaration & { textWrapMode?: string }).textWrapMode;
+  if (mode === "nowrap") return true;
+  return /^(nowrap|pre)$/.test(style.whiteSpace);
 }
 
 function skipped(node: Text): boolean {
@@ -112,19 +142,42 @@ function splitText(node: Text): void {
   splits.set(node, { full: value, first: chunks[0], extras });
 }
 
-function processTree(root: Node): void {
+/** 收集 root 里要切的文字节点（不改 DOM）。 */
+function collect(root: Node, into: Text[]): void {
   if (root.nodeType === Node.TEXT_NODE) {
-    splitText(root as Text);
+    into.push(root as Text);
     return;
   }
   if (root.nodeType !== Node.ELEMENT_NODE && root.nodeType !== Node.DOCUMENT_FRAGMENT_NODE) return;
   if (root instanceof Element && root.closest(SKIP)) return;
   const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
-  const found: Text[] = [];
   for (let node = walker.nextNode(); node; node = walker.nextNode()) {
-    if (!pieces.has(node as Text) && HAN.test(node.nodeValue ?? "")) found.push(node as Text);
+    if (!pieces.has(node as Text) && HAN.test(node.nodeValue ?? "")) into.push(node as Text);
   }
-  found.forEach(splitText);
+}
+
+/**
+ * 一批一起切：先把每个节点要不要切都判断完（只读样式，浏览器算一次样式），再统一改 DOM。
+ * 边判断边插 <wbr> 会让每个节点的 getComputedStyle 都重算一遍样式，长表格会卡。
+ */
+function splitAll(nodes: Text[]): void {
+  const nowrapCache = new Map<Element, boolean>();
+  const keep = nodes.filter((node) => {
+    const parent = node.parentElement;
+    if (!parent) return true;
+    let flag = nowrapCache.get(parent);
+    if (flag === undefined) {
+      flag = noWrap(parent);
+      nowrapCache.set(parent, flag);
+    }
+    if (flag) {
+      // 不切，但代码改过字的旧切法要收回，免得留着上一版的后半截。
+      const info = splits.get(node);
+      if (info && node.nodeValue !== info.first) unsplit(node, info);
+    }
+    return !flag;
+  });
+  keep.forEach(splitText);
 }
 
 /** 把 parent 下一层切开的文字节点并回原样（morph.ts 比较子节点前调用）。 */
@@ -143,16 +196,20 @@ let observer: MutationObserver | null = null;
 export function installWordWrap(root: HTMLElement = document.body): void {
   if (observer || !getSegmenter()) return;
   observer = new MutationObserver((records) => {
+    const nodes: Text[] = [];
     for (const record of records) {
       if (record.type === "characterData") {
-        splitText(record.target as Text);
+        nodes.push(record.target as Text);
       } else {
-        record.addedNodes.forEach(processTree);
+        record.addedNodes.forEach((node) => collect(node, nodes));
       }
     }
+    splitAll(nodes);
     // 自己插 <wbr> 产生的变动不用再看一遍。
     observer?.takeRecords();
   });
-  processTree(root);
+  const nodes: Text[] = [];
+  collect(root, nodes);
+  splitAll(nodes);
   observer.observe(root, { childList: true, characterData: true, subtree: true });
 }
