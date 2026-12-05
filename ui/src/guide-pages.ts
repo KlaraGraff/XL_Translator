@@ -14,7 +14,7 @@ import { icon } from "./icons";
 import { t, localized } from "./i18n";
 import { isExtSurface, localizedText, surfaceDescriptor, surfaceDescriptors } from "./surface-descriptors";
 import { buildCadBody, buildPdfBody, el, statusDot, type Go } from "./guide-methods";
-import { extensionSteps, librarySteps, ruleSteps, stepWindows } from "./guide-art";
+import { extensionSteps, librarySteps, ruleKindArt, ruleSteps, smallIcon, stepWindows } from "./guide-art";
 
 /** 有使用说明的页面：内置四个翻译页、我的规则、记忆库、扩展，以及运行时注册的翻译类型 `ext:<id>`。 */
 export type GuideId = string;
@@ -104,6 +104,33 @@ function tips(lines: string[]): HTMLElement {
     list.append(row);
   }
   return list;
+}
+
+/** 一排图标卡：每项一个小图 + 一句话（maple 12-05：能配图的地方都配图）。 */
+function iconCards(items: { icon: string; title: string; text?: string }[], cls = ""): HTMLElement {
+  const grid = el("div", `g-icards ${cls}`.trim());
+  for (const item of items) {
+    const cardEl = el("div", "g-icard");
+    const pic = el("div");
+    pic.style.display = "contents";
+    pic.innerHTML = smallIcon(item.icon);
+    const words = el("div");
+    words.append(el("b", undefined, item.title));
+    if (item.text) words.append(el("span", undefined, item.text));
+    cardEl.append(pic, words);
+    grid.append(cardEl);
+  }
+  return grid;
+}
+
+/** 栏目标题前带一个小图标。 */
+function iconHead(name: string, title: string): HTMLElement {
+  const head = el("div", "g-ihead");
+  const pic = el("div");
+  pic.style.display = "contents";
+  pic.innerHTML = smallIcon(name);
+  head.append(pic, el("h4", undefined, title));
+  return head;
 }
 
 interface Item {
@@ -385,22 +412,25 @@ function rulesGuide(go: Go): GuideContent {
     key: "kinds",
     tab: t("五种类型"),
     title: t("五种规则类型"),
-    lead: t("新建规则时从下面五种里选一种。"),
+    lead: t("新建规则时从下面五种里选一种。每张图上面是原文，下面是翻译后的结果。"),
     build: (pane) => {
       const rows: [string, string, string, string][] = [
-        ["nt", kinds[0], t("整段文字不翻译。"), t("例如：只写着图号、型号的单元格。")],
-        ["pr", kinds[1], t("句子里匹配的片段保持不变，其余照常翻译。"), t("例如：型号 KX-2041、标准号 GB 50016。")],
-        ["rq", kinds[2], t("遇到匹配的内容时，给模型多加一条要求。"), t("例如：表头用名词短语，不加句号。")],
-        ["ck", kinds[3], t("翻译后核对译文，不符合时标记需复核。"), t("例如：「防火门」的译文里必须出现 fire door。")],
-        ["ps", kinds[4], t("不再因为指定的检查标记需复核。"), t("例如：公司名保留英文，不算残留原文。")],
+        ["keep", "nt", kinds[0], t("整段不翻译，原样保留")],
+        ["protect", "pr", kinds[1], t("只保留匹配的片段，其余照常翻译")],
+        ["require", "rq", kinds[2], t("给模型多加一条要求")],
+        ["check", "ck", kinds[3], t("译文不符合时标记需复核")],
+        ["exempt", "ps", kinds[4], t("不再因指定的检查标记需复核")],
       ];
-      const table = el("div", "g-kinds");
-      for (const [cls, name, when, example] of rows) {
-        const row = el("div", "g-kind");
-        row.append(el("span", `mrk g-kchip ${cls}`, name), el("span", "g-kwhen", when), el("span", "g-kex", example));
-        table.append(row);
+      const grid = el("div", "g-kindcards");
+      for (const [kind, cls, name, when] of rows) {
+        const cardEl = el("div", "g-kindcard");
+        const pic = el("div");
+        pic.style.display = "contents";
+        pic.innerHTML = ruleKindArt(kind, { note: t("表头用名词短语"), review: t("需复核"), name });
+        cardEl.append(el("span", `mrk g-kchip ${cls}`, name), pic, el("p", undefined, when));
+        grid.append(cardEl);
       }
-      pane.append(table);
+      pane.append(grid);
     },
   };
   const works: GuideScreen = {
@@ -408,19 +438,17 @@ function rulesGuide(go: Go): GuideContent {
     tab: t("生效方式"),
     title: t("规则怎么生效"),
     build: (pane) => {
-      const list = el("div", "g-col out");
-      list.append(itemList([
-        { text: t("规则库一开始是空的，每条规则都由您自己新建或导入。") },
-        { text: t("规则只保存在这台电脑上。") },
-        { text: t("导入的规则包默认不启用，逐条检查后再打开。") },
-        { text: t("翻译页右栏的「我的规则」显示已启用几条，也可以只在这一次任务里不用。") },
-      ], "ok"));
       const lib = el("div", "g-tip");
       const link = el("button", "g-link", t("{0} ↗", t("打开记忆库")));
       link.type = "button";
       link.addEventListener("click", go(() => navigate("library")));
       lib.append(icon("spark", { size: "sm" }), el("span", undefined, t("术语和固定译法请在「记忆库」中设置。")), link);
-      pane.append(list, lib);
+      pane.append(iconCards([
+        { icon: "empty", title: t("一开始是空的"), text: t("每条规则都由您自己新建或导入。") },
+        { icon: "laptop", title: t("只存在这台电脑上"), text: t("规则文件保存在本机。") },
+        { icon: "pack", title: t("导入的默认不启用"), text: t("逐条检查后再打开。") },
+        { icon: "panel", title: t("翻译时可以只这次不用"), text: t("翻译页右栏「我的规则」显示已启用几条。") },
+      ], "four"), lib);
     },
   };
   return { label: PAGE_LABEL.rules, screens: [create, types, works] };
@@ -453,20 +481,12 @@ function libraryGuide(): GuideContent {
     tab: t("默认设置"),
     title: t("默认会存什么、用在哪里"),
     build: (pane) => {
-      const cols = el("div", "g-cols");
-      const yes = el("div", "g-col yes");
-      yes.append(el("h4", undefined, t("默认会")), itemList([
-        { text: t("保存 Excel、Word 译过的句子") },
-        { text: t("翻译 Excel、Word 和 CAD 图纸时优先复用") },
-        { text: t("手动新增的词条始终采用，在句中出现时也采用") },
-      ], "ok"));
-      const no = el("div", "g-col no");
-      no.append(el("h4", undefined, t("默认不会")), itemList([
-        { text: t("保存语言混杂或识别不准的内容（照常翻译，只是不存）") },
-        { text: t("改动固定的词条：清洗和自动更新都不碰它") },
-      ], "idle"));
-      cols.append(yes, no);
-      pane.append(cols, el("p", "g-foot-note", t("记忆库按语言对分开保存；右上角可以切换语言对。")));
+      pane.append(iconCards([
+        { icon: "save", title: t("自动保存"), text: t("Excel、Word 译过的句子") },
+        { icon: "reuse", title: t("优先复用"), text: t("翻译 Excel、Word 和 CAD 图纸时") },
+        { icon: "pin", title: t("固定词条始终采用"), text: t("手动新增的词条在句中出现时也采用；清洗和自动更新都不改它") },
+        { icon: "mixed", title: t("不保存"), text: t("语言混杂或识别不准的内容：照常翻译，只是不存") },
+      ], "four"), el("p", "g-foot-note", t("记忆库按语言对分开保存；右上角可以切换语言对。")));
     },
   };
   return { label: PAGE_LABEL.library, screens: [how, defaults] };
@@ -499,14 +519,14 @@ function extensionsGuide(go: Go): GuideContent {
     title: t("已经内置了什么"),
     build: (pane) => {
       const types = el("div", "g-col yes");
-      types.append(el("h4", undefined, t("文件类型")));
+      types.append(iconHead("file", t("文件类型")));
       const typeItems: Item[] = extTypes.map((item) => ({
         text: localizedText(item.label, item.key.slice(4)),
         where: item.extensions.join(" "),
       }));
       types.append(itemList(typeItems.length ? typeItems : [{ text: t("PPT、文本、字幕") }], "ok"));
       const comps = el("div", "g-col yes");
-      comps.append(el("h4", undefined, t("组件")), itemList([
+      comps.append(iconHead("plug", t("组件")), itemList([
         { text: t("PDF 处理组件、段落重排组件：PDF 翻译用") },
         { text: t("文字识别组件：图纸 PDF 里变成线条的文字要用它识别") },
         { text: t("图纸转换工具：读写 DWG 图纸") },
@@ -515,7 +535,7 @@ function extensionsGuide(go: Go): GuideContent {
       const link = el("button", "g-link", t("{0} ↗", t("智能体接入")));
       link.type = "button";
       link.addEventListener("click", go(() => navigate("extensions", { tab: "agents" })));
-      agents.append(el("h4", undefined, t("智能体接入")), itemList([{ text: t("让 Claude 等 AI 助手直接调用 Translator 翻译文件。") }], "ok"), link);
+      agents.append(iconHead("agent", t("智能体接入")), itemList([{ text: t("让 Claude 等 AI 助手直接调用 Translator 翻译文件。") }], "ok"), link);
       const cols = el("div", "g-cols three");
       cols.append(types, comps, agents);
       pane.append(cols);

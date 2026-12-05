@@ -214,3 +214,78 @@ export function extensionSteps(labels: { tab: string; add: string; types: string
 }
 
 export { svg };
+
+// ---------------------------------------------------------------------------
+// 我的规则：五种类型各一张「原文 → 结果」小图（maple 12-05：一项配一张图，一看就懂）
+// ---------------------------------------------------------------------------
+
+const KB = "0 0 200 112";
+const kbox = (label: string, inner: string): string =>
+  `<svg class="g-ill g-kind-ill" viewBox="${KB}" role="img" aria-label="${escapeAttr(label)}">${inner}</svg>`;
+const down = `<path class="gi-arr" d="M100 43v14"/><path class="gi-arrh" d="M100 62l-4 -6h8z"/>`;
+const srcBox = `<rect class="gi-field" x="14" y="10" width="172" height="28" rx="5"/>`;
+const outBox = (cls = "gi-ok") => `<rect class="${cls}" x="14" y="68" width="172" height="34" rx="5"/>`;
+const lock = (x: number, y: number) =>
+  `<g transform="translate(${x} ${y})"><rect class="gi-lock" x="0" y="5" width="11" height="9" rx="2"/><path class="gi-l" d="M2.5 5V3.2a3 3 0 0 1 6 0V5" style="stroke:var(--ink-2);stroke-width:1.3"/></g>`;
+const flag = (x: number, y: number, text: string, struck: boolean): string => {
+  const w = Math.min(70, textWidthPublic(text, 7.5) + 14);
+  return `<g transform="translate(${x} ${y})"><rect class="${struck ? "gi-flagoff" : "gi-flag"}" x="0" y="0" width="${w}" height="14" rx="7"/>
+    <text class="${struck ? "gi-flagofft" : "gi-flagt"}" x="${w / 2}" y="10" font-size="7.5" text-anchor="middle">${escapeAttr(text)}</text>
+    ${struck ? `<path class="gi-strike" d="M3 7H${w - 3}"/>` : ""}</g>`;
+};
+
+function textWidthPublic(text: string, size: number): number {
+  return [...text].reduce((sum, ch) => sum + (/[⺀-￿]/.test(ch) ? size : size * 0.56), 0);
+}
+
+/** kind：keep / protect / require / check / exempt。labels：图里要跟着界面语言的几个词。 */
+export function ruleKindArt(kind: string, labels: { note: string; review: string; name: string }): string {
+  const name = labels.name;
+  if (kind === "keep") {
+    return kbox(name, `${srcBox}<rect class="gi-hit" x="58" y="15" width="84" height="18" rx="4"/>
+      <text class="gi-code" x="100" y="28" font-size="10" text-anchor="middle">KX-2041</text>${down}${outBox("gi-row")}
+      <text class="gi-code" x="100" y="89" font-size="10" text-anchor="middle">KX-2041</text>${lock(150, 77)}`);
+  }
+  if (kind === "protect") {
+    return kbox(name, `${srcBox}<text class="gi-tb" x="100" y="28" font-size="9.5" text-anchor="middle">更换 <tspan class="gi-mark">KX-2041</tspan> 密封圈</text>${down}${outBox()}
+      <text class="gi-a" x="100" y="89" font-size="9.5" text-anchor="middle">Remplacer le joint <tspan class="gi-mark">KX-2041</tspan></text>`); // i18n-ignore 示意图里的示例文字固定为中文 → 法文
+  }
+  if (kind === "require") {
+    const w = Math.min(104, textWidthPublic(labels.note, 7.5) + 16);
+    return kbox(name, `${srcBox}<text class="gi-tb" x="24" y="28" font-size="9.5">设备名称</text>
+      <g transform="translate(${186 - w - 4} 14)"><rect class="gi-note" x="0" y="0" width="${w}" height="20" rx="5"/>
+      <path class="gi-note" d="M-5 10l5 -4v8z"/>${`<text class="gi-notet" x="${w / 2}" y="13.5" font-size="7.5" text-anchor="middle"${textWidthPublic(labels.note, 7.5) > w - 10 ? ` textLength="${w - 10}" lengthAdjust="spacingAndGlyphs"` : ""}>${escapeAttr(labels.note)}</text>`}</g>
+      ${down}${outBox()}<text class="gi-a" x="100" y="89" font-size="9.5" text-anchor="middle">Nom de l'équipement</text>`); // i18n-ignore 示意图里的示例文字固定为中文 → 法文
+  }
+  if (kind === "check") {
+    return kbox(name, `${srcBox}<text class="gi-tb" x="100" y="28" font-size="9.5" text-anchor="middle">防火门 → <tspan class="gi-code">coupe-feu</tspan></text>${down}
+      <rect class="gi-ok" x="14" y="66" width="172" height="19" rx="4"/><text class="gi-a" x="22" y="79" font-size="8.5">porte coupe-feu</text>
+      <circle class="gi-okc" cx="174" cy="75.5" r="6"/><path class="gi-tick2" d="M171 75.7l2 2l3.6 -4" style="stroke-width:1.4"/>
+      <rect class="gi-row" x="14" y="89" width="172" height="19" rx="4"/><text class="gi-t" x="22" y="102" font-size="8.5">porte</text>
+      ${flag(186 - Math.min(70, textWidthPublic(labels.review, 7.5) + 14) - 4, 91.5, labels.review, false)}`); // i18n-ignore 示意图里的示例文字固定为中文 → 法文
+  }
+  return kbox(name, `${srcBox}<text class="gi-tb" x="100" y="28" font-size="9.5" text-anchor="middle">ACME 有限公司</text>${down}${outBox()}
+    <text class="gi-a" x="24" y="89" font-size="9.5">ACME SARL</text>
+    ${flag(186 - Math.min(70, textWidthPublic(labels.review, 7.5) + 14) - 8, 78, labels.review, true)}`); // i18n-ignore 示意图里的示例文字固定为中文 → 法文
+}
+
+// ---------------------------------------------------------------------------
+// 小图标（规则怎么生效、记忆库默认、扩展已内置）：64×64，一项一个
+// ---------------------------------------------------------------------------
+
+export function smallIcon(name: string): string {
+  const body: Record<string, string> = {
+    empty: `<rect class="gi-win" x="10" y="12" width="44" height="40" rx="5"/><path class="gi-thin" d="M16 24h32M16 34h32M16 44h32" style="stroke-dasharray:3 3"/><circle class="gi-go" cx="50" cy="50" r="9"/><path class="gi-plus" d="M46 50h8M50 46v8"/>`,
+    laptop: `<rect class="gi-win" x="12" y="14" width="40" height="27" rx="3"/><rect class="gi-ringf" x="16" y="18" width="32" height="19" rx="2"/><path class="gi-wall" d="M6 46h52" style="stroke-width:3;stroke-linecap:round"/>${lock(26.5, 20)}`,
+    pack: `<path class="gi-db" d="M12 22l20 -9l20 9v22l-20 9l-20 -9z"/><path class="gi-thin" d="M12 22l20 9l20 -9M32 31v22"/><rect class="gi-sw off" x="36" y="44" width="20" height="11" rx="5.5"/><circle class="gi-knob" cx="41.5" cy="49.5" r="4"/>`,
+    panel: `<rect class="gi-win" x="10" y="8" width="44" height="48" rx="5"/><rect class="gi-bar" x="16" y="16" width="22" height="4" rx="2"/><rect class="gi-ringf" x="15" y="26" width="34" height="16" rx="4"/><rect class="gi-sw" x="34" y="30" width="12" height="8" rx="4"/><circle class="gi-knob" cx="42" cy="34" r="2.6"/><rect class="gi-bar" x="19" y="32" width="11" height="4" rx="2"/><rect class="gi-go" x="16" y="46" width="32" height="6" rx="3"/>`,
+    save: cylinder(8, 6, true),
+    reuse: `<path class="gi-arr" d="M14 32a18 18 0 0 1 32 -11" style="stroke:var(--accent);stroke-width:2.4"/><path class="gi-arrh" d="M50 18l-1 10l-8 -5z" style="fill:var(--accent)"/><path class="gi-arr" d="M50 32a18 18 0 0 1 -32 11" style="stroke:var(--accent);stroke-width:2.4"/><path class="gi-arrh" d="M14 46l1 -10l8 5z" style="fill:var(--accent)"/>`,
+    pin: `<rect class="gi-ringf" x="8" y="18" width="48" height="28" rx="6"/><path class="gi-pin" d="M38 22l8 8l-3.4 1.3l-4.6 4.6l.7 4l-2 2l-4 -4l-5.4 5.4l-1 -1l5.4 -5.4l-4 -4l2 -2l4 .7l4.6 -4.6z"/>`,
+    mixed: `<rect class="gi-row" x="8" y="18" width="48" height="28" rx="6"/><text class="gi-t" x="14" y="36" font-size="9">中 En</text><circle class="gi-flagoff" cx="48" cy="22" r="8"/><path class="gi-strike" d="M43 22h10"/>`, // i18n-ignore 示意图里的示例文字
+    file: `${fileIcon(17, 12, "PPTX", 1)}`,
+    plug: `<rect class="gi-win" x="14" y="16" width="36" height="32" rx="6"/><path class="gi-wall" d="M24 16v-7M40 16v-7M32 48v8" style="stroke-linecap:round"/><circle class="gi-okc" cx="32" cy="32" r="7"/><path class="gi-tick2" d="M28.5 32.3l2.4 2.4l4.4 -5"/>`,
+    agent: `<rect class="gi-ringf" x="12" y="18" width="40" height="30" rx="9"/><circle class="gi-go" cx="25" cy="32" r="3.4"/><circle class="gi-go" cx="39" cy="32" r="3.4"/><path class="gi-wall" d="M32 18v-8" style="stroke-linecap:round;stroke-width:2"/><circle class="gi-go" cx="32" cy="9" r="3"/>`,
+  };
+  return `<svg class="g-ico" viewBox="0 0 64 64" aria-hidden="true">${body[name] ?? ""}</svg>`;
+}

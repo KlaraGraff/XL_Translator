@@ -534,10 +534,9 @@ export function modelPillElement(): HTMLElement | null {
 
 /**
  * 顶栏右侧、药丸左边的蓝色「使用说明」（PDF / CAD 页的图文指引入口，见 guide.ts）。
- * 换页时由 guide.ts 挂上或拿掉；label 由调用方按当前语言给。dot：这一页的说明有没看过的新版，
- * 按钮右上角加一个小圆点（老用户升级后不自动弹，只提示一下）。
+ * 换页时由 guide.ts 挂上或拿掉；label 由调用方按当前语言给。
  */
-export function setGuideEntry(entry: { label: string; dot?: boolean; onClick: () => void } | null): void {
+export function setGuideEntry(entry: { label: string; onClick: () => void } | null): void {
   if (!guideHost) return;
   guideHost.innerHTML = "";
   if (!entry) return;
@@ -545,13 +544,6 @@ export function setGuideEntry(entry: { label: string; dot?: boolean; onClick: ()
   button.type = "button";
   button.className = "tb-guide";
   button.append(icon("book", { size: "sm" }), document.createTextNode(entry.label));
-  if (entry.dot) {
-    const dot = document.createElement("span");
-    dot.className = "tb-guide-dot";
-    dot.setAttribute("aria-hidden", "true");
-    button.append(dot);
-    button.setAttribute("aria-description", t("有新内容"));
-  }
   button.addEventListener("click", entry.onClick);
   guideHost.append(button);
 }

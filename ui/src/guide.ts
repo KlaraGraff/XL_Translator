@@ -6,12 +6,12 @@
 //   3. 方式区别（只在有选择的页面）：PDF 两种方式、CAD 三项常用设置，原来指引的内容挪到这里。
 // 「我的规则」讲怎么新建一条规则和五种类型，「记忆库」「扩展」讲怎么用。各页的内容在 guide-pages.ts。
 //
-// 什么时候弹：第一次进入某页时自动弹一次（翻译页由 workspace.ts 在任务状态确定后调用
-// maybeAutoShowGuide；其余页面在这里跟着换页自动处理）。「快速开始」还开着时等它关掉；该页有
-// 任务在跑时这次不弹。已经用过这一页的老用户（任务记录里有这一页的任务；规则、记忆库、扩展页看
-// 有没有任何任务记录）不自动弹，只在顶栏「使用说明」上加一个小圆点，点开看过就消失。
-// 看过的版本按页存在后端设置 onboarding.guides_seen（页面 id → 版本号）；内容大改时把下面
-// 的版本号加一，看过旧版的人同样只看到小圆点。旧的 pdf_guide_seen / cad_guide_seen 当作看过第 1 版。
+// 什么时候弹（maple 2026-12-05）：不分新老用户，每一页第一次进入时自动弹一次，弹过就记下来，
+// 以后不再自动弹（翻译页由 workspace.ts 在任务状态确定后调用 maybeAutoShowGuide；其余页面在这里
+// 跟着换页自动处理）。「快速开始」还开着时等它关掉；该页有任务在跑时这次不弹，等下次进入。
+// 记录按页存在后端设置 onboarding.guides_seen（页面 id → 版本号），弹过（不论怎样关掉）就写入。
+// 内容大改时把 guide-pages.ts 里那一页的版本号加一，所有人会再弹一次。
+// 旧的 pdf_guide_seen / cad_guide_seen 当作看过第 1 版；PDF、CAD 现在是第 2 版，所以会再弹一次。
 //
 // 再次打开：顶栏「使用说明」（这里跟着换页挂上）、帮助页的列表、PDF「翻译方式」问号说明末尾的链接。
 
@@ -19,7 +19,7 @@ import { navigate, currentView, onNavigate, type ViewId } from "./router";
 import { icon } from "./icons";
 import { t } from "./i18n";
 import { setGuideEntry } from "./shell";
-import { connectedClient, isQuickStartOpen, onQuickStartClosed, readPreferences, updatePreferences } from "./quickstart";
+import { isQuickStartOpen, onQuickStartClosed, readPreferences, updatePreferences } from "./quickstart";
 import { el, type Go } from "./guide-methods";
 import { guideContent, guideVersion, hasGuide, isTranslatePage, type GuideId, type GuideScreen } from "./guide-pages";
 import "./guide.css";
@@ -30,12 +30,9 @@ export type { GuideId } from "./guide-pages";
 // 看过没有
 // ---------------------------------------------------------------------------
 
-type GuideState = "seen" | "dot" | "new";
-
-/** 本次运行里已知看过的版本（写后端失败也记在这里，这次运行不会再弹第二次）。 */
+/** 本次运行里已知弹过的版本（写后端失败也记在这里，这次运行不会再弹第二次）。 */
 const seenLocal = new Map<string, number>();
 let remoteSeen: Promise<Record<string, number>> | null = null;
-let taskSurfaces: Promise<Set<string>> | null = null;
 let activeClose: (() => void) | null = null;
 let waitingForQuickStart: (() => void) | null = null;
 
@@ -59,58 +56,30 @@ function loadSeen(): Promise<Record<string, number>> {
   return remoteSeen;
 }
 
-/** 任务记录里出现过的页面（excel、word、ext:pptx…）；读不到时当作没有。 */
-function loadTaskSurfaces(): Promise<Set<string>> {
-  if (!taskSurfaces) {
-    taskSurfaces = connectedClient()
-      .then((client) => client.listTasks())
-      .then((list) => new Set([...list.active, ...list.recent].map((task) => String(task.surface))))
-      .catch(() => {
-        taskSurfaces = null;
-        return new Set<string>();
-      });
-  }
-  return taskSurfaces;
-}
-
-async function guideState(id: GuideId): Promise<GuideState> {
-  const version = guideVersion(id);
+/** 这一页现在这一版的说明弹过没有。 */
+async function alreadyShown(id: GuideId): Promise<boolean> {
   const seen = Math.max(seenLocal.get(id) ?? 0, (await loadSeen())[id] ?? 0);
-  if (seen >= version) return "seen";
-  if (seen > 0) return "dot";
-  const surfaces = await loadTaskSurfaces();
-  // 翻译页看这一页有没有任务；规则、记忆库、扩展页看有没有任何任务（老用户）。
-  const used = isTranslatePage(id) ? surfaces.has(id) : surfaces.size > 0;
-  return used ? "dot" : "new";
+  return seen >= guideVersion(id);
 }
 
 function markSeen(id: GuideId): void {
   const version = guideVersion(id);
   seenLocal.set(id, version);
   void updatePreferences({ guides_seen: { [id]: version } }).catch(() => undefined);
-  if (currentView()?.id === id) showEntry(id, false);
 }
 
 // ---------------------------------------------------------------------------
 // 顶栏入口和自动弹出
 // ---------------------------------------------------------------------------
 
-function showEntry(id: GuideId, dot: boolean): void {
-  setGuideEntry({ label: t("使用说明"), dot, onClick: () => openGuide(id) });
-}
-
-/** 换页时挂上（或拿掉）顶栏「使用说明」；状态查到后补上小圆点。翻译页以外的页面在这里自动弹。 */
+/** 换页时挂上（或拿掉）顶栏「使用说明」。翻译页以外的页面在这里自动弹。 */
 function onPageChange(id: string): void {
   if (!hasGuide(id)) {
     setGuideEntry(null);
     return;
   }
-  showEntry(id, false);
-  void guideState(id).then((state) => {
-    if (currentView()?.id !== id) return;
-    if (state === "dot") showEntry(id, true);
-    if (state === "new" && !isTranslatePage(id)) void maybeAutoShowGuide(id, () => false);
-  }).catch(() => undefined);
+  setGuideEntry({ label: t("使用说明"), onClick: () => openGuide(id) });
+  if (!isTranslatePage(id)) void maybeAutoShowGuide(id, () => false);
 }
 
 let listening = false;
@@ -126,18 +95,18 @@ export function initGuides(): void {
 
 /**
  * 第一次进入某页、该页状态已知之后调用。busy 为 true（该页有任务在跑）时这次不弹；
- * 快速开始开着时等它关掉，届时人还在这一页、页上也没任务才弹。老用户只加小圆点，不弹。
+ * 快速开始开着时等它关掉，届时人还在这一页、页上也没任务才弹。
  */
 export async function maybeAutoShowGuide(id: GuideId, busy: () => boolean): Promise<void> {
   if (activeClose || busy()) return;
-  let state: GuideState;
+  let shown: boolean;
   try {
-    state = await guideState(id);
+    shown = await alreadyShown(id);
   } catch {
     // 读不到设置时不弹：宁可漏弹一次，也不要每次进来都弹。
     return;
   }
-  if (state !== "new" || activeClose || busy() || currentView()?.id !== id) return;
+  if (shown || activeClose || busy() || currentView()?.id !== id) return;
   if (isQuickStartOpen()) {
     waitingForQuickStart?.();
     const off = onQuickStartClosed(() => {

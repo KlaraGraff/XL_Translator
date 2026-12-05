@@ -109,15 +109,22 @@
 .guide .g-col .g-link { align-self: flex-start; }
 .guide .g-tip .g-link { margin-left: auto; }
 
-/* 我的规则：五种类型。 */
-.guide .g-kinds { display: grid; grid-template-columns: auto minmax(0, 1fr) minmax(0, 1fr); border: 1px solid var(--line); border-radius: var(--r-md); overflow: hidden; }
-.guide .g-kind { display: contents; }
-.guide .g-kind > span { padding: 11px 14px; border-top: 1px solid var(--line); font-size: 13px; line-height: 1.55; align-self: stretch; display: flex; align-items: center; }
-.guide .g-kind:first-child > span { border-top: 0; }
-.guide .g-kind > .g-kchip { justify-self: start; align-self: center; height: 24px; padding: 3px 10px; margin: 0 14px; border-top: 0; }
-.guide .g-kind:not(:first-child) { border-top: 1px solid var(--line); }
-.guide .g-kwhen { color: var(--ink); }
-.guide .g-kex { color: var(--ink-3); }
+/* 我的规则：五种类型各一张图。 */
+.guide .g-kindcards { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 10px; }
+.guide .g-kindcard { border: 1px solid var(--line); border-radius: var(--r-md); background: var(--surface); padding: 10px; display: flex; flex-direction: column; gap: 8px; min-width: 0; }
+.guide .g-kindcard .g-kchip { align-self: flex-start; }
+.guide .g-ill.g-kind-ill { height: auto; aspect-ratio: 200 / 112; background: var(--surface-2); }
+.guide .g-kindcard p { margin: 0; font-size: 12.5px; line-height: 1.5; color: var(--ink); }
+/* 图标卡：一项一个小图 + 一句话。 */
+.guide .g-icards { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+.guide .g-icards.four { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+.guide .g-icard { border: 1px solid var(--line); border-radius: var(--r-md); background: var(--surface); padding: 14px; display: flex; flex-direction: column; align-items: flex-start; gap: 10px; min-width: 0; }
+.guide .g-icard > div { display: flex; flex-direction: column; gap: 4px; }
+.guide .g-icard b { font-size: 13.5px; font-weight: var(--fw-650); color: var(--ink); }
+.guide .g-icard span { font-size: 12.5px; line-height: 1.55; color: var(--ink-2); }
+.guide .g-ico { width: 64px; height: 64px; flex: none; border-radius: 12px; background: var(--surface-2); }
+.guide .g-ihead { display: flex; align-items: center; gap: 10px; }
+.guide .g-ihead .g-ico { width: 44px; height: 44px; border-radius: 10px; }
 .guide .g-foot small { font-size: 12px; color: var(--ink-3); }
 /* 一屏放不下时逐级收紧（guide.ts fitToScreen）：先压低插图，再把小标题并到正文第一行。 */
 .modal.guide.g-measuring, .modal.guide.g-measuring * { transition-property: none !important; }
@@ -149,9 +156,7 @@
 /* 顶栏「使用说明」：模型药丸左边的蓝色文字按钮。 */
 .tb-guide { display: inline-flex; align-items: center; gap: 6px; height: 30px; padding: 0 8px; border: 0; border-radius: 8px; background: none; color: var(--accent-ink); font: inherit; font-size: 13px; cursor: pointer; white-space: nowrap; }
 .tb-guide:hover { background: var(--tint); }
-.tb-guide { position: relative; }
-/* 有没看过的新版说明：右上角一个小圆点。 */
-.tb-guide-dot { position: absolute; top: 4px; right: 3px; width: 7px; height: 7px; border-radius: 99px; background: var(--danger); box-shadow: 0 0 0 2px var(--bg, var(--surface)); }
+
 
 /* 插图 */
 .gi-paper { fill: var(--surface); stroke: var(--line-3); stroke-width: 1; }
@@ -215,3 +220,11 @@
 .gi-tick2 { stroke: #fff; stroke-width: 1.8; fill: none; stroke-linecap: round; stroke-linejoin: round; }
 .gi-pin { fill: var(--accent); }
 .gi-tabline { stroke: var(--accent); stroke-width: 2; }
+
+.gi-note { fill: color-mix(in srgb, #7c55d6 16%, var(--surface)); }
+.gi-notet { fill: color-mix(in srgb, #7c55d6 80%, var(--ink)); font-weight: 600; }
+.gi-flag { fill: var(--warn-t); stroke: var(--warn); stroke-width: .8; }
+.gi-flagt { fill: var(--warn); font-weight: 600; }
+.gi-flagoff { fill: var(--surface-3); stroke: var(--line-3); stroke-width: .8; }
+.gi-flagofft { fill: var(--ink-3); }
+.gi-strike { stroke: var(--danger); stroke-width: 1.3; }

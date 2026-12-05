@@ -27,10 +27,6 @@
     "en": "Next time the same sentence appears, the saved translation is used",
     "fr": "La prochaine fois que la même phrase apparaît, la traduction enregistrée est utilisée"
   },
-  "不再因为指定的检查标记需复核。": {
-    "en": "Stops the chosen checks from marking text for review.",
-    "fr": "Empêche les contrôles choisis de marquer le texte à vérifier."
-  },
   "不翻译，保持原样": {
     "en": "Not translated, kept as is",
     "fr": "Non traduit, laissé tel quel"
@@ -55,41 +51,13 @@
     "en": "Translated",
     "fr": "Traduit"
   },
-  "例如：「防火门」的译文里必须出现 fire door。": {
-    "en": "Example: the translation of 防火门 must contain “fire door”.",
-    "fr": "Exemple : la traduction de 防火门 doit contenir « porte coupe-feu »."
-  },
-  "例如：公司名保留英文，不算残留原文。": {
-    "en": "Example: a company name kept in English is not reported as untranslated.",
-    "fr": "Exemple : un nom de société laissé en anglais n'est pas signalé comme non traduit."
-  },
-  "例如：只写着图号、型号的单元格。": {
-    "en": "Example: cells holding only a drawing or model number.",
-    "fr": "Exemple : des cellules qui ne contiennent qu'un numéro de plan ou de modèle."
-  },
-  "例如：型号 KX-2041、标准号 GB 50016。": {
-    "en": "Example: model KX-2041, standard GB 50016.",
-    "fr": "Exemple : le modèle KX-2041, la norme GB 50016."
-  },
-  "例如：表头用名词短语，不加句号。": {
-    "en": "Example: use noun phrases in table headers, without a full stop.",
-    "fr": "Exemple : des groupes nominaux dans les en-têtes, sans point final."
-  },
   "侧栏出现新的一页": {
     "en": "A new page appears in the sidebar",
     "fr": "Une nouvelle page apparaît dans la barre latérale"
   },
-  "保存 Excel、Word 译过的句子": {
-    "en": "Save sentences translated in Excel and Word",
-    "fr": "Enregistre les phrases traduites dans Excel et Word"
-  },
   "保存后规则立即启用，之后的翻译任务都会用到；在列表里随时可以关掉、修改或删除。": {
     "en": "A saved rule is enabled right away and applies to every later task. You can turn it off, edit or delete it in the list at any time.",
     "fr": "Une règle enregistrée est activée tout de suite et s'applique aux tâches suivantes. Vous pouvez la désactiver, la modifier ou la supprimer à tout moment dans la liste."
-  },
-  "保存语言混杂或识别不准的内容（照常翻译，只是不存）": {
-    "en": "Save mixed-language or unclear text (it is translated, just not saved)",
-    "fr": "Enregistrer le texte en langues mêlées ou mal reconnu (il est traduit, mais pas enregistré)"
   },
   "公式单元格（按显示内容写成文字）": {
     "en": "Formula cells (written as text from what they display)",
@@ -126,10 +94,6 @@
   "双语对照：译文在上，原文在下": {
     "en": "Bilingual: translation above, source below",
     "fr": "Bilingue : traduction au-dessus, source en dessous"
-  },
-  "句子里匹配的片段保持不变，其余照常翻译。": {
-    "en": "The matching fragment stays unchanged; the rest of the sentence is translated.",
-    "fr": "Le fragment correspondant reste inchangé ; le reste de la phrase est traduit."
   },
   "另存一份原文工作表，表名后加「_原文」": {
     "en": "A copy of each source sheet is kept, named with “_原文”",
@@ -191,10 +155,6 @@
     "en": "Edit translations or add entries here; pinned entries always use your translation",
     "fr": "Modifiez les traductions ou ajoutez des entrées ici ; les entrées épinglées utilisent toujours votre traduction"
   },
-  "导入的规则包默认不启用，逐条检查后再打开。": {
-    "en": "Imported rule packs start disabled; check each rule before turning it on.",
-    "fr": "Les paquets de règles importés sont désactivés au départ ; vérifiez chaque règle avant de l'activer."
-  },
   "封面和目录（正文第一个章节标题之前的内容）": {
     "en": "Cover and table of contents (everything before the first chapter heading)",
     "fr": "Couverture et sommaire (tout ce qui précède le premier titre de chapitre)"
@@ -235,10 +195,6 @@
     "en": "How to use",
     "fr": "Utilisation"
   },
-  "手动新增的词条始终采用，在句中出现时也采用": {
-    "en": "Use entries you added by hand every time, also inside sentences",
-    "fr": "Utilise toujours les entrées ajoutées à la main, y compris au milieu d'une phrase"
-  },
   "扩展怎么用": {
     "en": "How extensions work",
     "fr": "Fonctionnement des extensions"
@@ -263,14 +219,6 @@
     "en": "Drag files in, choose the language and start",
     "fr": "Glissez les fichiers, choisissez la langue et lancez"
   },
-  "改动固定的词条：清洗和自动更新都不碰它": {
-    "en": "Change pinned entries: cleanup and automatic updates leave them alone",
-    "fr": "Modifier les entrées épinglées : le nettoyage et les mises à jour automatiques n'y touchent pas"
-  },
-  "整段文字不翻译。": {
-    "en": "The whole text is left untranslated.",
-    "fr": "Le texte entier n'est pas traduit."
-  },
   "文件名": {
     "en": "File name",
     "fr": "Nom du fichier"
@@ -294,14 +242,6 @@
   "新建一条规则": {
     "en": "Create a rule",
     "fr": "Créer une règle"
-  },
-  "新建规则时从下面五种里选一种。": {
-    "en": "Each new rule uses one of these five types.",
-    "fr": "Chaque nouvelle règle utilise l'un de ces cinq types."
-  },
-  "有新内容": {
-    "en": "Updated",
-    "fr": "Mis à jour"
   },
   "某一页不满意时，可以在结果里单独重新翻译这一页。": {
     "en": "If one page is not right, you can translate just that page again from the result.",
@@ -359,14 +299,6 @@
     "en": "After an Excel or Word translation, translated sentences are saved automatically",
     "fr": "Après une traduction Excel ou Word, les phrases traduites sont enregistrées automatiquement"
   },
-  "翻译 Excel、Word 和 CAD 图纸时优先复用": {
-    "en": "Reuse them first when translating Excel, Word and CAD drawings",
-    "fr": "Les réutilise en priorité pour Excel, Word et les plans CAO"
-  },
-  "翻译后核对译文，不符合时标记需复核。": {
-    "en": "Checks the translation afterwards and marks it for review if it does not match.",
-    "fr": "Contrôle la traduction ensuite et la marque à vérifier si elle ne correspond pas."
-  },
   "翻译完成后，可在「任务」中打开「查看与修改译文」，逐条修改后写回图纸，无需再次调用模型。": {
     "en": "When it is done, open “Review and edit translations” in Tasks, edit line by line and write them back into the drawing without calling the model again.",
     "fr": "Une fois terminé, ouvrez « Consulter et modifier les traductions » dans Tâches, corrigez ligne par ligne et réécrivez-les dans le plan sans rappeler le modèle."
@@ -375,10 +307,6 @@
     "en": "Translated sentences are saved and reused next time, so translations stay consistent and cost less.",
     "fr": "Les phrases traduites sont enregistrées et réutilisées : les traductions restent cohérentes et coûtent moins cher."
   },
-  "翻译页右栏的「我的规则」显示已启用几条，也可以只在这一次任务里不用。": {
-    "en": "“My rules” in the right panel of each translation page shows how many are enabled, and can skip them for one task only.",
-    "fr": "« Mes règles », dans le panneau de droite de chaque page de traduction, indique combien sont activées et permet de s'en passer pour une seule tâche."
-  },
   "自动编号、样式和图片保持原样": {
     "en": "Automatic numbering, styles and images stay as they are",
     "fr": "La numérotation automatique, les styles et les images restent inchangés"
@@ -386,14 +314,6 @@
   "要统一某个词的译法，在「记忆库」里新增词条；要让某类内容不翻译，在「我的规则」里新建规则。": {
     "en": "To fix how a term is translated, add an entry in Translation memory; to keep some content untranslated, create a rule in My rules.",
     "fr": "Pour fixer la traduction d'un terme, ajoutez une entrée dans la Mémoire de traduction ; pour laisser un contenu non traduit, créez une règle dans Mes règles."
-  },
-  "规则只保存在这台电脑上。": {
-    "en": "Rules are stored only on this computer.",
-    "fr": "Les règles sont stockées uniquement sur cet ordinateur."
-  },
-  "规则库一开始是空的，每条规则都由您自己新建或导入。": {
-    "en": "The rule list starts empty: every rule is one you create or import.",
-    "fr": "La liste des règles est vide au départ : chaque règle est créée ou importée par vous."
   },
   "规则怎么生效": {
     "en": "How rules apply",
@@ -431,10 +351,6 @@
     "en": "Page review is off by default: turning it on calls the model once more per page",
     "fr": "Le contrôle page par page est désactivé par défaut : l'activer appelle le modèle une fois de plus par page"
   },
-  "遇到匹配的内容时，给模型多加一条要求。": {
-    "en": "Gives the model an extra instruction when the text matches.",
-    "fr": "Ajoute une consigne pour le modèle quand le texte correspond."
-  },
   "需复核的单元格加底色": {
     "en": "Cells to review are highlighted",
     "fr": "Les cellules à vérifier sont surlignées"
@@ -446,14 +362,6 @@
   "页码、纯数字和编号": {
     "en": "Page numbers, numbers and codes",
     "fr": "Numéros de page, nombres et codes"
-  },
-  "默认不会": {
-    "en": "Not by default",
-    "fr": "Pas par défaut"
-  },
-  "默认会": {
-    "en": "By default",
-    "fr": "Par défaut"
   },
   "默认会存什么、用在哪里": {
     "en": "What is saved and where it is used",
@@ -474,5 +382,89 @@
   "{0} → {1}": {
     "en": "{0} → {1}",
     "fr": "{0} → {1}"
+  },
+  "Excel、Word 译过的句子": {
+    "en": "Sentences translated in Excel and Word",
+    "fr": "Les phrases traduites dans Excel et Word"
+  },
+  "一开始是空的": {
+    "en": "Starts empty",
+    "fr": "Vide au départ"
+  },
+  "不再因指定的检查标记需复核": {
+    "en": "Chosen checks no longer mark it for review",
+    "fr": "Les contrôles choisis ne la marquent plus à vérifier"
+  },
+  "优先复用": {
+    "en": "Reused first",
+    "fr": "Réutilisées en priorité"
+  },
+  "只保留匹配的片段，其余照常翻译": {
+    "en": "Keeps only the matching fragment; the rest is translated",
+    "fr": "Garde seulement le fragment correspondant ; le reste est traduit"
+  },
+  "只存在这台电脑上": {
+    "en": "Only on this computer",
+    "fr": "Uniquement sur cet ordinateur"
+  },
+  "固定词条始终采用": {
+    "en": "Pinned entries always win",
+    "fr": "Les entrées épinglées priment toujours"
+  },
+  "导入的默认不启用": {
+    "en": "Imports start disabled",
+    "fr": "Les imports sont désactivés au départ"
+  },
+  "手动新增的词条在句中出现时也采用；清洗和自动更新都不改它": {
+    "en": "Entries you add are used even inside sentences; cleanup and automatic updates never change them",
+    "fr": "Vos entrées sont utilisées même au milieu d'une phrase ; le nettoyage et les mises à jour automatiques n'y touchent jamais"
+  },
+  "整段不翻译，原样保留": {
+    "en": "The whole text is kept as is",
+    "fr": "Le texte entier reste tel quel"
+  },
+  "新建规则时从下面五种里选一种。每张图上面是原文，下面是翻译后的结果。": {
+    "en": "Each new rule uses one of these five types. In each picture, the source is on top and the result below.",
+    "fr": "Chaque nouvelle règle utilise l'un de ces cinq types. Sur chaque image, la source est en haut et le résultat en bas."
+  },
+  "每条规则都由您自己新建或导入。": {
+    "en": "Every rule is one you create or import.",
+    "fr": "Chaque règle est créée ou importée par vous."
+  },
+  "给模型多加一条要求": {
+    "en": "Gives the model an extra instruction",
+    "fr": "Ajoute une consigne pour le modèle"
+  },
+  "翻译 Excel、Word 和 CAD 图纸时": {
+    "en": "When translating Excel, Word and CAD drawings",
+    "fr": "Pour Excel, Word et les plans CAO"
+  },
+  "翻译时可以只这次不用": {
+    "en": "Skip them for one task",
+    "fr": "À ignorer le temps d'une tâche"
+  },
+  "翻译页右栏「我的规则」显示已启用几条。": {
+    "en": "“My rules” in the right panel shows how many are enabled.",
+    "fr": "« Mes règles », dans le panneau de droite, indique combien sont activées."
+  },
+  "表头用名词短语": {
+    "en": "Noun-phrase headers",
+    "fr": "En-têtes nominaux"
+  },
+  "规则文件保存在本机。": {
+    "en": "The rule file is stored locally.",
+    "fr": "Le fichier des règles est stocké localement."
+  },
+  "译文不符合时标记需复核": {
+    "en": "Marks the translation for review if it does not match",
+    "fr": "Marque la traduction à vérifier si elle ne correspond pas"
+  },
+  "语言混杂或识别不准的内容：照常翻译，只是不存": {
+    "en": "Mixed-language or unclear text: translated, just not saved",
+    "fr": "Texte en langues mêlées ou mal reconnu : traduit, mais pas enregistré"
+  },
+  "逐条检查后再打开。": {
+    "en": "Check each rule before turning it on.",
+    "fr": "Vérifiez chaque règle avant de l'activer."
   }
 }
