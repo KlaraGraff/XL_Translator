@@ -76,7 +76,7 @@
 .guide .g-tab-n { width: 19px; height: 19px; border-radius: 99px; background: var(--surface-3); color: var(--ink-2); font-size: 11px; font-weight: var(--fw-650); display: inline-flex; align-items: center; justify-content: center; }
 .guide .g-tab.done .g-tab-n { background: var(--ok-t); color: var(--ok); }
 .guide .g-tab.on { border-color: var(--tint-line); background: var(--tint); color: var(--tint-ink); font-weight: var(--fw-600); }
-.guide .g-tab.on .g-tab-n { background: var(--accent); color: #fff; }
+.guide .g-tab.on .g-tab-n { background: var(--accent); color: var(--on-accent); }
 .guide .g-stack { display: grid; }
 .guide .g-pane { grid-area: 1 / 1; min-width: 0; display: flex; flex-direction: column; gap: 12px; visibility: hidden; }
 .guide .g-pane.on { visibility: visible; }
@@ -88,7 +88,7 @@
 .guide .g-stepcard { border: 1px solid var(--line); border-radius: var(--r-md); background: var(--surface); padding: 10px; display: flex; flex-direction: column; gap: 9px; min-width: 0; }
 .guide .g-ill.g-step-ill { height: auto; aspect-ratio: 240 / 136; background: var(--surface-2); }
 .guide .g-stepcap { display: flex; gap: 8px; align-items: flex-start; font-size: 13px; line-height: 1.55; color: var(--ink); }
-.guide .g-num { flex: none; width: 20px; height: 20px; border-radius: 99px; background: var(--accent); color: #fff; font-size: 11.5px; font-weight: var(--fw-650); display: inline-flex; align-items: center; justify-content: center; margin-top: 1px; }
+.guide .g-num { flex: none; width: 20px; height: 20px; border-radius: 99px; background: var(--accent); color: var(--on-accent); font-size: 11.5px; font-weight: var(--fw-650); display: inline-flex; align-items: center; justify-content: center; margin-top: 1px; }
 .guide .g-tips { display: flex; flex-direction: column; gap: 6px; background: var(--surface-2); border-radius: var(--r-md); padding: 10px 14px; }
 .guide .g-tipline { display: flex; gap: 8px; align-items: flex-start; font-size: 12.5px; line-height: 1.6; color: var(--ink-2); }
 .guide .g-tipline .ic { color: var(--accent-ink); flex: none; margin-top: 2px; }
@@ -188,18 +188,18 @@
 .gi-field { fill: var(--surface); stroke: var(--line-2); stroke-width: 1; }
 .gi-seg { fill: var(--tint); stroke: var(--tint-line); stroke-width: .8; }
 .gi-go { fill: var(--accent); }
-.gi-gof { fill: #fff; }
-.gi-gotext { fill: #fff; font-weight: var(--fw-600); }
-.gi-plus { stroke: #fff; stroke-width: 1.6; stroke-linecap: round; fill: none; }
+.gi-gof { fill: var(--on-accent); }
+.gi-gotext { fill: var(--on-accent); font-weight: var(--fw-600); }
+.gi-plus { stroke: var(--on-accent); stroke-width: 1.6; stroke-linecap: round; fill: none; }
 .gi-idlebtn { fill: var(--surface-3); }
 .gi-idlef { fill: var(--ink-3); }
 .gi-chk { fill: var(--accent); }
-.gi-tick { stroke: #fff; stroke-width: 1.3; fill: none; stroke-linecap: round; stroke-linejoin: round; }
+.gi-tick { stroke: var(--on-accent); stroke-width: 1.3; fill: none; stroke-linecap: round; stroke-linejoin: round; }
 .gi-prog { fill: var(--accent); }
 .gi-drop { fill: var(--tint); stroke: var(--accent); stroke-width: 1.2; stroke-dasharray: 4 3; }
 .gi-cursor { fill: var(--ink); stroke: var(--surface); stroke-width: 1; }
 .gi-extbg { fill: var(--accent); }
-.gi-ext { fill: #fff; font-weight: var(--fw-700); }
+.gi-ext { fill: var(--on-accent); font-weight: var(--fw-700); }
 .gi-row { fill: var(--surface-2); }
 .gi-sw { fill: var(--ok); }
 .gi-sw.off { fill: var(--line-3); }
