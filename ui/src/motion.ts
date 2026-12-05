@@ -1,8 +1,9 @@
 // 动效开关与参数（V10.3「流光」）。时长、缓动与 styles/tokens.css 的 --t-* / --ease-* 同值；
 // Web Animations API 拿不到 CSS 变量，所以这里各写一份，改的时候两处一起改。
 //
-// 系统打开「减弱动态效果」，或 <html data-motion="reduced">（留给设置页的「动效：减少」）时，
-// 所有动画都跳过，只保留最终状态；CSS 过渡由 app.css 统一压到 1ms。
+// 系统打开「减弱动态效果」，或 <html data-motion="reduced">（设置页的「动效：减少」）时：
+// 换页、错落浮现、位移、缩放、回弹一律不做；弹窗、弹出层、提示条只留不超过 120ms 的淡入淡出；
+// 表示「正在进行」的转圈和来回滑动照常动（停了看着像卡死）。CSS 那一半见 app.css 的 .motion-reduced。
 
 export const EASE_OUT = "cubic-bezier(.2, 0, 0, 1)";
 export const EASE_IN = "cubic-bezier(.4, 0, 1, 1)";
@@ -11,17 +12,40 @@ const reducedQuery = typeof window !== "undefined" && typeof window.matchMedia =
   ? window.matchMedia("(prefers-reduced-motion: reduce)")
   : null;
 
-/** 现在可以做动画吗：没开减少动效，并且这个运行时支持 element.animate（Safari 13.1 起）。 */
+/** full = 完整动效；reduced = 减少动效（只留短淡入淡出和转圈）；none = 运行时不支持 element.animate。 */
+export type MotionLevel = "full" | "reduced" | "none";
+
+export function motionLevel(): MotionLevel {
+  if (typeof Element.prototype.animate !== "function") return "none";
+  if (document.documentElement.dataset.motion === "reduced" || reducedQuery?.matches) return "reduced";
+  return "full";
+}
+
+/** 现在可以做完整动画吗：没开减少动效，并且这个运行时支持 element.animate（Safari 13.1 起）。 */
 export function motionAllowed(): boolean {
-  if (document.documentElement.dataset.motion === "reduced") return false;
-  if (reducedQuery?.matches) return false;
-  return typeof Element.prototype.animate === "function";
+  return motionLevel() === "full";
+}
+
+/**
+ * <html class="motion-reduced"> 跟着「减少动效」走：系统设置和设置页的选项两个来源合成一个类，
+ * app.css 只认这一个，不用把同一套规则在 @media 和 [data-motion] 下各写一遍。
+ */
+export function installReducedMotionSync(): void {
+  const root = document.documentElement;
+  const sync = () => root.classList.toggle("motion-reduced", root.dataset.motion === "reduced" || Boolean(reducedQuery?.matches));
+  sync();
+  reducedQuery?.addEventListener?.("change", sync);
+  if (typeof MutationObserver === "function") {
+    new MutationObserver(sync).observe(root, { attributes: true, attributeFilter: ["data-motion"] });
+  }
 }
 
 /** 同 tokens.css 的 --ease-spring：成功反馈（复制后的对勾）这类「弹出来」的小动作用它。 */
 export const EASE_SPRING = "cubic-bezier(.3, 1.25, .5, 1)";
 /** 同 tokens.css 的 --ease-snap：吸附到位的位移（分段控件滑块）用它，干脆、不回弹。 */
 export const EASE_SNAP = "cubic-bezier(.2, .8, .2, 1)";
+/** 同 tokens.css 的 --t-fast。 */
+export const T_FAST = 120;
 /** 同 tokens.css 的 --t-base。 */
 export const T_BASE = 200;
 /** 同 tokens.css 的 --t-page。 */
@@ -100,4 +124,112 @@ export function installLoopingAnimationSync(): void {
       if (iterations === Infinity) animation.startTime = 0;
     }
   }).observe(document.documentElement, { childList: true, subtree: true, attributes: true, attributeFilter: ["class"] });
+}
+
+// ---------------------------------------------------------------------------
+// 退场：播完再移除
+// ---------------------------------------------------------------------------
+// 弹窗、弹出层、提示气泡、提示条以前一律 node.remove()，出现有动画、消失是一帧没了，看着生硬。
+// 现在都走 leaveAndRemove：退场比进场短（约六七成），先慢后快；播的这一小会儿 pointer-events: none、
+// 打上 data-leaving，下面的页面立刻能点，查「现在开着哪个弹出层」的代码要排除 [data-leaving]。
+
+/** 退场时长，同 tokens.css 的 --t-out-*。 */
+export const LEAVE_MS = { modal: 140, popover: 100, toast: 160, tip: 80, fade: 120 } as const;
+export type LeaveKind = keyof typeof LEAVE_MS;
+
+/** 减少动效时淡入淡出的上限。 */
+const REDUCED_FADE_MAX = 120;
+
+/** 这个节点正在播退场、马上就会被移除。 */
+export function isLeaving(node: Element | null | undefined): boolean {
+  return node instanceof HTMLElement && node.dataset.leaving === "true";
+}
+
+/** 选择器后面接上它，就只数还没在退场的那些：`.overlay${NOT_LEAVING}`。 */
+export const NOT_LEAVING = ":not([data-leaving])";
+
+export interface LeaveOptions {
+  /** 弹窗：一起缩到 98% 的窗体（node 是遮罩）。 */
+  inner?: HTMLElement | null;
+  /** 提示条：移除后同一栈里下面的提示条平滑补位，不猛地跳上去。 */
+  reflow?: boolean;
+  /** 真正移除以后（焦点归还之类的事放这里会太晚，一般不需要）。 */
+  onRemoved?: () => void;
+}
+
+function currentOpacity(node: HTMLElement): number {
+  const value = Number.parseFloat(getComputedStyle(node).opacity);
+  return Number.isFinite(value) ? value : 1;
+}
+
+/**
+ * 播退场再移除。已经在退场的、已经不在页面上的直接忽略；不支持 element.animate 时立即移除。
+ * 弹出层朝它弹出来的方向收回（向下弹出的往上收，向上弹出的往下收），提示条往上收，
+ * 弹窗窗体缩到 98%，气泡只淡出。减少动效时一律只淡出，最长 120ms。
+ */
+export function leaveAndRemove(node: HTMLElement, kind: LeaveKind, options: LeaveOptions = {}): void {
+  if (!node.isConnected || isLeaving(node)) return;
+  const level = motionLevel();
+  let done = false;
+  const finish = () => {
+    if (done) return;
+    done = true;
+    const siblings = options.reflow ? reflowSnapshot(node) : null;
+    node.remove();
+    siblings?.();
+    options.onRemoved?.();
+  };
+  if (level === "none") {
+    finish();
+    return;
+  }
+  node.dataset.leaving = "true";
+  node.style.pointerEvents = "none";
+  node.setAttribute("aria-hidden", "true");
+  const full = level === "full";
+  const duration = full ? LEAVE_MS[kind] : Math.min(LEAVE_MS[kind], REDUCED_FADE_MAX);
+  const timing: KeyframeAnimationOptions = { duration, easing: EASE_IN, fill: "forwards" };
+  const from = currentOpacity(node);
+  let shift = "none";
+  if (full && kind === "popover") shift = node.dataset.placement === "above" ? "translateY(3px)" : "translateY(-3px)";
+  else if (full && kind === "toast") shift = "translateY(-6px)";
+  const main = node.animate([{ opacity: from, transform: "none" }, { opacity: 0, transform: shift }], timing);
+  if (full && options.inner) {
+    options.inner.animate([{ transform: "none" }, { transform: "scale(.98)" }], timing);
+  }
+  main.finished.then(finish, finish);
+  // 窗口在后台时动画可能一直不结束：兜底按时移除，不留一个看不见又挡不住点的空壳。
+  window.setTimeout(finish, duration + 120);
+}
+
+/** 记下同一父级里排在 node 后面的兄弟的位置；node 移除后让它们从旧位置滑到新位置（FLIP）。 */
+function reflowSnapshot(node: HTMLElement): (() => void) | null {
+  if (!motionAllowed()) return null;
+  const after: HTMLElement[] = [];
+  for (let next = node.nextElementSibling; next; next = next.nextElementSibling) {
+    if (next instanceof HTMLElement && !isLeaving(next)) after.push(next);
+  }
+  if (after.length === 0) return null;
+  const before = after.map((item) => item.getBoundingClientRect().top);
+  return () => {
+    after.forEach((item, index) => {
+      const delta = before[index] - item.getBoundingClientRect().top;
+      if (Math.abs(delta) < 1) return;
+      item.animate([{ transform: `translateY(${delta}px)` }, { transform: "none" }], { duration: LEAVE_MS.toast, easing: EASE_OUT });
+    });
+  };
+}
+
+/**
+ * 弹窗进场的 JS 版本（遮罩淡入 + 窗体从 97% 上移 6px 淡入），给不走 .overlay / .modal 这套
+ * CSS 的弹窗用（如 Ctrl+K）。走 .overlay / .modal 的已经由 app.css 播，不用再调。
+ */
+export function modalEnter(overlay: HTMLElement, box: HTMLElement | null): void {
+  const level = motionLevel();
+  if (level === "none") return;
+  const duration = level === "full" ? T_BASE : Math.min(T_BASE, REDUCED_FADE_MAX);
+  overlay.animate([{ opacity: 0 }, { opacity: 1 }], { duration, easing: EASE_OUT });
+  if (box && level === "full") {
+    box.animate([{ opacity: 0, transform: "scale(.97) translateY(6px)" }, { opacity: 1, transform: "none" }], { duration, easing: EASE_OUT });
+  }
 }

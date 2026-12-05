@@ -11,6 +11,7 @@ import { createButton } from "../components";
 import { t } from "../i18n";
 import { el } from "./workspace-util";
 import "./prompt-anatomy.css";
+import { NOT_LEAVING, leaveAndRemove } from "../motion";
 
 export type PromptAnatomySurface = "excel" | "word" | "pdf" | "cad";
 
@@ -322,12 +323,12 @@ export function openPromptAnatomy(surfaceLabel: string, anatomy: PromptAnatomy):
   closeBtn.focus();
 
   function close(): void {
-    overlay.remove();
+    leaveAndRemove(overlay, "modal", { inner: modal });
     document.removeEventListener("keydown", onKey);
     opener?.focus();
   }
   function onKey(event: KeyboardEvent): void {
-    const overlays = document.querySelectorAll(".overlay");
+    const overlays = document.querySelectorAll(`.overlay${NOT_LEAVING}`);
     if (event.key !== "Escape" || overlays[overlays.length - 1] !== overlay) return;
     close();
   }

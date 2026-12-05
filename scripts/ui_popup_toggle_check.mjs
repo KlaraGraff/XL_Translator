@@ -14,7 +14,8 @@
  * 用法（仓库根目录）：node scripts/ui_popup_toggle_check.mjs [--out 目录]
  * 需要：Python 依赖（requirements.txt）、ui/node_modules、Playwright 和 Chromium。
  * 后端和样例同 ui_text_fit_check.mjs（scripts/ui_text_fit_server.py：临时数据目录 + 本机假模型）。
- * 退出码：0 全绿，1 有收不起的，2 检查本身出错。
+ * 12-05 起同时查动画（docs 见 motion.ts 的 leaveAndRemove）：打开要有进场、关上要有退场，时长在规范内。
+ * 退出码：0 全绿，1 有收不起的或没动画的，2 检查本身出错。
  */
 import { spawn } from "node:child_process";
 import { createRequire } from "node:module";
@@ -98,15 +99,35 @@ async function startServers(root) {
   return info;
 }
 
+/** 开着的弹出层数。正在播退场的（data-leaving，motion.ts leaveAndRemove）不算：它已经关了，只是还在淡出。 */
 const popupCount = (page) => page.evaluate((selector) =>
-  [...document.querySelectorAll(selector)].filter((el) => el.getBoundingClientRect().height > 0).length, POPUP);
+  [...document.querySelectorAll(selector)].filter((el) => !el.dataset.leaving && el.getBoundingClientRect().height > 0).length, POPUP);
+
+/**
+ * 动画统一规范（2026-12）：弹出层打开有进场、关上有退场，时长在规范内。
+ * phase=open：开着的弹出层身上有一段 ≤ 200ms 的动画；phase=close：刚关的那个打上了 data-leaving，
+ * 身上有一段 ≤ 120ms 的退场（规范 100ms）。返回 null 表示合规，否则返回说明。
+ */
+const popupMotion = (page, phase) => page.evaluate(([selector, which]) => {
+  const all = [...document.querySelectorAll(selector)].filter((el) => el.getBoundingClientRect().height > 0);
+  const targets = all.filter((el) => (which === "close") === Boolean(el.dataset.leaving));
+  if (!targets.length) return which === "close" ? "关上时一帧消失，没有退场" : "找不到弹出层";
+  const limit = which === "close" ? 120 : 200;
+  for (const el of targets) {
+    const durations = el.getAnimations().map((animation) => Number(animation.effect?.getTiming().duration) || 0);
+    if (!durations.length) return which === "close" ? "关上时没有退场动画" : "打开时没有进场动画";
+    if (Math.max(...durations) > limit) return `${which === "close" ? "退场" : "进场"} ${Math.max(...durations)}ms 超过 ${limit}ms`;
+  }
+  return null;
+}, [POPUP, phase]);
 
 async function closeOverlays(page) {
-  for (let i = 0; i < 4 && await page.locator(".overlay").count(); i += 1) {
+  const open = ".overlay:not([data-leaving])";
+  for (let i = 0; i < 4 && await page.locator(open).count(); i += 1) {
     await page.keyboard.press("Escape");
     await page.waitForTimeout(250);
-    if (!await page.locator(".overlay").count()) break;
-    const close = page.locator(".overlay .g-x, .overlay .macts button:not(.pri)").first();
+    if (!await page.locator(open).count()) break;
+    const close = page.locator(`${open} .g-x, ${open} .macts button:not(.pri)`).first();
     if (await close.count()) await close.click({ timeout: 1500 }).catch(() => undefined);
     await page.waitForTimeout(250);
   }
@@ -122,7 +143,8 @@ async function expandFolds(page) {
 async function settleClosed(page) {
   await page.keyboard.press("Escape");
   await page.mouse.click(2, 890);
-  await page.waitForTimeout(60);
+  // 等上一个弹出层的退场（100ms）播完，下一项从干净的页面开始。
+  await page.waitForTimeout(160);
 }
 
 const results = [];
@@ -136,13 +158,18 @@ async function checkTrigger(page, where, name, locator) {
   await settleClosed(page);
   if (await popupCount(page)) return;
   await locator.click({ timeout: 1500 }).catch(() => undefined);
+  const openProblem = await popupMotion(page, "open");
   await page.waitForTimeout(80);
   if (!await popupCount(page)) { await settleClosed(page); return; }
+  await page.waitForTimeout(120);
   await locator.click({ timeout: 1500, force: true }).catch(() => undefined);
+  const closeProblem = await popupMotion(page, "close");
   await page.waitForTimeout(80);
-  const ok = await popupCount(page) === 0;
-  results.push({ where, name, ok });
-  console.log(`${ok ? "✓" : "✗"} ${where} | ${name}`);
+  const closed = await popupCount(page) === 0;
+  const problem = !closed ? "再点没有收起" : openProblem ?? closeProblem;
+  const ok = problem === null;
+  results.push({ where, name, ok, problem });
+  console.log(`${ok ? "✓" : "✗"} ${where} | ${name}${problem ? ` — ${problem}` : ""}`);
   await settleClosed(page);
 }
 
@@ -191,6 +218,11 @@ async function run(info) {
     await page.goto(`${UI}/`, { waitUntil: "networkidle" });
     await page.waitForTimeout(800);
     await closeOverlays(page);
+    if (args.includes("--only-motion")) {
+      await checkSharedMotion(page);
+      await checkReducedMotion(browser);
+      return;
+    }
     const side = page.locator(".side .side-item");
     const names = (await side.allInnerTexts()).map((text) => text.trim().split("\n")[0]);
 
@@ -227,8 +259,102 @@ async function run(info) {
         await checkPage(page, `${name}/${label}`);
       }
     }
+    await checkSharedMotion(page);
+    await checkReducedMotion(browser);
   } finally {
     await browser.close();
+  }
+}
+
+function record(where, name, problem) {
+  const ok = problem === null;
+  results.push({ where, name, ok, problem });
+  console.log(`${ok ? "✓" : "✗"} ${where} | ${name}${problem ? ` — ${problem}` : ""}`);
+}
+
+/**
+ * 弹窗、提示条、气泡、Ctrl+K 的进出场（共用件 components.ts / cmdk.ts，直接从开发页的模块里调，
+ * 和软件里各处调用的是同一份代码）。每样都查：打开有动画且 ≤ 规范，关上打上 data-leaving 并有退场，
+ * 退场播完节点被移除。
+ */
+async function checkSharedMotion(page) {
+  await closeOverlays(page);
+  const outcome = await page.evaluate(async () => {
+    const components = await import("/src/components.ts");
+    const cmdk = await import("/src/cmdk.ts");
+    const wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+    const longest = (el) => Math.max(0, ...el.getAnimations({ subtree: true }).map((a) => Number(a.effect?.getTiming().duration) || 0));
+    const check = async (name, open, find, close, limits) => {
+      open();
+      const el = find();
+      if (!el) return [name, "打不开"];
+      const enter = longest(el);
+      if (!enter) return [name, "打开时没有进场动画"];
+      if (enter > limits.enter) return [name, `进场 ${enter}ms 超过 ${limits.enter}ms`];
+      await wait(limits.enter + 40);
+      close(el);
+      if (el.dataset.leaving !== "true") return [name, "关上时一帧消失，没有退场"];
+      const leave = longest(el);
+      if (!leave) return [name, "关上时没有退场动画"];
+      if (leave > limits.leave) return [name, `退场 ${leave}ms 超过 ${limits.leave}ms`];
+      await wait(limits.leave + 200);
+      if (el.isConnected) return [name, "退场播完没有移除"];
+      return [name, null];
+    };
+    const out = [];
+    let modal = null;
+    out.push(await check("确认弹窗", () => {
+      modal = components.openModal({ icon: "warn", tone: "tint", title: "动画检查", body: ["正文"], actions: [{ label: "关闭" }] });
+    }, () => modal?.element.closest(".overlay"), () => modal.close(), { enter: 200, leave: 140 }));
+    let toast = null;
+    out.push(await check("提示条", () => { toast = components.showToast({ message: "动画检查", duration: 60000 }); },
+      () => toast, (el) => components.dismissToast(el), { enter: 200, leave: 160 }));
+    out.push(await check("Ctrl+K 搜索框", () => cmdk.openCmdk(), () => document.querySelector(".cmdk:not([data-leaving])"),
+      () => cmdk.closeCmdk(), { enter: 200, leave: 140 }));
+    const badge = components.createHintBadge("动画检查");
+    badge.style.cssText = "position:fixed;left:400px;top:400px";
+    document.body.append(badge);
+    out.push(await check("问号提示气泡", () => badge.dispatchEvent(new MouseEvent("click", { bubbles: true })),
+      () => document.querySelector(".tip:not([data-leaving])"), () => components.hideHint(), { enter: 120, leave: 80 }));
+    badge.remove();
+    return out;
+  });
+  for (const [name, problem] of outcome) record("共用件动画", name, problem);
+}
+
+/** 模拟系统「减弱动态效果」：弹窗和弹出层只淡入淡出（不缩放不位移），转圈照转。 */
+async function checkReducedMotion(browser) {
+  const page = await browser.newPage({ viewport: { width: 1380, height: 900 }, reducedMotion: "reduce" });
+  try {
+    await page.addInitScript(() => localStorage.setItem("translator.locale", "zh"));
+    await page.goto(`${UI}/`, { waitUntil: "networkidle" });
+    await page.waitForTimeout(800);
+    await closeOverlays(page);
+    const outcome = await page.evaluate(async () => {
+      const components = await import("/src/components.ts");
+      const moves = (el) => el.getAnimations({ subtree: true }).some((animation) => {
+        const frames = animation.effect?.getKeyframes?.() ?? [];
+        const computed = getComputedStyle(animation.effect?.target ?? el);
+        return frames.some((frame) => frame.transform && frame.transform !== "none") || (computed.transform !== "none" && animation.playState === "running" && "animationName" in animation && animation.animationName !== "motion-fade");
+      });
+      const out = [];
+      if (!document.documentElement.classList.contains("motion-reduced")) out.push(["系统减弱动态效果", "<html> 没有 motion-reduced"]);
+      const modal = components.openModal({ icon: "warn", tone: "tint", title: "动画检查", body: ["正文"], actions: [{ label: "关闭" }] });
+      const overlay = modal.element.closest(".overlay");
+      out.push(["弹窗进场只淡入", moves(overlay) ? "有缩放或位移" : overlay.getAnimations({ subtree: true }).length ? null : "连淡入都没有"]);
+      modal.close();
+      out.push(["弹窗退场只淡出", moves(overlay) ? "有缩放或位移" : overlay.dataset.leaving === "true" ? null : "没有退场"]);
+      const spin = document.createElement("span");
+      spin.className = "ut-spin";
+      document.body.append(spin);
+      const turning = spin.getAnimations().find((animation) => animation.effect?.getTiming().iterations === Infinity && Number(animation.effect?.getTiming().duration) >= 300);
+      out.push(["转圈照转", turning ? null : "转圈被停掉了"]);
+      spin.remove();
+      return out;
+    });
+    for (const [name, problem] of outcome) record("减少动效", name, problem);
+  } finally {
+    await page.close();
   }
 }
 
@@ -248,15 +374,15 @@ async function main() {
     const lines = [
       "# 弹出层「再点收起」检查",
       "",
-      `共查 ${results.length} 处，点两次收不起 ${bad.length} 处。`,
+      `共查 ${results.length} 处，不合格 ${bad.length} 处（点两次收不起，或开关没有动画）。`,
       "",
-      ...results.map((item) => `- ${item.ok ? "✓" : "✗"} ${item.where} · ${item.name}`),
+      ...results.map((item) => `- ${item.ok ? "✓" : "✗"} ${item.where} · ${item.name}${item.problem ? ` — ${item.problem}` : ""}`),
       "",
     ];
     writeFileSync(path.join(OUT, "report.md"), lines.join("\n"));
-    console.log(`\n共查 ${results.length} 处，点两次收不起 ${bad.length} 处。报告：${path.join(OUT, "report.md")}`);
+    console.log(`\n共查 ${results.length} 处，不合格 ${bad.length} 处。报告：${path.join(OUT, "report.md")}`);
     if (exitCode === 0 && bad.length) exitCode = 1;
-    if (exitCode === 0 && results.length < 30) {
+    if (exitCode === 0 && results.length < 30 && !args.includes("--only-motion")) {
       console.error(`只查到 ${results.length} 处弹出触发器，少得不正常（页面没打开或选择器失效），按出错处理。`);
       exitCode = 2;
     }

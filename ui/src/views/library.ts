@@ -37,6 +37,7 @@ import { saveJsonFile, saveTextFile } from "../save-file";
 import { tmSwitchDefs } from "./tm-switches";
 import "./library.css";
 import { fitPlaceholder } from "../text-fit";
+import { leaveAndRemove } from "../motion";
 
 // ---------------------------------------------------------------------------
 // 类型 / 工具函数
@@ -667,7 +668,7 @@ async function toggleTmSettings(): Promise<void> {
   };
 
   const close = () => {
-    pop.remove();
+    leaveAndRemove(pop, "popover");
     document.removeEventListener("pointerdown", onOutside, true);
     document.removeEventListener("keydown", onKey);
     window.removeEventListener("scroll", onScroll, true);

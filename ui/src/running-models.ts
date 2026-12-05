@@ -9,6 +9,7 @@
 import { t } from "./i18n";
 import { FIT_CLIP } from "./text-fit";
 import "./running-models.css";
+import { leaveAndRemove } from "./motion";
 
 /** 一个运行中任务交给这里的东西。surfaceLabel 是函数：换界面语言后重画时取新语言的名字。 */
 export interface RunningTaskModels {
@@ -202,7 +203,7 @@ export function toggleRunningModelsPanel(anchor: HTMLElement, rows: RunningModel
   panel.setAttribute("role", "dialog");
   panel.setAttribute("aria-label", t("正在用的模型"));
   const close = () => {
-    panel.remove();
+    leaveAndRemove(panel, "popover");
     document.removeEventListener("pointerdown", onOutside, true);
     document.removeEventListener("keydown", onKey);
     window.removeEventListener("resize", close);

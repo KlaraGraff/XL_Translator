@@ -7,6 +7,7 @@ import { currentView, navigate, type ViewId, type ViewParams } from "./router";
 import { showToast } from "./components";
 import { t } from "./i18n";
 import type { JsonObject } from "./views/workspace-util";
+import { NOT_LEAVING } from "./motion";
 
 /** 后缀 → 内容类型。后端 core/config_file_detect.py 有同一张表（tests/test_config_file_detect.py 比对两边）。 */
 export const CONFIG_SUFFIX_KINDS: Record<string, ConfigKind> = {
@@ -80,7 +81,7 @@ function problemMessage(item: ConfigFileInfo): string {
 /** 弹窗（包括预览之后接着弹的确认、报错弹窗）全部关掉时返回。 */
 function whenModalsClosed(): Promise<void> {
   return new Promise((resolve) => {
-    const open = () => document.querySelector(".overlay") !== null;
+    const open = () => document.querySelector(`.overlay${NOT_LEAVING}`) !== null;
     if (!open()) {
       resolve();
       return;

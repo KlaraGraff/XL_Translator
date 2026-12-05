@@ -12,6 +12,7 @@
 // 这一点和它取代的那条通栏提示条不同——那条会把整个工作区推下去 40 多像素。
 
 import { openModal } from "./components";
+import { isLeaving, leaveAndRemove } from "./motion";
 import { onLocaleChange, t, tx } from "./i18n";
 import { icon } from "./icons";
 import { renderReleaseNotes } from "./markdown";
@@ -430,6 +431,17 @@ function renderSlim(tone: IconTone, mark: "spin" | "check", label: string): HTML
 
 function render(): void {
   if (!host) return;
+  // 卡片整张消失（关掉、查完自动收起）时播退场；换成另一张卡片时直接换，不叠两张。
+  const before = Array.from(host.children).filter((node): node is HTMLElement => node instanceof HTMLElement && !isLeaving(node));
+  renderCards(host);
+  if (before.length === 0 || host.childElementCount > 0) return;
+  for (const card of before) {
+    host.append(card);
+    leaveAndRemove(card, "toast");
+  }
+}
+
+function renderCards(host: HTMLElement): void {
 
   const snapshot = updateSnapshot();
   const { flow } = snapshot;

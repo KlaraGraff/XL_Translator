@@ -12,7 +12,7 @@
 import { closeLanguagePopover, closeMenu, clearElement } from "./components";
 import { icon, type IconName } from "./icons";
 import { onLocaleChange, t, tx } from "./i18n";
-import { EASE_IN, EASE_OUT, motionAllowed } from "./motion";
+import { leaveAndRemove, modalEnter } from "./motion";
 import { isModKey } from "./platform";
 import { currentView, hasView, navigate, onNavigate, type ViewId } from "./router";
 import { builtinTranslateSideItem } from "./shell";
@@ -186,13 +186,7 @@ export function openCmdk(query?: string): void {
   scheduleEntries(state);
   rebuild(state, true);
   focusInput(input);
-  if (motionAllowed()) {
-    root.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 120, easing: EASE_OUT });
-    box.animate(
-      [{ opacity: 0, transform: "scale(.97) translateY(-6px)" }, { opacity: 1, transform: "none" }],
-      { duration: 200, easing: EASE_OUT },
-    );
-  }
+  modalEnter(root, box);
   void loadTasks(state);
   void loadLangPair(state);
 }
@@ -209,17 +203,8 @@ export function closeCmdk(): void {
   if (previousFocus instanceof HTMLElement && document.contains(previousFocus)) {
     previousFocus.focus({ preventScroll: true });
   }
-  if (!motionAllowed()) {
-    root.remove();
-    return;
-  }
-  const fade = root.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 120, easing: EASE_IN, fill: "forwards" });
-  box.animate(
-    [{ opacity: 1, transform: "none" }, { opacity: 0, transform: "scale(.97) translateY(-6px)" }],
-    { duration: 120, easing: EASE_IN, fill: "forwards" },
-  );
-  fade.onfinish = () => root.remove();
-  fade.oncancel = () => root.remove();
+  // 和其他弹窗同一套退场（motion.ts leaveAndRemove）：140ms 窗体缩到 98% 并淡出。
+  leaveAndRemove(root, "modal", { inner: box });
 }
 
 // ---------------------------------------------------------------------------

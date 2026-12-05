@@ -52,6 +52,7 @@ import {
   type LanguageOption,
   type ModalHandle,
   type StatusTone,
+  dismissToast,
 } from "../components";
 import { icon, type IconName } from "../icons";
 import { navigate, type ViewParams } from "../router";
@@ -1200,7 +1201,8 @@ export function unmountWorkspace(surface: Surface): void {
   userRulesWatch.delete(surface);
   // 「已扫描到 N 个文件」只说这一页：人切到别的页面后不再挂着（别的提示不动，
   // 有些是故意「做完再跳页」时弹给下一页看的）。
-  scanToasts.get(surface)?.remove();
+  const scanToast = scanToasts.get(surface);
+  if (scanToast) dismissToast(scanToast);
   scanToasts.delete(surface);
   setGuideEntry(null);
   stateOf(surface).renderer = null;
