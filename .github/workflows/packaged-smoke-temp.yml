@@ -5,7 +5,7 @@ name: Packaged app smoke (temporary, PR 537)
 on:
   pull_request:
     paths:
-      - .github/tmp-smoke/**
+      - .github/smoke-temp/**
       - .github/workflows/tmp-packaged-smoke.yml
 
 permissions:
@@ -93,4 +93,4 @@ jobs:
           RELAY_BASE_URL: ${{ secrets.RELAY_BASE_URL }}
           RELAY_LUNA_API_KEY: ${{ secrets.RELAY_LUNA_API_KEY }}
           PYTHONIOENCODING: utf-8
-        run: python .github/tmp-smoke/packaged_smoke.py "$SIDECAR"
+        run: python .github/smoke-temp/packaged_smoke.py "$SIDECAR"
