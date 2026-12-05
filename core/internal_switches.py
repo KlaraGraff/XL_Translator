@@ -64,6 +64,10 @@ FULL_REVIEW_BY_FILE = "full_review_by_file"
 # （core.translation_coverage、core.text_language），拿不准的照常翻。整体审查 12-05 第 15 条③。
 # 会改译文：先默认关，等批测（docs/VERIFICATION_BATCHES.md）。
 SKIP_TARGET_LANGUAGE = "skip_target_language"
+# 「按文件」的走法一个任务里同一句只翻一次（core.translation_core.pipeline.CoreFlow 的 DedupScope.TASK）：一批 PPT、
+# 文本、字幕里，前面文件定了稿的句子后面的文件直接沿用，不再问模型（以前每个文件各翻一遍，同一句可能两种译法）。
+# 整体审查 12-05 第 15 条②。会改译文：先默认关，等批测（docs/VERIFICATION_BATCHES.md）。
+DEDUP_ACROSS_FILES = "dedup_across_files"
 
 # 长文档的统一用词按规模加量（细则第十一节 Q3，core.document_terms.term_rounds）：每 3 万折算字多定一轮词，
 # 最多 6 轮，后一轮带上前几轮已定的词。不到 3 万折算字的文档不受影响。2026-12-03 用 7.2 万折算字的长样本 zh-x2
@@ -132,10 +136,17 @@ PDF_INPLACE_COLUMN_UNIFORM = "pdf_inplace_column_uniform"
 # 标题路径、封面保护到哪，会改译文，先默认关等批测（docs/VERIFICATION_BATCHES.md）。复核表的位置显示不跟开关，
 # 一直用新判定（core/word_positions.py）。
 WORD_HEADING_SENTENCE_RULE = "word_heading_sentence_rule"
+<<<<<<< HEAD
 # PDF 段落重排（BabelDOC）的页接进统一翻译核心（core/pdf_reflow_core.py，整体审查 12-05 第 1 条）：BabelDOC 只取段和
 # 排版，段落走和 PPT、文本同一条「按文件」的核心，我的规则、记忆库整句复用、统一用词、前后文复查、残留修复、
 # 排印规则、关键信息核对、存记忆库都生效。会改译文：默认关，等批测（docs/VERIFICATION_BATCHES.md）。
 PDF_REFLOW_CORE = "pdf_reflow_core"
+=======
+# Excel、Word 里图表和 SmartArt 的文字（core/office_graphics.py，取字和写回和 PPT 共用 core/pptx_charts.py、
+# core/pptx_smartart.py）：以前不翻也不提示，翻完图表标题、坐标轴还是原文。Excel 图表里链接到格子的系列名、
+# 类别名照格子写完的译文写。会改译文（多翻了这些字），先默认关等批测（docs/VERIFICATION_BATCHES.md）。
+OFFICE_CHARTS = "office_charts"
+>>>>>>> origin/main
 
 _DEFAULTS: dict[str, bool] = {
     ORDERED_BATCHING: True,
@@ -159,6 +170,7 @@ _DEFAULTS: dict[str, bool] = {
     FULL_REVIEW_RETRY: True,
     FULL_REVIEW_BY_FILE: False,
     SKIP_TARGET_LANGUAGE: False,
+    DEDUP_ACROSS_FILES: False,
     STRONG_LAST_RETRY: True,
     DOCUMENT_TERMS_ROUNDS: True,
     PDF_REFLOW_GLUED_WORDS: True,
@@ -168,7 +180,11 @@ _DEFAULTS: dict[str, bool] = {
     PDF_INLINE_MATH: True,
     PDF_INPLACE_COLUMN_UNIFORM: True,
     WORD_HEADING_SENTENCE_RULE: False,
+<<<<<<< HEAD
     PDF_REFLOW_CORE: False,
+=======
+    OFFICE_CHARTS: False,
+>>>>>>> origin/main
 }
 
 _TRUE = {"1", "true", "on", "yes"}

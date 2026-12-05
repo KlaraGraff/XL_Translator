@@ -290,10 +290,13 @@ def test_unit_positions_are_only_used_by_unit_rules() -> None:
             assert params == 1, rule.id
 
 
-def test_whole_task_dedup_is_its_own_flow() -> None:
-    # 整个任务去重走 task_flow.TaskCoreFlow（5.2 起 Excel），按文件走的 CoreFlow 不收这个参数。
-    with pytest.raises(NotImplementedError):
-        CoreFlow(object(), dedup_scope=DedupScope.TASK)  # type: ignore[arg-type]
+def test_file_flow_takes_file_or_task_dedup_only() -> None:
+    # 按文件走的 CoreFlow：每个文件各自去重，或一个任务里前面文件的定稿后面沿用（dedup_across_files）。
+    # 每页、每张图纸是另外的走法（page_flow、drawing_flow），不收。
+    CoreFlow(object(), dedup_scope=DedupScope.TASK)  # type: ignore[arg-type]
+    for scope in (DedupScope.PAGE, DedupScope.DRAWING):
+        with pytest.raises(NotImplementedError):
+            CoreFlow(object(), dedup_scope=scope)  # type: ignore[arg-type]
 
 
 # ── 格式和规则的分界（细则 10.7 的三条契约测试） ─────────────────────────────

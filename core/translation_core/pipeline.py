@@ -88,11 +88,15 @@ class CoreFlow:
     """一个任务的统一核心。执行器（``TaskShell``）管文件循环和结束消息，这里管一个文件。"""
 
     def __init__(self, shell: TaskShell, *, dedup_scope: DedupScope = DedupScope.FILE) -> None:
-        if dedup_scope is not DedupScope.FILE:
-            # 整个任务去重是另一种走法：core.translation_core.task_flow.TaskCoreFlow（5.2 起 Excel 用）。
-            raise NotImplementedError("整个任务去重走 core.translation_core.task_flow.TaskCoreFlow")
+        """``dedup_scope``：FILE 每个文件各翻各的；TASK 一个任务里前面文件定了稿的同一句，后面的文件直接沿用
+        （内部开关 ``dedup_across_files``，整体审查 12-05 第 15 条②）。两种都按文件走完全程、逐个写出，
+        工序单都是登记表里「按文件」那一段；Excel、Word 那种先取全部文件再统一翻的走法在 ``task_flow.py``。"""
+        if dedup_scope not in (DedupScope.FILE, DedupScope.TASK):
+            raise NotImplementedError(f"按文件走的流程不支持 {dedup_scope.value} 这种去重范围")
         self.shell = shell
         self.dedup_scope = dedup_scope
+        #: 整个任务去重时：前面文件定了稿的原文 → (译文, 模型带回的段内格式版本或 None)。
+        self.finals: dict[str, tuple[str, Any]] = {}
 
     def sheet_for(self, job: FileJob) -> StepSheet:
         """本次工序单：看完这个文件的全部翻译单元，列出条件满足的规则。"""
@@ -237,6 +241,7 @@ class CoreFlow:
         if translations:
             shell.add_tm_hits(len(translations))
             shell.log("INFO", f"{path.name}：记忆库已有译文 {len(translations)} 段")
+        reused = self._reuse_finals(job, normal_texts)
 
         job.remaining = remaining = [text for text in normal_texts if text not in translations]
         already = len(translations)
@@ -258,6 +263,7 @@ class CoreFlow:
         job.prompt = service.system_prompt()
         self._run(sheet, Position.CONTEXT, job)
         self._run(sheet, Position.PROMPT, job)
+        self._reuse_marks(job, reused)
         request_log = BatchRequestLog(shell.log, unit="段", subject="内容", thread_name="adapter-translate-wait-log")
 
         def on_request(event: Any) -> None:
@@ -324,6 +330,42 @@ class CoreFlow:
         self._run(sheet, Position.WHOLE, job)
         self._run(sheet, Position.FINAL_CHECK, job)
         self._run(sheet, Position.MEMORY, job)
+        self._remember_finals(job)
+
+    # ── 整个任务去重（DedupScope.TASK）：前面文件的定稿，后面文件直接沿用 ──
+
+    def _reuse_finals(self, job: FileJob, normal_texts: list[str]) -> list[str]:
+        """记忆库没命中、前面文件已经定了稿的同一句：用同一个译文，不再问模型（来源记成 ``task``）。"""
+        if self.dedup_scope is not DedupScope.TASK or not self.finals:
+            return []
+        reused = [text for text in normal_texts if text not in job.translations and text in self.finals]
+        for text in reused:
+            job.translations[text] = self.finals[text][0]
+            job.origins[text] = "task"
+        if reused:
+            self.shell.log("INFO", f"{job.name}：{len(reused)} 段前面的文件已经翻过，沿用同一译文")
+        return reused
+
+    def _reuse_marks(self, job: FileJob, reused: list[str]) -> None:
+        """沿用的句子带着段内格式时，把前面文件模型带回的带标记译文也交给标记引擎，免得再请模型补标记。"""
+        engine = job.mark_engine
+        if engine is None:
+            return
+        for text in reused:
+            marked = self.finals[text][1]
+            if marked is not None:
+                engine.marked_translations.setdefault(text, marked)
+
+    def _remember_finals(self, job: FileJob) -> None:
+        """这个文件模型翻的、各道检查都过了的（不需复核、不是复查后才采用、不是最后一版）记进任务的定稿表。"""
+        if self.dedup_scope is not DedupScope.TASK:
+            return
+        marked = job.mark_engine.marked_translations if job.mark_engine is not None else {}
+        excluded = {*job.reasons, *job.review_accepted, *job.review_drafts, *job.echoed, *job.unfinished, *job.mixed}
+        for text in job.texts:
+            value = job.translations.get(text)
+            if value and job.origins.get(text) == "model" and text not in excluded:
+                self.finals.setdefault(text, (value, marked.get(text)))
 
 
     def _lang_pairs(self, job: FileJob) -> list[str] | None:

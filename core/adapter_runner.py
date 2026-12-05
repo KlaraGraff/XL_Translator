@@ -55,6 +55,7 @@ from core.output_metadata import build_translation_metadata
 from core.document_terms import make_term_picker
 from core.internal_switches import (
     ALIGN_DOCUMENT_TERMS,
+    DEDUP_ACROSS_FILES,
     is_enabled,
 )
 from core.file_progress import FileProgressReporter, file_progress_id
@@ -333,11 +334,14 @@ class AdapterTaskRunner(BaseTaskRunner):
 
     def _process_file(self, index: int, item: Any) -> dict[str, Any]:
         """统一翻译核心（``core.translation_core``）跑一个文件；这里只把结果交回任务。"""
+        from core.translation_core.hooks import DedupScope
         from core.translation_core.pipeline import CoreFlow, Failure, Stopped
 
         path = Path(item.path)
         if self._core is None:
-            self._core = CoreFlow(_RunnerShell(self))
+            # 一个任务里同一句只翻一次（内部开关 dedup_across_files，默认关）。
+            scope = DedupScope.TASK if is_enabled(DEDUP_ACROSS_FILES) else DedupScope.FILE
+            self._core = CoreFlow(_RunnerShell(self), dedup_scope=scope)
         try:
             outcome = self._core.process_file(index, item, self._output_path(path))
         except Failure as failure:

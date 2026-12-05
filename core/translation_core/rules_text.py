@@ -316,7 +316,7 @@ def full_review(job: FileJob) -> None:
     """R7.7 全文审校（按文件走）：和 Excel、Word 同一个审校（``core.full_review_step``），按文件里的先后、
     按格式给的块（一张幻灯片、一节）切窗口，只改窗口里看得出的问题，改动过了把关才采用。
 
-    - 记忆库整段套用的、夹杂多种语言另走一路翻的、带受保护片段标记 ⟦n⟧ 的：只给模型看，不许改；
+    - 记忆库整段套用的、沿用前面文件定稿的、夹杂多种语言另走一路翻的、带受保护片段标记 ⟦n⟧ 的：只给模型看，不许改；
     - 已标需复核的、复查几轮仍没通过写最后一版的、模型原样还回的、停止时没翻的：不进窗口；
     - 改过的段落带段内格式的，补标记那一步（R2.2）发现对不上会请模型重补，不用这里管。
     审校出错、被停止：译文保持原样，任务照常往下走（细则 9.9）。
@@ -345,7 +345,8 @@ def full_review(job: FileJob) -> None:
             kind=normalize_label(unit.kind),
         ):
             where[text] = unit_label(unit)
-    readonly = {text for text, origin in job.origins.items() if origin == "memory"}
+    # 记忆库套用的、沿用前面文件定稿的（整个任务去重）：改了就和别处对不上。
+    readonly = {text for text, origin in job.origins.items() if origin in ("memory", "task")}
     readonly.update(job.mixed)
     readonly.update(text for text in job.translations if "⟦" in text)
     skip = {*job.reasons, *job.review_drafts, *job.echoed, *job.unfinished}
