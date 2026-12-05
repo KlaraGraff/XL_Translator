@@ -24,7 +24,7 @@ from core.api_scheduler import (
     ApiConcurrencyLimitDecision,
     WeightedApiScheduler,
 )
-from core.user_facing_errors import humanize_error
+from core.user_facing_errors import humanize_error, is_quota_problem
 
 
 class ApiKeyTemporarilyUnavailableError(RuntimeError):
@@ -74,7 +74,15 @@ def credential_rejection(exc: BaseException) -> ApiCredentialRejectedError | Non
         status = next((code for code in _CREDENTIAL_STATUS if f"'{code} " in message or f" {code} " in message), 0)
     if not status and not any(marker in lowered for marker in _CREDENTIAL_MARKERS):
         return None
-    if status == 402 or "quota" in lowered or "billing" in lowered or "余额" in message or "额度" in message:
+    if (
+        status == 402
+        or "quota" in lowered
+        or "billing" in lowered
+        or "余额" in message
+        or "额度" in message
+        # 中转站把原因写在响应正文里（「该令牌额度已用尽」「user quota is not enough」）。
+        or is_quota_problem(exc)
+    ):
         reason = "模型服务提示账户余额或额度不足"
     else:
         reason = "模型服务拒绝了此连接的 API 密钥，密钥可能有误、已失效或无权使用该模型"
@@ -106,6 +114,71 @@ _UPSTREAM_REASON_MAX_CHARS = 120
 # 上限 30 秒，必须远小于最低档的 120 秒宽限窗口，否则一次等待就把窗口耗光。
 UPSTREAM_RETRY_AFTER_MAX_SECONDS = 30.0
 _RETRY_AFTER_HEADERS = ("retry-after",)
+
+
+# 一批被限流后，按「这一批已经等了多久」决定还重不重试，不按轮数。以前按轮数
+# （8 轮，间隔 0.5–8 秒）算，约 40 秒就用完，比上面 120 秒宽限先到，中转站限流
+# 一分钟整个任务就失败了。全都过不去时由调度器的 120 秒宽限停下整个任务；这里只管
+# 「别的批次在过、这一批一直被限流」：等满这么久就不再重试这一批，照旧保留原文、
+# 任务接着走。多出的 120 秒留给从设置速度一档档降到最低速度，免得抢在宽限前面。
+LIMIT_RETRY_BATCH_WINDOW_SECONDS = MINIMUM_CAPACITY_GRACE_SECONDS + 120.0
+
+
+def still_rate_limited_error(elapsed: float) -> ApiKeyTemporarilyUnavailableError:
+    """限流等满了还没恢复：整个任务停下，告诉用户等了多久。"""
+    return ApiKeyTemporarilyUnavailableError(
+        (
+            f"模型服务持续提示繁忙：已降至最低速度，{int(elapsed)} 秒内仍未恢复。请稍后重试，"
+            "或在设置中更换连接或 API 密钥后重新开始。"
+        )
+    )
+
+
+_LIMIT_ONLY_SCHEDULERS: "WeakKeyDictionary[object, WeightedApiScheduler]" = WeakKeyDictionary()
+_LIMIT_ONLY_LOCK = threading.Lock()
+
+
+def limit_scheduler_for(
+    api_scheduler: WeightedApiScheduler | None, owner: object
+) -> WeightedApiScheduler:
+    """限流处理用哪个调度器：有任务调度器就用它；没有时（模型地址是本机）按引擎给一个。
+
+    本机地址（``core.local_endpoint.settings_runs_locally``）的任务不建调度器，以前遇到
+    429 直接放弃。可本机地址也可能是转发到云端的中转程序，一样会限流。这里给每个引擎
+    一个并发 1 的调度器，只用来走同一套「最低速度 + 120 秒宽限」，不拿它排队发请求。
+    真正在本机算的模型不回 429，不受影响。
+    """
+    if api_scheduler is not None:
+        return api_scheduler
+    try:
+        with _LIMIT_ONLY_LOCK:
+            scheduler = _LIMIT_ONLY_SCHEDULERS.get(owner)
+            if scheduler is None:
+                scheduler = WeightedApiScheduler(1)
+                _LIMIT_ONLY_SCHEDULERS[owner] = scheduler
+            return scheduler
+    except TypeError:  # 引擎不能弱引用：这一批单独记
+        return WeightedApiScheduler(1)
+
+
+def note_limit_progress(api_scheduler: WeightedApiScheduler | None, owner: object) -> None:
+    """一批请求成功了：这一段限流算结束，最低速度下的 120 秒宽限从下一次限流重新算。
+
+    以前只在调度器自己决定「重试」时清零，最低速度下中间有请求成功也不清：每分钟被限流
+    一次、其余都成功，120 秒后整个任务照样被判「持续繁忙」。
+    """
+    scheduler = api_scheduler
+    if scheduler is None:
+        try:
+            with _LIMIT_ONLY_LOCK:
+                scheduler = _LIMIT_ONLY_SCHEDULERS.get(owner)
+        except TypeError:  # 引擎不能弱引用：没有记过限流
+            return
+    if scheduler is None:
+        return
+    watch = _WATCHES.get(scheduler)
+    if watch is not None and watch.first_hit:
+        reset_minimum_capacity_watch(scheduler)
 
 
 @dataclass
@@ -431,12 +504,7 @@ def _wait_out_minimum_capacity_limit(
                 "本机同时打开的网络连接持续过多，已降至最低速度仍无法继续。"
                 "请关闭其他占用网络的程序后重试。"
             ) from exc
-        raise ApiKeyTemporarilyUnavailableError(
-            (
-                f"模型服务持续提示繁忙：已降至最低速度，{int(elapsed)} 秒内仍未恢复。请稍后重试，"
-                "或在设置中更换连接或 API 密钥后重新开始。"
-            )
-        ) from exc
+        raise still_rate_limited_error(elapsed) from exc
 
     delay = min(
         MINIMUM_CAPACITY_MAX_DELAY,
