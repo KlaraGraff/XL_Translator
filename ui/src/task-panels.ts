@@ -1,3 +1,4 @@
+// 任务面板共用件：进度条区、运行日志、文件行、统计格。工作区和任务详情都用这一份。
 import { createButton, createProgressBar, type StatusTone } from "./components";
 import { t, tx } from "./i18n";
 import { icon, type IconName } from "./icons";

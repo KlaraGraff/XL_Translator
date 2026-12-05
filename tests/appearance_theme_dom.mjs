@@ -1,5 +1,5 @@
 // node tests/appearance_theme_dom.mjs —— 外观验收项「深浅主题切换 + 跟随系统；配置面板折叠
-// 状态记忆」（docs/refactor/2026-07-16_route_b_tauri_implementation.md:172）的 DOM 级断言。
+// 状态记忆」（docs/archive/refactor/2026-07-16_route_b_tauri_implementation.md:172）的 DOM 级断言。
 //
 // 以前这条只在 Python 里测 schema 迁移和源码文本，没有任何一处真的把「点一下主题、系统换主题、
 // 后端值回填、折叠块重画后还记得」跑一遍。这里用最小 DOM 垫片执行 ui/src 里的真实源码

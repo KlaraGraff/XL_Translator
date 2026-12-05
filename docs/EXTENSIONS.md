@@ -1,5 +1,7 @@
 # 制作和分享扩展
 
+> **现行文档** · 管：给扩展作者看的制作和分享办法 · 对应代码：`translator_adapter/`、`adapters/`、`cli/adapter_template/`
+
 扩展（格式适配器）让 Translator 翻译一种新的文件格式。扩展只负责两件事：从文件里取出要翻译的文字，再把译文写回去。调用模型、记忆库、重试、复核、进度和任务中心都由 Translator 负责。
 
 本文写给扩展作者。实现细节见 [ARCHITECTURE.md](ARCHITECTURE.md)「格式适配器」「安装与子进程宿主」「扩展列表」三节。

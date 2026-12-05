@@ -1,5 +1,5 @@
 // V9 共享组件工厂 —— 纯函数，返回 DOM 元素，不引框架。
-// 类名与结构对应 docs/mockups/2026-08-06_v9_full_redesign.html 的组件样式
+// 类名与结构对应 docs/archive/mockups/2026-08-06_v9_full_redesign.html 的组件样式
 // （ui/src/styles/app.css 是该样张 CSS 的应用外壳改造版）。各视图代理直接用这些
 // 工厂拼装页面，不必记忆样张里的具体标签结构。
 
@@ -1182,7 +1182,7 @@ export function createSelectField(options: SelectFieldOptions): SelectFieldHandl
 //
 // 替代原生 <select>：59 种语言用滚动条找太慢，而且窄容器里 select 会把长语言名截成
 // 一条缝（用户实测记忆库工具条「语言名显示不全」）。这里按样张
-// docs/mockups/2026-08-06_lang-picker-focus-excel-notice.html 第 ② 节实现：按钮 +
+// docs/archive/mockups/2026-08-06_lang-picker-focus-excel-notice.html 第 ② 节实现：按钮 +
 // 浮层，浮层顶部一个搜索框，中文名 / 英文名 / 语言代码三者任一命中即保留。
 //
 // 浮层挂在 document.body 上、用 position:fixed 定位，不是样张里的 absolute 子节点——

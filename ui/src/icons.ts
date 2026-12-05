@@ -1,4 +1,4 @@
-// V9 图标库 —— 从 docs/mockups/2026-08-06_v9_full_redesign.html 的 <symbol> 定义原样迁移。
+// V9 图标库 —— 从 docs/archive/mockups/2026-08-06_v9_full_redesign.html 的 <symbol> 定义原样迁移。
 // 用法：应用启动时调用一次 injectIconSprite() 把 <symbol> 表注入文档，
 // 之后各处用 icon("excel") 取一个可直接 append 的 <svg><use> 元素。
 
@@ -165,7 +165,7 @@ const SYMBOLS: Record<IconName, { viewBox: string; body: string }> = {
     viewBox: "0 0 24 24",
     body: '<path d="M6 3.5h8.5L19.5 8.5V18a2.5 2.5 0 0 1-2.5 2.5H6A2.5 2.5 0 0 1 3.5 18V6A2.5 2.5 0 0 1 6 3.5Z"/><path d="M14 3.5V9h5.5"/>',
   },
-  // 更新流程用的四个（对照 docs/mockups/2026-08-11_in-app-update.html 的 <symbol>，
+  // 更新流程用的四个（对照 docs/archive/mockups/2026-08-11_in-app-update.html 的 <symbol>，
   // 笔画粗细与既有图标统一为 1.6px 线框风格）。
   down: {
     viewBox: "0 0 24 24",

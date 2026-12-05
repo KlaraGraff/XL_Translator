@@ -1,5 +1,5 @@
 """审计批次 2「停止可见性小包」回归测试（CODE_AUDIT_2026-08-29 追加批次，见
-docs/AUDIT_FIX_PLAN_2026-08-29.md 第 70-71 行）。
+docs/archive/AUDIT_FIX_PLAN_2026-08-29.md 第 70-71 行）。
 
 covers:
   ① PDF 逐页状态要把「已停止」和「失败」分开（ui/src/views/workspace-pdf-pages.ts）

@@ -23,4 +23,4 @@
 3. 按新项目结构更新 `quality_gate.ps1`
 4. 按新项目 UI 技术栈补充对应的动态测试脚本
 
-不要把这套长期规则和一次性的验证过程文档混放；过程记录继续放 `docs/validation/...`，长期规则始终保留在根目录 `AGENTS.md` 与 `agent/` 目录。
+不要把这套长期规则和一次性的验证过程文档混放；过程记录继续放 `docs/archive/validation/...`，长期规则始终保留在根目录 `AGENTS.md` 与 `agent/` 目录。

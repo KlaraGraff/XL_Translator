@@ -12,7 +12,7 @@ Translator's document fidelity depends on mature Python libraries and the existi
 `core/` and `engines/` behavior. The PySide6 shell dominated the installed size
 and could not directly reuse the completed HTML/CSS redesign prototype.
 
-The assessment in `docs/refactor/2026-07-16_stack_refactor_assessment.md`
+The assessment in `docs/archive/refactor/2026-07-16_stack_refactor_assessment.md`
 selected Route B: keep the Python engine intact and replace only the desktop
 shell with Tauri 2 and a system WebView.
 

@@ -2,7 +2,7 @@
 """
 残留中文分类与确定性修复（Word / Excel 两条流水线共用）。
 
-设计背景见 docs/redesign/2026-08-14_residual_repair_pipeline.md。
+设计背景见 docs/archive/redesign/2026-08-14_residual_repair_pipeline.md。
 核心立场：残留中文是「类的问题」而不是「量的问题」——1~3 字的序号残留
 和 4 字以上的成句未译需要完全不同的处置，量阈值无法区分它们。
 

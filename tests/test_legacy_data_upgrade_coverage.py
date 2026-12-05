@@ -1,6 +1,6 @@
 """V7.4 用户数据目录升级的离线演练：settings / keys / TM 三份数据一起升。
 
-验收记录 `docs/validation/2026-07-16_route_b_tauri_final_acceptance.md:17` 当时把
+验收记录 `docs/archive/validation/2026-07-16_route_b_tauri_final_acceptance.md:17` 当时把
 「V8 数据兼容」记为 PASS（模拟 V7.4 数据），证据是 `tests/test_v8_upgrade_migration.py`
 在隔离目录里构造 schema v24 的 settings、keys 和 TM SQLite，验证迁移后语言、模型、密钥、
 TM 数据及 settings 备份都还在。那个文件后来不在了，仓库里没有第二个用例把三份数据放进

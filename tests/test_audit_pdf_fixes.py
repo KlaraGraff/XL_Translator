@@ -1422,7 +1422,7 @@ class PdfPagePreviousVersionTests(unittest.TestCase):
 class PdfPageImageCacheDiskUsageTests(unittest.TestCase):
     """页图存档的磁盘占用有上限：重跑多少次，一页也只留「当前版 + 一个上一版」。
 
-    docs/CODE_AUDIT_2026-08-31.md 的 X1 清单第 4 条说页图缓存的容量没有人查过。实际
+    docs/archive/CODE_AUDIT_2026-08-31.md 的 X1 清单第 4 条说页图缓存的容量没有人查过。实际
     落在过程目录（``_pdf_pages/{source,translated}_pages/<文件>/``，不在用户的输出目录），
     每页固定一份原图、一份当前译图，再加最多一份「上一版」；重跑把旧的顶掉而不是堆着。
     这里用一页反复重跑，把这三种文件的份数钉住——没有这条断言的话，「上一版」将来

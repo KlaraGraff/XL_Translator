@@ -1,5 +1,5 @@
 /*
- * V9 组件样式 —— 迁移自 docs/mockups/2026-08-06_v9_full_redesign.html。
+ * V9 组件样式 —— 迁移自 docs/archive/mockups/2026-08-06_v9_full_redesign.html。
  * 样张里的样式是给「多屏展示页」写的（.board-bar/.jump/.theme-btn/.frame/.notes
  * 那一层展示骨架 + 固定 1300×840、带边框圆角阴影的 .screen 卡片）。这里砍掉展示骨架，
  * 把 .screen 改造成撑满窗口的 .app-shell；.side / .stage / .topbar / .content 及以下的
@@ -600,7 +600,7 @@ table.review-tbl { table-layout: fixed; }
 /* 记忆库页样式已移至 views/library.css */
 
 /* ========== 可搜索语言选择器 ==========
- * 迁移自 docs/mockups/2026-08-06_lang-picker-focus-excel-notice.html 第 ② 节。
+ * 迁移自 docs/archive/mockups/2026-08-06_lang-picker-focus-excel-notice.html 第 ② 节。
  * 类名、尺寸、配色与样张逐条对齐；样张里 `.lang.static` 那组「强制展开陈列」的规则
  * 属于陈列脚手架，没有搬过来。
  *
@@ -686,7 +686,7 @@ table.review-tbl { table-layout: fixed; }
 }
 
 /* ========== Excel「单元格外内容」提示 ==========
- * 迁移自 docs/mockups/2026-08-06_lang-picker-focus-excel-notice.html 第 ③ 节。
+ * 迁移自 docs/archive/mockups/2026-08-06_lang-picker-focus-excel-notice.html 第 ③ 节。
  * 只有 Excel 工作区用得上：嵌入图片里的字、文本框/形状里的字目前一律不翻译，写入器
  * 逐字节原样保留。界面必须把这件事说出来，否则用户会把「没翻」当成程序漏翻。
  *
@@ -826,7 +826,7 @@ table.review-tbl { table-layout: fixed; }
 .rn-more:hover { text-decoration: underline; }
 
 /* ==========================================================================
- * 更新提示卡片（update-toast.ts，样张 docs/mockups/2026-08-13_update-toast.html）
+ * 更新提示卡片（update-toast.ts，样张 docs/archive/mockups/2026-08-13_update-toast.html）
  * ========================================================================== */
 /* 高度封顶 + 内部滚动：展开完整更新说明后卡片会比窗口还高，底部的「更新」按钮
    被推出视野，而卡片是浮层，页面滚动救不了它。所以卡片自己是一列 flex——标题行和

@@ -4,7 +4,7 @@
 用法：
     python scripts/replay_residual_check.py --target-lang fr 文件或目录 [...]
 
-来历见 docs/redesign/2026-08-14_residual_repair_pipeline.md §六.3。
+来历见 docs/archive/redesign/2026-08-14_residual_repair_pipeline.md §六.3。
 --fail-on-findings 供回放护栏使用：语料应全 clean 时，任何发现都算失败。
 """
 
