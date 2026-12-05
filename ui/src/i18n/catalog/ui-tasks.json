@@ -283,5 +283,6 @@
   "多译": {"en": "Addition", "fr": "Ajout"},
   "标题与正文": {"en": "Heading vs. text", "fr": "Titre et texte"},
   "否定": {"en": "Negation", "fr": "Négation"},
-  "错字重复": {"en": "Typo or repetition", "fr": "Faute ou répétition"}
+  "错字重复": {"en": "Typo or repetition", "fr": "Faute ou répétition"},
+  "首选位置无法写入，已改存到桌面": {"en": "The preferred location could not be written; saved to the Desktop", "fr": "L’emplacement préféré n’est pas accessible en écriture ; enregistré sur le Bureau"}
 }

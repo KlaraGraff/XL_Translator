@@ -875,12 +875,10 @@ class WordTaskRunner(TextRunnerSharedMixin, BaseTaskRunner):
         custom_output_dir = (
             word_output.custom_output_dir if word_output.use_custom_output_dir else None
         )
-        fallback_output_dir = word_output.fallback_output_dir.strip() or None
         try:
             output_resolution = bilingual_writer.resolve_output_directory(
                 root_for_output,
                 custom_output_dir=custom_output_dir,
-                fallback_output_dir=fallback_output_dir,
                 output_mode=word_output.output_mode,
                 batch_output_dir=self._batch_output_dir,
                 primary_output_dir=(
@@ -908,8 +906,7 @@ class WordTaskRunner(TextRunnerSharedMixin, BaseTaskRunner):
         if output_resolution.fallback_used:
             self._log(
                 "WARN",
-                "首选输出位置不可用，已改用"
-                + ("备用输出文件夹。" if output_resolution.fallback_used == "fallback" else "桌面。"),
+                "首选输出位置无法写入，已改存到桌面（位置见结果提示）。",
             )
 
         process_artifacts: ProcessArtifacts | None = None

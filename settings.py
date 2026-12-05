@@ -828,8 +828,8 @@ class OutputSettings(BaseModel):
     custom_output_dir: str = ""
     # 任务文件夹（当前默认）或直接把译文放回源文件夹。旧设置没有此字段时按任务文件夹补齐。
     output_mode: Literal["task_folder", "source_folder"] = "task_folder"
-    # 首选位置无法创建或写入时使用；再失败由运行时退回桌面。
-    fallback_output_dir: str = ""
+    # 「备用输出文件夹」fallback_output_dir 已于 2026-12-04 删除：首选位置写不进时一律改存桌面，
+    # 结果里会提示。旧 settings.json 里留下的这个键读取时忽略、下次保存时丢掉。
     enable_excel_autofit: bool = False
     lock_row_height: bool = True
 
@@ -850,7 +850,6 @@ class ExcelOutputSettings(BaseModel):
     use_custom_output_dir: bool = False
     custom_output_dir: str = ""
     output_mode: Literal["task_folder", "source_folder"] = "task_folder"
-    fallback_output_dir: str = ""
     enable_excel_autofit: bool = False
     lock_row_height: bool = False
     # 批注（V10.1 起）。旧版 settings.json 没有这个键时按默认值补齐（加法改动，无需迁移）：
@@ -872,7 +871,6 @@ class WordOutputSettings(BaseModel):
     translate_output_filename: bool = False
     custom_output_dir: str = ""
     output_mode: Literal["task_folder", "source_folder"] = "task_folder"
-    fallback_output_dir: str = ""
     output_translation_only: bool = False
 
 
@@ -887,7 +885,6 @@ class PdfOutputSettings(BaseModel):
     translate_output_filename: bool = False
     custom_output_dir: str = ""
     output_mode: Literal["task_folder", "source_folder"] = "task_folder"
-    fallback_output_dir: str = ""
 
 
 class CadOutputSettings(BaseModel):
@@ -896,7 +893,6 @@ class CadOutputSettings(BaseModel):
     use_custom_output_dir: bool = False
     custom_output_dir: str = ""
     output_mode: Literal["task_folder", "source_folder"] = "task_folder"
-    fallback_output_dir: str = ""
     translate_output_filename: bool = False
     # 以下三项是 CAD 页右栏「本类型选项」的开关，和 Excel/Word/PDF 一样改了就存。
     # 旧版 settings.json 没有这几个键时按默认值补齐（加法改动，无需迁移）。
@@ -1453,7 +1449,6 @@ class ExtensionSettings(BaseModel):
     use_custom_output_dir: bool = False
     custom_output_dir: str = ""
     output_mode: Literal["task_folder", "source_folder"] = "task_folder"
-    fallback_output_dir: str = ""
 
 
 class TranslationTypesSettings(BaseModel):

@@ -1506,5 +1506,9 @@
   "智谱": {
     "en": "Zhipu",
     "fr": "Zhipu"
+  },
+  "首选输出位置无法写入，已改存到桌面（位置见结果提示）。": {
+    "en": "The preferred output location could not be written; saved to the Desktop (see the result notice for the location).",
+    "fr": "L’emplacement de sortie préféré n’est pas accessible en écriture ; enregistré sur le Bureau (voir l’emplacement dans le résultat)."
   }
 }

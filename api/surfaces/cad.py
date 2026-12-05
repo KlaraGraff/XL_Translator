@@ -392,11 +392,6 @@ class CadSurface(Surface):
         output_resolution = bilingual_writer.resolve_output_directory(
             request.source_root,
             custom_output_dir=configured_output_dir,
-            fallback_output_dir=(
-                str(getattr(cad_output, "fallback_output_dir", "") or "").strip() or None
-                if cad_output is not None
-                else None
-            ),
             output_mode=(
                 str(getattr(cad_output, "output_mode", "task_folder") or "task_folder")
                 if cad_output is not None
