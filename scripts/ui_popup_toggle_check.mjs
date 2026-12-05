@@ -370,6 +370,7 @@ async function checkBusyButtons(page) {
       const stillBusy = await page.locator("button.btn.is-busy").count();
       let problem = null;
       if (!busy) problem = `点下 ${delay}ms 内没有进入忙碌状态`;
+      else if (hits === 0) problem = "一次请求都没发出去（多半是连接没配好，检查本身的准备有问题）";
       else if (hits !== 1) problem = `连点三下发了 ${hits} 次请求`;
       else if (stillBusy) problem = "结果回来后没有恢复";
       record("忙碌按钮", item.name, problem);

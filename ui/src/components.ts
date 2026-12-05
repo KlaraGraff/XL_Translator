@@ -246,9 +246,10 @@ export function createBusyButton(options: BusyButtonOptions): HTMLButtonElement 
   const now = el("span", { className: "busy-now" });
   now.append(...buttonFace({ icon: iconName, label }));
   // 「测试中…」画在伪元素上（content: attr(data-label)），不进 textContent：按文字找按钮、读屏都只认原文字。
+  // 忙碌时字不变（弹窗按钮）就只换成一个转圈，不再叠一份同样的字：按钮不会因此变宽。
   const mark = el("span", { className: "busy-mark" });
   mark.setAttribute("aria-hidden", "true");
-  mark.dataset.label = buttonLabel(busyLabel);
+  if (busyLabel !== label) mark.dataset.label = buttonLabel(busyLabel);
   mark.append(el("span", { className: "btn-spin" }));
   const swap = el("span", { className: "busy-swap" });
   swap.append(now, mark);
@@ -283,9 +284,24 @@ export function createBusyButton(options: BusyButtonOptions): HTMLButtonElement 
       finish();
       throw error;
     }
-    void Promise.resolve(result).finally(finish);
+    // 回调自己没接住的错误在这里落地：按钮照样恢复，并用提示条说出来，不变成没人管的报错。
+    void Promise.resolve(result)
+      .catch((error: unknown) => showToast({ message: error instanceof Error ? error.message : String(error), error: true }))
+      .finally(finish);
   });
   return button;
+}
+
+/** 改按钮上的字（如「删除 3 条」）。忙碌按钮只改原文字那一层，不能直接写 textContent：那会把转圈那层一起删掉。 */
+export function setButtonLabel(button: HTMLButtonElement, label: string): void {
+  const now = button.querySelector<HTMLElement>(":scope > .busy-swap > .busy-now");
+  if (!now) {
+    button.textContent = buttonLabel(label);
+    return;
+  }
+  const text = Array.from(now.childNodes).find((node) => node.nodeType === Node.TEXT_NODE);
+  if (text) text.textContent = buttonLabel(label);
+  else now.append(document.createTextNode(buttonLabel(label)));
 }
 
 function isButtonBusy(button: HTMLButtonElement): boolean {
@@ -2054,7 +2070,11 @@ export function openModal(options: ModalOptions): ModalHandle {
   }
   modal.append(bodyWrap);
 
+  let closed = false;
   const close = () => {
+    // 主按钮还在等结果时用户已经按 Esc 或「取消」关掉了：结果回来再关一次什么都不做。
+    if (closed) return;
+    closed = true;
     document.removeEventListener("keydown", onKey);
     const hadFocus = overlay.contains(document.activeElement);
     leaveAndRemove(overlay, "modal", { inner: modal });
