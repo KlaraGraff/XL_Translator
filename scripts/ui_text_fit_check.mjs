@@ -4,6 +4,7 @@
  * 规则见 docs/UI_TEXT_FIT.md：
  *   - 名称（按钮、标签、标题、菜单、下拉选项、提示、报错）被截断、被裁掉或伸出框外 → 报红；
  *   - 内容（文件名、路径、任务名……，元素带 .fit-clip）可以截断，但鼠标停上去要能看到全文，看不到 → 报红；
+ *   - 中文在一个词中间换行（「程序自 / 动」）、英法文单词被拆到两行 → 报红；
  *   - 右栏出现横向滚动、整页出现横向滚动 → 报红；
  *   - 「法文加长 30%」假语言另跑一遍，只出报告，不报红。
  *
@@ -189,6 +190,70 @@ function detect() {
       add("名称被裁掉（上下）", el, { need: el.scrollHeight, have: el.clientHeight });
     } else if (overX && style.overflowX === "visible" && !clip) {
       add("文字伸出框外", el, { need: el.scrollWidth, have: el.clientWidth });
+    }
+  }
+
+  // 词中间断行：中文在一个词的两个字之间换行（「程序自 / 动换一种」），或英法文一个单词被拆到两行。
+  // 按块（不是行内元素的最近祖先）把文字连起来，逐字量位置，找出换行处，看换行处两边是不是同一个词。
+  {
+    const seg = typeof Intl.Segmenter === "function" ? new Intl.Segmenter("zh", { granularity: "word" }) : null;
+    const han = /\p{Script=Han}/u;
+    const letter = /[\p{L}\p{N}]/u;
+    const blockOf = (node) => {
+      for (let el = node.parentElement; el; el = el.parentElement) {
+        const display = getComputedStyle(el).display;
+        if (display !== "inline" && display !== "contents") return el;
+      }
+      return document.body;
+    };
+    const visibleCache = new Map();
+    const groups = new Map();
+    const walker = document.createTreeWalker(scope, NodeFilter.SHOW_TEXT);
+    for (let node = walker.nextNode(); node; node = walker.nextNode()) {
+      if (!node.nodeValue.trim() || !node.parentElement) continue;
+      if (node.parentElement.closest("svg, script, style, canvas, textarea, pre, code, .mono, .fit-clip")) continue;
+      const block = blockOf(node);
+      if (!visibleCache.has(block)) visibleCache.set(block, visible(block));
+      if (!visibleCache.get(block)) continue;
+      if (!groups.has(block)) groups.set(block, []);
+      groups.get(block).push(node);
+    }
+    const range = document.createRange();
+    for (const [block, nodes] of groups) {
+      const chars = [];
+      for (const node of nodes) {
+        const value = node.nodeValue;
+        for (let i = 0; i < value.length; i += 1) {
+          range.setStart(node, i);
+          range.setEnd(node, i + 1);
+          const rect = range.getClientRects()[0];
+          chars.push({ ch: value[i], rect });
+        }
+      }
+      const text = chars.map((c) => c.ch).join("");
+      const bounds = new Set([0, text.length]);
+      if (seg && han.test(text)) for (const part of seg.segment(text)) bounds.add(part.index);
+      let lastTop = null;
+      let lastIndex = -1;
+      for (let i = 0; i < chars.length; i += 1) {
+        const rect = chars[i].rect;
+        if (!rect || rect.width === 0 || /\s/.test(chars[i].ch)) continue;
+        if (lastTop !== null && rect.top > lastTop + rect.height * 0.5 && lastIndex === i - 1) {
+          const a = text[i - 1];
+          const b = text[i];
+          const midHan = han.test(a) && han.test(b) && !bounds.has(i);
+          const midLatin = !han.test(a) && !han.test(b) && letter.test(a) && letter.test(b);
+          if (midHan || midLatin) {
+            const key = `词中间断行|${text}|${i}`;
+            if (!seen.has(key)) {
+              seen.add(key);
+              issues.push({ kind: midHan ? "中文词中间断行" : "单词中间断行", text: `${text.slice(Math.max(0, i - 12), i)}｜${text.slice(i, i + 12)}`.replace(/\s+/g, " "), path: describe(block) });
+            }
+          }
+        }
+        lastTop = rect.top;
+        lastIndex = i;
+      }
     }
   }
 
