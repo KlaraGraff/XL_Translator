@@ -1,0 +1,34 @@
+[
+  {
+    "sample": "boq_en.xlsx",
+    "from": "en",
+    "to": "zh",
+    "seconds": 142.3,
+    "exit": 0,
+    "outputs": [
+      "boq_en_zh.xlsx"
+    ],
+    "state": "completed_with_issues",
+    "detail": [
+      null
+    ],
+    "review": 0,
+    "api_calls": 31
+  },
+  {
+    "sample": "floor_plan_en.dxf",
+    "from": "en",
+    "to": "zh",
+    "seconds": 96.9,
+    "exit": 0,
+    "outputs": [
+      "floor_plan_en_zh.dxf"
+    ],
+    "state": "completed_with_issues",
+    "detail": [
+      null
+    ],
+    "review": null,
+    "api_calls": 56
+  }
+]
