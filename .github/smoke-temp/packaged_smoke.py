@@ -67,6 +67,34 @@ def _chinese(text: str) -> bool:
     return any("一" <= ch <= "鿿" for ch in text)
 
 
+def _pick_models() -> tuple[str, str, str]:
+    """图片 PDF 要图像翻译模型：找一把能用图像模型的中转站 key（模型名不是机密）。"""
+    import httpx
+
+    base = os.environ["RELAY_BASE_URL"].rstrip("/")
+    found = []
+    for key_env in ("RELAY_LUNA_API_KEY", "RELAY_TERRA_API_KEY", "RELAY_SOL_API_KEY"):
+        key = os.environ.get(key_env, "")
+        if not key:
+            continue
+        try:
+            ids = [m["id"] for m in httpx.get(f"{base}/models", headers={"Authorization": f"Bearer {key}"},
+                                               timeout=60).json().get("data", [])]
+        except Exception as error:  # noqa: BLE001
+            print(f"{key_env}: {error!r}")
+            continue
+        print(f"{key_env}: {sorted(ids)}")
+        images = sorted((m for m in ids if "image" in m), key=lambda m: (m != "gpt-image-2.6-sunburst", m))
+        texts = sorted((m for m in ids if "image" not in m and m.startswith("gpt-")),
+                       key=lambda m: (m != "gpt-6-luna", m))
+        if images and texts:
+            found.append((key_env, texts[0], images[0]))
+    if not found:
+        raise SystemExit("no relay key offers an image model")
+    print(f"using {found[0]}")
+    return found[0]
+
+
 def main() -> int:
     sidecar = Path(sys.argv[1]).resolve()
     assert sidecar.is_file(), sidecar
@@ -74,9 +102,10 @@ def main() -> int:
     app_data = tmp / "app-data"
     env = {**os.environ, "TRANSLATOR_APP_DATA_DIR": str(app_data)}
     env.pop("TRANSLATOR_SIDECAR_PARENT_PID", None)
+    key_env, text_model, image_model = _pick_models()
     _run([sys.executable, str(ROOT / "agent/testing/seed_test_model.py"), "--target", str(app_data),
-          "--provider", "custom_openai", "--model", "gpt-6-luna", "--base-url", os.environ["RELAY_BASE_URL"],
-          "--key-env", "RELAY_LUNA_API_KEY", "--concurrency", "2"], env, 120)
+          "--provider", "custom_openai", "--model", text_model, "--base-url", os.environ["RELAY_BASE_URL"],
+          "--key-env", key_env, "--image-model", image_model, "--concurrency", "2"], env, 120)
     code = ("import sys; sys.path.insert(0, %r)\n"
             "from core import pdf_component_install as p, ocr_component_install as o, ppocr_component_install as pp\n"
             "for m in (p, o, pp): print(m.__name__, m.install())") % str(ROOT)
