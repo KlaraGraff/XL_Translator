@@ -393,9 +393,17 @@ def _run_babeldoc(protocol: _Protocol, job: dict[str, Any]) -> dict[str, Any]:
     )
 
     stop_after = TRANSLATE_STAGE if job.get("collect_only") else ""
-    result = asyncio.run(_consume(high_level.async_translate(config), protocol, stop_after=stop_after))
-    if result is _COLLECTED:
-        return {"collected": True, "version": str(version)}
+
+    async def main() -> Any:
+        result = await _consume(high_level.async_translate(config), protocol, stop_after=stop_after)
+        if result is _COLLECTED:
+            # 段落取完了：BabelDOC 的排版还在后台线程里跑（它只认取消，不认事件流关掉），asyncio.run 收尾时
+            # 会一直等它排完、写完 PDF。说完就退出，不等。
+            protocol.send({"done": {"collected": True, "version": str(version)}})
+            _exit(0)
+        return result
+
+    result = asyncio.run(main())
     mono = getattr(result, "mono_pdf_path", None) or getattr(result, "no_watermark_mono_pdf_path", None)
     if not mono or not Path(str(mono)).is_file():
         raise RuntimeError("BabelDOC did not write a translated PDF")

@@ -108,9 +108,39 @@ def test_formula_placeholders_are_protected_and_styles_become_marks():
     assert babeldoc_answer(unit, TranslatedUnit(unit.id, unit.text, "数值见表 {v1}。")) == "数值见表 {v1}。"
 
 
-def test_unpaired_styles_are_left_as_text():
+def test_unpaired_styles_are_left_as_text_and_protected():
     unit = paragraph_unit(0, "a <style id='1'>b c")
     assert unit.marked == "" and unit.text == "a <style id='1'>b c"
+    assert unit.protected == ["<style id='1'>"]
+
+
+def test_pages_are_found_around_formulas(tmp_path):
+    import fitz
+
+    from core.pdf_reflow_core import locate_pages
+
+    source = tmp_path / "two.pdf"
+    doc = fitz.open()
+    for text in ("The first page says hello.", "where x is the load per metre of beam"):
+        doc.new_page().insert_text((50, 80), text, fontsize=11)
+    doc.save(source)
+    assert locate_pages(source, [1, 2], ["where {v1} is the load per metre of beam", "Not on any page."]) == [2, 0]
+
+
+def test_paragraphs_the_core_could_not_translate_go_back_to_the_model(tm, tmp_path):
+    engine = Engine()
+    service = _service(engine)
+    engine.translate_batch = lambda texts, *a, **k: (_ for _ in ()).throw(RuntimeError("HTTP 500"))
+    engine.translate_batch_with_sources = engine.translate_batch
+    from core.translation_core.pipeline import Failure
+
+    with pytest.raises(Failure):   # 一段都没拿到：整份算失败，这些页改走转 Word
+        translate_paragraphs(
+            ["One paragraph."], name="a.pdf", source_path=tmp_path / "a.pdf", work_dir=tmp_path / "core",
+            service=service, term_memory=service.term_memory(), target_lang="zh", source_lang="en",
+            extra_rules="", stop_event=threading.Event(), log=lambda *_a: None, progress=lambda _f: None,
+            wait_if_paused=lambda: True, add_api_calls=lambda _n: None,
+        )
 
 
 def test_lookup_answers_known_paragraphs_and_asks_the_model_for_the_rest():
@@ -205,18 +235,52 @@ def test_switched_on_the_task_collects_translates_then_typesets(tm, tmp_path, mo
     fake = _CoreRuns(good_pages={1})
     with patch("core.pdf_vector.InplaceHooks", functools.partial(InplaceHooks, text_service=service)):
         _runner, record, client, logs, chats, word = _run_task(tmp_path, fake_babeldoc=fake)
-    collect, typeset = fake.calls
+    collect, typeset, retry = fake.calls
     assert collect["collect_only"] and collect["workers"] == 1 and collect["answers"] == _PARAGRAPHS
     assert typeset["plain_only"] and not typeset["collect_only"]
     # 取到的段落问一次核心（一批），排版时直接查定稿；取段时没有的那一段照旧直接问模型
     assert typeset["answers"][:2] == [_zh(text) for text in _PARAGRAPHS]
     assert sorted(engine.sent) == sorted(_PARAGRAPHS)
-    assert typeset["answers"][2] == "你好" and len(chats) == 1
+    assert typeset["answers"][2] == "你好" and len(chats) == 2   # 排版、再排各问一次
     assert any("1 段和取段时对不上" in text for _level, text in logs)
-    # 第 2 页没过检查：不再重排，直接转 Word
-    assert len(fake.calls) == 2 and word == [1] and len(client.calls) == 0
+    # 第 2 页没过检查：有段直接问了模型（译文会变），只拿这一页再排一次，照样查定稿；还不过才转 Word
+    assert retry["pages"] == [2] and retry["plain_only"] and retry["answers"][:2] == typeset["answers"][:2]
+    assert word == [1] and len(client.calls) == 0
     first, second = _sorted_pages(record)
     assert first.babeldoc_status == "done" and second.babeldoc_status != "done"
+
+
+def test_without_a_model_answer_in_the_layout_pass_failing_pages_are_not_laid_out_again(tm, tmp_path, monkeypatch):
+    from core.pdf_vector import InplaceHooks
+    from tests.test_babeldoc_component import _run_task
+
+    class _AllKnown(_CoreRuns):
+        def __call__(self, source, work_dir, **kwargs):
+            if not kwargs.get("collect_only"):
+                original = kwargs["translate"]
+                kwargs["translate"] = lambda kind, text: original(kind, text) if text in _PARAGRAPHS else "x"
+            return super().__call__(source, work_dir, **kwargs)
+
+    monkeypatch.setenv(env_name(PDF_REFLOW_CORE), "1")
+    fake = _AllKnown(good_pages={1})
+    with patch("core.pdf_vector.InplaceHooks", functools.partial(InplaceHooks, text_service=_service(Engine()))):
+        _runner, _record, _client, _logs, chats, word = _run_task(tmp_path, fake_babeldoc=fake)
+    assert len(fake.calls) == 2 and word == [1] and chats == []
+
+
+def test_an_error_in_the_core_sends_the_pages_to_word_not_the_task_down(tm, tmp_path, monkeypatch):
+    from core.pdf_vector import InplaceHooks
+    from tests.test_babeldoc_component import _run_task, _sorted_pages
+
+    monkeypatch.setenv(env_name(PDF_REFLOW_CORE), "1")
+    service = _service(Engine())
+    fake = _CoreRuns(good_pages={1, 2})
+    with patch("core.pdf_vector.InplaceHooks", functools.partial(InplaceHooks, text_service=service)), \
+            patch("core.pdf_reflow_core.translate_paragraphs", side_effect=OSError("disk full")):
+        _runner, record, _client, logs, _chats, word = _run_task(tmp_path, fake_babeldoc=fake)
+    assert len(fake.calls) == 1 and word == [2]
+    assert all(page.babeldoc_status != "done" for page in _sorted_pages(record))
+    assert any("段落重排出错" in text for level, text in logs if level == "WARN")
 
 
 def test_switched_off_babeldoc_gets_the_same_arguments_as_before(tmp_path, monkeypatch):

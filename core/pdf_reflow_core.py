@@ -29,7 +29,7 @@ from loguru import logger
 
 from core.language_preflight import AUTO_SOURCE_LANG
 from core.request_progress import BATCH_EVENT_DONE
-from translator_adapter import MODE_TRANSLATION_ONLY, OutputFile, TextUnit
+from translator_adapter import MODE_TRANSLATION_ONLY, STATUS_UNTRANSLATED, OutputFile, TextUnit
 
 #: 日志、工序单里这条路的名字。
 LABEL = "PDF 段落重排"
@@ -37,6 +37,7 @@ LABEL = "PDF 段落重排"
 _FORMULA_RE = re.compile(r"\{\s*v\s*\d+\s*\}")
 _STYLE_OPEN_RE = re.compile(r"<\s*style\s+id\s*=\s*'\s*(\d+)\s*'\s*>")
 _STYLE_CLOSE_RE = re.compile(r"<\s*/\s*style\s*>")
+_STYLE_ANY_RE = re.compile(f"{_STYLE_OPEN_RE.pattern}|{_STYLE_CLOSE_RE.pattern}")
 _MARK_OPEN_RE = re.compile(r"<g(\d+)>")
 _MARK_CLOSE_RE = re.compile(r"</g(\d+)>")
 
@@ -49,8 +50,7 @@ def _styles_to_marks(text: str) -> str:
     out: list[str] = []
     open_id: str | None = None
     pos = 0
-    pattern = re.compile(f"{_STYLE_OPEN_RE.pattern}|{_STYLE_CLOSE_RE.pattern}")
-    for match in pattern.finditer(text):
+    for match in _STYLE_ANY_RE.finditer(text):
         out.append(text[pos:match.start()])
         pos = match.end()
         if match.group(1) is not None:
@@ -81,13 +81,15 @@ def paragraph_unit(index: int, paragraph: str, page: int = 0) -> TextUnit:
     """BabelDOC 的一段 → 翻译单元：公式占位符受保护，样式占位符换成段内格式标记。"""
     marked = _styles_to_marks(paragraph) if _STYLE_OPEN_RE.search(paragraph) else ""
     text = _strip_styles(paragraph) if marked else paragraph
+    # 配不成对的样式占位符换不成标记：原样当受保护片段，模型动不了它们。
+    styles = [] if marked else [match.group(0) for match in _STYLE_ANY_RE.finditer(text)]
     where = f"第 {page} 页第 {index + 1} 段" if page else f"第 {index + 1} 段"
     return TextUnit(
         id=f"p{index}",
         text=text,
         context=where,
         kind="paragraph",
-        protected=list(dict.fromkeys(_FORMULA_RE.findall(text))),
+        protected=list(dict.fromkeys([*_FORMULA_RE.findall(text), *styles])),
         marked=marked if marked and marked != text else "",
         block=f"page-{page}" if page else "",
     )
@@ -122,7 +124,9 @@ def locate_pages(source: Path, pages: list[int], paragraphs: list[str]) -> list[
     last = pages[0] if pages else 0
     order = sorted(texts)
     for paragraph in paragraphs:
-        key = _plain(paragraph)[:24]
+        # 取不带公式、样式占位符的最长一截：公式在页面文字里是别的字形，跨着它就对不上。
+        pieces = _STYLE_ANY_RE.sub("\0", _FORMULA_RE.sub("\0", paragraph)).split("\0")
+        key = max((_plain(piece) for piece in pieces), key=len, default="")[:24]
         page = 0
         if key:
             # 先从上一段的页往后找，段落大体按页序来
@@ -291,6 +295,9 @@ def translate_paragraphs(
         return outcome
     by_id = {unit.id: unit for unit in units}
     for written in host.written:
+        if written.status == STATUS_UNTRANSLATED:
+            # 核心没拿到译文（请求失败、复查没过、停止）：不交原文，排版时这段照旧直接问模型。
+            continue
         unit = by_id[written.id]
         paragraph = paragraphs[int(unit.id[1:])]
         outcome.answers.setdefault(paragraph, babeldoc_answer(unit, written))

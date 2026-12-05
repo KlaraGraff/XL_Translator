@@ -212,7 +212,14 @@ class PdfBabelDocPagesMixin:
             glossary: list = []
             if core:
                 # 段落交给统一核心（core/pdf_reflow_core.py）：先取段、核心翻，再拿定稿排版。
-                lookup = self._reflow_core_answers(prepared, pages, source, work, translate, base, total_pages)
+                try:
+                    lookup = self._reflow_core_answers(prepared, pages, source, work, translate, base, total_pages)
+                except Exception as exc:  # noqa: BLE001 - one file only costs its pages a fallback
+                    logger.exception("[PDF] 段落重排接统一核心出错")
+                    self._mark_babeldoc_pages(key, pages, "failed", "段落重排出错")
+                    self._log("WARN", f"[{record.name}] 段落重排出错，这些页改经 Word 重新排版："
+                              + user_facing_reason(exc, fallback="处理这份文件时出错。"))
+                    continue
                 if lookup is None:
                     continue
                 file_translate = lookup
@@ -261,12 +268,14 @@ class PdfBabelDocPagesMixin:
             passed = self._keep_checked_pages(record.name, key, pages, verdicts, Path(result.output_pdf),
                                               work / "pages", _extract_pdf_pages)
             retried = [number for number in pages if not verdicts[number].ok]
-            # 接统一核心时译文是定稿，再排一次排出来一样：没过的页直接往下退。
-            if retried and not core and self._wait_while_paused():
+            # 接统一核心时译文是定稿，再排一次排出来一样：没过的页直接往下退。只有排版时有段直接问了模型
+            # （和取段时对不上）才再排一次，那几段的译文会变。
+            missed = bool(getattr(file_translate, "missed", 0))
+            if retried and (not core or missed) and self._wait_while_paused():
                 # 模型每次译得不一样，排出来的段落长短、换行也跟着变：没过检查的页只拿这几页再排一次、
                 # 再查一次，过了就用，还不过才往下退（多花的只是这几页的模型请求）。
-                again = self._babeldoc_second_try(record.name, source, work / "retry", retried, translate,
-                                                  workers, target, glossary)
+                again = self._babeldoc_second_try(record.name, source, work / "retry", retried, file_translate,
+                                                  workers, target, glossary, plain=plain)
                 if again is not None:
                     output, second = again
                     passed += self._keep_checked_pages(record.name, key, retried, second, output,
@@ -430,7 +439,8 @@ class PdfBabelDocPagesMixin:
         return {"pdf_path": str(target), "reasons": list(reasons)}
 
     def _babeldoc_second_try(self, name: str, source: Path, work: Path, pages: list[int], translate, workers: int,
-                             target: str, glossary: list) -> tuple[Path, dict] | None:
+                             target: str, glossary: list, *, plain: dict[str, Any] | None = None
+                             ) -> tuple[Path, dict] | None:
         """没过检查的页只拿这几页再排一次、再查一次：返回（译文 PDF, 逐页检查结果）；排不成返回 None。"""
         from core.babeldoc_component import reflow_rules, translate_pdf
         from core.pdf_babeldoc_check import check_pages
@@ -440,7 +450,7 @@ class PdfBabelDocPagesMixin:
             result = translate_pdf(
                 source, work, pages=pages, lang_in=self._babeldoc_source_lang(source, pages), lang_out=target,
                 translate=translate, workers=workers, custom_prompt=reflow_rules(), glossary=glossary,
-                should_stop=self._stop_event.is_set,
+                should_stop=self._stop_event.is_set, **(plain or {}),
             )
             if result.requests:
                 logger.info(f"[PDF] [{name}] 段落重排第二次请求模型 {result.requests} 次，"
