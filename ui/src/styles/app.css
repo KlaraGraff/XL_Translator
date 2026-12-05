@@ -273,9 +273,18 @@ table.review-tbl { table-layout: fixed; }
 .review-tbl .loc .sub.path-tail { direction: rtl; text-align: left; }
 .review-tbl .loc .sub.path-tail bdi { direction: ltr; unicode-bidi: isolate; }
 /* 摘录旁的「复制」：文字链接样式，不抢摘录的视线。 */
-.review-tbl .rv-copy { display: inline-flex; margin-left: 6px; padding: 0; border: 0; background: none; color: var(--accent); font: inherit; font-size: 12px; cursor: pointer; white-space: nowrap; vertical-align: baseline; }
-.review-tbl .rv-copy:hover { text-decoration: underline; }
-.review-tbl .rv-copy:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: 3px; }
+/* 复制原文：只放图标，浮在文字框右上角（maple 12-05）：不单独占一列，只有第一行字绕开它换行，
+   第二行起照常铺满整宽；内容再长图标也在开头那一行，不会被挤到下面。平时浅一些，鼠标移到这一行或这个框时变清楚。 */
+.rv-copy { float: right; margin: 0 -4px 0 6px; display: inline-grid; place-items: center; width: 22px; height: 22px; padding: 0; border: 0; border-radius: 5px; background: none; color: var(--ink-3); opacity: .55; cursor: pointer; transition: opacity .12s, color .12s, background-color .12s; }
+.rv-copy > .ic { grid-area: 1 / 1; width: 14px; height: 14px; }
+.rv-copy:hover { color: var(--accent); background: var(--line-3); opacity: 1; }
+.rv-copy:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; opacity: 1; }
+.rv-copy > .rv-copy-ok { visibility: hidden; color: var(--ok); stroke-width: 2.4; }
+.rv-copy.is-copied { opacity: 1; }
+.rv-copy.is-copied > .ic:not(.rv-copy-ok) { visibility: hidden; }
+.rv-copy.is-copied > .rv-copy-ok { visibility: visible; animation: copied-pop 360ms var(--ease-spring) both; }
+.review-tbl td.excerpt > .rv-copy { margin-top: -1px; }
+.review-tbl tr:hover .rv-copy, .review-tbl tr:focus-within .rv-copy { opacity: 1; }
 /* 多文件时的分组行：文件名单行截断（.fit-clip，悬停看全名）。 */
 .review-tbl tr.rv-file td { padding: 12px 12px 6px; font-size: 12px; font-weight: var(--fw-600); color: var(--ink-2); background: none; }
 .review-tbl tr.rv-file:hover td { background: none; }

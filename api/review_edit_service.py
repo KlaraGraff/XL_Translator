@@ -1,0 +1,447 @@
+"""任务详情「复核译文」背后的服务：译文列表、改一条存一条、撤销、导出导入 Excel、按修改写回。
+
+Word、Excel 和扩展格式（PPT、字幕、文本……）走通用的记录（``core.review_edit``）；CAD 的对照表
+（``api.cad_review_service``）接到同一套接口上，界面只认这一套。写回不调用模型、不花钱，所以不占
+任务资源组，只是同一个任务同时只能有一次写回。
+"""
+
+from __future__ import annotations
+
+import io
+import threading
+import time
+from collections.abc import Mapping
+from typing import Any
+
+from loguru import logger
+
+from api.task_contracts import TaskConflictError, TaskInputError
+from core.review_edit import history as review_history
+from core.review_edit import memory as review_memory
+from core.review_edit import store
+from core.review_edit.rewrite import RewriteError, drop_confirmed, rewrite
+from core.review_edit.surfaces import review_edit_supported
+
+#: 界面上「保留原文」那一格。
+KEEP_SOURCE = store.KEEP_SOURCE
+CONFIRMED = store.CONFIRMED
+_UNAVAILABLE = {
+    "state": "这次任务没有完成（停止或出错），只能查看，不能写回。请重新翻译后再改。",
+    "resume": "这次是「接着上次继续」翻的，译文记录不完整，只能查看。请完整翻译一次后再改。",
+}
+_EXPORT_HEADERS = ("文件", "原文", "模型译文", "改成", "复核原因", "出现次数")
+_CONTEXT_ITEMS = 2
+_SHEET_REVIEW = "需复核"
+_SHEET_ALL = "全部译文"
+
+
+def _clip(text: str, limit: int = 80) -> str:
+    text = " ".join(str(text or "").split())
+    return text if len(text) <= limit else text[: limit - 1] + "…"
+
+
+class ReviewEditService:
+    def __init__(self, task_manager: Any, cad_review: Any) -> None:
+        self._tasks = task_manager
+        self._cad = cad_review
+        self._lock = threading.Lock()
+        self._rewrites: dict[str, dict[str, Any]] = {}
+
+    # ── 找到任务 ─────────────────────────────────────────
+
+    def _status(self, task_id: str) -> dict[str, Any]:
+        status = self._tasks.task_status(task_id)
+        if not status.get("terminal"):
+            raise TaskConflictError("任务还没有结束，请等它结束后再复核译文。", reason="task_not_terminal")
+        return status
+
+    @staticmethod
+    def _is_cad(status: Mapping[str, Any]) -> bool:
+        return status.get("surface") == "cad"
+
+    def _ledger(self, task_id: str) -> dict[str, Any]:
+        ledger = store.load_ledger(task_id)
+        if ledger is None:
+            raise TaskInputError("这次任务没有留下译文记录（可能是旧版本翻译的），请重新翻译后再复核。")
+        return ledger
+
+    def _ensure_idle(self, task_id: str) -> None:
+        with self._lock:
+            if (self._rewrites.get(task_id) or {}).get("active"):
+                raise TaskConflictError("正在按修改写回，请等它完成后再改。", reason="review_rewrite_active")
+
+    # ── 译文列表 ─────────────────────────────────────────
+
+    def page(self, task_id: str) -> dict[str, Any]:
+        status = self._status(task_id)
+        if self._is_cad(status):
+            return self._cad_page(task_id)
+        if not review_edit_supported(str(status.get("surface") or "")):
+            raise TaskInputError("这类任务还不能在这里复核译文。")
+        ledger = self._ledger(task_id)
+        edits = store.load_edits(task_id)
+        files = []
+        totals = {"rows": 0, "review": 0, "pending": 0, "applied": 0}
+        for entry in ledger.get("files") or []:
+            pending = edits.get(str(entry.get("key"))) or {}
+            rows = []
+            sources = [str(row.get("source") or "") for row in entry.get("rows") or []]
+            for index, row in enumerate(entry.get("rows") or []):
+                key = str(row.get("key"))
+                applied = row.get("applied")
+                value = pending.get(key, applied if applied is not None else None)
+                confirmed = value == CONFIRMED
+                current = row.get("translation") if value is None or confirmed else value
+                kept = current == KEEP_SOURCE or ((value is None or confirmed) and bool(row.get("kept")))
+                review = bool(row.get("review")) and applied is None
+                rows.append({
+                    "key": key,
+                    "source": row.get("source") or "",
+                    "model": row.get("translation") or "",
+                    "current": row.get("source") if current == KEEP_SOURCE else current,
+                    "kept": kept,
+                    "pending": key in pending,
+                    "applied": applied is not None,
+                    "review": review,
+                    # 翻译时被标成需复核（写回以后也保留，复核页列表靠它列出这一条）。
+                    "flagged": bool(row.get("review")),
+                    "confirmed": confirmed,
+                    "reason": row.get("reason") or "",
+                    "count": row.get("count"),
+                    "issue": row.get("issue"),
+                    "location": row.get("location") or "",
+                    "before": [_clip(text) for text in sources[max(0, index - _CONTEXT_ITEMS):index]],
+                    "after": [_clip(text) for text in sources[index + 1:index + 1 + _CONTEXT_ITEMS]],
+                    "order": index,
+                })
+                totals["review"] += int(review)
+                totals["pending"] += int(key in pending)
+                totals["applied"] += int(applied is not None)
+            totals["rows"] += len(rows)
+            files.append({
+                "key": entry.get("key"),
+                "name": entry.get("name"),
+                "output_name": entry.get("output_name"),
+                "rows": rows,
+            })
+        reason = str(ledger.get("reason") or "")
+        with self._lock:
+            rewrite_state = dict(self._rewrites.get(task_id) or {"active": False})
+        return {
+            "task_id": task_id,
+            "kind": "generic",
+            "target_lang": ledger.get("target_lang") or "",
+            "rewritable": bool(ledger.get("rewritable")),
+            "reason": "" if ledger.get("rewritable") else _UNAVAILABLE.get(reason.split(":", 1)[0], "这次任务的译文记录不完整，只能查看，不能写回。"),
+            "files": files,
+            "totals": totals,
+            "rewrite": rewrite_state,
+            "last_rewrite": (ledger.get("rewrites") or [None])[-1],
+            "max_len": review_memory.current_max_len(),
+        }
+
+    def summary(self, task_id: str) -> dict[str, Any]:
+        """任务详情标题行用：能不能打开「复核译文」、改了几条。不抛错，打不开时 available=False。"""
+        try:
+            page = self.page(task_id)
+        except (TaskInputError, TaskConflictError, LookupError) as exc:
+            return {"available": False, "reason": str(exc)}
+        return {
+            "available": True,
+            "kind": page["kind"],
+            "rewritable": page["rewritable"],
+            "reason": page["reason"],
+            "totals": page["totals"],
+            "rewrite": page["rewrite"],
+            "max_len": review_memory.current_max_len(),
+        }
+
+    # ── 改一条 / 撤销 ───────────────────────────────────
+
+    def save(self, task_id: str, file_key: str, key: str, value: str | None) -> dict[str, Any]:
+        """改一条（``value``），``None`` 是撤销这条，``KEEP_SOURCE`` 是保留原文。马上存盘。"""
+        status = self._status(task_id)
+        self._ensure_idle(task_id)
+        if self._is_cad(status):
+            return self._cad_save(task_id, file_key, {key: value})
+        ledger = self._ledger(task_id)
+        entry = next((item for item in ledger.get("files") or [] if str(item.get("key")) == file_key), None)
+        row = next((item for item in (entry or {}).get("rows") or [] if str(item.get("key")) == key), None)
+        if entry is None or row is None:
+            raise TaskInputError("找不到这一条，请刷新后重试。")
+        edits = store.load_edits(task_id)
+        pending = dict(edits.get(file_key) or {})
+        baseline = row.get("applied") if row.get("applied") is not None else row.get("translation")
+        cleaned = None if value is None else (value if value in (KEEP_SOURCE, CONFIRMED) else str(value).strip())
+        if cleaned is None or cleaned == "" or cleaned == baseline:
+            pending.pop(key, None)
+        else:
+            pending[key] = cleaned
+        edits[file_key] = pending
+        store.save_edits(task_id, edits)
+        return {"pending": sum(len(item) for item in edits.values())}
+
+    def undo_all(self, task_id: str) -> dict[str, Any]:
+        status = self._status(task_id)
+        self._ensure_idle(task_id)
+        if self._is_cad(status):
+            review = self._cad.review(task_id)
+            for file in review.get("files") or []:
+                changes = {row["source"]: "" for row in file.get("rows") or [] if row.get("edited")}
+                if changes:
+                    self._cad.save(task_id, str(file["key"]), changes)
+            return {"pending": 0}
+        store.save_edits(task_id, {})
+        return {"pending": 0}
+
+    # ── 按修改写回 ───────────────────────────────────────
+
+    def rewrite(self, task_id: str) -> dict[str, Any]:
+        status = self._status(task_id)
+        if self._is_cad(status):
+            review = self._cad.review(task_id)
+            keys = [str(file["key"]) for file in review.get("files") or [] if file.get("rewritable")]
+            return self._cad.rewrite(task_id, keys)
+        ledger = self._ledger(task_id)
+        if not ledger.get("rewritable"):
+            raise TaskInputError(self.page(task_id)["reason"])
+        if not any(store.load_edits(task_id).values()):
+            raise TaskInputError("还没有改过译文。")
+        with self._lock:
+            if (self._rewrites.get(task_id) or {}).get("active"):
+                raise TaskConflictError("正在按修改写回，请等它完成。", reason="review_rewrite_active")
+            self._rewrites[task_id] = {"active": True, "message": ""}
+        threading.Thread(
+            target=self._run_rewrite, args=(task_id,), daemon=True, name=f"review-rewrite-{task_id[:8]}"
+        ).start()
+        return {"accepted": True, "rewrite": {"active": True}}
+
+    def _run_rewrite(self, task_id: str) -> None:
+        state: dict[str, Any] = {"active": False, "ok": False, "message": ""}
+        try:
+            state.update(self._rewrite_now(task_id))
+        except RewriteError as exc:
+            state["message"] = str(exc)
+        except Exception as exc:  # noqa: BLE001 - 写回出错不能让界面一直转圈
+            logger.opt(exception=exc).warning(f"[复核译文] 写回失败：{exc!r}")
+            state["message"] = "写回时出错，输出文件没有改动。请导出诊断信息反馈。"
+        state["finished_at"] = time.time()
+        with self._lock:
+            self._rewrites[task_id] = state
+
+    def _rewrite_now(self, task_id: str) -> dict[str, Any]:
+        ledger = self._ledger(task_id)
+        pending = store.load_edits(task_id)
+        outcome = rewrite(task_id, build_runner=self._tasks.build_review_runner)
+        # 记录里写下这次写回：已写回的修改成为新的底稿，待写回的清空。
+        changed: list[dict[str, Any]] = []
+        for entry in ledger.get("files") or []:
+            applied = outcome.applied.get(str(entry.get("key"))) or {}
+            mine = pending.get(str(entry.get("key"))) or {}
+            for row in entry.get("rows") or []:
+                key = str(row.get("key"))
+                if key in mine:
+                    changed.append({
+                        "file": entry.get("name"),
+                        "source": row.get("source"),
+                        "model": row.get("translation"),
+                        "edited": mine[key],
+                        "reason": row.get("reason"),
+                    })
+                if key in applied:
+                    row["applied"] = applied[key]
+                else:
+                    row.pop("applied", None)
+        # 「手动修改」只数真改了的；「没问题」（误报）译文没变，不算。
+        manual = sum(
+            1
+            for entry in ledger.get("files") or []
+            for row in entry.get("rows") or []
+            if row.get("applied") is not None and row.get("applied") != CONFIRMED
+        )
+        stamp = time.strftime("%H:%M")
+        ledger.setdefault("rewrites", []).append({"time": time.time(), "count": len(changed), "files": outcome.written})
+        store.update_ledger(task_id, ledger)
+        store.save_edits(task_id, {})
+        replay = store.load_replay(task_id) or {}
+        request = replay.get("request") or {}
+        settings = request.get("settings")
+        max_len = int(getattr(getattr(settings, "tm", None), "max_len", 0) or 25)
+        remembered = review_memory.remember(
+            ((item["source"], item["edited"]) for item in changed),
+            source_lang=str(request.get("source_lang") or "auto"),
+            target_lang=str(ledger.get("target_lang") or ""),
+            max_len=max_len,
+        )
+        review_history.append(changed, surface=str(ledger.get("surface") or ""), target_lang=str(ledger.get("target_lang") or ""))
+        edited_count = sum(1 for item in changed if item["edited"] != CONFIRMED)
+        confirmed_count = len(changed) - edited_count
+        head = f"手动修改 {edited_count} 条" + (f"、确认没问题 {confirmed_count} 条" if confirmed_count else "")
+        lines = [f"{head}（{stamp}），已写回：{'、'.join(outcome.written)}"]
+        for item in changed[:50]:
+            if item["edited"] == CONFIRMED:
+                after = "没问题（复核误报）"
+            else:
+                after = "保留原文" if item["edited"] == KEEP_SOURCE else _clip(item["edited"], 40)
+            lines.append(f"· {_clip(item['source'], 40)} → {after}")
+        if len(changed) > 50:
+            lines.append(f"· 另有 {len(changed) - 50} 条")
+        if remembered:
+            lines.append(f"已存进记忆库 {remembered} 条（短的始终采用，长句只在整句相同时复用）")
+        confirmed = {
+            str(row.get("source") or "")
+            for entry in ledger.get("files") or []
+            for row in entry.get("rows") or []
+            if row.get("applied") is not None
+        }
+        result = drop_confirmed(outcome.result, confirmed)
+        self._tasks.apply_review_rewrite(task_id, result, lines, manual_count=manual)
+        return {"ok": True, "message": "", "count": len(changed), "files": outcome.written, "remembered": remembered}
+
+    # ── Excel 导出 / 导入 ────────────────────────────────
+
+    def export(self, task_id: str) -> bytes:
+        status = self._status(task_id)
+        if self._is_cad(status):
+            return self._cad.export(task_id)
+        from openpyxl import Workbook
+        from openpyxl.styles import Alignment, Font, PatternFill
+
+        page = self.page(task_id)
+        workbook = Workbook()
+        # 两张表（maple 12-05）：「需复核」只放被标出来的；「全部译文」放全部，需复核的标黄排在前面。
+        # 两张表都能改，导回时都读；同一句两张表改得不一样，以「需复核」那张为准。
+        review_sheet = workbook.create_sheet(_SHEET_REVIEW, 0)
+        all_sheet = workbook.create_sheet(_SHEET_ALL, 1)
+        for extra in workbook.worksheets[2:]:
+            workbook.remove(extra)
+        fill = PatternFill("solid", fgColor="FFF2CC")
+        for sheet in (review_sheet, all_sheet):
+            sheet.append(list(_EXPORT_HEADERS))
+            for cell in sheet[1]:
+                cell.font = Font(bold=True)
+        for file in page["files"]:
+            for row in sorted(file["rows"], key=lambda item: (not item["review"], item["order"])):
+                edited = row["current"] if (row["pending"] or row["applied"]) else ""
+                values = [file["name"], row["source"], row["model"], edited, row["reason"], row["count"] or ""]
+                if row["review"] or row.get("flagged"):
+                    review_sheet.append(values)
+                all_sheet.append(values)
+                if row["review"]:
+                    for cell in all_sheet[all_sheet.max_row]:
+                        cell.fill = fill
+        for sheet in (review_sheet, all_sheet):
+            for column, width in zip("ABCDEF", (24, 48, 48, 48, 28, 10), strict=True):
+                sheet.column_dimensions[column].width = width
+            for row in sheet.iter_rows(min_row=2):
+                for cell in row[1:5]:
+                    cell.alignment = Alignment(wrap_text=True, vertical="top")
+            sheet.freeze_panes = "B2"
+        buffer = io.BytesIO()
+        workbook.save(buffer)
+        return buffer.getvalue()
+
+    def import_workbook(self, task_id: str, payload: bytes) -> dict[str, Any]:
+        status = self._status(task_id)
+        self._ensure_idle(task_id)
+        if self._is_cad(status):
+            return self._cad.import_workbook(task_id, payload)
+        from openpyxl import load_workbook
+
+        try:
+            workbook = load_workbook(io.BytesIO(payload), read_only=True, data_only=True)
+        except Exception as exc:  # noqa: BLE001 - 文件不是 xlsx
+            raise TaskInputError("读不出这个文件，请选择从这里导出、改好后保存的 Excel 文件（.xlsx）。") from exc
+        page = self.page(task_id)
+        by_name = {str(file["name"]): file for file in page["files"]}
+        changes: dict[tuple[str, str], str] = {}
+        matched = False
+        # 先读「需复核」再读「全部译文」（老版本导出的只有一张表也能读）；同一句以先读到的修改为准。
+        for sheet in sorted(workbook.worksheets, key=lambda item: item.title != _SHEET_REVIEW):
+            rows = sheet.iter_rows(values_only=True)
+            header = [str(value or "").strip() for value in next(rows, ())]
+            try:
+                name_col, source_col, edit_col = (header.index(name) for name in ("文件", "原文", "改成"))
+            except ValueError:
+                continue
+            matched = True
+            for values in rows:
+                cells = list(values or ()) + [None] * 6
+                name, source = str(cells[name_col] or "").strip(), str(cells[source_col] or "")
+                edited = str(cells[edit_col] or "").strip()
+                file = by_name.get(name)
+                if not file or not edited:
+                    continue
+                row = next((item for item in file["rows"] if item["source"] == source), None)
+                if row is None or edited == row["current"]:
+                    continue
+                changes.setdefault((str(file["key"]), row["key"]), edited)
+        if not matched:
+            workbook.close()
+            raise TaskInputError("表头不对：需要「文件」「原文」「改成」三列，请用从这里导出的表格修改。")
+        count = 0
+        for (file_key, row_key), edited in changes.items():
+            self.save(task_id, file_key, row_key, edited)
+            count += 1
+        workbook.close()
+        return {"rows": count}
+
+    # ── CAD：接到同一套接口上 ───────────────────────────
+
+    def _cad_page(self, task_id: str) -> dict[str, Any]:
+        review = self._cad.review(task_id)
+        files = []
+        totals = {"rows": 0, "review": 0, "pending": 0, "applied": 0}
+        reasons = {"unresolved": "没有拿到有效译文，图上是原文", "review": "没有用记忆库里设定的译法"}
+        for file in review.get("files") or []:
+            sources = [str(row.get("source") or "") for row in file.get("rows") or []]
+            rows = []
+            for index, row in enumerate(file.get("rows") or []):
+                status = str(row.get("status") or "")
+                review_row = status in {"unresolved", "review"} or bool(row.get("crowded"))
+                reason = str(row.get("reason") or "") or reasons.get(status, "")
+                if row.get("crowded") and not reason:
+                    reason = "图上放不下，可能压到别的文字"
+                rows.append({
+                    "key": row["source"],
+                    "source": row["source"],
+                    "model": row.get("original") or "",
+                    "current": row.get("translation") or "",
+                    "kept": status == "kept" and not row.get("edited"),
+                    "pending": bool(row.get("edited")),
+                    "applied": False,
+                    "review": review_row and not row.get("edited"),
+                    "flagged": review_row,
+                    "confirmed": False,
+                    "reason": reason,
+                    "count": row.get("count"),
+                    "issue": None,
+                    "before": [_clip(text) for text in sources[max(0, index - _CONTEXT_ITEMS):index]],
+                    "after": [_clip(text) for text in sources[index + 1:index + 1 + _CONTEXT_ITEMS]],
+                    "order": index,
+                })
+                totals["review"] += int(rows[-1]["review"])
+                totals["pending"] += int(rows[-1]["pending"])
+            totals["rows"] += len(rows)
+            files.append({"key": file["key"], "name": file.get("name"), "output_name": file.get("output_name"), "rows": rows})
+        unwritable = [file for file in review.get("files") or [] if not file.get("rewritable")]
+        return {
+            "task_id": task_id,
+            "kind": "cad",
+            "target_lang": review.get("target_lang") or "",
+            "rewritable": len(unwritable) < len(review.get("files") or []),
+            "reason": str(unwritable[0].get("reason") or "") if unwritable else "",
+            "files": files,
+            "totals": totals,
+            "rewrite": review.get("rewrite") or {"active": False},
+            "last_rewrite": None,
+            "max_len": review_memory.current_max_len(),
+        }
+
+    def _cad_save(self, task_id: str, file_key: str, changes: Mapping[str, str | None]) -> dict[str, Any]:
+        if CONFIRMED in changes.values():
+            raise TaskInputError("CAD 图纸还不能标「没问题」，请直接改译文或保留原文。")
+        values = {key: ("" if value is None else (key if value == KEEP_SOURCE else value)) for key, value in changes.items()}
+        self._cad.save(task_id, file_key, values)
+        review = self._cad.review(task_id)
+        return {"pending": sum(1 for file in review.get("files") or [] for row in file.get("rows") or [] if row.get("edited"))}
