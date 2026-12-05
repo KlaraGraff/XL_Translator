@@ -5,6 +5,7 @@
  *   - 名称（按钮、标签、标题、菜单、下拉选项、提示、报错）被截断、被裁掉或伸出框外 → 报红；
  *   - 内容（文件名、路径、任务名……，元素带 .fit-clip）可以截断，但鼠标停上去要能看到全文，看不到 → 报红；
  *   - 中文在一个词中间换行（「程序自 / 动」）、英法文单词被拆到两行 → 报红；
+ *   - 本来不换行的元素（white-space: nowrap，表头、状态徽章）被拆成多行 → 报红；
  *   - 右栏出现横向滚动、整页出现横向滚动 → 报红；
  *   - 「法文加长 30%」假语言另跑一遍，只出报告，不报红。
  *
@@ -233,11 +234,21 @@ function detect() {
       const text = chars.map((c) => c.ch).join("");
       const bounds = new Set([0, text.length]);
       if (seg && han.test(text)) for (const part of seg.segment(text)) bounds.add(part.index);
+      // 本来不换行的元素（white-space: nowrap / pre：表头、状态徽章、按钮）只能占一行。
+      const blockStyle = getComputedStyle(block);
+      const noWrap = blockStyle.textWrapMode === "nowrap" || /^(nowrap|pre)$/.test(blockStyle.whiteSpace);
       let lastTop = null;
       let lastIndex = -1;
       for (let i = 0; i < chars.length; i += 1) {
         const rect = chars[i].rect;
         if (!rect || rect.width === 0 || /\s/.test(chars[i].ch)) continue;
+        if (noWrap && lastTop !== null && rect.top > lastTop + rect.height * 0.5) {
+          const key = `不换行被拆|${text}|${describe(block)}`;
+          if (!seen.has(key)) {
+            seen.add(key);
+            issues.push({ kind: "不换行的元素被拆成多行", text: `${text.slice(Math.max(0, i - 12), i)}｜${text.slice(i, i + 12)}`.replace(/\s+/g, " "), path: describe(block) });
+          }
+        }
         if (lastTop !== null && rect.top > lastTop + rect.height * 0.5 && lastIndex === i - 1) {
           const a = text[i - 1];
           const b = text[i];

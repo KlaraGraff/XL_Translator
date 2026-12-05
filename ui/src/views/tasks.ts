@@ -2146,13 +2146,13 @@ function renderReviewHead(task: TaskStatus, reviewTotal: number, summary: Review
       // 导出 / 导入 Excel 外面也放一份（maple 12-05）：不用先打开小窗。
       createButton({
         label: t("导出 Excel"),
-        icon: "down",
+        icon: "upload",
         size: "mini",
         onClick: () => void exportReviewWorkbook(getClient, task.task_id),
       }),
       createButton({
         label: t("导入 Excel"),
-        icon: "upload",
+        icon: "down",
         size: "mini",
         disabled: rewriting,
         onClick: () => importReviewWorkbook(getClient, task.task_id, () => void refreshReviewEditSummary(task.task_id)),

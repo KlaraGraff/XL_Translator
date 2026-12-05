@@ -22,6 +22,11 @@ const cases = [
   ["共7项", ["共", "7项"]],
   ["Translator", ["Translator"]],
   ["Excel 表格", ["Excel 表格"]],
+  // 分词词典会切开的界面常用词整个不拆（KEEP_WORDS），「未」「已」跟着后一个词。
+  ["单元格外内容", ["单元格外", "内容"]],
+  ["文本单元格", ["文本", "单元格"]],
+  ["未开始", ["未开始"]],
+  ["已生成", ["已生成"]],
 ];
 for (const [text, want] of cases) {
   const got = phraseChunks(text);
@@ -126,6 +131,23 @@ try {
   });
   state = await lines();
   assert.equal(state.text, "程序会自动换一种方式，完成后单独列出。");
+  // 本来不换行的元素（white-space: nowrap，表头、状态徽章）里不插 <wbr>：
+  // Chromium 在 nowrap 里也会在 <wbr> 处断行，「单元格外内容」被拆成三行。
+  const nowrap = await page.evaluate(async () => {
+    const box = document.getElementById("box");
+    box.innerHTML = "";
+    const th = document.createElement("span");
+    th.style.whiteSpace = "nowrap";
+    th.textContent = "单元格外内容";
+    const normal = document.createElement("span");
+    normal.textContent = "程序自动换一种";
+    box.append(th, normal);
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    return { th: th.querySelectorAll("wbr").length, normal: normal.querySelectorAll("wbr").length, text: th.textContent };
+  });
+  assert.equal(nowrap.th, 0, "nowrap 元素里不插 <wbr>");
+  assert.ok(nowrap.normal > 0, "普通元素照常插");
+  assert.equal(nowrap.text, "单元格外内容");
   console.log(`word-wrap DOM (${BROWSER}): ok`);
 } finally {
   await browser.close();
