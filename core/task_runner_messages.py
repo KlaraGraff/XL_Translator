@@ -122,7 +122,7 @@ class DoneMsg:
     ledger: Any = field(default_factory=dict)
     # 首选输出位置写不进、改存到了哪里（目前只有 "desktop"）；空表示照首选位置写出。
     # 由 core.runner_base 在任务收尾时填上，界面据此提示「已改存到桌面」（12-04 删备用文件夹）。
-    output_fallback: str = ""
+    output_fallback: Any = ""  # str；写成 Any 是因为各 runner 用 **contract（dict[str, object]）构造这几个消息
 
 
 @dataclass
@@ -153,7 +153,7 @@ class ErrorMsg:
     ledger: Any = field(default_factory=dict)
     # 首选输出位置写不进、改存到了哪里（目前只有 "desktop"）；空表示照首选位置写出。
     # 由 core.runner_base 在任务收尾时填上，界面据此提示「已改存到桌面」（12-04 删备用文件夹）。
-    output_fallback: str = ""
+    output_fallback: Any = ""  # str；写成 Any 是因为各 runner 用 **contract（dict[str, object]）构造这几个消息
 
 
 @dataclass
@@ -193,7 +193,7 @@ class StoppedMsg:
     ledger: Any = field(default_factory=dict)
     # 首选输出位置写不进、改存到了哪里（目前只有 "desktop"）；空表示照首选位置写出。
     # 由 core.runner_base 在任务收尾时填上，界面据此提示「已改存到桌面」（12-04 删备用文件夹）。
-    output_fallback: str = ""
+    output_fallback: Any = ""  # str；写成 Any 是因为各 runner 用 **contract（dict[str, object]）构造这几个消息
 
 
 class TaskStopped(Exception):
