@@ -4153,7 +4153,9 @@ function buildResumeBanner(surface: Surface, st: SurfaceState): HTMLElement | nu
   const done = info.summary.page_done;
   if (info.ledger) {
     const when = info.summary.last_time_label ? tx(info.summary.last_time_label) : "";
-    sub.textContent = t("按 {0} 的翻译记录接着翻：已定稿的 {1} 段直接用，只翻剩下的；结果存入新的输出文件夹。", when, info.ledger.done);
+    sub.textContent = surface === "excel"
+      ? t("按 {0} 的翻译记录接着翻：已定稿的 {1} 格直接用，只翻剩下的；结果存入新的输出文件夹。", when, info.ledger.done)
+      : t("按 {0} 的翻译记录接着翻：已定稿的 {1} 段直接用，只翻剩下的；结果存入新的输出文件夹。", when, info.ledger.done);
   } else if (surface === "pdf" && done !== null && done > 0) {
     sub.append(document.createTextNode(t("以 ")), code, document.createTextNode(t(" 里已完成的 {0} 页为底稿，只生成剩下的页；结果存入新的输出文件夹。", done)));
   } else {

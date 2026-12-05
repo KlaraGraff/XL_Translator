@@ -118,11 +118,13 @@ def register(app: FastAPI) -> None:
         skipped = result.skipped[0] if result.skipped else None
         return {"item": None, "skipped": _json_safe(skipped) if skipped is not None else None}
 
-    def _detect_ledger_output_safe(request: ScanRequest, result: Any) -> dict[str, Any] | None:
+    def _detect_ledger_output_safe(
+        request: ScanRequest, result: Any, kind: str = "adapter"
+    ) -> dict[str, Any] | None:
         try:
             from core.ledger_resume_detection import detect_ledger_previous_output
 
-            previous = detect_ledger_previous_output(request.surface, result.items)
+            previous = detect_ledger_previous_output(request.surface, result.items, kind=kind)
         except Exception:
             logger.exception("ledger resume detection failed; scan continues without it")
             return None
@@ -174,6 +176,13 @@ def register(app: FastAPI) -> None:
         except Exception:
             logger.exception("previous-output detection failed; scan continues without it")
             return None
+        summary = (previous or {}).get("summary") or {}
+        hits = sum(int(summary.get(key) or 0) for key in ("full", "partial", "found", "diverged"))
+        if not hits and request.surface in ("excel", "word"):
+            # 上次的输出文件都没写出来（软件中途退出、额度用完），就看续译记录（内部开关 resume_ledger）。
+            ledger = _detect_ledger_output_safe(request, result, kind=request.surface)
+            if ledger:
+                return ledger
         return _json_safe(previous) if previous else None
 
     def _task_options(request: TaskStartRequest) -> TaskOptions:

@@ -190,9 +190,13 @@ def read_task(path: Path) -> dict[str, Any] | None:
 
 
 def file_progress(path: Path) -> dict[str, tuple[int, int]]:
-    """每个开始翻过的文件：(要翻的句子数, 已定稿句数)。"""
+    """每个开始翻过的文件：(要翻的句子数, 已定稿句数)。
+
+    Excel、Word 整个任务一起翻，记在 ``"*"`` 下；它们走到最后才定稿，中途退出时只有回答，这时回答过的也算
+    （接着翻时照样交回、不再付费）。"""
     totals: dict[str, int] = {}
     done: dict[str, set[str]] = {}
+    answered: set[str] = set()
     try:
         lines = Path(path).read_text(encoding="utf-8").splitlines()
     except OSError as exc:
@@ -209,7 +213,44 @@ def file_progress(path: Path) -> dict[str, tuple[int, int]]:
             totals[str(record.get("f"))] = int(record.get("n") or 0)
         elif kind == "final" and record.get("f"):
             done.setdefault(str(record["f"]), set()).add(str(record.get("s")))
+        elif kind == "answer":
+            answered.add(str(record.get("s")))
+    if "*" in totals:
+        done["*"] = done.get("*", set()) | answered
     return {name: (total, min(total, len(done.get(name, ())))) for name, total in totals.items()}
+
+
+def open_for_task(
+    work_dir: Path | None,
+    *,
+    kind: str,
+    surface: str,
+    target_lang: str,
+    files: Iterable[Any],
+    resume_output_dir: Path | str | None,
+    log: Any = None,
+) -> tuple[LedgerWriter | None, Replay | None]:
+    """Excel、Word 执行器用：开关开着时，这次记到过程目录 ``work_dir``，并读上一次（``resume_output_dir``
+    那次没做完的任务）的记录。开关关着、或没有过程目录时两样都是 None，什么都不记不读。"""
+    from core.internal_switches import RESUME_LEDGER, is_enabled
+    from core.process_artifacts import latest_resumable
+
+    if not is_enabled(RESUME_LEDGER):
+        return None, None
+    replay: Replay | None = None
+    if resume_output_dir:
+        previous = latest_resumable(Path(resume_output_dir), kind)
+        ledger = previous / LEDGER_NAME if previous is not None else None
+        if ledger is not None and ledger.is_file():
+            replay = load([ledger])
+            finals, answered = replay.counts()
+            if log is not None:
+                log("INFO", f"接着上次翻译：上次已定稿 {finals} 段，另有 {answered} 段的回答已付费")
+    if work_dir is None:
+        return None, replay
+    writer = LedgerWriter(Path(work_dir) / LEDGER_NAME)
+    writer.task(surface=surface, target_lang=target_lang, files=[str(Path(getattr(f, "path", f))) for f in files])
+    return writer, replay
 
 
 class ReplayEngine:
@@ -327,6 +368,7 @@ __all__ = [
     "file_progress",
     "fingerprint",
     "load",
+    "open_for_task",
     "read_task",
     "term_signature",
 ]

@@ -190,6 +190,7 @@ from translator_adapter.labels import normalize_label
 from core.translation_core.rules_memory import final_text as tm_final_text
 from core.translation_core.rules_memory import store_pairs, write_memory_safely
 from core.translation_core.rules_task import ResidualRepairOutcome
+from core.translation_core import resume_ledger
 from core.translation_core.task_flow import TaskCoreFlow
 from core.review_edit import record as review_record
 from core.review_edit import replay as review_replay
@@ -938,6 +939,7 @@ class WordTaskRunner(TextRunnerSharedMixin, BaseTaskRunner):
 
         try:
             process_artifacts = ProcessArtifacts.create("word", output_dir, self.task_id)
+            self._process_work_dir = process_artifacts.work_dir
         except Exception as exc:  # process evidence is best effort
             logger.warning("Word 过程目录创建失败，继续输出成果文件：{}", exc)
         process_work_dir = process_artifacts.work_dir if process_artifacts else Path(tempfile.gettempdir())
@@ -1190,7 +1192,22 @@ class WordTaskRunner(TextRunnerSharedMixin, BaseTaskRunner):
             )
             core_job.shell = core_shell
             try:
-                TaskCoreFlow(core_shell, mode=_word_output_mode(settings.word_output)).translate(core_job)
+                # 续译记账（内部开关 resume_ledger，默认关）：记进这次的过程目录，接着翻时读上次那份。
+                resume_writer, resume_replay = resume_ledger.open_for_task(
+                    getattr(self, "_process_work_dir", None),
+                    kind="word",
+                    surface="word",
+                    target_lang=core_shell.target_lang,
+                    files=self._files,
+                    resume_output_dir=self._resume_output_dir,
+                    log=self._log,
+                )
+                TaskCoreFlow(
+                    core_shell,
+                    mode=_word_output_mode(settings.word_output),
+                    resume_writer=resume_writer,
+                    resume_replay=resume_replay,
+                ).translate(core_job)
             finally:
                 # 出异常时收尾那段照旧读得到：记忆库命中多少、送模型多少、恢复池的结果、已定的译文。
                 tm_hit_count = core_job.tm_hit_count
@@ -4896,7 +4913,7 @@ class _WordCoreShell:
             batch_sizer=self.batch_sizer,
             concurrency=self.concurrency,
             context_pack=job.context_pack,
-            engine=self.engine,
+            engine=job.engine_for_model(self.engine),
             file_texts=self.file_texts,
             hits=job.hits,
             identity_fallback_sources=self.identity_fallback_sources,
