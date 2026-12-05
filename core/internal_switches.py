@@ -147,8 +147,9 @@ WORD_HEADING_SENTENCE_RULE = "word_heading_sentence_rule"
 OFFICE_CHARTS = "office_charts"
 
 # 记忆库里相似的句子当参考例子（细则第十一节 Q8，core.tm_fuzzy）：翻每批之前给批里每句找记忆库里最相似的
-# 一两条旧译文（整句不同），随批附上当参考，用户改过的优先，不直接套用。maple 2026-12-05「先测试看看效果」：
-# 实验，默认关；maple 看过尺子结果再定开不开，定之前不登记批测。
+# 一两条旧译文（整句不同），随批附上当参考，用户改过的优先，不直接套用。2026-12-05 尺子量过没变好（附了参考的段落
+# 盲评略差，模型照抄参考句式，细则 Q8 实验记录）。maple 2026-12-05 定：保持关，只作程序内部开关，不在界面或设置里
+# 给用户看，不登记批测；以后有新想法再改。
 TM_FUZZY_EXAMPLES = "tm_fuzzy_examples"
 
 _DEFAULTS: dict[str, bool] = {
