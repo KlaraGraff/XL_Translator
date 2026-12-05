@@ -1,0 +1,51 @@
+{
+ "doc": "fr-e",
+ "source": "fr",
+ "targets": [
+  "zh"
+ ],
+ "picked": 5,
+ "entries": [
+  {
+   "unit": "p0",
+   "kind": "word",
+   "source": "Notice d'exploitation – Chapitre 5 : Désinfection",
+   "variant": "Notice d'exploitation – Chapitre 5 : Filtration",
+   "translations": {
+    "zh": "运行手册——第5章：过滤"
+   },
+   "manual": false
+  },
+  {
+   "unit": "p1",
+   "kind": "num",
+   "source": "L'eau filtrée est désinfectée au chlore gazeux, injecté en amont de la bâche de contact. Le temps de contact minimal est de trente minutes au débit de pointe.",
+   "variant": "L'eau filtrée est désinfectée au chlore gazeux, injecté en amont de la bâche de contact. Le temps de contact minimal est de quarante minutes au débit de pointe.",
+   "translations": {
+    "zh": "过滤后的水采用氯气消毒，氯气在接触池上游投加。峰值流量下，最短接触时间为40分钟。"
+   },
+   "manual": false
+  },
+  {
+   "unit": "p2",
+   "kind": "name",
+   "source": "La consigne de chlore résiduel en sortie d'usine est fixée à 0,3 mg/L. Elle peut être relevée temporairement à la demande de l'autorité sanitaire.",
+   "variant": "La consigne de chlore résiduel en sortie d'usine est fixée à 0,3 mg/L. Elle peut être relevée temporairement à la demande de l'agence régionale de santé.",
+   "translations": {
+    "zh": "出厂水余氯设定值为0.3 mg/L。根据地区卫生局的要求，可临时提高该设定值。"
+   },
+   "manual": false
+  },
+  {
+   "unit": "p8",
+   "kind": "name",
+   "source": "Avant toute intervention sur un équipement électrique, celui-ci doit être consigné : séparation, condamnation, identification, vérification d'absence de tension et, le cas échéant, mise à la terre.",
+   "variant": "Avant toute intervention sur un tableau électrique, celui-ci doit être consigné : séparation, condamnation, identification, vérification d'absence de tension et, le cas échéant, mise à la terre.",
+   "translations": {
+    "zh": "对配电柜进行任何作业之前，必须执行电气安全隔离程序，包括断开电源、上锁、确认设备标识、验电确认无电压，并在适用时接地。"
+   },
+   "manual": false
+  }
+ ],
+ "errors": []
+}
