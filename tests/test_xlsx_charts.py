@@ -169,3 +169,30 @@ def test_libreoffice_opens_the_output(tmp_path: Path) -> None:
     with zipfile.ZipFile(path) as package:
         assert package.testzip() is None
     assert re.search(r"Sales", chart_part(path, CHART).decode())
+
+
+def test_untranslated_chart_text_is_listed_for_review(tmp_path: Path) -> None:
+    """超时没翻成的（译文交回原文、标需复核）：图表里那一处也进复核表，不只是格子。"""
+    path = excel_with_chart(tmp_path / "a.xlsx")
+    translations = {**TRANSLATIONS, "产品": "产品"}
+    positions, _logs = _write(
+        path, translation_only=False, translations=translations, review_marks={"产品": REVIEW_MARK_UNRESOLVED}
+    )
+    assert {item["cell"] for item in positions if item["worksheet"] == "销售"} == {
+        "A1",
+        "图表「各产品销售额」 · 坐标轴标题",
+    }
+
+
+def test_sheet_rename_follows_new_chart_references_with_the_switch(tmp_path: Path, monkeypatch) -> None:
+    """瀑布图（chartEx）里的引用：开关开着跟着改表名；关着照旧整本不改表名。"""
+    from core.excel_sheet_naming import rename_worksheets
+    from core.internal_switches import OFFICE_CHARTS, env_name
+
+    path = excel_with_chart(tmp_path / "a.xlsx", new_chart=True)
+    monkeypatch.setenv(env_name(OFFICE_CHARTS), "0")
+    assert rename_worksheets(path, tmp_path / "off.xlsx", {"销售": "Sales"}).status == "preserved"
+    monkeypatch.setenv(env_name(OFFICE_CHARTS), "1")
+    assert rename_worksheets(path, tmp_path / "on.xlsx", {"销售": "Sales"}).status == "renamed"
+    chart_ex = chart_part(tmp_path / "on.xlsx", "xl/charts/chartEx1.xml").decode()
+    assert re.findall(r"<cx:f>([^<]*)</cx:f>", chart_ex) == ["'Sales'!$A$2:$A$4", "'Sales'!$B$2:$B$4", "'Sales'!$B$1"]

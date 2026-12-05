@@ -52,21 +52,64 @@ def chart_xml(sheet: str, *, title: str = "各产品销售额", series_ref: bool
 _NEW_CHART_FRAME = (
     '<xdr:twoCellAnchor xmlns:xdr="http://schemas.openxmlformats.org/drawingml/2006/spreadsheetDrawing">'
     '<xdr:from><xdr:col>8</xdr:col><xdr:colOff>0</xdr:colOff><xdr:row>1</xdr:row><xdr:rowOff>0</xdr:rowOff></xdr:from>'
-    '<xdr:to><xdr:col>12</xdr:col><xdr:colOff>0</xdr:colOff><xdr:row>10</xdr:row><xdr:rowOff>0</xdr:rowOff></xdr:to>'
+    '<xdr:to><xdr:col>14</xdr:col><xdr:colOff>0</xdr:colOff><xdr:row>16</xdr:row><xdr:rowOff>0</xdr:rowOff></xdr:to>'
     '<mc:AlternateContent xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006">'
     '<mc:Choice xmlns:cx1="http://schemas.microsoft.com/office/drawing/2015/9/8/chartex" Requires="cx1">'
     '<xdr:graphicFrame macro=""><xdr:nvGraphicFramePr><xdr:cNvPr id="9" name="Waterfall"/><xdr:cNvGraphicFramePr/></xdr:nvGraphicFramePr>'
-    '<xdr:xfrm><a:off xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main" x="0" y="0"/><a:ext xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main" cx="0" cy="0"/></xdr:xfrm>'
+    '<xdr:xfrm><a:off xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main" x="0" y="0"/>'
+    '<a:ext xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main" cx="0" cy="0"/></xdr:xfrm>'
     '<a:graphic xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main"><a:graphicData uri="http://schemas.microsoft.com/office/drawing/2014/chartex">'
-    '<cx:chart xmlns:cx="http://schemas.microsoft.com/office/drawing/2014/chartex" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships" r:id="rIdNone"/>'
+    '<cx:chart xmlns:cx="http://schemas.microsoft.com/office/drawing/2014/chartex" '
+    'xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships" r:id="rIdChartEx1"/>'
     "</a:graphicData></a:graphic></xdr:graphicFrame></mc:Choice>"
-    '<mc:Fallback><xdr:sp macro="" textlink=""><xdr:nvSpPr><xdr:cNvPr id="10" name="fallback"/><xdr:cNvSpPr/></xdr:nvSpPr><xdr:spPr/></xdr:sp></mc:Fallback>'
+    '<mc:Fallback><xdr:sp macro="" textlink=""><xdr:nvSpPr><xdr:cNvPr id="10" name="fallback"/><xdr:cNvSpPr><a:spLocks '
+    'xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main" noTextEdit="1"/></xdr:cNvSpPr></xdr:nvSpPr>'
+    '<xdr:spPr><a:xfrm xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main"><a:off x="5486400" y="190500"/>'
+    '<a:ext cx="3657600" cy="2857500"/></a:xfrm><a:prstGeom xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main" '
+    'prst="rect"><a:avLst/></a:prstGeom></xdr:spPr></xdr:sp></mc:Fallback>'
     "</mc:AlternateContent><xdr:clientData/></xdr:twoCellAnchor>"
 )
 
+#: 瀑布图本体（照 Excel 存的样子：数据区 + 图表区，只有一个系列，标题直接写字）。
+_CHART_EX_PART = "xl/charts/chartEx1.xml"
+_CHART_EX_REL = "http://schemas.microsoft.com/office/2014/relationships/chartEx"
+_CHART_EX_TYPE = "application/vnd.ms-office.chartex+xml"
+
+
+def _chart_ex_xml(sheet: str) -> bytes:
+    ref = f"'{sheet}'"
+    return f"""<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<cx:chartSpace xmlns:a="{A}" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships" xmlns:cx="http://schemas.microsoft.com/office/drawing/2014/chartex">
+<cx:chartData><cx:data id="0">
+<cx:strDim type="cat"><cx:f>{ref}!$A$2:$A$4</cx:f><cx:lvl ptCount="3"><cx:pt idx="0">苹果</cx:pt><cx:pt idx="1">香蕉</cx:pt><cx:pt idx="2">橙子</cx:pt></cx:lvl></cx:strDim>
+<cx:numDim type="val"><cx:f>{ref}!$B$2:$B$4</cx:f><cx:lvl ptCount="3" formatCode="General"><cx:pt idx="0">10</cx:pt><cx:pt idx="1">20</cx:pt><cx:pt idx="2">15</cx:pt></cx:lvl></cx:numDim>
+</cx:data></cx:chartData>
+<cx:chart>
+<cx:title pos="t" align="ctr" overlay="0"><cx:tx><cx:txData><cx:v>利润构成</cx:v></cx:txData></cx:tx></cx:title>
+<cx:plotArea><cx:plotAreaRegion>
+<cx:series layoutId="waterfall" uniqueId="{{6B2D1C7E-3F4A-4E7B-9C1D-2A5B8E9F0C11}}"><cx:tx><cx:txData><cx:f>{ref}!$B$1</cx:f><cx:v>销售额</cx:v></cx:txData></cx:tx><cx:dataId val="0"/><cx:layoutPr><cx:subtotals/></cx:layoutPr></cx:series>
+</cx:plotAreaRegion>
+<cx:axis id="0"><cx:catScaling gapWidth="0.5"/><cx:tickLabels/></cx:axis>
+<cx:axis id="1"><cx:valScaling/><cx:majorGridlines/><cx:tickLabels/></cx:axis>
+</cx:plotArea>
+<cx:legend pos="t" align="ctr" overlay="0"/>
+</cx:chart>
+</cx:chartSpace>""".encode()
+
+
+def _add_chart_ex(name: str, data: bytes) -> bytes:
+    """瀑布图要的另外三处：绘图的关系、内容类型登记（图表本体另写一个部件）。"""
+    if name == "xl/drawings/_rels/drawing1.xml.rels":
+        rel = f'<Relationship Id="rIdChartEx1" Type="{_CHART_EX_REL}" Target="../charts/chartEx1.xml"/>'
+        return data.replace(b"</Relationships>", rel.encode() + b"</Relationships>")
+    if name == "[Content_Types].xml":
+        override = f'<Override PartName="/{_CHART_EX_PART}" ContentType="{_CHART_EX_TYPE}"/>'
+        return data.replace(b"</Types>", override.encode() + b"</Types>")
+    return data
+
 
 def excel_with_chart(path: Path, *, sheet: str = "销售", new_chart: bool = False, series_ref: bool = True) -> Path:
-    """一张表 + 一个柱形图（图表 XML 换成 chart_xml 的样子）；``new_chart`` 再放一个瀑布图（新式图表，只数不翻）。"""
+    """一张表 + 一个柱形图（图表 XML 换成 chart_xml 的样子）；``new_chart`` 再放一个瀑布图（新式图表，只数不翻；部件、关系、内容类型齐全，真 Excel 能打开）。"""
     wb = Workbook()
     ws = wb.active
     ws.title = sheet
@@ -86,7 +129,11 @@ def excel_with_chart(path: Path, *, sheet: str = "销售", new_chart: bool = Fal
                 data = chart_xml(sheet, series_ref=series_ref)
             elif info.filename == "xl/drawings/drawing1.xml" and new_chart:
                 data = data.replace(b"</wsDr>", _NEW_CHART_FRAME.encode() + b"</wsDr>")
+            elif new_chart:
+                data = _add_chart_ex(info.filename, data)
             target.writestr(info, data)
+        if new_chart:
+            target.writestr(_CHART_EX_PART, _chart_ex_xml(sheet))
     staged.unlink()
     return path
 
