@@ -1,3 +1,4 @@
+// 和本机后端（Python 引擎）通信的唯一入口：带令牌的请求、事件流、各接口的类型。视图不直接 fetch。
 import { invoke } from "@tauri-apps/api/core";
 import { saveBinaryFile } from "./save-file";
 import type { FileProgressSnapshot } from "./file-progress";

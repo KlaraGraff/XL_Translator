@@ -16,14 +16,15 @@ kind of change, so nobody has to read the whole repository first.
 | Something that may change translations | §2, `docs/VERIFICATION_BATCHES.md` | `core/internal_switches.py` |
 | Speed | §4 | `docs/TRANSLATION_UPGRADE_DESIGN_2026-12-02.md` section 0.6 |
 | Saved data (`settings.json`, `keys.json`, `tm.db`, task history) | §5 | `settings_migrations.py` |
-| The interface | `docs/UI_TEXT_FIT.md`, `ui/src/i18n/GLOSSARY.md` | `ui/src/components.ts`, `ui/src/styles/tokens.css` |
+| The interface | `docs/UI_DESIGN.md` (tokens, shared components, motion, wording), `docs/UI_TEXT_FIT.md`, `ui/src/i18n/GLOSSARY.md` | `docs/ARCHITECTURE.md` 「界面文件速查」, `ui/src/components.ts`, `ui/src/styles/tokens.css` |
+| A document | §11 | `scripts/check_docs.py` |
 | Words shown to users about results | `CONTEXT.md` | |
 | Tests, CI, runners | §1, §6, §7, `agent/testing/README.md` | `.github/workflows/pr-checks.yml` |
 | A release | §8, `docs/TAURI_DISTRIBUTION_WORKFLOW.md` | `docs/release-notes/` |
 | Command line or MCP | `docs/MCP.md` | `docs/ARCHITECTURE.md` 「命令行与 MCP 入口」 |
 
-Files and folders named after a date (`2026-10-02_*.md`, `CODE_AUDIT_*`, `docs/validation/`, `docs/refactor/`,
-`docs/redesign/`) are records of the code at that time. Do not change code because of them; check the current code.
+Everything under `docs/archive/` (old audits, finished plans, acceptance records, mock-ups) is a record of the code at that
+time. Do not change code because of it; check the current code. §11 says how documents are kept current.
 
 ## 1. Self-test before delivery
 
@@ -136,6 +137,19 @@ Where new code goes (maple, 2026-10-31):
   runner needs the same fix.
   The batch-translate function (`engines/base_engine.py` BatchTranslateMixin) and the concurrency-limit backoff
   (`core/api_scheduler.py` decide_concurrency_limit_hit) are already shared.
+
+### The interface (maple, 2026-12-05)
+
+- Read `docs/UI_DESIGN.md` before writing interface code. Three rules: use the tokens in `ui/src/styles/tokens.css`, never
+  literal colours, durations or font weights; use the shared components in `ui/src/components.ts` (dialogs, menus,
+  dropdowns, buttons, toasts), never a second copy inside a page; every string fits in Chinese, English and French.
+- A button that waits for a result shows a busy state at once and cannot be clicked twice. Things of one kind move the
+  same way (`docs/UI_DESIGN.md` section 四).
+- PR checks run `scripts/check_ui_rules.py`: per style file, the count of literal values, page-level `@keyframes` and
+  page-level backdrops may not go up (`scripts/ui_rules_baseline.json`; run `--update` after you reduce them).
+- An interface shape the document does not cover goes to maple with pictures first; then add the decision to the document.
+- `tests/test_architecture_rules.py` guards the rule above for translation steps: code outside `core/translation_core/`
+  may not start importing its `rules_*` modules.
 
 ## 4. Performance changes
 
@@ -365,3 +379,20 @@ When reusing this rule set in a new project, prefer copying the root `AGENTS.md`
 | 篇幅 | 默认一段结论加一张表；需保留边界条件、风险或待决问题时再补充 |
 
 不复述背景、不重复观点、不展开显而易见的推理。
+
+## 11. Documents (maple, 2026-12-05)
+
+A rule that no check enforces drifts, and a stale document misleads the next task. So:
+- Current documents live at the top of `docs/` (and the root). Each one under `docs/` starts with a 「现行文档」 line saying
+  what it covers and which code it describes. `docs/ARCHITECTURE.md` is the map: change it in the same PR when you move,
+  add or remove a module, a folder or an entry point.
+- A plan, audit, investigation or acceptance record moves to `docs/archive/` once its work is merged (`git mv`, never
+  delete). Do not leave date-named records at the top of `docs/`.
+- Do not write a new document when a line in an existing current one will do. What a table can take from the code is
+  generated (`python scripts/check_docs.py --fix` rewrites 「界面文件速查」 from the first comment line of each
+  `ui/src` file, so a new file there starts with one line saying what it is for).
+- PR checks run `python scripts/check_docs.py --base origin/main`: every repository path a current document
+  names must exist; generated tables must match the code; changing a file listed in its `LINKED` table without touching
+  the linked document fails, unless a commit message carries a line `docs-ok: <reason>`.
+- When you add a rule to this file, add the check that enforces it in the same PR where one is possible, and name the
+  check next to the rule.

@@ -1,4 +1,4 @@
-"""更新流程的验收测试（docs/refactor/2026-07-16_route_b_tauri_implementation.md:173）。
+"""更新流程的验收测试（docs/archive/refactor/2026-07-16_route_b_tauri_implementation.md:173）。
 
 验收清单里那一行「更新检查、忽略更新、单实例激活可用」一直空着：更新检查只有
 Mock/合同测试，忽略更新只有「后端抑制通知」的单测，谁也没把前端这条链路从头

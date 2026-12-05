@@ -1,5 +1,7 @@
 # Tauri 双平台分发流程
 
+> **现行文档** · 管：打包、签名、发版步骤 · 对应代码：`.github/workflows/release.yml`、`.github/workflows/build-distributions.yml`、`scripts/build_tauri_package.py`
+
 正式 Release 同时提供两个原生资产（缺一即整体失败，不允许只发一个平台）：
 
 - `Translator_macOS_arm64_<version>.dmg` 及同名 `.sha256`，面向 macOS 12.0 Monterey 及以上

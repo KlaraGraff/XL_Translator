@@ -1,4 +1,4 @@
-"""Regression tests for docs/CODE_AUDIT_2026-08-29.md cluster A3-preflight-parse.
+"""Regression tests for docs/archive/CODE_AUDIT_2026-08-29.md cluster A3-preflight-parse.
 
 高-3  8 种文字系统不在语言预检候选正则内，自动检测下整份文件原样输出。
 中-10 模型返回对象数组时 str() 兜底，把 {'translation': 'Valve'} 这类字典

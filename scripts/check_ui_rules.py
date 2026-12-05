@@ -1,0 +1,112 @@
+#!/usr/bin/env python3
+"""界面规范检查：样式里不写死数值、页面里不另写弹窗和动画。规范见 docs/UI_DESIGN.md。
+
+查两类（每个样式文件分别数）：
+- 写死的数值，应该用 ui/src/styles/tokens.css 的档位：
+  color     颜色（#rrggbb、rgb()、hsl()）
+  duration  过渡和动画的时长（120ms、.6s）
+  weight    字重数字（font-weight: 600）
+- 页面自己另写的一套，应该用 ui/src/components.ts 的共用件和 app.css 的共用动画：
+  keyframes 页面样式里自己定义的 @keyframes
+  backdrop  页面样式里自己铺满窗口的遮罩（position: fixed 加 inset: 0）
+
+做法是「只许减少」：现有的数量记在 scripts/ui_rules_baseline.json，哪个文件的哪一类比名单多了就报红。
+改少了不会报红；顺手运行 `python scripts/check_ui_rules.py --update` 把名单收紧。
+新文件没有名单，一处都不许有。确实需要一个新数值时，先到 tokens.css 加一档并在 docs/UI_DESIGN.md 登记。
+
+用法：python scripts/check_ui_rules.py [--update]
+退出码：0 通过，1 有新增。
+"""
+from __future__ import annotations
+
+import argparse
+import json
+import re
+import sys
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[1]
+UI = ROOT / "ui" / "src"
+BASELINE = ROOT / "scripts" / "ui_rules_baseline.json"
+TOKENS = "ui/src/styles/tokens.css"
+SHARED = "ui/src/styles/app.css"  # 共用件的样式：可以有共用动画和遮罩，数值同样要用档位
+
+COMMENT = re.compile(r"/\*.*?\*/", re.S)
+COLOR = re.compile(r"#[0-9a-fA-F]{3,8}\b|\b(?:rgba?|hsla?)\(")
+DURATION_DECL = re.compile(r"(?:transition|animation)(?:-duration|-delay)?\s*:[^;{}]*", re.I)
+DURATION = re.compile(r"(?<![\w.-])(?:\d+\.?\d*|\.\d+)m?s\b")
+WEIGHT = re.compile(r"font-weight\s*:\s*\d{3}\b", re.I)
+KEYFRAMES = re.compile(r"@keyframes\s")
+RULE = re.compile(r"\{([^{}]*)\}")
+
+LABELS = {
+    "color": "写死的颜色（用 tokens.css 的颜色档位）",
+    "duration": "写死的动画时长（用 --t-fast / --t-base / --t-page / --t-slow）",
+    "weight": "写死的字重（用 --fw-*）",
+    "keyframes": "页面自己定义的动画（用 app.css 的共用动画，或加到共用件里）",
+    "backdrop": "页面自己铺的遮罩（用 components.ts 的 openModal）",
+}
+
+
+def count_file(path: Path, rel: str) -> dict[str, int]:
+    css = COMMENT.sub("", path.read_text(encoding="utf-8"))
+    counts = {
+        "color": len(COLOR.findall(css)),
+        "duration": sum(len(DURATION.findall(decl)) for decl in DURATION_DECL.findall(css)),
+        "weight": len(WEIGHT.findall(css)),
+    }
+    if rel != SHARED:
+        counts["keyframes"] = len(KEYFRAMES.findall(css))
+        counts["backdrop"] = sum(
+            1 for body in RULE.findall(css)
+            if re.search(r"position\s*:\s*fixed", body) and re.search(r"inset\s*:\s*0\b", body)
+        )
+    return {key: value for key, value in counts.items() if value}
+
+
+def scan() -> dict[str, dict[str, int]]:
+    result: dict[str, dict[str, int]] = {}
+    for path in sorted(UI.rglob("*.css")):
+        rel = path.relative_to(ROOT).as_posix()
+        if rel == TOKENS:
+            continue
+        counts = count_file(path, rel)
+        if counts:
+            result[rel] = counts
+    return result
+
+
+def main() -> int:
+    parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+    parser.add_argument("--update", action="store_true", help="把名单改成现在的数量（只在数量减少后用）")
+    args = parser.parse_args()
+    now = scan()
+    if args.update:
+        BASELINE.write_text(json.dumps(now, ensure_ascii=False, indent=2, sort_keys=True) + "\n", encoding="utf-8")
+        print(f"已写入 {BASELINE.relative_to(ROOT)}。")
+        return 0
+    base: dict[str, dict[str, int]] = json.loads(BASELINE.read_text(encoding="utf-8")) if BASELINE.exists() else {}
+    problems: list[str] = []
+    fewer = 0
+    for rel, counts in now.items():
+        for kind, value in counts.items():
+            allowed = base.get(rel, {}).get(kind, 0)
+            if value > allowed:
+                problems.append(f"{rel}: {LABELS[kind]}：名单里 {allowed} 处，现在 {value} 处")
+            elif value < allowed:
+                fewer += 1
+    for rel, counts in base.items():
+        for kind, allowed in counts.items():
+            if now.get(rel, {}).get(kind, 0) < allowed:
+                fewer += 0 if rel in now and kind in now[rel] else 1
+    for problem in problems:
+        print(problem)
+    total = sum(sum(c.values()) for c in now.values())
+    print(f"样式文件 {len(now)} 个里共有 {total} 处记在名单上，新增 {len(problems)} 类。规范见 docs/UI_DESIGN.md。")
+    if fewer and not problems:
+        print(f"有 {fewer} 类比名单少了：运行 python scripts/check_ui_rules.py --update 收紧名单。")
+    return 1 if problems else 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

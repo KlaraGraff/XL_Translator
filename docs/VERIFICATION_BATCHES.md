@@ -1,5 +1,7 @@
 # 攒批验证（maple 2026-12-03）
 
+> **现行文档** · 管：攒批验证的流程、待批测的开关名单、每批的记录 · 对应代码：`core/internal_switches.py`、`tests/quality_bench/`
+
 贵的验证（质量尺子的合并判定、测速、打包、Mac 交接单）不再每个 PR 各做一遍，攒成一批统一做「这批之前 vs 这批之后」。
 每个 PR 只跑便宜、快的检查，过了就合并。规则摘要在 `AGENTS.md` 的「Per-PR checks and batched verification」，这里是做法和账本。
 

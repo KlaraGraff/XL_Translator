@@ -1,6 +1,6 @@
 """Item 107（第 2 项）: ``model_throughput`` 的裸共享状态——两次保存互相覆盖。
 
-docs/CODE_AUDIT_2026-08-31.md:1131 所列 5 项「未及验证」的第 2 项：审计说
+docs/archive/CODE_AUDIT_2026-08-31.md:1131 所列 5 项「未及验证」的第 2 项：审计说
 ``set_model_throughput`` 直接改 ``AppSettings`` 上的字典、``get_model_throughput``
 会被 worker 线程同时读，「看着像典型的裸共享状态」，但没构造出具体后果，所以没报。
 

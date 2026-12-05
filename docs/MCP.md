@@ -1,5 +1,7 @@
 # 接入智能体 / AI agents
 
+> **现行文档** · 管：给用户看的智能体接入办法 · 对应代码：`cli/`、`ui/src/views/mcp.ts`
+
 **简体中文** | [English](#english)
 
 

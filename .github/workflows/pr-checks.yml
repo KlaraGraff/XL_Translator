@@ -55,6 +55,18 @@ jobs:
       - name: No new type errors in changed files
         if: github.event_name == 'pull_request'
         run: python scripts/check_type_errors.py "origin/${{ github.base_ref }}"
+      # 文档不过时（AGENTS.md §11）：现行文档指向的文件必须存在，生成的表和代码一致；
+      # PR 里改了关键代码而对应文档没动会报红（提交说明里写「docs-ok: 原因」放行）。
+      - name: Documents match the code
+        run: |
+          if [ "${{ github.event_name }}" = "pull_request" ]; then
+            python scripts/check_docs.py --base "origin/${{ github.base_ref }}"
+          else
+            python scripts/check_docs.py
+          fi
+      # 界面规范（docs/UI_DESIGN.md）：样式里写死的数值、页面自己另写的动画和遮罩只许减少。
+      - name: Interface rules (no new literal values or page-level popups)
+        run: python scripts/check_ui_rules.py
       - name: Pytest
         env:
           TRANSLATOR_TEMPLATE_REPO: .runtime/extension-template

@@ -2,7 +2,7 @@
 """
 双语文档回放体检（只验不译，0 API）。
 
-设计背景见 docs/redesign/2026-08-14_residual_repair_pipeline.md §六.3：
+设计背景见 docs/archive/redesign/2026-08-14_residual_repair_pipeline.md §六.3：
 对已产出的双语 docx/xlsx 复跑残留分类器 + 文档级标题一致性巡检，输出
 台账化的体检结果。用途有二：
 

@@ -1,5 +1,5 @@
 // node tests/test_update_acceptance.cjs —— 验收清单第 8 节「更新检查、忽略更新」的
-// 端到端规则（docs/refactor/2026-07-16_route_b_tauri_implementation.md:173）。
+// 端到端规则（docs/archive/refactor/2026-07-16_route_b_tauri_implementation.md:173）。
 //
 // 这一项之前只有「后端抑制通知」的单测和 Mock 合同测试，没有人把前端这条链路
 // 真的走一遍：后台检查 → 读到忽略版本 → 侧栏红点不点亮 → 不弹提示。

@@ -2,7 +2,7 @@
 """
 残留修复流水线的共享入口（Word / Excel 同一套，0 API）。
 
-设计背景见 docs/redesign/2026-08-14_residual_repair_pipeline.md §3：
+设计背景见 docs/archive/redesign/2026-08-14_residual_repair_pipeline.md §3：
 翻译主流程拿到全部（源文, 译文）配对后，先做文档级序号惯例投票，再逐条
 分类残留中文——能确定性修复的（序号前缀）直接改译文，改不了的分级上报。
 

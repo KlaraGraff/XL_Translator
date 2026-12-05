@@ -1,6 +1,6 @@
 """LibreOffice 兼容转换路线：core/xls_converter.py 的 convert_with_libreoffice。
 
-设计见 docs/LIBREOFFICE_XLS_ROUTE_2026-08-30.md 的「推荐方案」。这里只测转换
+设计见 docs/archive/LIBREOFFICE_XLS_ROUTE_2026-08-30.md 的「推荐方案」。这里只测转换
 函数本身的成败分支（全部打桩 subprocess，不依赖机器状态），加一个本机真跑的
 集成测试兜底——桩测能证明「代码按预期调用了 subprocess」，证不了「soffice 真的
 认识这条命令行、真的能转出带公式的 .xlsx」，只有真机调用能回答后一个问题。

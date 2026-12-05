@@ -895,7 +895,7 @@
 
 /*
  * 失败页横幅 + 分组折叠 + 「只看有问题的页」筛选，照抄
- * docs/mockups/2026-08-28_pdf_review_panel.html 的类名和配色（色值全部是 tokens.css
+ * docs/archive/mockups/2026-08-28_pdf_review_panel.html 的类名和配色（色值全部是 tokens.css
  * 的变量，样张本身也是抄的这一份，没有另起一套）：
  *   .pdf-fixbar      —— 卡片顶部的失败页横幅；.busy 是批量重跑进行中的蓝色变体。
  *   .grp / .cv / .fn / .sum —— 可折叠的文件分组标题行，.cv 跟着 aria-expanded 转向。
