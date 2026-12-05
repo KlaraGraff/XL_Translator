@@ -12,7 +12,7 @@
 //   3. 设置页「数据与维护」子页「快速开始 · 重新显示」按钮调用 showQuickStart()。
 
 import { navigate, type ViewId } from "./router";
-import { translateSideItemList } from "./shell";
+import { TRANSLATE_SIDE_ITEMS_EVENT, translateSideItemList } from "./shell";
 import { openModal, createButton, type ModalHandle } from "./components";
 import { ApiClient } from "./api-client";
 import { t } from "./i18n";
@@ -103,10 +103,29 @@ function shortTypeLabel(id: string, label: string): string {
 /**
  * 左边栏「翻译」组里的每个类型一个按钮（帮助页「三步开始」和快速开始共用），
  * 侧栏加了新类型（装了扩展、在「扩展」页打开显示）这里自动跟着有。
+ * 返回一个 display: contents 的容器：首次启动时快速开始比侧栏读到设置还早弹出，
+ * 侧栏重画后（TRANSLATE_SIDE_ITEMS_EVENT）按钮跟着重排。
  */
-export function translateTypeButtons(onPick: (id: ViewId) => void, variant?: "ghost"): HTMLElement[] {
-  return translateSideItemList().map((item) =>
-    createButton({ label: shortTypeLabel(item.id, item.label()), size: "mini", variant, onClick: () => onPick(item.id) }));
+export function translateTypeButtons(onPick: (id: ViewId) => void, variant?: "ghost"): HTMLElement {
+  const wrap = document.createElement("span");
+  wrap.style.display = "contents";
+  const paint = () => {
+    wrap.replaceChildren(...translateSideItemList().map((item) =>
+      createButton({ label: shortTypeLabel(item.id, item.label()), size: "mini", variant, onClick: () => onPick(item.id) })));
+  };
+  paint();
+  // 放进页面后又被拿掉（弹窗关了、离开帮助页）就不再听。
+  let shown = false;
+  const onChange = () => {
+    if (wrap.isConnected) shown = true;
+    else if (shown) {
+      window.removeEventListener(TRANSLATE_SIDE_ITEMS_EVENT, onChange);
+      return;
+    }
+    paint();
+  };
+  window.addEventListener(TRANSLATE_SIDE_ITEMS_EVENT, onChange);
+  return wrap;
 }
 
 function finish(destination?: QuickStartDestination): void {
@@ -137,7 +156,7 @@ function openQuickStartModal(): void {
       t("2. 选择文件类型与语言"),
       // 类型清单：scripts/check_docs.py 查这句列全了左边栏默认显示的翻译类型。
       t("进入 Excel、Word、PPT、PDF / 图片或 CAD 图纸页面。源语言默认自动识别，PDF 和图片只需选择目标语言。"),
-      translateTypeButtons((id) => finish(id)),
+      [translateTypeButtons((id) => finish(id))],
     ),
     buildStep(
       t("3. 选择文件并开始"),

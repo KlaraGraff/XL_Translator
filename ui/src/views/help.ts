@@ -44,7 +44,7 @@ const STEPS: StepSpec[] = localized(() => ([
     foot: (host) => {
       host.append(
         createButton({ label: t("前往翻译"), size: "mini", variant: "primary", onClick: () => navigate("home") }),
-        ...translateTypeButtons((id) => navigate(id), "ghost"),
+        translateTypeButtons((id) => navigate(id), "ghost"),
       );
     },
   },

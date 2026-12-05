@@ -215,7 +215,11 @@ export function setTranslateSideItems(items: TranslateSideItem[]): void {
   });
   const current = currentView();
   if (current) highlightSideItem(current.id);
+  window.dispatchEvent(new Event(TRANSLATE_SIDE_ITEMS_EVENT));
 }
+
+/** 侧栏「翻译」组重画后发出的事件（启动读到设置、「扩展」页改了显示和顺序）。 */
+export const TRANSLATE_SIDE_ITEMS_EVENT = "translator:translate-side-items";
 
 /** 侧栏「翻译」组现在显示的类型（顺序同侧栏）：帮助页、快速开始的类型按钮跟着它走。 */
 export function translateSideItemList(): TranslateSideItem[] {
