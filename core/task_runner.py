@@ -117,7 +117,7 @@ from core.residual_repair import (
 from core.tm_hygiene import sanitize_tm_pairs, tm_hygiene_log_lines
 from engines.base_engine import engine_supports_chat
 from core.translation_protocol import should_store_translation_in_tm
-from core.internal_switches import ALIGN_POST_WRITE_CHECK, is_enabled
+from core.internal_switches import ALIGN_POST_WRITE_CHECK, OFFICE_CHARTS, is_enabled
 from core.translation_core.rules_memory import final_text, store_pairs, write_memory_safely
 from core.translation_core.rules_task import ResidualRepairOutcome
 from core.translation_core.task_flow import TaskCoreFlow
@@ -4257,12 +4257,44 @@ class TaskRunner(TextRunnerSharedMixin, BaseTaskRunner):
                 shape_count += 1
             else:
                 comment_count += 1
+        texts |= self._collect_chart_texts(path, item_name, target_lang=target_lang, source_lang=source_lang, coverage=coverage_langs)
         if shape_count and comment_count:
             self._log("INFO", f"  → {item_name}：另有文本框 {shape_count} 段、批注 {comment_count} 条待翻译")
         elif shape_count:
             self._log("INFO", f"  → {item_name}：另有文本框 {shape_count} 段待翻译")
         elif comment_count:
             self._log("INFO", f"  → {item_name}：另有批注 {comment_count} 条待翻译")
+        return texts
+
+    def _collect_chart_texts(
+        self,
+        path: Path,
+        item_name: str,
+        *,
+        target_lang: str,
+        source_lang: str,
+        coverage: tuple[str, str] | None,
+    ) -> set[str]:
+        """图表和 SmartArt 里的字（内部开关 office_charts，core/xlsx_charts.py），同样过「值不值得翻」。"""
+        if not is_enabled(OFFICE_CHARTS):
+            return set()
+        from core.xlsx_charts import collect_chart_units
+
+        try:
+            units, new_charts = collect_chart_units(path, coverage=coverage)
+        except Exception as exc:  # noqa: BLE001 - 读不出来就不翻图表，不连累整个文件
+            logger.debug(f"读取图表失败 {item_name}：{exc!r}")
+            self._log("WARN", f"{item_name}：图表读取失败，图表里的文字保持原文。")
+            return set()
+        texts = {
+            unit.text
+            for unit in units
+            if should_translate(unit.text, target_lang=target_lang, source_lang=source_lang)
+        }
+        if texts:
+            self._log("INFO", f"  → {item_name}：另有图表文字 {len(texts)} 处待翻译")
+        if new_charts:
+            self._log("WARN", f"  → {item_name}：{new_charts} 个新式图表（瀑布图、旭日图等）暂不支持翻译，保持原文")
         return texts
 
     @staticmethod
@@ -4298,6 +4330,9 @@ class TaskRunner(TextRunnerSharedMixin, BaseTaskRunner):
             comments=comments,
             translations=translations,
             allowed_keys=allowed,
+            charts=is_enabled(OFFICE_CHARTS),
+            target_lang=target_lang,
+            chart_coverage=(resolve_coverage_source_lang(source_lang), target_lang) if coverage else None,
         )
 
     @staticmethod

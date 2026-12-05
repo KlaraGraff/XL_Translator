@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import os
 import zipfile
+from dataclasses import dataclass
 from pathlib import Path
 
 from lxml import etree
@@ -163,4 +164,83 @@ def rels_path(part: str) -> str:
     return f"{directory}/_rels/{name}.rels" if directory else f"_rels/{name}.rels"
 
 
-__all__ = ["OpcPackage", "PackageVerificationError", "clone_zipinfo", "relative_part", "rels_path", "resolve_part"]
+def parse_part(data: bytes):
+    return etree.fromstring(data, parser=etree.XMLParser(huge_tree=True, remove_blank_text=False))
+
+
+@dataclass
+class PartRel:
+    """部件关系文件里的一条关系：内部关系的 ``target`` 已解析成包内部件名。"""
+
+    id: str
+    type: str
+    target: str
+    external: bool
+
+
+class OpcParts:
+    """按部件名读一个打开的包：关系、解析好的 XML 根（都缓存）。
+
+    PPT 的演示文稿（``core/pptx_text._Deck``）和 Excel、Word 里的图表、SmartArt
+    （``core/office_graphics.py``）共用：图表和 SmartArt 的取字、写回只用这几样。
+    """
+
+    def __init__(self, package: OpcPackage) -> None:
+        self.package = package
+        self._roots: dict[str, object] = {}
+        self._rels: dict[str, list[PartRel]] = {}
+
+    def broken(self, part: str, exc: Exception) -> Exception:
+        """部件 XML 坏了时抛的错误（子类换成给用户看的一句话）。"""
+        return ValueError(f"{part} 无法解析：{exc}")
+
+    def rels(self, part: str) -> list[PartRel]:
+        if part in self._rels:
+            return self._rels[part]
+        data = self.package.read(rels_path(part) if part else "_rels/.rels")
+        found: list[PartRel] = []
+        if data:
+            try:
+                root = parse_part(data)
+            except etree.XMLSyntaxError:
+                root = None
+            for item in root if root is not None else ():
+                if not isinstance(item.tag, str) or etree.QName(item).localname != "Relationship":
+                    continue
+                external = str(item.get("TargetMode") or "") == "External"
+                target = str(item.get("Target") or "")
+                found.append(
+                    PartRel(
+                        id=str(item.get("Id") or ""),
+                        type=str(item.get("Type") or ""),
+                        target=target if external else resolve_part(part, target),
+                        external=external,
+                    )
+                )
+        self._rels[part] = found
+        return found
+
+    def related(self, part: str, rel_type: str) -> list[str]:
+        return [rel.target for rel in self.rels(part) if rel.type == rel_type and not rel.external]
+
+    def root(self, part: str):
+        if part not in self._roots:
+            data = self.package.read(part)
+            try:
+                self._roots[part] = parse_part(data) if data else None
+            except etree.XMLSyntaxError as exc:
+                raise self.broken(part, exc) from exc
+        return self._roots[part]
+
+
+__all__ = [
+    "OpcPackage",
+    "OpcParts",
+    "PackageVerificationError",
+    "PartRel",
+    "clone_zipinfo",
+    "parse_part",
+    "relative_part",
+    "rels_path",
+    "resolve_part",
+]
