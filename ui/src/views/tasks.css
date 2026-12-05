@@ -32,6 +32,25 @@
   padding: 0 2px 0 20px;
   border-left: 1px solid var(--line);
 }
+/* 左右两块空状态的图标和标题对齐在同一条线上（两块的说明文字行数不同，各自居中会一高一低）：
+   右边顶上让出左边筛选条的高度（tasks.ts 量好写进 --tk-head），两块都从各自区域 35% 处往下排，
+   左边那组的中心正好落在约 45% 的视觉中心上。 */
+.content.tasks .tk-detail > .empty {
+  padding-top: calc(30px + var(--tk-head, 0px));
+}
+.content.tasks .tk-rows > .empty,
+.content.tasks .tk-detail > .empty {
+  justify-content: flex-start;
+}
+.content.tasks .tk-rows > .empty::before,
+.content.tasks .tk-detail > .empty::before {
+  content: "";
+  flex: 0 0 35%;
+}
+.content.tasks .tk-rows > .empty > *,
+.content.tasks .tk-detail > .empty > * {
+  top: 0;
+}
 @media (max-width: 1279px) {
   .content.tasks .tk-list {
     width: 286px;
