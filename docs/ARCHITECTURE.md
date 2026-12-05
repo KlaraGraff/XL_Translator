@@ -1,5 +1,7 @@
 # 架构说明
 
+> **现行文档** · 管：代码分层、目录速查、改什么去哪里 · 对应代码：整个仓库。改了目录结构、统一核心、扩展协议要同步改这里（`scripts/check_docs.py` 把关）
+
 给第一次接手这个仓库的人看：代码分几层、一次翻译任务怎么从按钮走到写出文件、
 改某类东西该去哪里找。具体到「新增一个翻译板块」的步骤见
 [ADDING_A_TRANSLATION_PAGE.md](ADDING_A_TRANSLATION_PAGE.md)。
@@ -409,6 +411,15 @@ status | stop`（源码里 `./.venv/bin/python3 -m cli …`）。`scripts/launch
 - **阶段方法的参数全部写成关键字参数**，传进去什么、返回什么在签名里一目了然；
   共享的列表和字典是按引用传入、就地修改的，与拆分前的行为一致。
 
+### 复核译文：翻完以后改译文、按修改写回
+
+任务详情「需要复核的位置」标题行的「复核译文」（`ui/src/views/tasks-review-edit.ts`，接口 `api/review_edit_service.py`）。Word、Excel、扩展格式和 CAD 共用一个页面。
+
+- **翻的时候旁听**（`core/review_edit/record.py`）：任务开始前给执行器挂一个记录器，核心交回时记下核心改过的状态，核心以外的模型调用记下问答；任务结束（终态之前）存成译文记录（`core/review_edit/ledger.py`，放在数据目录 `review-edits/<任务>/`）。只旁听，不改译文：记和不记输出逐字节相同（`tests/test_review_edit.py`）。
+- **写回是重放**（`core/review_edit/replay.py`、`rewrite.py`）：用原任务的设置和文件再建一个同样的执行器，核心直接给出记下的结果并换上改过的句子，其余模型调用按记录作答；写出来等于「直接用改后译文翻一次」，不调用模型。记录里缺的问答一律拒绝写回，不去问模型。原文件翻译后改过（sha256）、输出文件被占用时不写；覆盖前留一份上一版。
+- **记忆库**（`core/review_edit/memory.py`）：短的（≤ 记忆库「短词」长度）存成手动维护、始终采用；长句只整段复用；保留原文的不存。CAD 对照表也按这条存。
+- CAD 仍走 `api/cad_review_service.py` 的对照表和重新写图，只是接到同一套接口上。
+
 ## 改什么去哪里
 
 | 想做的事 | 去哪里 |
@@ -422,7 +433,9 @@ status | stop`（源码里 `./.venv/bin/python3 -m cli …`）。`scripts/launch
 | 新增一家模型厂商 | `engines/` 加一个 `TranslationEngine` 子类，再在 `core/engine_dispatcher.py` 里按厂商构建它。厂商名还散在 `config.py`、`core/model_catalog.py`、`model_config.py`、`api_config_check.py`、`connectivity_check.py` 和设置页 `ui/src/views/settings-models.ts`，拿已有厂商名（如 `ollama`）全仓搜一遍逐处补上 |
 | 改进度条各阶段占比 | 对应 `api/surfaces/<板块>.py` 的 `phase_weights` |
 | 改某个板块开始前的检查 | 对应 `Surface.validate_preflight()` |
-| 改界面通用组件 | `ui/src/components.ts`、`task-panels.ts`，颜色间距用 `styles/tokens.css` 变量 |
+| 改界面通用组件 | `ui/src/components.ts`、`task-panels.ts`，颜色间距用 `styles/tokens.css` 变量。规范见 [UI_DESIGN.md](UI_DESIGN.md) |
+| 改某一页的界面 | 下文「界面文件速查」找到对应文件；弹窗、菜单、按钮用共用件，不在页面里另写 |
+| 写或改文档 | 现行文档放 `docs/` 顶层并在开头写明管什么；做完的方案、记录移到 `docs/archive/`；改完跑 `python scripts/check_docs.py` |
 
 ## 检查与测试
 
@@ -433,8 +446,104 @@ status | stop`（源码里 `./.venv/bin/python3 -m cli …`）。`scripts/launch
 - 打版本标签前另跑 `bash scripts/run_release_env_tests.sh`（见 `AGENTS.md` 第 8 条）。
 - 升级 tauri 或其插件时按 `TAURI_UPGRADE_CHECKLIST.md` 逐条复核。
 
+## 界面文件速查
+
+界面是原生 TypeScript，没有框架。规范见 [UI_DESIGN.md](UI_DESIGN.md)。下表由脚本从每个文件开头的注释生成，
+新增文件时在文件第一行写清它管什么，再运行 `python scripts/check_docs.py --fix`。
+
+<!-- 界面文件速查：由 scripts/check_docs.py --fix 生成，不要手改 -->
+| 文件 | 管什么 |
+|---|---|
+| `ui/src/api-client.ts` | 和本机后端（Python 引擎）通信的唯一入口：带令牌的请求、事件流、各接口的类型 |
+| `ui/src/app.ts` | V9 应用入口 —— 注入图标 sprite、挂载外壳、注册顶层视图、初始化主题、默认进入 Excel |
+| `ui/src/cmdk.ts` | 全局搜索面板（V10.3「流光」）：Mac 按 ⌘K、Windows 按 Ctrl+K，或点侧栏顶部的搜索入口 （shell.ts 派发 document 事件 "xl:cmdk"… |
+| `ui/src/components.ts` | V9 共享组件工厂 —— 纯函数，返回 DOM 元素，不引框架 |
+| `ui/src/config-drop.ts` | 配置文件拖进窗口即导入（maple 2026-12-01）：拖到窗口任何位置（包括翻译文件的框）都行 |
+| `ui/src/dev-tauri-shim.ts` | 浏览器开发调试用的 Tauri IPC 垫片 —— 仅在 `npm run dev` 且页面不在 Tauri WebView 里时生效（import.meta.env.DEV 在生… |
+| `ui/src/drop-dispatch.ts` | 拖入即分配（界面焕新阶段 2）：拖进窗口、或在「翻译」入口页选中的文件和文件夹，按扩展名数一数， 每一类交给各自的类型页读取（文件夹整个交给每一页，各页只挑自己认的文件） |
+| `ui/src/drop-glow.ts` | 投放区的光（界面焕新阶段 2）：作用在「翻译」入口页的 .hero 和类型页空状态的 .drop |
+| `ui/src/feedback-shared.ts` | 反馈页和「反馈此任务」弹窗共用的部分：发送与进度、邮箱检查、只问一次的邮箱确认、 勾选原文件 / 译文时的隐私说明 |
+| `ui/src/file-progress.ts` | 文件进度状态：工作区和任务页共用的「每个文件翻到哪一步」的状态处理（带版本号，旧消息不覆盖新状态） |
+| `ui/src/guide.ts` | PDF / CAD 首次使用图文指引（maple 2026-10-27 拍板，方案见项目文档「PDF 与 CAD 首次使用指引：推荐方案」） |
+| `ui/src/icons.ts` | V9 图标库 —— 从 docs/archive/mockups/2026-08-06_v9_full_redesign.html 的 <symbol> 定义原样迁移 |
+| `ui/src/markdown.ts` | 更新说明的极简 Markdown 渲染器 |
+| `ui/src/model-pill.ts` | 顶栏右侧「当前模型」药丸的数据来源 |
+| `ui/src/morph.ts` | 原地更新：把新建好的一棵 DOM 套到页面上已有的那棵上，能留的旧节点留着，只改属性和文字 |
+| `ui/src/motion.ts` | 动效开关与参数（V10.3「流光」） |
+| `ui/src/palette.ts` | 配色方案（设置 → 外观与语言 → 配色方案） |
+| `ui/src/path-input.ts` | Normalize a path pasted from a shell, chat, or a file manager. |
+| `ui/src/platform.ts` | 平台判断与快捷键文字 |
+| `ui/src/quickstart.ts` | 快速开始向导 —— 端口自 main.ts 的 quick-start 模态（main.ts:1934，触发逻辑见 main.ts:3422-3440、3989-3993） |
+| `ui/src/router.ts` | V9 视图路由 —— 极简版：一个挂载容器 + 一张视图注册表，负责 mount/unmount 切换 |
+| `ui/src/running-models.ts` | 顶栏「正在用的模型」：有任务在跑时，模型药丸不再按所在页面猜，而是把所有运行中任务 实际在用的模型按用途汇总、去重（maple 2026-12-01 选的方案一） |
+| `ui/src/save-file.ts` | 导出落盘：原生保存对话框 + Rust 侧写盘命令 |
+| `ui/src/shell.ts` | 应用外壳（V10.3「流光」）—— 灰色画布上一条无边框的导航栏（.side）和一张白色圆角舞台 （.stage = .topbar + .content） |
+| `ui/src/surface-descriptors.ts` | 板块类型描述符（GET /api/surfaces）的内存缓存：启动时拉一次，之后同步读取 |
+| `ui/src/task-feedback.ts` | 「反馈此任务」弹窗：任务中心详情和翻译结果横幅上的快捷反馈，不用离开当前页面 |
+| `ui/src/task-panels.ts` | 任务面板共用件：进度条区、运行日志、文件行、统计格 |
+| `ui/src/task-state-labels.ts` | 任务状态词的唯一出处：各页显示「运行中」「已停止」等状态时都从这里取 |
+| `ui/src/text-fit.ts` | 界面文字放不下时的两种排法（规则见 docs/UI_TEXT_FIT.md） |
+| `ui/src/update-controller.ts` | 更新流程的单一状态源 |
+| `ui/src/update-service.ts` | 应用内更新的能力层 —— 把 Tauri updater / process 插件包成一组窄接口， 让设置页只关心「能不能自己更新 / 下到多少了 / 装完没有」 |
+| `ui/src/update-toast.ts` | 顶部居中的更新提示卡片 |
+| `ui/src/user-rules.ts` | 「我的规则」的共用数据：规则库、是否可用（内部开关）、「本次使用」开关 |
+| `ui/src/views/cad.ts` | CAD 图纸翻译视图 —— 薄封装 |
+| `ui/src/views/excel.ts` | Excel 工作区视图 —— 薄封装 |
+| `ui/src/views/extension.ts` | 运行时注册的翻译类型（键为 `ext:<id>`）的视图 —— 和 excel.ts / cad.ts 一样是 workspace.ts 的薄封装，只是 surface 要到描述符… |
+| `ui/src/views/extensions-hub.ts` | 「扩展」页（V10.3）：原来的「扩展」「插件」「MCP」三页合成一页三个页签—— 文件类型（extensions-page）、组件（plugins）、智能体接入（mcp） |
+| `ui/src/views/extensions-install.ts` | 「扩展」页翻译类型列表下面的两段：「更多文件类型」（添加扩展、制作与分享的入口）和「浏览扩展」 （扩展列表里审核过的扩展） |
+| `ui/src/views/extensions-page.ts` | 「扩展」页：侧栏「翻译」组里有哪些翻译类型、按什么顺序 |
+| `ui/src/views/feedback.ts` | 反馈视图 —— 用户写一段话，自己勾选要附上的内容，然后发送或保存为 ZIP |
+| `ui/src/views/help.ts` | 帮助视图（流光原型 renderHelp）：欢迎区 + 「三步开始」三张卡 + 常见问题折叠列表 |
+| `ui/src/views/home-batch.ts` | 「翻译」页的「本批文件」卡片：拖入的文件夹里混着几种文件时，各类已在各自的页面读取（drop-dispatch.ts）， 这里每类一行，写着这一页的设置（这里不改设置，点「去设置」… |
+| `ui/src/views/home.ts` | 「翻译」入口页（界面焕新阶段 2）：把文件交给 Translator，按类型自动进入对应工作区 |
+| `ui/src/views/library.ts` | 记忆库视图（对应样张屏⑦）—— 语言对/搜索/增删改/导入导出/清洗记忆库/冲突裁决 |
+| `ui/src/views/mcp.ts` | MCP 视图 —— 让智能体（Claude Code、Cursor、Claude Desktop 等）调用 Translator 翻译文件 |
+| `ui/src/views/pdf.ts` | PDF 与图片翻译视图 —— 薄封装 |
+| `ui/src/views/plugins.ts` | 插件管理视图 —— 管理三种可选插件的安装、检测与连接： 1. |
+| `ui/src/views/prompt-anatomy.ts` | 设置 · 翻译参数 · 提示词设置标题旁的「?」：弹窗说明提示词由哪几段组成 |
+| `ui/src/views/rules.ts` | 「我的规则」页（工作包 6.1，界面 maple 2026-12-04 定稿）：按规则包分组列出规则， 整包和单条开关、类型筛选、新建/编辑规则（带测试和范围检查）、规则包导入导出 |
+| `ui/src/views/settings-flow.ts` | 设置 · 翻译流程：给用户看的「一份文件翻译时经过哪些步骤、各格式有没有这一步」 |
+| `ui/src/views/settings-models.ts` | 设置视图 · 子页①「模型服务」：各模型角色的接入方式、连接池、模型表单（含草稿保存 与失焦自动提交）、模型列表获取与测试连接，以及模型配置和 API Key 的导入导出 |
+| `ui/src/views/settings-rate.ts` | 设置 · 翻译参数：各文件类型的「速率与重试」（v38 起），以及记忆库卡片 |
+| `ui/src/views/settings.ts` | 设置视图 —— 五个子页：模型服务 / 翻译参数 / 外观与语言 / 数据与维护 / 更新与关于 |
+| `ui/src/views/task-terms.ts` | 任务详情里的「记忆库」一节：读结果里的 terms（core/term_session.py 的 finish()） |
+| `ui/src/views/tasks-full-review.ts` | 任务详情里的「全文审校改动」一节（翻译升级工作包 4，细则 9.10） |
+| `ui/src/views/tasks-review-edit.ts` | 任务详情 ·「复核译文」：逐条看译文、直接改，改完「按修改写回」 |
+| `ui/src/views/tasks-review-position.ts` | 复核表「位置」列的章节写法（后端 core/word_positions.py 给结构化的 position，这里按界面语言拼） |
+| `ui/src/views/tasks-user-rules.ts` | 任务详情「我的规则」一节：这次任务用到的每条规则命中几次、怎么处理的（result.user_rules， 由 core/user_rules/session.RuleSessio… |
+| `ui/src/views/tasks.ts` | 任务中心视图 —— 列表 + 任务详情，唯一全量任务视图（对应样张屏⑥） |
+| `ui/src/views/tm-switches.ts` | 记忆库的三个开关：「翻译参数 · 记忆库」卡片和记忆库页右上角「设置」共用这一份 定义，两处改的都是 settings.tm 里的同一项 |
+| `ui/src/views/word.ts` | Word 工作区视图 —— 薄封装 |
+| `ui/src/views/workspace-output-location.ts` | 工作台：「输出位置」区（输出到哪里、文件名怎么起）和它的设置保存 |
+| `ui/src/views/workspace-pdf-pages.ts` | 翻译工作区 · PDF 逐页面板：页恢复卡片、逐页审核卡片（失败页批量重跑、分组折叠、 只看有问题的页）、页对比弹窗，以及这些面板共用的逐页快照拉取 |
+| `ui/src/views/workspace-pdf-route.ts` | 工作台：PDF 页的「翻译方式」区（按页自动选择 / 整页图像翻译）和本机条件、所选文件页面类型的查询 |
+| `ui/src/views/workspace-resume-modal.ts` | 工作台：「上次翻到一半」的续译弹窗 |
+| `ui/src/views/workspace-revision-modal.ts` | 工作台：Word 文件里有未接受的修订时，开始前问怎么处理的弹窗 |
+| `ui/src/views/workspace-source-stats.ts` | 工作台：读取时没数的文件（「统计中」），读取完以后一个一个地数 |
+| `ui/src/views/workspace-start-blocked.ts` | 工作台：点「开始翻译」被拦下（缺模型、缺组件等）时的说明弹窗 |
+| `ui/src/views/workspace-user-rules.ts` | 翻译页右栏「我的规则」一格（工作包 6.1）：已启用 N 条 · 本次使用 开关 · 管理 ↗ |
+| `ui/src/views/workspace-util.ts` | 翻译工作区（workspace.ts 及其拆出去的子模块）共用的小工具：建 DOM 节点、从后端 的松散 JSON 里安全取值、脱敏、格式化 |
+| `ui/src/views/workspace.ts` | V9 翻译工作区 —— Excel / Word / PDF / CAD 四个视图共用的布局模板 + 任务生命周期状态机 |
+| `ui/src/window-chrome.ts` | 窗口顶部：不用系统那条单独的标题栏，让灰色画布一直铺到窗口顶上 |
+| `ui/src/word-wrap.ts` | 中文按词换行：界面上的中文只在词和词之间、标点后面换行，不把「程序自动」拆成「程序自 / 动」 |
+<!-- 界面文件速查结束 -->
+
+样式：`ui/src/styles/tokens.css`（档位）、`ui/src/styles/app.css`（共用件样式）、`ui/src/views/*.css`（各页自己的）。
+界面文字：`ui/src/i18n/`（词表在 `catalog/`，用词约定在 `GLOSSARY.md`）。
+
 ## 其他文档
 
-`docs/` 下按日期命名的审计、方案文件是当时的记录，描述的是写作时的代码，可能已经过时；
-以本文、`ADDING_A_TRANSLATION_PAGE.md`、`KNOWN_ISSUES.md`、`CHANGELOG.md` 和 `docs/adr/`
-为准。
+| 文档 | 管什么 |
+|---|---|
+| 根目录 `AGENTS.md` | 所有改动都要守的规则，开头有「改哪里先读哪份」 |
+| [UI_DESIGN.md](UI_DESIGN.md)、[UI_TEXT_FIT.md](UI_TEXT_FIT.md) | 界面规范、文字放不下时怎么排 |
+| [ADDING_A_TRANSLATION_PAGE.md](ADDING_A_TRANSLATION_PAGE.md)、[EXTENSIONS.md](EXTENSIONS.md) | 新增内置板块、制作扩展 |
+| [VERIFICATION_BATCHES.md](VERIFICATION_BATCHES.md) | 攒批验证和待批测的开关 |
+| [TAURI_DISTRIBUTION_WORKFLOW.md](TAURI_DISTRIBUTION_WORKFLOW.md)、[TAURI_UPGRADE_CHECKLIST.md](TAURI_UPGRADE_CHECKLIST.md) | 打包发版、升级 tauri |
+| [KNOWN_ISSUES.md](KNOWN_ISSUES.md)、[CHANGELOG.md](CHANGELOG.md)、`docs/adr/` | 已知问题、更新日志、架构决定 |
+| [TRANSLATION_UPGRADE_DESIGN_2026-12-02.md](TRANSLATION_UPGRADE_DESIGN_2026-12-02.md) 等带日期的三份 | 翻译升级的设计记录，开头写了哪些部分仍然有效 |
+| [archive/](archive/README.md) | 历史文档：旧审计、做完的方案、验收记录、样稿。**描述的是当时的代码，不要据此改代码** |
+
+文档由 `scripts/check_docs.py` 把关（PR 检查里跑）：现行文档指向的文件必须存在，`docs/` 顶层每份文档开头写明
+管什么，上面的界面文件速查和代码一致，改了关键代码要同步改对应文档。做完的方案和记录移到 `docs/archive/`。

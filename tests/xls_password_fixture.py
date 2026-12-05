@@ -1,6 +1,6 @@
 """测试用：现场生成一个「设了打开密码」的 BIFF8 .xls，不依赖任何第三方库。
 
-libreoffice 路线的遗留未核实点（docs/LIBREOFFICE_XLS_ROUTE_2026-08-30.md:97）要求
+libreoffice 路线的遗留未核实点（docs/archive/LIBREOFFICE_XLS_ROUTE_2026-08-30.md:97）要求
 补上「损坏文件、密码保护文件」的具体报错形态。损坏文件可以用截断真实文件来造，
 密码保护文件却没法用 xlwt 直接写——它只支持工作表保护，不写 FILEPASS。仓库的测试
 依赖里也没有 xlwt（requirements-test.txt），构建机上连生成夹具的路都没有。

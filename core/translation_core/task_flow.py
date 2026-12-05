@@ -20,6 +20,8 @@ from __future__ import annotations
 
 from loguru import logger
 
+from core.review_edit import record as review_record
+from core.review_edit import replay as review_replay
 from core.translation_core.hooks import TASK_POSITION_ORDER, DedupScope, Position
 from core.translation_core.registry import StepSheet, TaskFacts, step_sheet
 from core.translation_core.task_job import TaskJob, TaskScopeShell
@@ -57,7 +59,28 @@ class TaskCoreFlow:
             rule.run(job)
 
     def translate(self, job: TaskJob) -> None:
-        """记忆库 + 模型翻译 + 修复 + 检查 + 存记忆库，最终译文在 ``job.translations``。"""
+        """记忆库 + 模型翻译 + 修复 + 检查 + 存记忆库，最终译文在 ``job.translations``。
+
+        「复核译文」写回时（``core.review_edit.replay``）不翻译：定稿状态从记录里取，改过的换成改后的。
+        正常翻译时把定稿状态记下来（``core.review_edit.record``），不改变这里的任何结果。
+        """
+        plan = review_replay.current()
+        if plan is not None:
+            plan.apply_task(job)
+            return
+        recorder = review_record.current()
+        if recorder is not None:
+            recorder.task_core_begin(job)
+        try:
+            self._translate(job)
+        except BaseException:
+            if recorder is not None:
+                recorder.task_core_failed()
+            raise
+        if recorder is not None:
+            recorder.task_core_end(job)
+
+    def _translate(self, job: TaskJob) -> None:
         shell = self.shell
         sheet = self.sheet(job)
 

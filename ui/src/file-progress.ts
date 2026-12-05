@@ -1,3 +1,4 @@
+// 文件进度状态：工作区和任务页共用的「每个文件翻到哪一步」的状态处理（带版本号，旧消息不覆盖新状态）。
 import { t, localized } from "./i18n";
 
 /** Shared, revision-aware file status handling for workspace and task center. */

@@ -1,6 +1,6 @@
 """看门狗：收尾预算必须包住内层那条串行链，而且要等它真的收完再走。
 
-对应 docs/CODE_AUDIT_2026-08-31.md 中-5。壳被强杀（Force Quit、Tauri 崩溃）
+对应 docs/archive/CODE_AUDIT_2026-08-31.md 中-5。壳被强杀（Force Quit、Tauri 崩溃）
 时 Rust 侧没机会发 SIGTERM，收尾全靠 ``api/launcher.py`` 的 parent watchdog：
 发现父进程没了 → ``begin_shutdown`` 置停止标志 → ``server.should_exit = True``
 → 然后等内层链走完。

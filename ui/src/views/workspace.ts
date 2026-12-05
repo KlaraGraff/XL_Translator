@@ -56,8 +56,9 @@ import {
 } from "../components";
 import { icon, type IconName } from "../icons";
 import { navigate, type ViewParams } from "../router";
-import { setGuideEntry, setTopbar } from "../shell";
-import { maybeAutoShowGuide, openGuide } from "../guide";
+import { setTopbar } from "../shell";
+import { maybeAutoShowGuide } from "../guide";
+import { setGuideFactsProvider, type GuideFacts } from "../guide-pages";
 import { stopConfirmBody, taskStateWord } from "../task-state-labels";
 // 任务中心是活动任务徽标的权威来源；新任务刚提交时要主动通知它，别等它自己巡检。
 import { noteTaskStarted } from "./tasks";
@@ -1128,8 +1129,6 @@ export function mountWorkspace(container: HTMLElement, params: ViewParams, surfa
   userRulesWatch.get(surface)?.();
   userRulesWatch.set(surface, onRulesChanged(() => rerender(surface)));
   if (surface === "pdf") markPdfRouteCapsStale();
-  // PDF / CAD 页顶栏的「使用说明」：随时再打开图文指引。
-  if (surface === "pdf" || surface === "cad") setGuideEntry({ label: t("使用说明"), onClick: () => openGuide(surface) });
   // 中途切走再回来时任务还在跑（st.task 是模块级状态），静默计时器得跟着这一屏重新起。
   if (st.task && !st.task.task.terminal) startSilenceTicker(surface);
   renderLoading(container, surface);
@@ -1164,9 +1163,9 @@ export function mountWorkspace(container: HTMLElement, params: ViewParams, surfa
           void showResumeModal(surface, st);
         }
       }
-      // 第一次进这一页自动弹图文指引；任务状态到这里才确定。有任务在跑、或刚弹了续译
-      // 弹窗时这次不弹，等下次进入。
-      if ((surface === "pdf" || surface === "cad") && !resumeShown) {
+      // 第一次进这一页自动弹使用说明（顶栏入口由 guide.ts 跟着换页挂）；任务状态到这里才确定。
+      // 有任务在跑、或刚弹了续译弹窗时这次不弹，等下次进入。
+      if (!resumeShown) {
         void maybeAutoShowGuide(surface, () => !isCurrent() || Boolean(st.task && !st.task.task.terminal));
       }
     })
@@ -1176,6 +1175,23 @@ export function mountWorkspace(container: HTMLElement, params: ViewParams, surfa
       if (st.renderer) renderInto(container, surface);
     });
 }
+
+// 使用说明第二屏「默认会翻译什么」按右栏现在的设置生成（guide-pages.ts）。
+setGuideFactsProvider((key): GuideFacts | null => {
+  const surface = key as Surface;
+  if (!isExtSurface(surface) && !(surface in TOGGLES)) return null;
+  const st = stateOf(surface);
+  return {
+    toggles: surfaceToggles(surface).map((toggle) => ({ key: toggle.key, label: toggle.label, on: Boolean(st.toggles.get(toggle.key)) })),
+    choices: surfaceChoices(surface).map((choice) => {
+      const value = st.choices.get(choice.key) ?? choice.default;
+      return { label: choice.label, value: choice.choices.find((item) => item.value === value)?.label ?? value };
+    }),
+    pdfRoute: st.pdfRoute === "image" ? "image" : "auto",
+    cadDisplay: cadChoice("display_mode", CAD_DISPLAY_MODES, "translation"),
+    cadLocked: surface === "cad" ? cadLockNames("blocks").length + cadLockNames("layers").length : 0,
+  };
+});
 
 /** CAD：查询图纸转换工具的连接状态。失败不打断页面——没有结果时按「未知」处理，
  *  扫描时后端会再回一次最新状态。 */
@@ -1204,7 +1220,6 @@ export function unmountWorkspace(surface: Surface): void {
   const scanToast = scanToasts.get(surface);
   if (scanToast) dismissToast(scanToast);
   scanToasts.delete(surface);
-  setGuideEntry(null);
   stateOf(surface).renderer = null;
   // 离开这一屏后没人看那句「已等待 N 秒」，计时器再走就是白转（rerender 也已经是空操作）。
   // 任务本身不受影响：事件流由 watchTask 维护，回到这一屏时 startSilenceTicker 会重新起。

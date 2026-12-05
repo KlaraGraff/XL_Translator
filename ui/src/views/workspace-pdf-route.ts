@@ -138,7 +138,7 @@ export function buildPdfRouteSection(st: SurfaceState, active: boolean): HTMLEle
     label: t("翻译方式"),
     // 细节交给图文指引（guide.ts），问号里只留一句话。
     hint: t("按页自动选择：程序看每一页是什么、选合适的方式，最后拼回一份 PDF。全部用图像翻译：每页交给图像模型重新生成。"),
-    hintAction: { label: t("查看图文说明"), onClick: () => openGuide("pdf") },
+    hintAction: { label: t("查看图文说明"), onClick: () => openGuide("pdf", "methods") },
     options: [
       { value: "auto", label: t("按页自动选择"), tag: t("推荐"), description: t("文字和表格重新排版，图纸只换文字，扫描页用图像翻译，最后拼回一份 PDF") },
       { value: "image", label: t("全部用图像翻译"), description: t("每一页都交给图像模型重新生成，适合整份扫描件和照片；费用较高") },

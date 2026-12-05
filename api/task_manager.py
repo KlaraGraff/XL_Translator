@@ -51,6 +51,9 @@ from core.task_runner_messages import (
 )
 from core.task_runner_messages import ConnectionSwitchMsg
 from api.surfaces import RunnerRequest, get_surface
+from core.review_edit.ledger import save as save_review_ledger
+from core.review_edit.record import Recorder as ReviewRecorder
+from core.review_edit.surfaces import review_edit_supported
 from api.task_contracts import (  # noqa: F401 - re-exported
     Runner,
     TaskConflictError,
@@ -234,6 +237,8 @@ class TranslationTaskManager:
         self._history_warning_tasks: set[str] = set()
         self._pending_history: dict[str, dict[str, Any]] = {}
         self._pending_history_lock = threading.RLock()
+        # 「复核译文」：运行中任务的译文记录器（任务结束时整理存盘，见 core.review_edit）。
+        self._review_recorders: dict[str, tuple[Any, PreparedTask]] = {}
         # One background writer for every running task (see _history_writer_loop).
         self._history_flush_interval = HISTORY_FLUSH_INTERVAL_SECONDS
         self._history_writer: threading.Thread | None = None
@@ -786,6 +791,7 @@ class TranslationTaskManager:
                     api_schedulers=api_schedulers,
                     connection_chains=prepared.connection_chains,
                 )
+            self._attach_review_recorder(task_id, prepared, runner)
             task = ApiTask(
                 task_id=task_id,
                 surface=prepared.surface,
@@ -2061,6 +2067,8 @@ class TranslationTaskManager:
             # 它就记成「没有」。也要赶在 runner 换成 RetiredRunner 之前（连接摘要
             # 用它冻结的那份设置）。
             self._archive_diagnostics(task)
+            # 「复核译文」的译文记录也赶在终态之前存好：界面一看到任务结束就会问能不能打开。
+            self._save_review_ledger(task, state, result)
             task.terminal = True
             task.updated_at = time.time()
             # Append while still holding the condition (it is reentrant): a
@@ -2069,6 +2077,122 @@ class TranslationTaskManager:
             self._append_event(task, event_type, task.result)
         task.lease.release()
         self._retire_terminal_task(task)
+
+    # ── 复核译文：任务的译文记录 ─────────────────────────
+
+    def _attach_review_recorder(self, task_id: str, prepared: PreparedTask, runner: Any) -> None:
+        """Word、Excel 和扩展格式（PPT、字幕、文本……）的任务记下译文，翻完以后能「复核译文」。"""
+        if not review_edit_supported(prepared.surface):
+            return
+        source = Path(prepared.source_path)
+        request = {
+            "surface": prepared.surface,
+            "source_root": str(source if source.is_dir() else source.parent),
+            "source_lang": prepared.source_lang,
+            "target_lang": str(getattr(prepared.settings, "target_lang", "") or ""),
+            "untranslated_only": bool(prepared.options.untranslated_only or prepared.options.resume_output_dir),
+            "options": prepared.options,
+            "settings": prepared.settings,
+        }
+        recorder = ReviewRecorder(task_id, request)
+        runner.review_recorder = recorder
+        self._review_recorders[task_id] = (recorder, prepared)
+
+    def _save_review_ledger(self, task: ApiTask, state: str, result: dict[str, Any]) -> None:
+        recorders = getattr(self, "_review_recorders", None)
+        entry = recorders.pop(task.task_id, None) if recorders is not None else None
+        if entry is None:
+            return
+        recorder, prepared = entry
+        save_review_ledger(
+            recorder,
+            task_id=task.task_id,
+            state=state,
+            result=result,
+            files=list(prepared.files),
+            request=recorder.request,
+        )
+
+    def build_review_runner(
+        self,
+        *,
+        surface: TaskSurface,
+        files: list[Any],
+        settings: AppSettings,
+        source_root: Path,
+        options: TaskOptions,
+        source_lang: str,
+    ) -> Runner:
+        """「按修改写回」用的执行器：和原任务同样的设置和文件，不占资源组（不调用模型）。"""
+        return self._build_runner(
+            surface=surface,
+            files=files,
+            settings=settings,
+            source_root=source_root,
+            options=options,
+            source_lang=source_lang,
+            key_overrides={},
+        )
+
+    def apply_review_rewrite(
+        self,
+        task_id: str,
+        result: dict[str, Any],
+        log_lines: list[str],
+        *,
+        manual_count: int,
+    ) -> None:
+        """写回以后：任务结果换上新的复核清单和统计（多一格「手动修改」），运行日志末尾追加几行。"""
+        patch: dict[str, Any] = {
+            key: result[key]
+            for key in ("review", "issues", "files", "file_results", "report_path")
+            if key in result
+        }
+        new_kpi = dict(result.get("kpi") or {})
+
+        def merged(old: dict[str, Any]) -> dict[str, Any]:
+            out = dict(old)
+            previous_kpi = dict(old.get("kpi") or {})
+            out.update(_sanitize_task_data(patch))
+            kpi = {**previous_kpi, **new_kpi}
+            for key in ("elapsed_sec", "tm_hit_count", "model_translation_text_count"):
+                if key in previous_kpi:
+                    kpi[key] = previous_kpi[key]
+            kpi["manual_edit_count"] = int(manual_count)
+            out["kpi"] = kpi
+            return out
+
+        try:
+            task = self._get_task(task_id)
+        except TaskNotFoundError:
+            task = None
+        if task is not None:
+            with task.condition:
+                task.result = merged(dict(task.result or {}))
+            for line in log_lines:
+                self._append_event(task, "log", {"level": "OK", "message": line})
+            self._persist_task(task)
+            return
+        record = self._history_record(task_id)
+        if record is None:
+            return
+        record["result"] = merged(dict(record.get("result") or {}))
+        logs = list(record.get("logs") or [])
+        next_id = max((int(item.get("event_id") or 0) for item in logs), default=0) + 1
+        for offset, line in enumerate(log_lines):
+            logs.append({
+                "event_id": next_id + offset,
+                "level": "OK",
+                "stage": "runner",
+                "message": sanitize_task_log_message(line),
+            })
+        record["logs"] = logs[-MAX_TASK_LOG_LINES:]
+        record["updated_at"] = time.time()
+        with self._pending_history_lock:
+            try:
+                self._history.upsert(record)
+            except (TaskHistoryError, OSError) as exc:
+                logger.warning(f"写回后的任务记录没存下：{exc!r}")
 
     def _archive_diagnostics(self, task: ApiTask) -> None:
         """Leave the anonymous support record that 「导出诊断」 exports.

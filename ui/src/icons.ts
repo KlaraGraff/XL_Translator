@@ -1,4 +1,4 @@
-// V9 图标库 —— 从 docs/mockups/2026-08-06_v9_full_redesign.html 的 <symbol> 定义原样迁移。
+// V9 图标库 —— 从 docs/archive/mockups/2026-08-06_v9_full_redesign.html 的 <symbol> 定义原样迁移。
 // 用法：应用启动时调用一次 injectIconSprite() 把 <symbol> 表注入文档，
 // 之后各处用 icon("excel") 取一个可直接 append 的 <svg><use> 元素。
 
@@ -42,6 +42,7 @@ export const ICON_NAMES = [
   "trans",
   "star",
   "rules",
+  "copy",
 ] as const;
 
 export type IconName = (typeof ICON_NAMES)[number];
@@ -148,6 +149,10 @@ const SYMBOLS: Record<IconName, { viewBox: string; body: string }> = {
     viewBox: "0 0 24 24",
     body: '<path d="M14.5 5.5 18.5 9.5 8.5 19.5H4.5V15.5Z"/><path d="m12.5 7.5 4 4"/>',
   },
+  copy: {
+    viewBox: "0 0 24 24",
+    body: '<rect x="8.5" y="8.5" width="11" height="11" rx="2"/><path d="M15.5 8.5V6.5a2 2 0 0 0-2-2h-7a2 2 0 0 0-2 2v7a2 2 0 0 0 2 2h2"/>',
+  },
   trash: {
     viewBox: "0 0 24 24",
     body: '<path d="M4.5 6.5h15M9.5 6V4.5h5V6M6.5 6.5l1 13h9l1-13M10 10.5v5.5M14 10.5v5.5"/>',
@@ -160,7 +165,7 @@ const SYMBOLS: Record<IconName, { viewBox: string; body: string }> = {
     viewBox: "0 0 24 24",
     body: '<path d="M6 3.5h8.5L19.5 8.5V18a2.5 2.5 0 0 1-2.5 2.5H6A2.5 2.5 0 0 1 3.5 18V6A2.5 2.5 0 0 1 6 3.5Z"/><path d="M14 3.5V9h5.5"/>',
   },
-  // 更新流程用的四个（对照 docs/mockups/2026-08-11_in-app-update.html 的 <symbol>，
+  // 更新流程用的四个（对照 docs/archive/mockups/2026-08-11_in-app-update.html 的 <symbol>，
   // 笔画粗细与既有图标统一为 1.6px 线框风格）。
   down: {
     viewBox: "0 0 24 24",

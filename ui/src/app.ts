@@ -17,6 +17,7 @@ import { isTauri } from "@tauri-apps/api/core";
 import { dispatchPaths } from "./drop-dispatch";
 import { dragEnded, dragOverAt, installDropGlow, resetDropGlow } from "./drop-glow";
 import { checkFirstLaunch } from "./quickstart";
+import { initGuides } from "./guide";
 import { refreshModelPill } from "./model-pill";
 import { runBackgroundUpdateCheck } from "./update-controller";
 import { mountUpdateToast } from "./update-toast";
@@ -261,6 +262,8 @@ function main(): void {
   registerViewAlias("plugins", "extensions", { tab: "components" });
   registerViewAlias("mcp", "extensions", { tab: "agents" });
 
+  // 各页顶栏「使用说明」跟着换页挂上，第一次进规则、记忆库、扩展页时自动弹（翻译页由 workspace.ts 弹）。
+  initGuides();
   navigate("home");
   // 「我的规则」：内部开关打开时侧栏才显示这一项，翻译页右栏也据此显示条数。读不出时不显示。
   void loadRules().catch((error) => console.debug("user rules not loaded", error));

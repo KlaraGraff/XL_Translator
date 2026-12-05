@@ -1,6 +1,6 @@
 """Phase 4 的 Excel 控件有一份可自动跑的界面断言。
 
-docs/validation/2026-07-24_phase-04-excel_acceptance.md:52 记的是「未取得手工 UI DOM/截图断言，
+docs/archive/validation/2026-07-24_phase-04-excel_acceptance.md:52 记的是「未取得手工 UI DOM/截图断言，
 原因是当前 macOS 锁屏」；后来 2026-10-02 的 workspace-status-regression.mjs 也只跑了扫描 →
 开始 → 完成 → 重扫 → 任务中心。脚本在 ``tests/excel_controls_ui.mjs``：在 Node 里用最小 DOM
 直接跑 ``ui/src/views/workspace.ts`` 与 ``ui/src/components.ts`` 的真代码，渲染「高级」折叠块，

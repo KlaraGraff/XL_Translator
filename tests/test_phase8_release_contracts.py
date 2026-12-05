@@ -15,9 +15,9 @@ from scripts.verify_release_metadata import is_stable_tag, release_metadata_erro
 
 ROOT = Path(__file__).resolve().parents[1]
 
-_PLAN = ROOT / "docs" / "upgrade-functional-migration-implementation-plan.md"
-_DECISIONS = ROOT / "docs" / "upgrade-functional-migration-decisions.md"
-_ROUTE_B = ROOT / "docs" / "validation" / "2026-07-16_route_b_tauri_final_acceptance.md"
+_PLAN = ROOT / "docs" / "archive" / "upgrade-functional-migration-implementation-plan.md"
+_DECISIONS = ROOT / "docs" / "archive" / "upgrade-functional-migration-decisions.md"
+_ROUTE_B = ROOT / "docs" / "archive" / "validation" / "2026-07-16_route_b_tauri_final_acceptance.md"
 
 
 class Phase8ReleaseContractsTests(unittest.TestCase):
@@ -232,7 +232,7 @@ class Phase8ReleaseContractsTests(unittest.TestCase):
 
 # ── 真实 Key 暂缓项登记（最终发布门 14.2）───────────────────────────────
 #
-# `docs/upgrade-functional-migration-implementation-plan.md:602` 把「真实 Key 暂缓项
+# `docs/archive/upgrade-functional-migration-implementation-plan.md:602` 把「真实 Key 暂缓项
 # 单独列出，不伪装成通过」写进最终发布门。这条门要的不是真实 Key 跑通（外部条件一直
 # 没提供，按既定例外继续暂缓），而是暂缓这件事本身白纸黑字摆着：哪几项、为什么没跑、
 # 要什么条件才能跑，并且不能给它们盖上 PASS。下面三个用例钉住这份账，防的是最容易被

@@ -1,6 +1,6 @@
 // Excel 页 Phase 4 的四个控件（公式回填 / 用 Excel 调行高 / 保持行高 / 仅补译）的界面回归。
 //
-// docs/validation/2026-07-24_phase-04-excel_acceptance.md:52 记着「未取得手工 UI DOM/截图断言，
+// docs/archive/validation/2026-07-24_phase-04-excel_acceptance.md:52 记着「未取得手工 UI DOM/截图断言，
 // 原因是当前 macOS 锁屏」，之后 2026-10-02 的 workspace-status-regression.mjs 也只跑了
 // 扫描 → 开始 → 完成 → 重扫 → 任务中心，一个 Excel 选项都没碰。这里补上那一段：在 Node 里
 // 用一套最小 DOM 直接跑 ui/src/views/workspace.ts 与 ui/src/components.ts 的真代码，
@@ -237,6 +237,8 @@ function createWorkspace() {
     rulesUsedThisRun: () => true,
     setRulesUsedThisRun: () => {},
     onRulesChanged: () => () => {},
+    // 使用说明（guide-pages.ts）：workspace.ts 加载时登记右栏设置的提供者，这里不画说明。
+    setGuideFactsProvider: () => {},
   });
 
   vm.runInContext(loadModule("ui/src/components.ts"), context);

@@ -1,0 +1,24 @@
+# scripts/check_docs.py 不查的写法：不是本仓库里的文件。一行一个，# 后面写原因。
+settings.json            # 用户数据目录里的文件
+keys.json                # 同上
+tm.db                    # 同上
+latest.json              # 发布端的更新清单
+index.json               # 扩展列表仓库生成的文件
+engine.json              # 运行时写在数据目录
+installed.json           # 同上
+key_origins.json         # 同上
+writeback.json           # 任务输出目录里的文件
+需复核清单.txt            # 任务输出目录里的文件
+claude_desktop_config.json  # 用户电脑上别的软件的配置
+.mcp.json                # 同上
+.cursor/mcp.json         # 同上
+ui/node_modules          # 安装依赖后才有
+schema/entry.schema.json # 在扩展列表仓库 XL_Translator-extensions
+scripts/check_entries.py # 同上
+src/lib.rs               # tauri 插件源码里的文件
+src/updater.rs           # 同上
+src/app.rs               # 同上
+ui/src/views/新板块.ts    # 教程里的占位写法
+core/新板块_task_runner.py # 同上
+api/surfaces/新板块.py    # 同上
+docs/release-notes/vX.Y.Z.md # 占位写法

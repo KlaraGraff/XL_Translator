@@ -125,6 +125,24 @@ class CadReviewRewriteRequest(BaseModel):
     files: list[str] = Field(default_factory=list)
 
 
+class ReviewEditSaveRequest(BaseModel):
+    """复核译文：改一条。``undo`` 撤销这条，``keep_source`` 改成保留原文。"""
+
+    file: str = Field(min_length=1)
+    key: str = Field(min_length=1)
+    value: str = ""
+    undo: bool = False
+    keep_source: bool = False
+    # 「没问题」：这条复核是误报，译文不改。
+    confirm: bool = False
+
+
+class ReviewEditImportRequest(BaseModel):
+    """导回改好的 Excel：base64，不带 data: 前缀。"""
+
+    data: str = Field(min_length=1)
+
+
 class CadInspectRequest(BaseModel):
     """逐张统计 / 扫描图块名：一次只开一张图（DWG 会转换并缓存给翻译任务用）。"""
 
@@ -432,6 +450,8 @@ class UpdatePreferencesRequest(BaseModel):
     quick_start_completed: bool | None = None
     pdf_guide_seen: bool | None = None
     cad_guide_seen: bool | None = None
+    # 只合并传来的几页，不清掉别的页；版本号只增不减。
+    guides_seen: dict[str, int] | None = None
 
 
 class MaintenanceClearRequest(BaseModel):

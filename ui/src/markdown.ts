@@ -5,7 +5,7 @@
 // 走 innerHTML 等于把远端字符串当代码执行。这里全程用 createElement / createTextNode
 // 拼 DOM，任何尖括号都只会以字面文本出现在界面上。
 //
-// 目标样式见 docs/mockups/2026-08-11_in-app-update.html 的 `.rn` 规则组。
+// 目标样式见 docs/archive/mockups/2026-08-11_in-app-update.html 的 `.rn` 规则组。
 
 /**
  * 「下载」「校验」这类小节在应用内没有意义：更新器自己下载、自己验签，

@@ -2,7 +2,7 @@
 """
 翻译单元台账（Word / Excel 两条流水线共用）。
 
-设计背景见 docs/redesign/2026-08-14_residual_repair_pipeline.md §3.6。
+设计背景见 docs/archive/redesign/2026-08-14_residual_repair_pipeline.md §3.6。
 核心立场：每个翻译单元从进入流水线到落盘只有一条状态轨迹；报告、底色、
 TM 写入决策都是台账的过滤视图，而不是各环节各自攒的条目——段号基准
 不一致、条目互相打架、单元静默蒸发这三类历史问题在此结构下不可能复发。

@@ -191,6 +191,8 @@ from core.translation_core.rules_memory import final_text as tm_final_text
 from core.translation_core.rules_memory import store_pairs, write_memory_safely
 from core.translation_core.rules_task import ResidualRepairOutcome
 from core.translation_core.task_flow import TaskCoreFlow
+from core.review_edit import record as review_record
+from core.review_edit import replay as review_replay
 from core.translation_core.task_job import TaskJob
 from core import full_review_step
 from core.numbered_batch import numbered_enabled
@@ -822,8 +824,11 @@ class WordTaskRunner(TextRunnerSharedMixin, BaseTaskRunner):
         self._position_outputs: dict[str, Path] = {}
 
         try:
-            config_check = check_translation_api_config(settings)
-            if not config_check.ok:
+            # 「复核译文」写回时不用模型，不查模型设置（core.review_edit）。
+            config_check = (
+                check_translation_api_config(settings) if review_replay.current() is None else None
+            )
+            if config_check is not None and not config_check.ok:
                 detail = f"（{config_check.detail}）" if config_check.detail else ""
                 self._file_progress.emit_many("unstarted", "not_started")
                 self._queue.put(ErrorMsg(message=f"{config_check.message}{detail}"))
@@ -839,7 +844,7 @@ class WordTaskRunner(TextRunnerSharedMixin, BaseTaskRunner):
             batch_sizer = task_sizer(settings, "word", self._rate, model_config)
             # 最后一轮重译换更强的模型（细则 Q4，core.strong_retry）：配了另一个清洗模型才换。
             strong_retry = strong_retry_for(settings, log=self._log)
-            engine = build_engine(engine_settings_for_rate(settings, self._rate))
+            engine = self._review_engine(lambda: build_engine(engine_settings_for_rate(settings, self._rate)))
             system_prompt = get_system_prompt(
                 settings,
                 target_lang=target_lang,
@@ -1230,7 +1235,15 @@ class WordTaskRunner(TextRunnerSharedMixin, BaseTaskRunner):
                 else:
                     raise TaskStopped("任务已停止，未获得可写入的 Word 翻译结果。")
 
-            self._place_missing_inline_marks(engine, global_translations, target_lang=target_lang)
+            plan = review_replay.current()
+            if plan is not None:
+                # 「复核译文」写回：段内格式标记不再请模型补，用记录里补好的（改过的按整段写）。
+                plan.restore_after_marks(self)
+            else:
+                self._place_missing_inline_marks(engine, global_translations, target_lang=target_lang)
+                recorder = review_record.current()
+                if recorder is not None:
+                    recorder.note_marks(self._inline_mark_engine)
 
             self._queue.put(StatusMsg(phase_desc=f"状态：[阶段 3/{phase_total}] 正在生成双语 Word…"))
             self._file_progress.emit_many("waiting", "generate")
