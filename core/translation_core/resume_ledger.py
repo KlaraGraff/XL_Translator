@@ -91,15 +91,27 @@ class LedgerWriter:
             record["e"] = bool(eligible)
         self._write(record)
 
+    def task(self, *, surface: str, target_lang: str, files: Iterable[str]) -> None:
+        """第一行：这次任务是哪一页、译成什么、有哪些文件（扫描时据此认出「这批文件上次没翻完」）。"""
+        self._write({"k": "task", "surface": surface, "target": target_lang, "files": [str(item) for item in files]})
+
+    def file(self, path: str, total: int) -> None:
+        """一个文件开始翻译：要翻的句子数（扫描时算「还差几段」）。"""
+        self._write({"k": "file", "f": str(path), "n": int(total)})
+
     def finals(
         self,
         fp: str,
         pairs: Mapping[str, str],
         marked: Mapping[str, Any] | None = None,
         terms: Mapping[str, str] | None = None,
+        *,
+        file: str = "",
     ) -> None:
         for source, translation in pairs.items():
             record: dict[str, Any] = {"k": "final", "p": fp, "s": source, "t": translation}
+            if file:
+                record["f"] = file
             entry = (marked or {}).get(source)
             if entry is not None:
                 record["m"] = list(entry)
@@ -164,6 +176,40 @@ def load(paths: Iterable[Path]) -> Replay:
                     (translation, marked, str(record.get("l") or ""), bool(record.get("e")))
                 )
     return replay
+
+
+def read_task(path: Path) -> dict[str, Any] | None:
+    """只读第一行的任务记录（扫描时用，不读整份）。"""
+    try:
+        with Path(path).open(encoding="utf-8") as handle:
+            record = json.loads(handle.readline())
+    except (OSError, ValueError) as exc:
+        logger.debug(f"[续译记录] 读不出 {path} 的任务记录：{exc!r}")
+        return None
+    return record if isinstance(record, dict) and record.get("k") == "task" else None
+
+
+def file_progress(path: Path) -> dict[str, tuple[int, int]]:
+    """每个开始翻过的文件：(要翻的句子数, 已定稿句数)。"""
+    totals: dict[str, int] = {}
+    done: dict[str, set[str]] = {}
+    try:
+        lines = Path(path).read_text(encoding="utf-8").splitlines()
+    except OSError as exc:
+        logger.debug(f"[续译记录] 读不了 {path}：{exc!r}")
+        return {}
+    for line in lines:
+        try:
+            record = json.loads(line)
+            kind = record["k"]
+        except (ValueError, KeyError, TypeError) as exc:
+            logger.debug(f"[续译记录] 跳过读不出的一行：{exc!r}")
+            continue
+        if kind == "file":
+            totals[str(record.get("f"))] = int(record.get("n") or 0)
+        elif kind == "final" and record.get("f"):
+            done.setdefault(str(record["f"]), set()).add(str(record.get("s")))
+    return {name: (total, min(total, len(done.get(name, ())))) for name, total in totals.items()}
 
 
 class ReplayEngine:
@@ -273,4 +319,14 @@ class ReplayEngine:
         return results
 
 
-__all__ = ["LEDGER_NAME", "LedgerWriter", "Replay", "ReplayEngine", "fingerprint", "load", "term_signature"]
+__all__ = [
+    "LEDGER_NAME",
+    "LedgerWriter",
+    "Replay",
+    "ReplayEngine",
+    "file_progress",
+    "fingerprint",
+    "load",
+    "read_task",
+    "term_signature",
+]

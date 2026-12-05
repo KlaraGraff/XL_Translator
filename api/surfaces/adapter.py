@@ -412,7 +412,7 @@ class AdapterSurface(Surface):
         )
         from core.adapter_runner import AdapterTaskRunner  # 用到时再加载（工作包 1.9）
 
-        return AdapterTaskRunner(
+        runner = AdapterTaskRunner(
             request.files,
             host=self.host,
             service=service,
@@ -432,6 +432,10 @@ class AdapterSurface(Surface):
             fallback_used=output_resolution.fallback_used,
             surface_key=self.key,
         )
+        # 「继续上次翻译」：上次的输出文件夹，执行器据此找那次的续译记录（内部开关 resume_ledger）。
+        if request.options.resume_output_dir:
+            runner.resume_output_dir = request.options.resume_output_dir
+        return runner
 
 
 def register_bundled_adapters(directory: str | Path | None = None) -> list[str]:

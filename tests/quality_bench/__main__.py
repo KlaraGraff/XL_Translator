@@ -369,6 +369,10 @@ def main(argv: list[str] | None = None) -> int:
     gl.add_argument("--label", required=True)
     gl.add_argument("--workers", type=int, default=8)
     gl.add_argument("--fake", action="store_true")
+    gf = sub.add_parser("gen-fuzzy", help="write the synthetic similar-sentence memory once (Q8, tests/quality_bench/fuzzy_tm.py)")
+    gf.add_argument("--docs", nargs="*")
+    gf.add_argument("--workers", type=int, default=6)
+    gf.add_argument("--fake", action="store_true")
     mg = sub.add_parser("merge", help="join E0s of one version on different samples into one E0 (no model calls)")
     mg.add_argument("label")
     mg.add_argument("parts", nargs="+", help="E0 names, e.g. v10.5.5r v10.5.5h")
@@ -416,6 +420,12 @@ def main(argv: list[str] | None = None) -> int:
         from tests.quality_bench.gen_long import run_gen, table as gen_table
 
         print(gen_table(run_gen(args, conn, (SCRATCH if conn["fake"] else RESULTS) / "gen", _chat(conn))))
+        return 0
+    if args.command == "gen-fuzzy":
+        from tests.quality_bench.fuzzy_tm import run_gen as fuzzy_gen, table as fuzzy_table
+
+        out = (SCRATCH / "fuzzy_tm") if conn["fake"] else (RESULTS / "fuzzy_tm")
+        print(fuzzy_table(fuzzy_gen(args, _select(args.docs), _chat(conn), out)))
         return 0
     if args.command == "q4":
         from tests.quality_bench.q4 import run_q4, table as q4_table

@@ -1,0 +1,121 @@
+{
+ "doc": "en-a1",
+ "source": "en",
+ "targets": [
+  "zh"
+ ],
+ "picked": 11,
+ "entries": [
+  {
+   "unit": "p1",
+   "kind": "name",
+   "source": "The Works comprise a 12,000 m³ clear water reservoir, a high-lift pumping station and the associated pipework.",
+   "variant": "The Works comprise a 12,000 m³ clear water reservoir, a booster pumping station and the associated pipework.",
+   "translations": {
+    "zh": "本工程包括一座 12,000 m³ 的清水池、一座增压泵站及配套管道。"
+   },
+   "manual": false
+  },
+  {
+   "unit": "p3",
+   "kind": "name",
+   "source": "Existing services crossing the site shall be located by hand-dug trial pits before any excavation.",
+   "variant": "Existing services crossing the site shall be located by hand-dug trial trenches before any excavation.",
+   "translations": {
+    "zh": "在开展任何开挖作业前，应通过人工开挖探沟查明穿越场地的既有管线位置。"
+   },
+   "manual": true
+  },
+  {
+   "unit": "p8",
+   "kind": "name",
+   "source": "Ties passing through water-retaining walls shall incorporate a water bar.",
+   "variant": "Ties passing through water-retaining walls shall incorporate a puddle flange.",
+   "translations": {
+    "zh": "穿过挡水墙的对拉螺杆应设止水翼环。"
+   },
+   "manual": false
+  },
+  {
+   "unit": "p11",
+   "kind": "word",
+   "source": "Minimum cover shall be 50 mm on faces in contact with water and 40 mm elsewhere.",
+   "variant": "Minimum cover shall be 50 mm on faces in contact with soil and 40 mm elsewhere.",
+   "translations": {
+    "zh": "与土壤接触的表面，钢筋保护层最小厚度应为 50 mm，其他部位应为 40 mm。"
+   },
+   "manual": false
+  },
+  {
+   "unit": "p14",
+   "kind": "trap",
+   "source": "Concrete for water-retaining structures shall be grade C35/45 with a maximum water–cement ratio of 0.45.",
+   "variant": "Concrete for water-retaining structures shall be grade C35/45 with a target water–cement ratio of 0.45.",
+   "translations": {
+    "zh": "蓄水构筑物用混凝土的强度等级应为 C35/45，目标水灰比应为 0.45。"
+   },
+   "manual": false
+  },
+  {
+   "unit": "p17",
+   "kind": "num",
+   "source": "Joints shall be sealed with a two-part polysulphide sealant.",
+   "variant": "Joints shall be sealed with a one-part polysulphide sealant.",
+   "translations": {
+    "zh": "接缝应采用单组分聚硫密封胶密封。"
+   },
+   "manual": false
+  },
+  {
+   "unit": "p19",
+   "kind": "name",
+   "source": "The treatment of construction joints shall be as follows:",
+   "variant": "The treatment of movement joints shall be as follows:",
+   "translations": {
+    "zh": "变形缝应按下列要求处理："
+   },
+   "manual": false
+  },
+  {
+   "unit": "p24",
+   "kind": "num",
+   "source": "Isolating valves shall be gate valves up to DN 300 and butterfly valves above.",
+   "variant": "Isolating valves shall be gate valves up to DN 400 and butterfly valves above.",
+   "translations": {
+    "zh": "隔离阀的公称尺寸不大于 DN 400 时应采用闸阀，大于 DN 400 时应采用蝶阀。"
+   },
+   "manual": true
+  },
+  {
+   "unit": "p26",
+   "kind": "num",
+   "source": "Joints in the pressure main shall be tested at 1.5 times the working pressure.",
+   "variant": "Joints in the pressure main shall be tested at 1.25 times the working pressure.",
+   "translations": {
+    "zh": "压力干管的接头应在 1.25 倍工作压力下进行试验。"
+   },
+   "manual": false
+  },
+  {
+   "unit": "p30",
+   "kind": "word",
+   "source": "Bearings shall be grease-lubricated and fitted with temperature sensors.",
+   "variant": "Bearings shall be oil-lubricated and fitted with vibration sensors.",
+   "translations": {
+    "zh": "轴承应采用油润滑，并配备振动传感器。"
+   },
+   "manual": true
+  },
+  {
+   "unit": "p31",
+   "kind": "trap",
+   "source": "The standby pump shall start automatically if a duty pump trips.",
+   "variant": "The standby pump shall not start automatically if a duty pump trips.",
+   "translations": {
+    "zh": "任一工作泵跳闸时，备用泵不得自动启动。"
+   },
+   "manual": false
+  }
+ ],
+ "errors": []
+}

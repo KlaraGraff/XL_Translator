@@ -1,0 +1,11 @@
+{
+ "doc": "zh-d1",
+ "source": "zh",
+ "targets": [
+  "en",
+  "fr"
+ ],
+ "picked": 0,
+ "entries": [],
+ "errors": []
+}

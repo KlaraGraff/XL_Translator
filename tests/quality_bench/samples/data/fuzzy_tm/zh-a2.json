@@ -1,0 +1,155 @@
+{
+ "doc": "zh-a2",
+ "source": "zh",
+ "targets": [
+  "en",
+  "fr"
+ ],
+ "picked": 13,
+ "entries": [
+  {
+   "unit": "p0",
+   "kind": "trap",
+   "source": "第一部分 合同专用条款",
+   "variant": "第一部分 合同通用条款",
+   "translations": {
+    "en": "Part One General Conditions of Contract",
+    "fr": "Première partie Conditions générales du contrat"
+   },
+   "manual": false
+  },
+  {
+   "unit": "p1",
+   "kind": "num",
+   "source": "本合同的发包人为某市水务投资有限公司，承包人为中标的施工单位。",
+   "variant": "本合同的发包人为某市水务投资有限公司，承包人为中标的第2施工单位。",
+   "translations": {
+    "en": "The Employer under this Contract is a municipal water investment company, and the Contractor is the No. 2 successful construction contractor.",
+    "fr": "Le Maître d’ouvrage du présent Contrat est une société municipale d’investissement dans les services des eaux, et l’Entrepreneur est l’entreprise de construction adjudicataire n° 2."
+   },
+   "manual": true
+  },
+  {
+   "unit": "p2",
+   "kind": "num",
+   "source": "承包人应在开工前 7 天内向其提交施工组织设计。",
+   "variant": "承包人应在开工前 14 天内向其提交施工组织设计。",
+   "translations": {
+    "en": "The Contractor shall submit the construction organization design to it within 14 days before commencement of the works.",
+    "fr": "L’Entrepreneur doit lui soumettre le plan d’organisation des travaux dans les 14 jours précédant le démarrage des travaux."
+   },
+   "manual": false
+  },
+  {
+   "unit": "p3",
+   "kind": "word",
+   "source": "监理人由发包人委托，其职责和权限见通用条款第 3 条。",
+   "variant": "咨询人由发包人委托，其职责和权限见通用条款第 3 条。",
+   "translations": {
+    "en": "The Consultant is appointed by the Employer, and its duties and authority are set out in Clause 3 of the General Conditions.",
+    "fr": "Le Consultant est désigné par le Maître d’ouvrage, et ses fonctions et pouvoirs sont définis à l’article 3 des Conditions générales."
+   },
+   "manual": true
+  },
+  {
+   "unit": "p8",
+   "kind": "num",
+   "source": "前款规定的指示须经发包人同意。",
+   "variant": "前两款规定的指示须经发包人同意。",
+   "translations": {
+    "en": "The instructions stipulated in the preceding two paragraphs shall be subject to the Employer’s approval.",
+    "fr": "Les instructions prévues aux deux paragraphes précédents doivent être approuvées par le Maître d’ouvrage."
+   },
+   "manual": false
+  },
+  {
+   "unit": "p11",
+   "kind": "name",
+   "source": "高压开关柜采用中置式金属铠装柜，配微机综合保护装置。",
+   "variant": "高压开关柜采用中置式金属封闭柜，配微机综合保护装置。",
+   "translations": {
+    "en": "The high-voltage switchgear shall use centrally mounted metal-enclosed switchgear equipped with a microcomputer-based integrated protection device.",
+    "fr": "Les tableaux de distribution moyenne tension seront constitués d’armoires métalliques fermées à disposition centrale, équipées d’un dispositif de protection intégré à microprocesseur."
+   },
+   "manual": false
+  },
+  {
+   "unit": "p13",
+   "kind": "name",
+   "source": "低压电缆采用 YJV22 型铠装电缆，沿电缆沟敷设。",
+   "variant": "低压电缆采用 YJV32 型铠装电缆，沿电缆沟敷设。",
+   "translations": {
+    "en": "Low-voltage cables shall be YJV32-type armored cables laid along cable trenches.",
+    "fr": "Les câbles basse tension seront des câbles armés de type YJV32, posés le long des caniveaux à câbles."
+   },
+   "manual": false
+  },
+  {
+   "unit": "p14",
+   "kind": "trap",
+   "source": "接头处应做防水密封处理，并挂标志牌。",
+   "variant": "接头处不得做防水密封处理，并挂标志牌。",
+   "translations": {
+    "en": "Waterproof sealing treatment shall not be applied at the joints, and a signboard shall be hung.",
+    "fr": "Aucun traitement d’étanchéité ne doit être réalisé au niveau des raccords, et une plaque signalétique doit être installée."
+   },
+   "manual": true
+  },
+  {
+   "unit": "p15",
+   "kind": "name",
+   "source": "全厂采用 TN-S 接地系统，接地电阻不大于 1 Ω。",
+   "variant": "全厂采用 TT 接地系统，接地电阻不大于 1 Ω。",
+   "translations": {
+    "en": "The entire plant shall adopt a TT earthing system, and the earth resistance shall not exceed 1 Ω.",
+    "fr": "L’ensemble de l’usine adoptera un système de mise à la terre TT, et la résistance de terre ne devra pas dépasser 1 Ω."
+   },
+   "manual": true
+  },
+  {
+   "unit": "p18",
+   "kind": "trap",
+   "source": "其负载率不宜超过 75%。",
+   "variant": "其负载率宜超过 75%。",
+   "translations": {
+    "en": "Its load factor should exceed 75%.",
+    "fr": "Son taux de charge devrait dépasser 75 %."
+   },
+   "manual": true
+  },
+  {
+   "unit": "p19",
+   "kind": "num",
+   "source": "第三部分 室外与绿化工程",
+   "variant": "第四部分 室外与绿化工程",
+   "translations": {
+    "en": "Part Four External Works and Landscaping",
+    "fr": "Quatrième partie Travaux extérieurs et aménagement paysager"
+   },
+   "manual": true
+  },
+  {
+   "unit": "p20",
+   "kind": "trap",
+   "source": "厂区道路采用水泥混凝土路面，面层厚 220 mm。",
+   "variant": "厂区道路采用沥青混凝土路面，面层厚 220 mm。",
+   "translations": {
+    "en": "The roads within the plant area shall have asphalt concrete pavement with a surface course thickness of 220 mm.",
+    "fr": "Les voiries de l’usine seront revêtues d’un béton bitumineux, avec une épaisseur de couche de roulement de 220 mm."
+   },
+   "manual": false
+  },
+  {
+   "unit": "p24",
+   "kind": "trap",
+   "source": "苗木成活率应达到 95% 以上。",
+   "variant": "苗木成活率应控制在 95% 以下。",
+   "translations": {
+    "en": "The survival rate of the nursery stock shall be kept at or below 95%.",
+    "fr": "Le taux de survie des plants de pépinière doit être maintenu à un niveau inférieur ou égal à 95 %."
+   },
+   "manual": false
+  }
+ ],
+ "errors": []
+}

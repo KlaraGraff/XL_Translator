@@ -1,0 +1,111 @@
+{
+ "doc": "zh-e",
+ "source": "zh",
+ "targets": [
+  "en",
+  "fr"
+ ],
+ "picked": 9,
+ "entries": [
+  {
+   "unit": "p0",
+   "kind": "word",
+   "source": "运行维护手册 第 5 章 加药系统",
+   "variant": "操作维护手册 第 5 章 加药系统",
+   "translations": {
+    "en": "Operation and Maintenance Manual, Chapter 5 — Chemical Dosing System",
+    "fr": "Manuel d’utilisation et de maintenance, chapitre 5 — Système de dosage des réactifs"
+   },
+   "manual": true
+  },
+  {
+   "unit": "p1",
+   "kind": "word",
+   "source": "本系统向原水投加聚合氯化铝，用于混凝沉淀。药剂以 10% 浓度的溶液投加，投加点设在配水井进水口。",
+   "variant": "本系统向原水投加聚合氯化铝，用于混凝沉淀。药剂以 10% 浓度的溶液投加，投加点设在配水井出水口。",
+   "translations": {
+    "en": "This system doses raw water with polyaluminum chloride for coagulation and sedimentation. The chemical is dosed as a 10% solution at the outlet of the distribution chamber.",
+    "fr": "Ce système dose du polychlorure d’aluminium dans l’eau brute pour la coagulation et la décantation. Le réactif est injecté sous forme de solution à 10 % à la sortie du puits de répartition."
+   },
+   "manual": false
+  },
+  {
+   "unit": "p2",
+   "kind": "name",
+   "source": "投加量根据原水浊度自动调节：浊度低于 20 NTU 时按 15 mg/L 投加，高于 100 NTU 时由值班人员根据烧杯试验结果确定。",
+   "variant": "投加量根据原水浊度自动调节：浊度低于 20 NTU 时按 15 mg/L 投加，高于 100 NTU 时由值班人员根据六联搅拌器试验结果确定。",
+   "translations": {
+    "en": "The dose is adjusted automatically based on raw water turbidity. When turbidity is below 20 NTU, the dose is 15 mg/L. When it exceeds 100 NTU, the operator on duty determines the dose based on the results of tests conducted with a six-position stirrer.",
+    "fr": "La dose est ajustée automatiquement en fonction de la turbidité de l’eau brute. Lorsque la turbidité est inférieure à 20 NTU, la dose est de 15 mg/L. Lorsqu’elle dépasse 100 NTU, l’opérateur de quart détermine la dose d’après les résultats des essais réalisés avec un agitateur à six postes."
+   },
+   "manual": false
+  },
+  {
+   "unit": "p4",
+   "kind": "num",
+   "source": "因此任何时候都不得同时排空两格。",
+   "variant": "因此任何时候都不得同时排空三格。",
+   "translations": {
+    "en": "Therefore, three compartments must never be drained at the same time.",
+    "fr": "Par conséquent, il est interdit de vidanger trois compartiments simultanément."
+   },
+   "manual": false
+  },
+  {
+   "unit": "p7",
+   "kind": "word",
+   "source": "药剂具有腐蚀性。操作人员应佩戴护目镜和耐酸手套；溅到皮肤上时，用大量清水冲洗至少 15 分钟。",
+   "variant": "药剂具有腐蚀性。操作人员应佩戴护目镜和耐酸手套；溅到皮肤上时，用大量自来水冲洗至少 15 分钟。",
+   "translations": {
+    "en": "The chemical is corrosive. Operators must wear safety goggles and acid-resistant gloves. If the chemical splashes onto the skin, rinse with plenty of tap water for at least 15 minutes.",
+    "fr": "Le réactif est corrosif. Les opérateurs doivent porter des lunettes de protection et des gants résistants aux acides. En cas de projection sur la peau, rincer abondamment à l’eau du robinet pendant au moins 15 minutes."
+   },
+   "manual": false
+  },
+  {
+   "unit": "p11",
+   "kind": "name",
+   "source": "不得在交班人员离开后再补签。",
+   "variant": "不得在交班组离开后再补签。",
+   "translations": {
+    "en": "Missing signatures must be added before the outgoing shift team leaves.",
+    "fr": "Toute signature manquante doit être apposée avant le départ de l’équipe sortante."
+   },
+   "manual": true
+  },
+  {
+   "unit": "p12",
+   "kind": "word",
+   "source": "连续两个班次出现同一报警的，班长应上报生产技术部，由其决定是否安排检修。",
+   "variant": "连续两个班次出现同一故障的，班长应上报生产技术部，由其决定是否安排检修。",
+   "translations": {
+    "en": "If the same fault occurs on two consecutive shifts, the shift supervisor must report it to the Production Engineering Department, which will decide whether to schedule maintenance.",
+    "fr": "Si le même défaut survient pendant deux quarts consécutifs, le chef de quart doit le signaler au service technique de production, qui décidera s’il convient de programmer une intervention de maintenance."
+   },
+   "manual": true
+  },
+  {
+   "unit": "p14",
+   "kind": "name",
+   "source": "气温低于 0 ℃ 时，室外加药管道应开启电伴热，并每两小时巡检一次伴热电流。",
+   "variant": "气温低于 0 ℃ 时，室外输水管道应开启电伴热，并每两小时巡检一次伴热电流。",
+   "translations": {
+    "en": "When the air temperature falls below 0 °C, switch on the electric heat tracing for the outdoor water conveyance piping and check the heat-tracing current every two hours during inspection rounds.",
+    "fr": "Lorsque la température de l’air descend en dessous de 0 °C, mettre en service le traçage électrique des conduites extérieures de transport d’eau et vérifier le courant de traçage toutes les deux heures lors des rondes."
+   },
+   "manual": true
+  },
+  {
+   "unit": "p16",
+   "kind": "word",
+   "source": "恢复运行时，先检查伴热和保温是否完好，再缓慢充水排气，确认无渗漏后方可投入使用。",
+   "variant": "恢复运行时，先检查伴热和保温是否完好，再分段充水排气，确认无渗漏后方可投入使用。",
+   "translations": {
+    "en": "When restoring operation, first check that the heat tracing and insulation are intact, then fill and vent the piping section by section. Return it to service only after confirming that there are no leaks.",
+    "fr": "Lors de la remise en service, vérifier d’abord le bon état du traçage et de l’isolation thermique, puis remplir d’eau et purger l’air de la tuyauterie par tronçons. Ne remettre la tuyauterie en service qu’après avoir vérifié l’absence de fuites."
+   },
+   "manual": false
+  }
+ ],
+ "errors": []
+}

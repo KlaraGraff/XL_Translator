@@ -1079,9 +1079,9 @@
     "en": "The API could not find this model. Check the model name in Settings.",
     "fr": "L'API ne trouve pas ce modèle. Vérifiez le nom du modèle dans les paramètres."
   },
-  "接口反馈请求过于频繁，程序已自动放慢并重试。": {
-    "en": "The API reported too many requests; the app slowed down and retried automatically.",
-    "fr": "L'API a signalé trop de requêtes ; l'application a ralenti et réessayé automatiquement."
+  "接口反馈请求过于频繁（被限流）。": {
+    "en": "The API reported too many requests (rate limited).",
+    "fr": "L'API a signalé trop de requêtes (limite de débit atteinte)."
   },
   "接口网关暂时异常，请稍后重试。": {
     "en": "The API gateway is having temporary issues. Try again later.",

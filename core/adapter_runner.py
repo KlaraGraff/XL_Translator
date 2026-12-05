@@ -271,6 +271,11 @@ class AdapterTaskRunner(BaseTaskRunner):
             logger.warning(f"[{self._label or '扩展'}] 建不了续译记录目录：{exc!r}，这次不记")
             return
         self._resume_writer = resume_ledger.LedgerWriter(self._process_artifacts.work_dir / resume_ledger.LEDGER_NAME)
+        self._resume_writer.task(
+            surface=self._surface_key,
+            target_lang=self._target_lang,
+            files=[str(Path(item.path)) for item in self._files],
+        )
 
     def _run_files(self) -> str:
         """跑完所有文件，交回过程目录的收尾状态（succeeded / failed / cancelled）。"""

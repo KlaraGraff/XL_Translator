@@ -82,20 +82,22 @@ class ResumeLedgerTaskTests(IsolatedAppDataTestCase):
             body = [*SHARED, _unique(index)]
             (self.root / f"{index}.txt").write_text("\n\n".join(body) + "\n", encoding="utf-8")
 
-    def _run(self, *, on: bool, resume: dict | None = None) -> dict:
-        previous = self._output_dir(resume) if resume is not None else None
-        with (
-            patch.dict("os.environ", {env_name(RESUME_LEDGER): "1" if on else "0"}),
-            patch("core.adapter_runner.AdapterTaskRunner.resume_output_dir", previous),
-        ):
-            response = self.client.post(
-                "/api/tasks",
-                json={
-                    "surface": "ext:text",
-                    "source_path": str(self.root),
-                    "options": {"target_lang": "en", "source_lang": "zh"},
-                },
-            )
+    def _scan(self, *, on: bool = True) -> dict | None:
+        with patch.dict("os.environ", {env_name(RESUME_LEDGER): "1" if on else "0"}):
+            response = self.client.post("/api/sources/scan", json={"surface": "ext:text", "path": str(self.root)})
+        self.assertEqual(response.status_code, 200, response.text)
+        return response.json()["previous_output"]
+
+    def _run(self, *, on: bool, resume_dir: str | None = None) -> dict:
+        body: dict = {
+            "surface": "ext:text",
+            "source_path": str(self.root),
+            "options": {"target_lang": "en", "source_lang": "zh"},
+        }
+        if resume_dir:
+            body["resume_output_dir"] = resume_dir
+        with patch.dict("os.environ", {env_name(RESUME_LEDGER): "1" if on else "0"}):
+            response = self.client.post("/api/tasks", json=body)
             self.assertLess(response.status_code, 300, response.text)
             task_id = response.json()["task_id"]
             deadline = time.monotonic() + 60
@@ -132,9 +134,18 @@ class ResumeLedgerTaskTests(IsolatedAppDataTestCase):
         self.assertNotIn(_unique(2), SENT)
         self.assertEqual(len(self._ledgers()), before + 1)
 
+        # 扫描时认出来：前两份翻完了，第三份还没开始；弹窗要的是上次的输出文件夹。
+        self.assertIsNone(self._scan(on=False))
+        previous = self._scan()
+        assert previous is not None
+        self.assertEqual(previous["selected_dir"], str(Path(self._output_dir(first)).resolve()))
+        self.assertEqual((previous["summary"]["full"], previous["summary"]["none"]), (2, 1))
+        self.assertEqual(previous["ledger"]["done"], 6)
+        self.assertEqual(previous["target_lang"], "en")
+
         QUOTA["out"] = False
         SENT.clear()
-        status = self._run(on=True, resume=first)
+        status = self._run(on=True, resume_dir=previous["selected_dir"])
         # 前两份定了稿的（包括第三份里也有的共同句）不再问模型，只问没翻完的那一句。
         self.assertEqual(SENT, [_unique(2)])
         logs = [str(line.get("message")) for line in status.get("logs") or []]
@@ -149,9 +160,10 @@ class ResumeLedgerTaskTests(IsolatedAppDataTestCase):
 
     def test_finished_task_is_not_resumed(self) -> None:
         first = self._run(on=True)
+        # 上次已经做完：扫描不提，硬要接着翻也没有可接的记录，照常全部翻一遍。
+        self.assertIsNone(self._scan())
         SENT.clear()
-        self._run(on=True, resume=first)
-        # 上次已经做完：没有可接着的记录，照常全部翻一遍。
+        self._run(on=True, resume_dir=self._output_dir(first))
         self.assertIn(_unique(0), SENT)
 
 

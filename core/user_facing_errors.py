@@ -23,6 +23,8 @@ from __future__ import annotations
 
 import re
 
+from loguru import logger
+
 __all__ = ["humanize_error", "strip_error_noise"]
 
 
@@ -37,7 +39,9 @@ _NOISE_PATTERNS = (
 QUOTA_EXHAUSTED_SENTENCE = "该账号的接口额度或余额不足，请充值或更换连接。"
 
 
-RATE_LIMITED_SENTENCE = "接口反馈请求过于频繁，程序已自动放慢并重试。"
+# 只说发生了什么。以前写「程序已自动放慢并重试」，可这句话多半出现在已经放弃之后
+# （重试用完、连接测试、本机地址不重试），等于说反了。
+RATE_LIMITED_SENTENCE = "接口反馈请求过于频繁（被限流）。"
 
 # 额度、余额、欠费的说法只此一份：humanize_error 的规则和 is_quota_problem 共用。
 # 以前两处各写一份，内容早就对不上（一处认 quota exceeded，一处不认）。
@@ -236,13 +240,49 @@ _COMPILED: tuple[tuple[re.Pattern[str], str], ...] = tuple(
 )
 
 
+def _response_bodies(value: object) -> str:
+    """异常（和它包着的异常）带的 HTTP 响应正文。
+
+    httpx 的异常文字只有「Client error '401 Unauthorized' for url …」，中转站写的原因
+    （「该令牌额度已用尽」「user quota is not enough」）只在响应正文里。不看正文，
+    额度用完永远被当成密钥错（401）或没权限（403）。
+    """
+    if not isinstance(value, BaseException):
+        return ""
+    texts: list[str] = []
+    seen: set[int] = set()
+    stack: list[BaseException] = [value]
+    while stack and len(seen) < 8:
+        current = stack.pop()
+        if id(current) in seen:
+            continue
+        seen.add(id(current))
+        response = getattr(current, "response", None)
+        if response is not None:
+            try:
+                body = response.text
+            except Exception as exc:  # noqa: BLE001 - 流式响应没读过正文：这里只是补充线索
+                logger.debug(f"读取错误响应正文失败：{exc!r}")
+                body = ""
+            if isinstance(body, str) and body:
+                texts.append(body[:2000])
+        for linked in (current.__cause__, current.__context__):
+            if linked is not None:
+                stack.append(linked)
+    return " ".join(texts)
+
+
+def _says_quota(text: str) -> bool:
+    return bool(_QUOTA_RE.search(text)) and not _RATE_QUOTA_RE.search(text)
+
+
 def is_quota_problem(value: object) -> bool:
     """额度、余额、欠费一类的失败：充了值就好，模型和配置本身没问题。
 
-    认原始报文，也认已经换成人话的那句。
+    认原始报文，也认已经换成人话的那句；是异常时连它带的响应正文一起看。
     """
     text = strip_error_noise(value) or str(value or "")
-    return bool(_QUOTA_RE.search(text)) and not _RATE_QUOTA_RE.search(text)
+    return _says_quota(text) or _says_quota(_response_bodies(value))
 
 
 def humanize_error(value: object, fallback: str = "") -> str:
@@ -256,6 +296,9 @@ def humanize_error(value: object, fallback: str = "") -> str:
     message = strip_error_noise(value)
     if not message:
         return fallback
+    # 原因写在响应正文里的额度用尽（异常文字只有状态码），排在 401/403 那几条前面认出来。
+    if not _says_quota(message) and _says_quota(_response_bodies(value)):
+        return QUOTA_EXHAUSTED_SENTENCE
     for pattern, sentence in _COMPILED:
         if pattern.search(message):
             return sentence
