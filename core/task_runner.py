@@ -121,6 +121,7 @@ from core.internal_switches import ALIGN_POST_WRITE_CHECK, is_enabled
 from core.translation_core.rules_memory import final_text, store_pairs, write_memory_safely
 from core.translation_core.rules_task import ResidualRepairOutcome
 from core.translation_core.task_flow import TaskCoreFlow
+from core.review_edit import replay as review_replay
 from core.translation_core.task_job import TaskJob
 from core.post_write_check import ISSUE_LIMIT as POST_WRITE_ISSUE_LIMIT
 from core.post_write_check import PROBLEM_EXCEL, excel_cells_still_source
@@ -167,6 +168,7 @@ from core.task_runner_messages import (  # noqa: F401 - re-exported, imported fr
     StoppedMsg,
     TaskStopped,
 )
+from core.excel_review_positions import attach_excel_positions
 from settings import AppSettings
 
 @with_purpose("language")
@@ -461,8 +463,11 @@ class TaskRunner(TextRunnerSharedMixin, BaseTaskRunner):
         excel_review_marks: dict[str, str] = {}
 
         try:
-            config_check = check_translation_api_config(settings)
-            if not config_check.ok:
+            # 「复核译文」写回时不用模型，不查模型设置（core.review_edit）。
+            config_check = (
+                check_translation_api_config(settings) if review_replay.current() is None else None
+            )
+            if config_check is not None and not config_check.ok:
                 detail = f"（{config_check.detail}）" if config_check.detail else ""
                 self._file_progress.emit_many("unstarted", "not_started")
                 self._queue.put(ErrorMsg(message=f"{config_check.message}{detail}"))
@@ -481,8 +486,8 @@ class TaskRunner(TextRunnerSharedMixin, BaseTaskRunner):
             engine_settings = engine_settings_for_rate(settings, self._rate)
             # Only take the failover path when there is somewhere to fail over
             # to; a single-connection setup keeps exactly its previous engine.
-            engine        = (
-                build_role_engine(
+            engine        = self._review_engine(
+                lambda: build_role_engine(
                     engine_settings,
                     ROLE_TRANSLATION,
                     connection_ids=self._connection_chain,
@@ -4048,6 +4053,15 @@ class TaskRunner(TextRunnerSharedMixin, BaseTaskRunner):
         review_counts: dict[str, int] = {}
         review_items: list[dict[str, object]] = []
         for file_item in files:
+            # 复核表「位置」第二行：这一格的列名、行名（core/excel_review_positions.py），只是显示。
+            if file_item.get("review_items"):
+                try:
+                    attach_excel_positions(
+                        file_item["review_items"],
+                        [Path(str(file_item[key])) for key in ("source_path", "output_path") if file_item.get(key)],
+                    )
+                except Exception as exc:  # noqa: BLE001 - 位置只是显示，不影响结果
+                    logger.debug(f"Excel 复核位置补充失败：{exc!r}")
             for item in file_item.get("review_items", []) or []:
                 if not isinstance(item, dict):
                     continue
@@ -4059,6 +4073,7 @@ class TaskRunner(TextRunnerSharedMixin, BaseTaskRunner):
                         "file": file_item.get("source_relative_path", ""),
                         "worksheet": item.get("worksheet", ""),
                         "cell": item.get("cell", ""),
+                        **({"position": item["position"]} if item.get("position") else {}),
                         "category": category,
                         "action": item.get("action", ""),
                     }

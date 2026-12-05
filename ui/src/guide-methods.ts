@@ -404,7 +404,7 @@ export function buildCadBody(body: HTMLElement, go: Go): void {
   strip.append(stripText, stripStat);
 
   const tip = el("div", "g-tip");
-  tip.append(icon("spark", { size: "sm" }), el("span", undefined, t("翻译完成后，可在「任务」中打开「查看与修改译文」，逐条修改后重新写回图纸，无需再次调用模型。")));
+  tip.append(icon("spark", { size: "sm" }), el("span", undefined, t("翻译完成后，可在「任务」中打开「复核译文」，逐条修改后重新写回图纸，无需再次调用模型。")));
 
   body.append(cards, strip, tip);
   void (async () => {

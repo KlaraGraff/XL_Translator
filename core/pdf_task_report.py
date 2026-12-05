@@ -8,6 +8,7 @@
 from __future__ import annotations
 
 import os
+import re
 from dataclasses import asdict
 from pathlib import Path
 from typing import Any
@@ -31,6 +32,7 @@ from core.pdf_models import (
     TRANSLATED_PAGES_DIRNAME,
 )
 from core.pdf_review import PdfPageReviewResult
+from core.pdf_review_positions import page_position
 from core.safe_filename import safe_relative_path
 
 
@@ -868,6 +870,7 @@ def _done_kpi(summary: PdfTaskSummary) -> dict[str, Any]:
 def _summary_issues(file_records: list[PdfFileRecord]) -> list[dict[str, Any]]:
     issues: list[dict[str, Any]] = []
     for file_record in file_records:
+        first_issue = len(issues)
         if file_record.word_issue_count:
             issues.append(
                 {
@@ -972,4 +975,24 @@ def _summary_issues(file_records: list[PdfFileRecord]) -> list[dict[str, Any]]:
                     "translated_image_path": page.translated_image_path,
                 }
             )
+        _attach_page_positions(issues[first_issue:], file_record)
     return issues
+
+
+_PAGE_LABEL_RE = re.compile(r"^第 (\d+) 页$")
+
+
+def _attach_page_positions(issues: list[dict[str, Any]], file_record: PdfFileRecord) -> None:
+    """复核表「位置」第二行：这一页在哪一章（PDF 书签，core/pdf_review_positions.py）。只是显示。
+    ``issues`` 只给这份文件自己的那几条：两份同名文件（不同文件夹）不会互相借书签。"""
+    if file_record.source_type == SOURCE_TYPE_IMAGE:
+        return
+    for issue in issues:
+        if issue.get("position"):
+            continue
+        match = _PAGE_LABEL_RE.match(str(issue.get("location_label") or ""))
+        if match is None:
+            continue
+        position = page_position(file_record.source_path, int(match.group(1)))
+        if position:
+            issue["position"] = position

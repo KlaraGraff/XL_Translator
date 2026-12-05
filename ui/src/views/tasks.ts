@@ -31,12 +31,13 @@ import {
 } from "../components";
 import { icon, type IconName } from "../icons";
 import { TASK_STATE_LABELS, stopConfirmBody } from "../task-state-labels";
-import { ApiClient, ApiError, type LocalizedText, type SseEvent, type TaskStatus } from "../api-client";
-import { openCadReview } from "./cad-review";
+import { ApiClient, ApiError, type LocalizedText, type ReviewEditSummary, type SseEvent, type TaskStatus } from "../api-client";
+import { exportReviewWorkbook, importReviewWorkbook, openReviewEditor, type ReviewEditHandle, type ReviewEditTarget } from "./tasks-review-edit";
 import { refreshTermsAdvancedMode, renderTermsSection, resetTermsEntryCache } from "./task-terms";
 import { createTaskFeedbackButton } from "../task-feedback";
 import { renderFullReviewSection } from "./tasks-full-review";
 import { renderUserRulesSection } from "./tasks-user-rules";
+import { copyableSource, createCopySourceButton, positionLines, reviewFindHint, type PositionLines } from "./tasks-review-position";
 import { invoke } from "@tauri-apps/api/core";
 import { fileProgressLabel, fileProgressTone, reduceFileProgress, type FileProgress } from "../file-progress";
 import { fmtNum, isChineseLocale, localeTag, t, tx, localized } from "../i18n";
@@ -570,6 +571,8 @@ function surfaceKpiRows(task: TaskStatus): Array<[string, number]> {
         [t("未开始"), ["unstarted_count", "not_started_count", "unstarted_file_count"]],
         [t("需复核"), ["review_count", "review_items_count", "review_total", "review_text_count"]],
         [t("记忆库命中"), ["tm_hit_count", "tm_hits"]],
+        // 「复核译文」按修改写回后才有（api/task_manager.py apply_review_rewrite）。
+        [t("手动修改"), ["manual_edit_count"]],
         // 后端这个数是开始时计划交给模型的条数；中途停止或失败的任务没翻完，照写会被读成「已经翻了这么多」。
         ...(!["stopped", "error", "interrupted"].includes(task.state)
           ? [[t("交由模型翻译"), ["model_translation_text_count", "model_text_count", "translated_text_count"]] as [string, string[]]]
@@ -595,6 +598,7 @@ function surfaceKpiRows(task: TaskStatus): Array<[string, number]> {
         [t("未翻译段"), ["unstarted_text_count"]],
         [t("需复核"), ["review_count", "review_items_count", "review_total", "review_text_count"]],
         [t("记忆库命中"), ["tm_hit_count", "tm_hits"]],
+        [t("手动修改"), ["manual_edit_count"]],
       ],
       reviewSource,
     ).concat(
@@ -652,6 +656,7 @@ function surfaceKpiRows(task: TaskStatus): Array<[string, number]> {
       [t("已生成"), ["success_count", "successful_files", "succeeded_file_count", "completed_count"]],
       [t("未生成"), ["failed_count", "failed_file_count", "error_count"]],
       [t("未开始"), ["unstarted_count", "unstarted_file_count", "not_started_count"]],
+      [t("手动修改"), ["manual_edit_count"]],
     ],
     source,
   );
@@ -734,7 +739,11 @@ interface ReviewRow {
   /** 复核表里分两行显示：第一行是具体位置（正文段落 2449、单元格 B3），第二行灰字是所在章节/工作表。 */
   positionDisplay: string;
   sectionDisplay: string;
+  /** 后端给了结构化位置（Word，core/word_positions.py）时的章节写法；旧记录为 null，照旧用上面两项。 */
+  position: PositionLines | null;
   excerpt: string;
+  /** 「复制」按钮复制的原文：短段是整段，长段是摘录开头那一截（见 copyableSource）。 */
+  copyText: string;
   issue: string;
   /** 给用户看的整句处理说明（Excel 已换成中文，Word 就是后端原句）。 */
   action: string;
@@ -825,6 +834,8 @@ function reviewRows(task: TaskStatus): ReviewRow[] {
     existing.issue = mergeSentences(existing.issue, row.issue);
     existing.action = mergeSentences(existing.action, row.action);
     existing.needsReview = existing.needsReview || row.needsReview;
+    existing.position ??= row.position;
+    if (row.copyText.length > existing.copyText.length) existing.copyText = row.copyText;
   }
   // 没给 severity、也没有 Excel 枚举的条目（CAD 那一路的旧任务就是这样）只能靠正则猜，
   // 而「有 3 处译文缩到最小比例仍会压到旁边的文字」里没有一个词能被猜中——任务徽章于是
@@ -883,6 +894,7 @@ function toReviewRow(entry: JsonObject): ReviewRow {
   const sectionDisplay = sectionLabel(container);
   const excerptRaw = firstText(entry, ["excerpt", "snippet", "source_excerpt", "text", "source_text"]);
   const excerpt = excerptRaw.length > 80 ? `${excerptRaw.slice(0, 77)}…` : excerptRaw;
+  const copyText = excerptRaw ? copyableSource(excerptRaw) : "";
   const issueRaw = firstText(entry, ["category", "mark", "type", "issue", "problem"]);
   // 这张表定位的是内容问题，但 PDF 那一路会把整页失败的原因塞进 problem，历史记录里
   // 就是整段 503 英文原文加 MDN 链接。换成一句中文，原文留在运行日志和诊断包里。
@@ -905,7 +917,7 @@ function toReviewRow(entry: JsonObject): ReviewRow {
     : actionCode
       ? true
       : /复核|未通过|待/.test(action) || /复核|未通过|待/.test(issue); // i18n-ignore 对后端原文判断
-  return { file, location, locationDisplay, positionDisplay, sectionDisplay, excerpt, issue: issue || "—", action: action || "—", actionCode, severity, needsReview };
+  return { file, location, locationDisplay, positionDisplay, sectionDisplay, position: positionLines(entry.position, locationDisplay), excerpt, copyText, issue: issue || "—", action: action || "—", actionCode, severity, needsReview };
 }
 
 /** 「处理」列的短结论标签 + 配色。
@@ -1099,6 +1111,10 @@ let kpiResizeObserver: ResizeObserver | null = null;
 /** 盯左边筛选条的高度，写进 --tk-head，让右边详情的空状态和左边列表的空状态对齐。 */
 let headResizeObserver: ResizeObserver | null = null;
 let fastPollTimer: number | null = null;
+/** 「复核译文」：每个结束的任务问一次后端能不能打开、改了几条（标题行的按钮和计数用）。 */
+const reviewEditSummaries = new Map<string, ReviewEditSummary>();
+const reviewEditLoading = new Set<string>();
+let reviewEditor: ReviewEditHandle | null = null;
 /** 下一次 renderList 要不要让任务行错落浮现：只在进页、切筛选、输入搜索时置上，
  *  用一次就清掉。4 秒轮询和 SSE 事件触发的重绘不带它，否则列表每 4 秒闪一次。 */
 let listStagger = false;
@@ -2064,8 +2080,202 @@ function buildActionButton(reference: { label: string; path: string; reveal: boo
   });
 }
 
+// ── 复核译文：标题行（吸顶）+ 打开编辑页 ───────────────────────────
+
+const REVIEW_EDIT_SURFACES = new Set<string>(["word", "excel", "cad"]);
+
+/** 结束的任务第一次显示详情时问一次后端；问到之前不画按钮（不让按钮一闪而过）。 */
+function reviewEditSummary(task: TaskStatus): ReviewEditSummary | null {
+  if (!task.terminal || !(REVIEW_EDIT_SURFACES.has(task.surface) || isExtSurface(task.surface))) return null;
+  const cached = reviewEditSummaries.get(task.task_id);
+  if (cached) return cached;
+  void refreshReviewEditSummary(task.task_id);
+  return null;
+}
+
+async function refreshReviewEditSummary(taskId: string): Promise<void> {
+  if (reviewEditLoading.has(taskId)) return;
+  reviewEditLoading.add(taskId);
+  try {
+    const client = await getClient();
+    reviewEditSummaries.set(taskId, await client.getReviewEditSummary(taskId));
+  } catch (error) {
+    // 旧版本的引擎没有这个接口：当作打不开，不再反复问。
+    console.debug("[review-edit] summary unavailable", error);
+    reviewEditSummaries.set(taskId, { available: false });
+  } finally {
+    reviewEditLoading.delete(taskId);
+  }
+  if (mounted && selectedId === taskId) renderDetail();
+}
+
+/** 写回以后任务的统计、复核表、日志都变了：重新取一次这条任务。 */
+async function refreshTask(taskId: string): Promise<void> {
+  try {
+    const client = await getClient();
+    upsert(await client.getTask(taskId));
+    touch(taskId);
+  } catch (error) {
+    console.debug("[review-edit] task refresh failed", error);
+  }
+}
+
+function renderReviewHead(task: TaskStatus, reviewTotal: number, summary: ReviewEditSummary | null, titleText: string): HTMLElement {
+  const head = document.createElement("div");
+  head.className = "rv-head";
+  head.dataset.reviewAnchor = "1";
+  const titleEl = document.createElement("span");
+  titleEl.className = "rv-title";
+  titleEl.textContent = t("需要复核的位置");
+  const countEl = document.createElement("span");
+  countEl.className = "rv-count";
+  const pending = summary?.available ? summary.totals.pending : 0;
+  countEl.textContent = pending ? t("{0} 处 · 已改 {1}", reviewTotal, pending) : t("{0} 处", reviewTotal);
+  head.append(titleEl, countEl);
+  if (summary?.available) {
+    const rewriting = Boolean(summary.rewrite?.active);
+    const btns = document.createElement("div");
+    btns.className = "rv-btns";
+    btns.append(
+      createButton({
+        label: t("复核译文"),
+        size: "mini",
+        variant: pending ? "default" : "primary",
+        onClick: () => openReviewEdit(task, titleText, null),
+      }),
+      // 导出 / 导入 Excel 外面也放一份（maple 12-05）：不用先打开小窗。
+      createButton({
+        label: t("导出 Excel"),
+        icon: "down",
+        size: "mini",
+        onClick: () => void exportReviewWorkbook(getClient, task.task_id),
+      }),
+      createButton({
+        label: t("导入 Excel"),
+        icon: "upload",
+        size: "mini",
+        disabled: rewriting,
+        onClick: () => importReviewWorkbook(getClient, task.task_id, () => void refreshReviewEditSummary(task.task_id)),
+      }),
+      createButton({
+        label: t("撤销全部"),
+        size: "mini",
+        disabled: !pending || rewriting,
+        onClick: () => confirmUndoAllReviewEdits(task.task_id, pending),
+      }),
+      createButton({
+        label: rewriting ? t("正在更新译文…") : t("按修改更新译文"),
+        size: "mini",
+        variant: pending ? "primary" : "default",
+        disabled: !pending || rewriting || !summary.rewritable,
+        title: summary.rewritable ? "" : tx(summary.reason),
+        onClick: () => void startReviewRewrite(task.task_id),
+      }),
+    );
+    head.append(btns);
+  }
+  // 贴到顶上以后底下加一道淡阴影，看得出下面的表格在它底下滚。
+  requestAnimationFrame(() => {
+    const scroller = detailRootEl;
+    if (!scroller || !head.isConnected) return;
+    const update = () => head.classList.toggle("stuck", head.getBoundingClientRect().top <= scroller.getBoundingClientRect().top + 1 && scroller.scrollTop > 0);
+    update();
+    scroller.addEventListener("scroll", update, { passive: true });
+  });
+  return head;
+}
+
+function openReviewEdit(task: TaskStatus, titleText: string, target: ReviewEditTarget | null): void {
+  reviewEditor?.close();
+  reviewEditor = openReviewEditor({
+    client: getClient,
+    taskId: task.task_id,
+    title: titleText,
+    target,
+    describe: (row, file) => {
+      if (row.issue && typeof row.issue === "object") {
+        const view = toReviewRow({ ...(row.issue as JsonObject), file: file.name ?? "" });
+        const main = view.position?.main || view.positionDisplay || view.sectionDisplay;
+        if (main) {
+          const sub = view.position ? view.position.sub : view.positionDisplay ? view.sectionDisplay : "";
+          return { main, sub: sub && !main.includes(sub) ? sub : "" };
+        }
+      }
+      if (row.location) return { main: tx(humanizeLocation(row.location)), sub: "" };
+      return null;
+    },
+    onChange: () => {
+      void refreshReviewEditSummary(task.task_id);
+      void refreshTask(task.task_id);
+    },
+    onClose: () => {
+      reviewEditor = null;
+    },
+  });
+}
+
+function confirmUndoAllReviewEdits(taskId: string, pending: number): void {
+  openModal({
+    tone: "warn",
+    icon: "warn",
+    title: t("撤销全部 {0} 处修改？", pending),
+    body: [t("还没更新到译文文件的修改都会丢掉，译文回到模型给的（或上次更新后的）样子。")],
+    actions: [
+      { label: t("取消") },
+      {
+        label: t("撤销全部"),
+        variant: "danger",
+        onClick: async () => {
+          try {
+            const client = await getClient();
+            await client.undoAllReviewEdits(taskId);
+          } catch (error) {
+            showToast({ message: error instanceof Error ? tx(error.message) : t("撤销失败。"), error: true });
+          }
+          await refreshReviewEditSummary(taskId);
+        },
+      },
+    ],
+  });
+}
+
+async function startReviewRewrite(taskId: string): Promise<void> {
+  try {
+    const client = await getClient();
+    await client.rewriteReviewEdits(taskId);
+  } catch (error) {
+    showToast({ message: error instanceof Error ? tx(error.message) : t("更新译文失败，译文文件没有改动。"), error: true });
+    return;
+  }
+  await refreshReviewEditSummary(taskId);
+  // 写回在后台进行：每秒看一次，写完刷新任务（日志、统计、复核表都变了）。
+  const poll = async (): Promise<void> => {
+    await refreshReviewEditSummary(taskId);
+    const summary = reviewEditSummaries.get(taskId);
+    if (summary?.available && summary.rewrite?.active) {
+      window.setTimeout(() => void poll(), 1000);
+      return;
+    }
+    void refreshTask(taskId);
+    if (summary?.available) {
+      const state = summary.rewrite;
+      if (state?.results) {
+        const failed = state.results.filter((result) => !result.ok);
+        if (failed.length) showToast({ message: tx(failed[0].message) || t("更新译文失败，译文文件没有改动。"), error: true });
+        else showToast({ message: t("已更新 {0} 个译文文件。", state.results.length) });
+      } else if (state?.ok) {
+        showToast({ message: t("已把 {0} 条修改更新到译文文件，日志里记下了改了哪些。", state.count ?? 0) });
+      } else if (state?.message) {
+        showToast({ message: tx(state.message), error: true });
+      }
+    }
+  };
+  window.setTimeout(() => void poll(), 1000);
+}
+
 function renderDetail(): void {
   if (!detailRootEl) return;
+  if (reviewEditor && reviewEditor.taskId !== selectedId) reviewEditor.close();
   detailRootEl.innerHTML = "";
   const entry = selectedId ? tasks.get(selectedId) : null;
   if (!entry) {
@@ -2115,17 +2325,6 @@ function renderDetail(): void {
         icon: "book",
         size: "mini",
         onClick: () => navigate("library", { reviewCleanTaskId: task.task_id }),
-      }),
-    );
-  }
-  if (task.surface === "cad" && task.terminal && typeof task.result?.manifest_path === "string" && task.result.manifest_path) {
-    // 译文对照表：逐句看、改译文，改完只重新写回图纸，不再调用模型。
-    actions.append(
-      createButton({
-        label: t("查看与修改译文"),
-        icon: "edit",
-        size: "mini",
-        onClick: () => void getClient().then((client) => openCadReview(client, task.task_id, titleText)),
       }),
     );
   }
@@ -2329,16 +2528,15 @@ function renderDetail(): void {
       : null,
   });
 
+  const editSummary = reviewEditSummary(task);
+  if (reviews.length || editSummary?.available) {
+    detailRootEl.append(renderReviewHead(task, reviews.length, editSummary, titleText));
+  }
   if (reviews.length) {
-    const sectionTitle = document.createElement("div");
-    sectionTitle.className = "sub-h";
-    sectionTitle.dataset.reviewAnchor = "1";
-    sectionTitle.textContent = t("需要复核的位置") + " ";
-    const hint = document.createElement("span");
-    hint.className = "muted";
+    const hint = document.createElement("p");
+    hint.className = "tk-note";
     hint.textContent = t("需复核项在前 · 每行一个位置，同一位置的多条判定已合并");
-    sectionTitle.append(hint);
-    detailRootEl.append(sectionTitle);
+    detailRootEl.append(hint);
 
     const table = document.createElement("table");
     table.className = "tbl review-tbl";
@@ -2366,6 +2564,7 @@ function renderDetail(): void {
       cols.append(col);
     }
     table.append(cols);
+    if (shown.some((row) => row.copyText)) detailRootEl.append(reviewFindHint());
     const headRow = document.createElement("tr");
     for (const label of showExcerpt ? [t("位置"), t("原文摘录"), t("问题与处理")] : [t("位置"), t("问题与处理")]) {
       const th = document.createElement("th");
@@ -2390,21 +2589,47 @@ function renderDetail(): void {
         table.append(groupTr);
       }
       const tr = document.createElement("tr");
+      if (editSummary?.available) {
+        // 点复核表任意一行 = 打开「复核译文」并选中这一行。
+        tr.className = "rv-row";
+        tr.title = t("点一下打开「复核译文」改这一条");
+        // 和代码扫描、问题清单类软件一样：整行都能点（位置、原文摘录、问题哪儿都行），「复制」按钮除外；
+        // 键盘上 Tab 到这一行按回车也能打开。
+        const open = () => openReviewEdit(task, titleText, { file: row.file, copyText: row.copyText, excerpt: row.excerpt, location: row.location });
+        tr.tabIndex = 0;
+        tr.addEventListener("click", (event) => {
+          if ((event.target as HTMLElement).closest("button")) return;
+          open();
+        });
+        tr.addEventListener("keydown", (event) => {
+          if (event.key === "Enter" && event.target === tr) open();
+        });
+      }
       // 位置：第一行是具体位置，第二行灰字是所在章节 / 工作表（标题原文可能很长，最多两行，悬停看全）。
       // 「文本框 1」这类章节名已经写在位置里了，不再重复一遍。
       const locTd = document.createElement("td");
       locTd.className = "loc";
-      const position = row.positionDisplay || row.sectionDisplay || "—";
+      // 有章节写法时（Word）：第一行「3.2 节 · 第 4 段」，第二行完整章节路径从前面截、保留尾部，
+      // 悬停看全文；内部位置（正文段落 2449）放进悬停说明，报告和诊断包里还用得着。
+      const position = row.position?.main || row.positionDisplay || row.sectionDisplay || "—";
       const main = document.createElement("div");
       main.className = "pos";
       main.textContent = position;
+      if (row.position && row.positionDisplay) main.title = row.positionDisplay;
       locTd.append(main);
-      const section = row.positionDisplay ? row.sectionDisplay : "";
+      const section = row.position ? row.position.sub : row.positionDisplay ? row.sectionDisplay : "";
       if (section && !position.includes(section)) {
         const sub = document.createElement("div");
-        sub.className = `sub ${FIT_CLIP}`;
-        sub.textContent = section;
         sub.title = section;
+        if (row.position?.subFromStart) {
+          sub.className = `sub path-tail ${FIT_CLIP}`;
+          const inner = document.createElement("bdi");
+          inner.textContent = section;
+          sub.append(inner);
+        } else {
+          sub.className = `sub ${FIT_CLIP}`;
+          sub.textContent = section;
+        }
         locTd.append(sub);
       }
       tr.append(locTd);
@@ -2412,6 +2637,10 @@ function renderDetail(): void {
         const exTd = document.createElement("td");
         exTd.className = "excerpt";
         exTd.textContent = row.excerpt || "—";
+        // 图标放在文字前面并右浮动：只有第一行绕开它，下面的行照常铺满。
+        if (row.copyText) {
+          exTd.prepend(createCopySourceButton(row.copyText));
+        }
         tr.append(exTd);
       }
       const actionTd = document.createElement("td");
@@ -2672,6 +2901,7 @@ function renderFilters(): void {
 
 export function unmount(): void {
   mounted = false;
+  reviewEditor?.close();
   // 「更多」菜单挂在 body 上，不随视图一起清掉。
   closeMenu();
   if (fastPollTimer !== null) {

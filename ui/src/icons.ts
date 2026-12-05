@@ -42,6 +42,7 @@ export const ICON_NAMES = [
   "trans",
   "star",
   "rules",
+  "copy",
 ] as const;
 
 export type IconName = (typeof ICON_NAMES)[number];
@@ -147,6 +148,10 @@ const SYMBOLS: Record<IconName, { viewBox: string; body: string }> = {
   edit: {
     viewBox: "0 0 24 24",
     body: '<path d="M14.5 5.5 18.5 9.5 8.5 19.5H4.5V15.5Z"/><path d="m12.5 7.5 4 4"/>',
+  },
+  copy: {
+    viewBox: "0 0 24 24",
+    body: '<rect x="8.5" y="8.5" width="11" height="11" rx="2"/><path d="M15.5 8.5V6.5a2 2 0 0 0-2-2h-7a2 2 0 0 0-2 2v7a2 2 0 0 0 2 2h2"/>',
   },
   trash: {
     viewBox: "0 0 24 24",

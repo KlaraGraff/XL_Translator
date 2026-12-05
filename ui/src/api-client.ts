@@ -398,34 +398,7 @@ export type PdfPageFile = {
   pages: PdfPage[];
 };
 
-/** CAD 译文对照表（任务中心「查看与修改译文」）。同一段原文在图上出现多次时只列一行。 */
-export type CadReviewRow = {
-  source: string;
-  /** 第一次（或上次写回）写进图纸的译文；未译出、保留原文时为空。 */
-  original: string;
-  /** 当前译文：改过就是改后的。 */
-  translation: string;
-  /** review：译文已写入，但未采用记忆库中设定的译法，需复核。 */
-  status: "translated" | "kept" | "unresolved" | "review";
-  /** 需复核的原因（设定译法和重译次数）。 */
-  reason?: string;
-  count: number;
-  crowded: boolean;
-  edited: boolean;
-};
-
-export type CadReviewFile = {
-  key: string;
-  name: string;
-  output_name?: string;
-  rows: CadReviewRow[];
-  available: boolean;
-  rewritable: boolean;
-  /** 不能重新写回时说清原因（原图已移走、旧版本翻译的……）。 */
-  reason: string;
-  edited?: number;
-};
-
+/** CAD 重新写图：逐张图纸的结果（复核译文写回 CAD 任务时用）。 */
 export type CadReviewRewriteResult = {
   file: string;
   name: string;
@@ -436,21 +409,78 @@ export type CadReviewRewriteResult = {
   layout_unresolved?: number;
 };
 
-export type CadReviewRewrite = {
-  active: boolean;
-  done?: number;
-  total?: number;
-  current?: string;
-  results?: CadReviewRewriteResult[];
+/** 任务详情「复核译文」（api/review_edit_service.py）。Word、Excel、扩展格式、CAD 共用一套。 */
+export type ReviewEditRow = {
+  key: string;
+  source: string;
+  /** 模型给的译文（CAD：第一次写进图纸的译文）。 */
+  model: string;
+  /** 现在的译文：改过就是改后的；保留原文时等于原文。 */
+  current: string;
+  kept: boolean;
+  /** 改过、还没写回。 */
+  pending: boolean;
+  /** 以前写回过的修改。 */
+  applied: boolean;
+  review: boolean;
+  /** 翻译时被标成需复核（写回以后也还是 true）：复核页列表只列这些。 */
+  flagged: boolean;
+  /** 点了「没问题」：复核是误报，译文不改。 */
+  confirmed: boolean;
+  reason: string;
+  count?: number | null;
+  issue?: Record<string, unknown> | null;
+  /** 内部位置（正文段落 12、Sheet1!B3）；没有时为空。 */
+  location?: string;
+  before: string[];
+  after: string[];
+  order: number;
 };
 
-export type CadReviewSnapshot = {
-  task_id: string;
-  terminal: boolean;
-  target_lang: string;
-  rewrite: CadReviewRewrite;
-  files: CadReviewFile[];
+export type ReviewEditFile = {
+  key: string;
+  name?: string;
+  output_name?: string;
+  rows: ReviewEditRow[];
 };
+
+export type ReviewEditRewriteState = {
+  active: boolean;
+  ok?: boolean;
+  message?: string;
+  count?: number;
+  remembered?: number;
+  files?: string[];
+  /** CAD：逐张图纸的结果。 */
+  results?: CadReviewRewriteResult[];
+  finished_at?: number;
+};
+
+export type ReviewEditTotals = { rows: number; review: number; pending: number; applied: number };
+
+export type ReviewEditPage = {
+  task_id: string;
+  kind: "generic" | "cad";
+  target_lang: string;
+  rewritable: boolean;
+  reason: string;
+  files: ReviewEditFile[];
+  totals: ReviewEditTotals;
+  rewrite: ReviewEditRewriteState;
+  max_len: number;
+};
+
+export type ReviewEditSummary =
+  | { available: false; reason?: string }
+  | {
+      available: true;
+      kind: "generic" | "cad";
+      rewritable: boolean;
+      reason: string;
+      totals: ReviewEditTotals;
+      rewrite: ReviewEditRewriteState;
+      max_len: number;
+    };
 
 /** actionable（= 暂停中且未终态）是页级操作按钮唯一的可用性开关，不要用 task 本身的 state/terminal
  *  代替——这份快照的 state/terminal/actionable 是后端针对页操作单独算出来的。 */
@@ -919,31 +949,40 @@ export class ApiClient {
     return this.request<TaskStatus>(`/api/tasks/${taskId}/results`);
   }
 
-  async getCadReview(taskId: string): Promise<CadReviewSnapshot> {
-    return this.request<CadReviewSnapshot>(`/api/tasks/${taskId}/cad-review`);
+  async getReviewEdit(taskId: string): Promise<ReviewEditPage> {
+    return this.request<ReviewEditPage>(`/api/tasks/${taskId}/review-edit`);
   }
 
-  /** 一张图纸里改过的译文；值为空表示改回第一次的译文。改过的会顺手存进记忆库。 */
-  async saveCadReviewEdits(taskId: string, file: string, edits: Record<string, string>): Promise<{ saved: number; remembered: number }> {
-    return this.request(`/api/tasks/${taskId}/cad-review/edits`, {
+  async getReviewEditSummary(taskId: string): Promise<ReviewEditSummary> {
+    return this.request<ReviewEditSummary>(`/api/tasks/${taskId}/review-edit/summary`);
+  }
+
+  /** 改一条（马上存盘）。undo：撤销这条；keepSource：这条保留原文。 */
+  async saveReviewEdit(
+    taskId: string,
+    file: string,
+    key: string,
+    change: { value?: string; undo?: boolean; keepSource?: boolean; confirm?: boolean },
+  ): Promise<{ pending: number }> {
+    return this.request(`/api/tasks/${taskId}/review-edit/edits`, {
       method: "PUT",
-      body: JSON.stringify({ file, edits }),
+      body: JSON.stringify({ file, key, value: change.value ?? "", undo: !!change.undo, keep_source: !!change.keepSource, confirm: !!change.confirm }),
     });
   }
 
-  /** 导回改好的 Excel；data 为 base64（不带 data: 前缀）。 */
-  async importCadReview(taskId: string, data: string): Promise<{ files: number; rows: number; remembered: number }> {
-    return this.request(`/api/tasks/${taskId}/cad-review/import`, {
+  async undoAllReviewEdits(taskId: string): Promise<{ pending: number }> {
+    return this.request(`/api/tasks/${taskId}/review-edit/edits`, { method: "DELETE" });
+  }
+
+  /** 按修改写回：后台进行，结果从 getReviewEdit().rewrite 读。 */
+  async rewriteReviewEdits(taskId: string): Promise<{ accepted: unknown }> {
+    return this.request(`/api/tasks/${taskId}/review-edit/rewrite`, { method: "POST" });
+  }
+
+  async importReviewEdits(taskId: string, data: string): Promise<{ rows: number }> {
+    return this.request(`/api/tasks/${taskId}/review-edit/import`, {
       method: "POST",
       body: JSON.stringify({ data }),
-    });
-  }
-
-  /** 按对照表重新写回这些图纸：后台进行，进度从 getCadReview().rewrite 读。 */
-  async rewriteCadReview(taskId: string, files: string[]): Promise<{ accepted: number }> {
-    return this.request(`/api/tasks/${taskId}/cad-review/rewrite`, {
-      method: "POST",
-      body: JSON.stringify({ files }),
     });
   }
 

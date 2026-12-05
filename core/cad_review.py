@@ -214,25 +214,33 @@ def export_workbook(review: Mapping[str, Any]) -> bytes:
     from openpyxl.styles import Alignment, Font, PatternFill
 
     workbook = Workbook()
-    sheet = workbook.active
-    sheet.title = "译文对照"
-    sheet.append(list(EXPORT_HEADERS))
-    for cell in sheet[1]:
-        cell.font = Font(bold=True)
+    # 两张表（maple 12-05）：「需复核」只放被标出来的；「全部译文」放全部，需复核的标黄。
+    review_sheet = workbook.active
+    review_sheet.title = "需复核"
+    all_sheet = workbook.create_sheet("全部译文")
+    for sheet in (review_sheet, all_sheet):
+        sheet.append(list(EXPORT_HEADERS))
+        for cell in sheet[1]:
+            cell.font = Font(bold=True)
     review_fill = PatternFill("solid", fgColor="FFF2CC")
     for file in review.get("files") or []:
         for row in file.get("rows") or []:
             status = "edited" if row.get("edited") else str(row.get("status") or "")
-            sheet.append([file.get("name", ""), row["source"], row["translation"], _STATUS_LABELS.get(status, status), row["count"]])
-            if status in {"unresolved", "review"} or row.get("crowded"):
-                for cell in sheet[sheet.max_row]:
+            values = [file.get("name", ""), row["source"], row["translation"], _STATUS_LABELS.get(status, status), row["count"]]
+            flagged = str(row.get("status") or "") in {"unresolved", "review"} or bool(row.get("crowded"))
+            if flagged:
+                review_sheet.append(values)
+            all_sheet.append(values)
+            if flagged and status != "edited":
+                for cell in all_sheet[all_sheet.max_row]:
                     cell.fill = review_fill
-    for column, width in zip("ABCDE", (28, 48, 48, 12, 10)):
-        sheet.column_dimensions[column].width = width
-    for row in sheet.iter_rows(min_row=2):
-        for cell in row[1:3]:
-            cell.alignment = Alignment(wrap_text=True, vertical="top")
-    sheet.freeze_panes = "B2"
+    for sheet in (review_sheet, all_sheet):
+        for column, width in zip("ABCDE", (28, 48, 48, 12, 10)):
+            sheet.column_dimensions[column].width = width
+        for row in sheet.iter_rows(min_row=2):
+            for cell in row[1:3]:
+                cell.alignment = Alignment(wrap_text=True, vertical="top")
+        sheet.freeze_panes = "B2"
     buffer = io.BytesIO()
     workbook.save(buffer)
     return buffer.getvalue()
@@ -249,36 +257,39 @@ def parse_workbook(review: Mapping[str, Any], payload: bytes) -> dict[str, dict[
         workbook = load_workbook(io.BytesIO(payload), read_only=True, data_only=True)
     except Exception as exc:
         raise CadReviewError("读不出这个文件，请选择从这里导出、改好后保存的 Excel 文件（.xlsx）。") from exc
-    sheet = workbook.worksheets[0]
-    rows = sheet.iter_rows(values_only=True)
-    header = [str(value or "").strip() for value in next(rows, ())]
-    try:
-        name_col, source_col, target_col = (header.index(name) for name in EXPORT_HEADERS[:3])
-    except ValueError as exc:
-        raise CadReviewError("表头不对：需要「图纸」「原文」「译文」三列，请用从这里导出的表格修改。") from exc
     by_name: dict[str, list[Mapping[str, Any]]] = {}
     for file in review.get("files") or []:
         by_name.setdefault(str(file.get("name") or ""), []).append(file)
     changes: dict[str, dict[str, str]] = {}
-    for values in rows:
-        if not values:
+    matched = False
+    # 先读「需复核」再读「全部译文」（老表只有一张也能读）；同一句以先读到的修改为准。
+    for sheet in sorted(workbook.worksheets, key=lambda item: item.title != "需复核"):
+        rows = sheet.iter_rows(values_only=True)
+        header = [str(value or "").strip() for value in next(rows, ())]
+        try:
+            name_col, source_col, target_col = (header.index(name) for name in EXPORT_HEADERS[:3])
+        except ValueError:
             continue
-        cells = list(values) + [None] * 3
-
-        def text(index: int) -> str:
-            value = cells[index]
-            return "" if value is None else str(value)
-
-        source, target = text(source_col), text(target_col).strip()
-        if not source or not target:
-            continue
-        for file in by_name.get(text(name_col).strip(), []):
-            current = next((row for row in file.get("rows") or [] if row["source"] == source), None)
-            # 表里还是第一次的译文，说明拿到表的人没改这一行：不能拿它盖掉导出之后在这里
-            # 做的修改。
-            if current is None or target in (current["translation"], current["original"]):
+        matched = True
+        for values in rows:
+            if not values:
                 continue
-            changes.setdefault(str(file["key"]), {})[source] = target
+            cells = list(values) + [None] * 3
+            name = "" if cells[name_col] is None else str(cells[name_col])
+            source = "" if cells[source_col] is None else str(cells[source_col])
+            target = ("" if cells[target_col] is None else str(cells[target_col])).strip()
+            if not source or not target:
+                continue
+            for file in by_name.get(name.strip(), []):
+                current = next((row for row in file.get("rows") or [] if row["source"] == source), None)
+                # 表里还是第一次的译文，说明拿到表的人没改这一行：不能拿它盖掉导出之后在这里
+                # 做的修改。
+                if current is None or target in (current["translation"], current["original"]):
+                    continue
+                changes.setdefault(str(file["key"]), {}).setdefault(source, target)
+    if not matched:
+        workbook.close()
+        raise CadReviewError("表头不对：需要「图纸」「原文」「译文」三列，请用从这里导出的表格修改。")
     workbook.close()
     return changes
 

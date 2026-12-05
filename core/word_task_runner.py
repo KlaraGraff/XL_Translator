@@ -191,6 +191,8 @@ from core.translation_core.rules_memory import final_text as tm_final_text
 from core.translation_core.rules_memory import store_pairs, write_memory_safely
 from core.translation_core.rules_task import ResidualRepairOutcome
 from core.translation_core.task_flow import TaskCoreFlow
+from core.review_edit import record as review_record
+from core.review_edit import replay as review_replay
 from core.translation_core.task_job import TaskJob
 from core import full_review_step
 from core.numbered_batch import numbered_enabled
@@ -212,6 +214,7 @@ from core.phase_progress import PhaseProgress
 from core.prompt_cache import carry_meter
 from core.request_log import BatchRequestLog
 from engines.base_engine import engine_supports_chat, strip_markdown_json
+from core.word_positions import attach_word_positions
 from settings import AppSettings
 # 以下名字已拆到 core.word_quality_report，这里原样再导出，保持旧的导入路径可用。
 from core.word_quality_report import (  # noqa: F401
@@ -610,6 +613,8 @@ class WordTaskRunner(TextRunnerSharedMixin, BaseTaskRunner):
                     "file": file_identity,
                     "kind": unit.kind,
                     "location": unit.location,
+                    # 补译计划（core/word_coverage.py）的单元格编号是全文连着数的。
+                    "cell_numbering": "document",
                     "location_label": _format_location_label(unit.location),
                     "section_path": unit.section_path or "正文",
                     "snippet": _build_source_excerpt(unit.source_text),
@@ -814,10 +819,16 @@ class WordTaskRunner(TextRunnerSharedMixin, BaseTaskRunner):
         file_results: list[dict] = []
         stopped_message: str | None = None
         fatal_error_message: str | None = None
+        # 复核表「位置」用（core/word_positions.py）：文件标识 → 抽取时读的工作副本 / 成品。
+        self._position_sources: dict[str, Path] = {}
+        self._position_outputs: dict[str, Path] = {}
 
         try:
-            config_check = check_translation_api_config(settings)
-            if not config_check.ok:
+            # 「复核译文」写回时不用模型，不查模型设置（core.review_edit）。
+            config_check = (
+                check_translation_api_config(settings) if review_replay.current() is None else None
+            )
+            if config_check is not None and not config_check.ok:
                 detail = f"（{config_check.detail}）" if config_check.detail else ""
                 self._file_progress.emit_many("unstarted", "not_started")
                 self._queue.put(ErrorMsg(message=f"{config_check.message}{detail}"))
@@ -833,7 +844,7 @@ class WordTaskRunner(TextRunnerSharedMixin, BaseTaskRunner):
             batch_sizer = task_sizer(settings, "word", self._rate, model_config)
             # 最后一轮重译换更强的模型（细则 Q4，core.strong_retry）：配了另一个清洗模型才换。
             strong_retry = strong_retry_for(settings, log=self._log)
-            engine = build_engine(engine_settings_for_rate(settings, self._rate))
+            engine = self._review_engine(lambda: build_engine(engine_settings_for_rate(settings, self._rate)))
             system_prompt = get_system_prompt(
                 settings,
                 target_lang=target_lang,
@@ -1224,7 +1235,15 @@ class WordTaskRunner(TextRunnerSharedMixin, BaseTaskRunner):
                 else:
                     raise TaskStopped("任务已停止，未获得可写入的 Word 翻译结果。")
 
-            self._place_missing_inline_marks(engine, global_translations, target_lang=target_lang)
+            plan = review_replay.current()
+            if plan is not None:
+                # 「复核译文」写回：段内格式标记不再请模型补，用记录里补好的（改过的按整段写）。
+                plan.restore_after_marks(self)
+            else:
+                self._place_missing_inline_marks(engine, global_translations, target_lang=target_lang)
+                recorder = review_record.current()
+                if recorder is not None:
+                    recorder.note_marks(self._inline_mark_engine)
 
             self._queue.put(StatusMsg(phase_desc=f"状态：[阶段 3/{phase_total}] 正在生成双语 Word…"))
             self._file_progress.emit_many("waiting", "generate")
@@ -1303,6 +1322,16 @@ class WordTaskRunner(TextRunnerSharedMixin, BaseTaskRunner):
                 fallback="出现了未预期的问题，已生成的文件仍可使用。",
             )
         finally:
+            # 复核项补上用户看得懂的位置（「3.2 节 · 第 4 段」）。要在删临时工作副本之前做：
+            # 位置串是按工作副本数的。只是显示，出什么错都不影响任务结果。
+            try:
+                attach_word_positions(
+                    quality_issues,
+                    getattr(self, "_position_sources", {}),
+                    getattr(self, "_position_outputs", {}),
+                )
+            except Exception as exc:  # noqa: BLE001 - 位置只是显示
+                logger.debug(f"Word 复核位置补充失败：{exc!r}")
             # 无论走哪条路径，线程池与临时 docx 都必须被回收。
             if recovery_pool is not None:
                 try:
@@ -2781,6 +2810,10 @@ class WordTaskRunner(TextRunnerSharedMixin, BaseTaskRunner):
                     prepare_message = f"{file_item.name} 准备完成"
                 self._log("INFO", prepare_message)
             process_paths.append(process_path)
+            # 写盘那一步的文件标识按「源目录或第一个文件所在目录」算，抽取这一步按 self._source_root；
+            # 没给源目录时两者不同，两种写法都登记。
+            for position_root in (self._source_root, self._files[0].path.parent if self._files else None):
+                self._position_sources[_file_result_identity(file_item, position_root)] = Path(process_path)
             hidden_content = detect_hidden_word_content(process_path)
             if hidden_content.found:
                 # 真正还读不到的只剩行内内容控件（日期、勾选框）：文字挂在 w:r 上、和正文
@@ -3704,6 +3737,7 @@ class WordTaskRunner(TextRunnerSharedMixin, BaseTaskRunner):
             }
             _publish_word_file(out_path, final_path)
             committed_out_path = final_path
+            self._position_outputs[_file_result_identity(file_item, source_root)] = Path(final_path)
             metadata = build_translation_metadata(
                 surface="word",
                 source_path=file_item.path,
@@ -3955,6 +3989,7 @@ class WordTaskRunner(TextRunnerSharedMixin, BaseTaskRunner):
             severity = str(issue.get("severity") or "needs_review")
             item = {
                 "file": str(issue.get("file") or ""),
+                **({"position": issue["position"]} if issue.get("position") else {}),
                 "section_path": str(issue.get("section_path") or "正文"),
                 "location": str(issue.get("location_label") or "未知位置"),
                 "snippet": str(issue.get("snippet") or ""),
@@ -4678,6 +4713,7 @@ def _remember_coverage_unit_locations(
                 "file": file_name,
                 "kind": unit.kind,
                 "location": unit.location,
+                "cell_numbering": "document",
                 "location_label": _format_location_label(unit.location),
                 "section_path": unit.section_path or "正文",
                 "snippet": _build_source_excerpt(source),

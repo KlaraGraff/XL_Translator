@@ -255,6 +255,8 @@ def _append_post_write_coverage_issues(
             "file": file_name,
             "kind": unit.kind,
             "location": unit.location,
+            # 体检（core/word_coverage.py）给单元格编号是全文连着数的，不是每张表从 0 起。
+            "cell_numbering": "document",
             "location_label": _format_output_location_label(unit.location),
             "section_path": unit.section_path or "正文",
             "snippet": _build_source_excerpt(unit.source_text),
@@ -327,6 +329,7 @@ def _append_residual_cjk_issues(
             "file": file_name,
             "kind": unit.kind,
             "location": location,
+            "cell_numbering": "document",
             "location_label": _format_output_location_label(location),
             "section_path": unit.section_path or "正文",
             "snippet": _build_source_excerpt(
@@ -515,6 +518,15 @@ def _format_location_label(location: str) -> str:
     return location or "未知位置"
 
 
+def _report_location(issue: dict) -> str:
+    """报告里的位置：有章节写法（core/word_positions.py）时写在前面，原来的位置放括号里。"""
+    from core.word_positions import describe_position_zh
+
+    label = str(issue.get("location_label") or "未知位置")
+    readable = describe_position_zh(issue.get("position"))
+    return f"{readable}（{label}）" if readable else label
+
+
 def _format_output_location_label(location: str) -> str:
     """成品体检条目的位置标签。输出文档的段落号与源文档不是同一套坐标
     （双语写入后段落数已经变了），加「输出」前缀，免得用户拿着报告去
@@ -649,7 +661,7 @@ def _write_word_quality_report(
                         "",
                         f"- 文件：{issue.get('file') or '未知文件'}",
                         f"- 章节路径：{issue.get('section_path') or '正文'}",
-                        f"- 位置：{issue.get('location_label') or '未知位置'}",
+                        f"- 位置：{_report_location(issue)}",
                         f"- 段落：{issue.get('snippet') or ''}",
                         f"- 问题：{issue.get('problem') or ''}",
                         f"- 处理结果：{issue.get('status') or ''}",
