@@ -393,6 +393,7 @@ status | stop`（源码里 `./.venv/bin/python3 -m cli …`）。`scripts/launch
   `_WordCoreShell`）调到。把它们逐道合成一份、搬进 `rules_*.py` 是排着的后续工作。
 - **续译记账**在 `resume_ledger.py`（内部开关 `resume_ledger`，目前只接按文件那一种走法）：模型每批的回答、每个文件的
   定稿记进任务过程文件夹的 `translation_checkpoint.jsonl`；「继续上次翻译」时定稿直接用，回答由 `ReplayEngine` 交回、照常过检查。
+  扫描时读这份记录认出「上次没翻完」的在 `core/ledger_resume_detection.py`（弹窗和 Excel、Word 同一个）。
 - **新加一道工序**：写进对应的 `rules_*.py`，在 `registry.py` 按主流程先后登记一行，**不要写进执行器**。
   会改译文的放在 `core/internal_switches.py` 的开关后面、默认关，并登记到 `VERIFICATION_BATCHES.md` 等批测。
 
