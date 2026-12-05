@@ -351,6 +351,18 @@ class WordCoreFlowTests(WordFlowHarness):
         self.assertIn("残留测试", text)
         self.assertIn("needs_review", text)
 
+    def test_review_items_carry_readable_positions(self) -> None:
+        # 复核表「位置」的章节写法（core/word_positions.py）：在删工作副本前补上，界面那份也带着。
+        new = self._run(run="positions", **SCENARIOS["bilingual_plain"])
+        residual = [issue for issue in new["issues"] if "残留测试" in str(issue.get("snippet"))]
+        self.assertTrue(residual, new["issues"])
+        located = [issue for issue in residual if issue.get("position")]
+        self.assertTrue(located, residual)
+        position = located[0]["position"]
+        self.assertEqual(position.get("section_path"), ["第一章 总则"])
+        if not position.get("output"):
+            self.assertEqual(position.get("paragraph"), 5)
+
     def test_translation_only_smart(self) -> None:
         self._compare("translation_only_smart")
 

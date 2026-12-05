@@ -89,6 +89,8 @@ def _add_quality_issues(
             validation_result = (validation_results or {}).get(source)
             issue = {
                 **location,
+                # 复核表「复制」按钮复制完整原文，去 Word 里 ⌘F 粘贴就能找到；摘录是截断的，搜不到。
+                "source_text": _copy_text(source),
                 "problem": problem,
                 "status": status,
                 "severity": severity,
@@ -258,6 +260,7 @@ def _append_post_write_coverage_issues(
             "location_label": _format_output_location_label(unit.location),
             "section_path": unit.section_path or "正文",
             "snippet": _build_source_excerpt(unit.source_text),
+            "source_text": _copy_text(unit.source_text),
             "problem": "输出文档仍存在未译源文",
             "status": "该位置未识别到目标语言译文。",
             "severity": "needs_review",
@@ -470,6 +473,15 @@ def _build_source_excerpt(text: str, *, head: int = 18, tail: int = 16) -> str:
     return f"{normalized[:head]}……{normalized[-tail:]}"
 
 
+_COPY_TEXT_LIMIT = 2000
+
+
+def _copy_text(text: str) -> str:
+    """复核表「复制」用的原文：整段、空白归一。太长的只留开头一截——Word 的查找框本来也
+    只认 255 个字，留开头足够找到。"""
+    return " ".join(str(text or "").split())[:_COPY_TEXT_LIMIT]
+
+
 def _merge_sentences(current: str, addition: str) -> str:
     """Join two judgments about the same position without repeating either."""
     nxt = " ".join(str(addition or "").split())
@@ -513,6 +525,15 @@ def _format_location_label(location: str) -> str:
         return f"尾注 {number} / 段落 {int(paragraph) + 1}"
 
     return location or "未知位置"
+
+
+def _report_location(issue: dict) -> str:
+    """报告里的位置：有章节写法（core/word_positions.py）时写在前面，原来的位置放括号里。"""
+    from core.word_positions import describe_position_zh
+
+    label = str(issue.get("location_label") or "未知位置")
+    readable = describe_position_zh(issue.get("position"))
+    return f"{readable}（{label}）" if readable else label
 
 
 def _format_output_location_label(location: str) -> str:
@@ -649,7 +670,7 @@ def _write_word_quality_report(
                         "",
                         f"- 文件：{issue.get('file') or '未知文件'}",
                         f"- 章节路径：{issue.get('section_path') or '正文'}",
-                        f"- 位置：{issue.get('location_label') or '未知位置'}",
+                        f"- 位置：{_report_location(issue)}",
                         f"- 段落：{issue.get('snippet') or ''}",
                         f"- 问题：{issue.get('problem') or ''}",
                         f"- 处理结果：{issue.get('status') or ''}",

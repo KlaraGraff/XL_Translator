@@ -37,6 +37,7 @@ import { refreshTermsAdvancedMode, renderTermsSection, resetTermsEntryCache } fr
 import { createTaskFeedbackButton } from "../task-feedback";
 import { renderFullReviewSection } from "./tasks-full-review";
 import { renderUserRulesSection } from "./tasks-user-rules";
+import { copyableSource, createCopySourceButton, positionLines, reviewFindHint, type PositionLines } from "./tasks-review-position";
 import { invoke } from "@tauri-apps/api/core";
 import { fileProgressLabel, fileProgressTone, reduceFileProgress, type FileProgress } from "../file-progress";
 import { fmtNum, isChineseLocale, localeTag, t, tx, localized } from "../i18n";
@@ -734,7 +735,11 @@ interface ReviewRow {
   /** 复核表里分两行显示：第一行是具体位置（正文段落 2449、单元格 B3），第二行灰字是所在章节/工作表。 */
   positionDisplay: string;
   sectionDisplay: string;
+  /** 后端给了结构化位置（Word，core/word_positions.py）时的章节写法；旧记录为 null，照旧用上面两项。 */
+  position: PositionLines | null;
   excerpt: string;
+  /** 「复制」按钮复制的原文：完整原文，旧记录只有摘录时取摘录开头那一截。 */
+  copyText: string;
   issue: string;
   /** 给用户看的整句处理说明（Excel 已换成中文，Word 就是后端原句）。 */
   action: string;
@@ -825,6 +830,8 @@ function reviewRows(task: TaskStatus): ReviewRow[] {
     existing.issue = mergeSentences(existing.issue, row.issue);
     existing.action = mergeSentences(existing.action, row.action);
     existing.needsReview = existing.needsReview || row.needsReview;
+    existing.position ??= row.position;
+    if (row.copyText.length > existing.copyText.length) existing.copyText = row.copyText;
   }
   // 没给 severity、也没有 Excel 枚举的条目（CAD 那一路的旧任务就是这样）只能靠正则猜，
   // 而「有 3 处译文缩到最小比例仍会压到旁边的文字」里没有一个词能被猜中——任务徽章于是
@@ -883,6 +890,7 @@ function toReviewRow(entry: JsonObject): ReviewRow {
   const sectionDisplay = sectionLabel(container);
   const excerptRaw = firstText(entry, ["excerpt", "snippet", "source_excerpt", "text", "source_text"]);
   const excerpt = excerptRaw.length > 80 ? `${excerptRaw.slice(0, 77)}…` : excerptRaw;
+  const copyText = excerptRaw ? copyableSource(text(entry.source_text), excerptRaw) : "";
   const issueRaw = firstText(entry, ["category", "mark", "type", "issue", "problem"]);
   // 这张表定位的是内容问题，但 PDF 那一路会把整页失败的原因塞进 problem，历史记录里
   // 就是整段 503 英文原文加 MDN 链接。换成一句中文，原文留在运行日志和诊断包里。
@@ -905,7 +913,7 @@ function toReviewRow(entry: JsonObject): ReviewRow {
     : actionCode
       ? true
       : /复核|未通过|待/.test(action) || /复核|未通过|待/.test(issue); // i18n-ignore 对后端原文判断
-  return { file, location, locationDisplay, positionDisplay, sectionDisplay, excerpt, issue: issue || "—", action: action || "—", actionCode, severity, needsReview };
+  return { file, location, locationDisplay, positionDisplay, sectionDisplay, position: positionLines(entry.position), excerpt, copyText, issue: issue || "—", action: action || "—", actionCode, severity, needsReview };
 }
 
 /** 「处理」列的短结论标签 + 配色。
@@ -2364,6 +2372,7 @@ function renderDetail(): void {
       cols.append(col);
     }
     table.append(cols);
+    if (shown.some((row) => row.copyText)) detailRootEl.append(reviewFindHint());
     const headRow = document.createElement("tr");
     for (const label of showExcerpt ? [t("位置"), t("原文摘录"), t("问题与处理")] : [t("位置"), t("问题与处理")]) {
       const th = document.createElement("th");
@@ -2392,17 +2401,27 @@ function renderDetail(): void {
       // 「文本框 1」这类章节名已经写在位置里了，不再重复一遍。
       const locTd = document.createElement("td");
       locTd.className = "loc";
-      const position = row.positionDisplay || row.sectionDisplay || "—";
+      // 有章节写法时（Word）：第一行「3.2 节 · 第 4 段」，第二行完整章节路径从前面截、保留尾部，
+      // 悬停看全文；内部位置（正文段落 2449）放进悬停说明，报告和诊断包里还用得着。
+      const position = row.position?.main || row.positionDisplay || row.sectionDisplay || "—";
       const main = document.createElement("div");
       main.className = "pos";
       main.textContent = position;
+      if (row.position && row.positionDisplay) main.title = row.positionDisplay;
       locTd.append(main);
-      const section = row.positionDisplay ? row.sectionDisplay : "";
+      const section = row.position ? row.position.sub : row.positionDisplay ? row.sectionDisplay : "";
       if (section && !position.includes(section)) {
         const sub = document.createElement("div");
-        sub.className = `sub ${FIT_CLIP}`;
-        sub.textContent = section;
         sub.title = section;
+        if (row.position?.subFromStart) {
+          sub.className = `sub path-tail ${FIT_CLIP}`;
+          const inner = document.createElement("bdi");
+          inner.textContent = section;
+          sub.append(inner);
+        } else {
+          sub.className = `sub ${FIT_CLIP}`;
+          sub.textContent = section;
+        }
         locTd.append(sub);
       }
       tr.append(locTd);
@@ -2410,6 +2429,9 @@ function renderDetail(): void {
         const exTd = document.createElement("td");
         exTd.className = "excerpt";
         exTd.textContent = row.excerpt || "—";
+        if (row.copyText) {
+          exTd.append(createCopySourceButton(row.copyText));
+        }
         tr.append(exTd);
       }
       const actionTd = document.createElement("td");

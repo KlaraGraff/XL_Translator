@@ -27,6 +27,8 @@ from docx.text.run import Run
 from loguru import logger
 
 from config import REVIEW_MARK_COLOR_DEFAULTS
+from core.internal_switches import WORD_HEADING_SENTENCE_RULE
+from core.internal_switches import is_enabled as is_switch_enabled
 from core.safe_filename import clean_filename_fragment
 from core.source_stats import DEFAULT_TIME_BUDGET_SECONDS, ScanBudget, xml_parts_size
 from core.zh_hant import is_chinese_lang
@@ -96,6 +98,9 @@ _LEADING_INLINE_WHITESPACE_RE = re.compile(r"^[ \t\u3000]+")
 # 挡不住「1 检查工作面清洁情况」这种又短又不带标点的列表项，代价见
 # find_word_front_matter_boundary 的注释。
 _BARE_NUMERIC_HEADING_RE = re.compile(r"^(\d{1,2})[ \u3000、.．](?!\d)([^。！？；;]{1,20})$")
+# 句末标点：只靠文字形状认标题时，以它结尾的是正文里的一句话（「7 pattes à scellement.」
+# 「1 Les travaux comprennent :」），不是标题。只看最后一个字，「3.2」这种号里的点不算。
+_SENTENCE_END_RE = re.compile(r"[.:。：；;]\s*$")
 # 手打目录条目：标题文字 + 点划线（或中圆点）+ 页码，例如「第一章 工程概况 ...... 1」。
 # 自动生成的目录段落靠 _is_toc_or_field_paragraph 就能认出来，但工程文档的目录很多是
 # 手工敲的，没有任何样式或域标记——扫描正文标题时若不排除它，目录里抄的那行「第一章
@@ -2840,9 +2845,20 @@ def _is_heading_style(paragraph: Paragraph) -> bool:
     return style_name.startswith("heading") or "标题" in style_name
 
 
-def _detect_heading_level(paragraph: Paragraph, numbering_labels: dict | None = None) -> int | None:
+def _detect_heading_level(
+    paragraph: Paragraph,
+    numbering_labels: dict | None = None,
+    *,
+    sentence_rule: bool | None = None,
+) -> int | None:
     """``numbering_labels``（``_collect_numbering_labels`` 的结果）：段落保留了自动编号时，
-    号不在文字里，按「号 + 文字」认「第一章 概况」「1.1 概述」这类标题。"""
+    号不在文字里，按「号 + 文字」认「第一章 概况」「1.1 概述」这类标题。
+
+    ``sentence_rule``：不靠标题样式、只靠文字形状认出来的标题，以句末标点结尾的不算
+    （「7 pattes à scellement.」是正文里的一句，不是第 7 章）。``None`` 跟内部开关
+    ``word_heading_sentence_rule`` 走——这个判断也决定有序组批怎么分章节、封面保护到哪，
+    会改译文，所以先默认关等批测；复核表的「位置」只是显示，直接传 ``True``
+    （core/word_positions.py）。"""
     text = _heading_text(paragraph, numbering_labels)
     if not text:
         return None
@@ -2855,6 +2871,11 @@ def _detect_heading_level(paragraph: Paragraph, numbering_labels: dict | None = 
             return max(1, min(int(raw_level), 6))
         except (TypeError, ValueError):
             return 1
+
+    if sentence_rule is None:
+        sentence_rule = is_switch_enabled(WORD_HEADING_SENTENCE_RULE)
+    if sentence_rule and _SENTENCE_END_RE.search(text):
+        return None
 
     if _CHINESE_CHAPTER_RE.match(text):
         return 1

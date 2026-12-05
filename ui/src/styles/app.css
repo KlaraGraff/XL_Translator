@@ -268,6 +268,14 @@ table.review-tbl { table-layout: fixed; }
 /* 位置第二行：所在章节 / 工作表，灰色小字单行（.fit-clip，悬停看全名）。 */
 .review-tbl .loc .sub { margin-top: 2px; font-size: 11.5px; line-height: 1.45; color: var(--ink-3); }
 .review-tbl .review-act .issue { color: var(--ink); line-height: 1.45; }
+/* 章节路径（「CHAPITRE 3 › 3.2 Revêtements…」）单行截断（.fit-clip）从前面截、留尾部：最深一级才是有用的。
+ * 外层 rtl 让省略号落在左边，<bdi> 让里面的文字仍按原来的方向排。 */
+.review-tbl .loc .sub.path-tail { direction: rtl; text-align: left; }
+.review-tbl .loc .sub.path-tail bdi { direction: ltr; unicode-bidi: isolate; }
+/* 摘录旁的「复制」：文字链接样式，不抢摘录的视线。 */
+.review-tbl .rv-copy { display: inline-flex; margin-left: 6px; padding: 0; border: 0; background: none; color: var(--accent); font: inherit; font-size: 12px; cursor: pointer; white-space: nowrap; vertical-align: baseline; }
+.review-tbl .rv-copy:hover { text-decoration: underline; }
+.review-tbl .rv-copy:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: 3px; }
 /* 多文件时的分组行：文件名单行截断（.fit-clip，悬停看全名）。 */
 .review-tbl tr.rv-file td { padding: 12px 12px 6px; font-size: 12px; font-weight: var(--fw-600); color: var(--ink-2); background: none; }
 .review-tbl tr.rv-file:hover td { background: none; }
