@@ -105,8 +105,9 @@ def _translate(texts, prompt, **_extra):
 
 
 def _no_id(data: bytes) -> bytes:
-    # the trailer /ID is random on every save
-    return re.sub(rb"/ID\s*\[<[0-9a-fA-F]+><[0-9a-fA-F]+>\]", b"", data)
+    # the trailer /ID is random on every save; each half is written as <hex> or, now and then, as a (literal) string
+    half = rb"(?:<[0-9a-fA-F]*>|\((?:\\.|[^\\)])*\))"
+    return re.sub(rb"/ID\s*\[\s*" + half + rb"\s*" + half + rb"\s*\]", b"", data, flags=re.S)
 
 
 class EndToEndTests(unittest.TestCase):
