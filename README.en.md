@@ -57,13 +57,13 @@ All of these are output files translated by a real model, with no manual edits. 
 
 ![PDF paper, original and translation](docs/images/readme/result-paper-pdf.png)
 
-**Bill of quantities (Excel, Chinese to French, bilingual)**: merged cells, partly bold cells and number formats unchanged.
+**Bill of quantities (Excel, English to Chinese, bilingual)**: merged cells, partly bold cells and number formats unchanged.
 
-![Excel bill of quantities, bilingual](docs/images/readme/result-boq.png)
+![Excel bill of quantities, bilingual](docs/images/readme/en/result-boq.png)
 
-**Floor plan (CAD, Chinese to French)**: door and window schedule, notes and labels written back in place; long translations shrink to fit.
+**Floor plan (CAD, English to Chinese)**: door and window schedule, notes and labels written back in place; long translations shrink to fit.
 
-![CAD floor plan, original and translation](docs/images/readme/result-cad.png)
+![CAD floor plan, original and translation](docs/images/readme/en/result-cad.png)
 
 ## How translation quality is kept
 
