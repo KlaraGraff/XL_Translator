@@ -206,5 +206,9 @@
   "PDF 的文字页用 Word 或 LibreOffice 重新排版时，按 Word 的流程处理；其他页面的处理方式见 PDF 页「翻译方式」旁的图文说明。": {
     "en": "When PDF text pages are re-laid out with Word or LibreOffice, they follow the Word process; for other pages, see the illustrated guide next to “Translation method” on the PDF page.",
     "fr": "Lorsque les pages de texte d'un PDF sont remises en page avec Word ou LibreOffice, elles suivent le processus Word ; pour les autres pages, consultez le guide illustré à côté de « Méthode de traduction » sur la page PDF."
+  },
+  "暂时读不到翻译流程，请稍后再打开这一页。": {
+    "en": "The translation process can't be read right now. Please open this page again in a moment.",
+    "fr": "Le processus de traduction est momentanément illisible. Rouvrez cette page dans un instant."
   }
 }
