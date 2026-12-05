@@ -34,7 +34,10 @@ export function installReducedMotionSync(): void {
   const root = document.documentElement;
   const sync = () => root.classList.toggle("motion-reduced", root.dataset.motion === "reduced" || Boolean(reducedQuery?.matches));
   sync();
-  reducedQuery?.addEventListener?.("change", sync);
+  if (reducedQuery) {
+    if (typeof reducedQuery.addEventListener === "function") reducedQuery.addEventListener("change", sync);
+    else reducedQuery.addListener?.(sync); // Safari 14 之前只有 addListener
+  }
   if (typeof MutationObserver === "function") {
     new MutationObserver(sync).observe(root, { attributes: true, attributeFilter: ["data-motion"] });
   }
@@ -185,6 +188,10 @@ export function leaveAndRemove(node: HTMLElement, kind: LeaveKind, options: Leav
   }
   node.dataset.leaving = "true";
   node.style.pointerEvents = "none";
+  // 焦点不能留在正在退场的浮层里：以前 remove() 会立刻丢掉焦点，现在节点还要在页面上待 100–160ms，
+  // 焦点留在里面的按钮上，这段时间再按一次回车就会把同一个操作再执行一遍。
+  const focused = document.activeElement;
+  if (focused instanceof HTMLElement && node.contains(focused)) focused.blur();
   node.setAttribute("aria-hidden", "true");
   const full = level === "full";
   const duration = full ? LEAVE_MS[kind] : Math.min(LEAVE_MS[kind], REDUCED_FADE_MAX);

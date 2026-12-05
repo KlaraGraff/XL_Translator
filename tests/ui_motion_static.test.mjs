@@ -70,10 +70,11 @@ for (const file of walk(SRC, ".css")) {
 const PENDING = new Map([
   // 使用说明弹窗：PR 510 正在大改这个文件，合并后接 leaveAndRemove（动画统一第 3 个 PR）。
   ["ui/src/guide.ts", "等 PR 510 合并"],
-  // 复核弹窗：PR 511 正在改这个文件，合并后接 leaveAndRemove。
-  ["ui/src/views/cad-review.ts", "等 PR 511 合并"],
+  // 旧的 CAD 复核弹窗：PR 511 会整个删掉这个文件，换成复核译文小窗；合并后接新小窗。
+  ["ui/src/views/cad-review.ts", "PR 511 删除此文件"],
 ]);
-const FLOATING = /\b(overlay|toast|menu|pop|popover|panel|tip|backdrop|dialog)\??\.remove\(\)/;
+// 认得出 overlay.remove()、activeTip.element.remove()、scanToasts.get(x)?.remove()、tipEl.remove() 这些写法。
+const FLOATING = /\b\w*(overlay|toast|menu|pop|popover|panel|tip|backdrop|dialog)s?(El|Node)?(\.element|\.get\([^)]*\))?\??\.remove\(\)/i;
 
 for (const file of walk(SRC, ".ts")) {
   if (PENDING.has(rel(file))) continue;

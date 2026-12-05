@@ -88,7 +88,7 @@
   /* 动效（V10.3「流光」）：所有过渡只引用这几档，视图里不写死时长。
      page 是页面切换的总长（旧页离场 110ms + 新页进场 240ms 部分重叠）；spring 只用于位移
      小于 40px 的元素（导航高亮块、分段控件滑块）。「减少动效」时见 app.css 的 .motion-reduced：只留短淡入淡出和转圈。
-     scripts/ui_motion_check.mjs 会查样式里有没有写死的时长。 */
+     tests/ui_motion_static.test.mjs 会查样式里有没有写死的时长。 */
   --t-fast: 120ms;
   --t-base: 200ms;
   --t-page: 260ms;

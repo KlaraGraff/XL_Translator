@@ -434,7 +434,7 @@ function render(): void {
   // 卡片整张消失（关掉、查完自动收起）时播退场；换成另一张卡片时直接换，不叠两张。
   const before = Array.from(host.children).filter((node): node is HTMLElement => node instanceof HTMLElement && !isLeaving(node));
   renderCards(host);
-  if (before.length === 0 || host.childElementCount > 0) return;
+  if (before.length === 0 || Array.from(host.children).some((node) => !isLeaving(node))) return;
   for (const card of before) {
     host.append(card);
     leaveAndRemove(card, "toast");
@@ -471,7 +471,10 @@ function renderCards(host: HTMLElement): void {
 
   clearTransient();
   progressView = null;
-  while (host.firstChild) host.removeChild(host.firstChild);
+  // 正在播退场的卡片留着让它播完（它到时自己移除），其余清掉重画。
+  for (const child of Array.from(host.children)) {
+    if (!isLeaving(child)) child.remove();
+  }
 
   if (inProgress) {
     progressView = buildProgress();

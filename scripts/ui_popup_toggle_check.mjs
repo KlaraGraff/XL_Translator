@@ -114,7 +114,9 @@ const popupMotion = (page, phase) => page.evaluate(([selector, which]) => {
   if (!targets.length) return which === "close" ? "关上时一帧消失，没有退场" : "找不到弹出层";
   const limit = which === "close" ? 120 : 200;
   for (const el of targets) {
-    const durations = el.getAnimations().map((animation) => Number(animation.effect?.getTiming().duration) || 0);
+    // 退场只看 JS 播的那段（leaveAndRemove）；还没播完的 CSS 进场不算退场。
+    const animations = el.getAnimations().filter((animation) => which === "open" || !("animationName" in animation));
+    const durations = animations.map((animation) => Number(animation.effect?.getTiming().duration) || 0);
     if (!durations.length) return which === "close" ? "关上时没有退场动画" : "打开时没有进场动画";
     if (Math.max(...durations) > limit) return `${which === "close" ? "退场" : "进场"} ${Math.max(...durations)}ms 超过 ${limit}ms`;
   }
@@ -158,9 +160,13 @@ async function checkTrigger(page, where, name, locator) {
   await settleClosed(page);
   if (await popupCount(page)) return;
   await locator.click({ timeout: 1500 }).catch(() => undefined);
+  // 有的弹出层要先等一个请求（记忆库设置浮层先读设置）：等它出现再看进场，最多等 1 秒。
+  const appeared = await page.waitForFunction((selector) =>
+    [...document.querySelectorAll(selector)].some((el) => !el.dataset.leaving && el.getBoundingClientRect().height > 0),
+  POPUP, { timeout: 1000, polling: "raf" }).then(() => true, () => false);
+  if (!appeared) { await settleClosed(page); return; }
   const openProblem = await popupMotion(page, "open");
   await page.waitForTimeout(80);
-  if (!await popupCount(page)) { await settleClosed(page); return; }
   await page.waitForTimeout(120);
   await locator.click({ timeout: 1500, force: true }).catch(() => undefined);
   const closeProblem = await popupMotion(page, "close");
