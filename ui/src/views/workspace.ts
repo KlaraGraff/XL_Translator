@@ -3499,37 +3499,53 @@ function buildColRight(surface: Surface, st: SurfaceState, active: boolean): HTM
   return side;
 }
 
-/** 配方句：一句话说清这次按什么翻——「自动识别 → 英文 · 双语对照 · 土建术语」。
+/** 配方卡：固定三行，各页同一个样子（maple 2026-12-05 选的方案 A）——
+ *  第一行语言（加粗）；第二行输出方式、补充要求等；底行左边设置从哪来，右边「我的规则 N 条」。
  *  改任何一个控件都即时跟着变（语言改动走 refreshRecipe，其余改动本来就整页重绘）。 */
 function buildRecipe(surface: Surface, st: SurfaceState, active: boolean): HTMLElement {
   const box = el("div", "recipe");
   box.append(icon("spark", { size: "sm" }));
   const body = el("div");
-  const lead = el("b", "rc-seg");
   const recipe = recipeParts(surface, st);
+  const lead = el("b", "rc-lead");
   lead.textContent = recipe.lead;
   body.append(lead);
-  // 每段各自成块，段与段之间用空格隔开：放不下时只在这里换行（见 workspace.css .rc-seg）。
-  for (const part of recipe.parts) {
-    const seg = el("span", "rc-seg");
-    seg.textContent = `· ${part}`;
-    body.append(document.createTextNode(" "), seg);
+  // 每项各自成块；放不下时只在两项之间换行，换到行首的那个「·」被裁掉（见 workspace.css .rc-items）。
+  if (recipe.parts.length) {
+    const items = el("span", "rc-items");
+    for (const part of recipe.parts) {
+      const item = el("span", "rc-item");
+      item.textContent = part;
+      items.append(item);
+    }
+    body.append(items);
   }
-  // 设置从哪来：单独一行，与配方句文字左对齐，上面一条细线隔开，不跟在配方句后面显得半截。
+  // 底行：设置从哪来 + 我的规则。上面一条细线隔开。
   const fromDefaults = pageUsesDefaults(surface);
-  if (active || fromDefaults !== null) {
+  const origin = active ? t("任务进行中，设置已锁定") : fromDefaults === null ? "" : fromDefaults ? t("本页设置均为应用默认值") : t("本页设置沿用上次的选择");
+  if (origin || recipe.rules) {
     const sub = el("span", "sub");
-    sub.textContent = active ? t("任务进行中，设置已锁定") : fromDefaults ? t("本页设置均为应用默认值") : t("本页设置沿用上次的选择");
+    const originEl = el("span", "rc-origin");
+    originEl.textContent = origin;
+    sub.append(originEl);
+    if (recipe.rules) {
+      const rules = el("span", "rc-rules linklike");
+      rules.textContent = recipe.rules;
+      rules.addEventListener("click", () => navigate("rules"));
+      sub.append(rules);
+    }
     body.append(sub);
   }
   box.append(body);
   return box;
 }
 
-/** 配方句的内容：语言一段加粗，其余几项用「·」接在后面。「翻译」页的本批文件卡片也用这一句。 */
-function recipeParts(surface: Surface, st: SurfaceState): { lead: string; parts: string[] } {
+/** 配方句的内容：语言一段（lead），输出方式等（parts），我的规则（rules，不用时为空）。
+ *  「翻译」页的本批文件卡片把三样接成一句（surfaceRecipeSummary）。 */
+function recipeParts(surface: Surface, st: SurfaceState): { lead: string; parts: string[]; rules: string } {
   const from = st.sourceLang === "auto" ? t("自动识别") : sourceLabel(st);
-  const lead = surface === "pdf" ? t("译成{0}", targetLabel(st)) : `${from} → ${targetLabel(st)}`;
+  // 「→」前用不换行空格：语言名太长要折行时，箭头留在第一行末尾，不跑到下一行开头。
+  const lead = surface === "pdf" ? t("译成{0}", targetLabel(st)) : `${from}\u00a0→ ${targetLabel(st)}`;
   const parts: string[] = [];
   if (surface === "pdf") parts.push(st.pdfRoute === "auto" ? t("按页自动选择") : t("全部用图像翻译"));
   if (surfaceToggles(surface).some((toggle) => toggle.key === "translationOnly")) {
@@ -3542,14 +3558,12 @@ function recipeParts(surface: Surface, st: SurfaceState): { lead: string; parts:
     // 「无」单独挂在后面看不出指的是什么，写成「无补充要求」。
     parts.push(st.domainPreset && st.domainPreset !== NO_EXTRA_PROMPT ? st.domainPreset : t("无补充要求"));
   }
-  const rulesPart = userRulesRecipePart();
-  if (rulesPart) parts.push(rulesPart);
-  return { lead, parts };
+  return { lead, parts, rules: userRulesRecipePart() };
 }
 
 export function surfaceRecipeSummary(surface: Surface): string {
   const recipe = recipeParts(surface, stateOf(surface));
-  return [recipe.lead, ...recipe.parts].join(" · ");
+  return [recipe.lead, ...recipe.parts, recipe.rules].filter(Boolean).join(" · ");
 }
 
 /** 语言改了不必整页重绘（语言选择器自己已经更新了），只把配方句换成新的。 */
