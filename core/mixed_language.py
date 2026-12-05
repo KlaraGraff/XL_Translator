@@ -30,7 +30,7 @@ from core.api_scheduler import (
     ApiSchedulerAcquireCancelled,
     WeightedApiScheduler,
 )
-from core.cad_language import FOREIGN, classify_text_language, has_latin_words
+from core.text_language import FOREIGN, classify_text_language, has_latin_words
 from core.engine_dispatcher import user_facing_batch_reason
 from core.language_registry import get_source_lang_display, get_target_lang_prompt_name
 from core.prompt_cache import carry_meter

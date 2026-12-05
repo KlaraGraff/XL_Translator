@@ -1,4 +1,5 @@
-"""Decide whether one CAD text is already in the target language.
+"""Decide whether a text is already in the target language（以前叫 core/cad_language.py，CAD、PDF 原位替换、夹杂多种语言、
+按文件走的「跳过已是目标语言」都用它，2026-12-05 改名）。
 
 图纸文字大多是短标签（「PLAN DE MASSE」「COUPE A-A」「Door」），以前只看文字
 用的是哪种书写系统：目标语言是英文时，凡是只有拉丁字母、没有汉字的文字一律

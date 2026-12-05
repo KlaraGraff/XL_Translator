@@ -68,6 +68,39 @@ def skip_literal(job: FileJob, unit: TextUnit) -> bool:
     return False
 
 
+def skip_target_language(job: FileJob, unit: TextUnit) -> bool:
+    """R1.2：已经是目标语言的段落（中译英的 PPT 里本来就是英文的那几页）原样写回，不送翻译。
+
+    和 Excel、Word、CAD 同一套判断：``core.translation_coverage``（像原文的一定翻、像译文才可能跳过）加
+    ``core.text_language.classify_text_language``（要有目标语言独有的词或文字作证据）。三者都说是目标语言才跳过，
+    拿不准的照常翻——模型原样还回时 R5.8 不会把它当没翻（不像原文）。原文语言是「自动识别」、目标是中文时，
+    只有汉字的段落分不出是中文还是日文，照常翻。
+    """
+    from core.text_language import TARGET, classify_text_language
+    from core.translation_coverage import (
+        contains_cjk,
+        looks_like_target_text,
+        resolve_coverage_source_lang,
+    )
+
+    shell = job.shell
+    target = shell.target_lang
+    source = resolve_coverage_source_lang(shell.source_lang)
+    if lang_base(source) == lang_base(target):
+        return False
+    text = unit.text
+    if source == AUTO_SOURCE_LANG and lang_base(target) == "zh" and contains_cjk(text):
+        return False
+    if looks_like_source_text(text, source_lang=source, target_lang=target):
+        return False
+    if not looks_like_target_text(text, source_lang=source, target_lang=target):
+        return False
+    if classify_text_language(text, target) != TARGET:
+        return False
+    job.skipped[unit.id] = "target_language"
+    return True
+
+
 def route_mixed(job: FileJob) -> None:
     """R1.4：仅译文模式下，原文是中文、已经夹着外文的内容分出来单独翻，不用记忆库。
 
