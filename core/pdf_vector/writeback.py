@@ -1066,7 +1066,9 @@ def layout_row(
     *,
     overflow_policy: str = "write_translation",
     page_rows=None,
+    cap: float | None = None,
 ):
+    """``cap``: largest scale this row may take (同一列统一字号, core.pdf_vector.column_uniform)."""
     fit = (fit or DEFAULT_FIT_SETTINGS_ZH).normalized()
     layout.owner = row["id"]
     font = row["_font"].font
@@ -1198,6 +1200,10 @@ def layout_row(
         return False
 
     one_line, wrapped = _fit_ladder(fit)
+    if cap is not None:
+        from .column_uniform import capped_ladder
+
+        one_line, wrapped = capped_ladder((one_line, wrapped), cap)
     stages = [(False, one_line, None)]
     if extra_lines(1.0) or extra_lines(scale_parts(wrapped[-1])[0]):
         stages.append((True, wrapped, "wrapped_into_blank"))
@@ -1364,19 +1370,37 @@ def run(source: Path, manifest: Path, output: Path, preview: Path, report: Path,
     _clear_formula_rules(page, ok)
     n_restored = len(replayed)
     after_gray = render(page, dpi).convert("L")
-    layout = Layout(after_gray, dpi, bounds=content_box(src_gray, pad_px=2 * dpi / 72.0,
-                                                        rows=[b for r in rows for b in (r.get("line_boxes") or [r["display_box"]])]))
-    layout.reserved = [(r["id"], tuple(b)) for r in ok for b in (r.get("line_boxes") or [r["display_box"]])]
+    bounds = content_box(src_gray, pad_px=2 * dpi / 72.0,
+                         rows=[b for r in rows for b in (r.get("line_boxes") or [r["display_box"]])])
+
+    def new_layout() -> Layout:
+        lay = Layout(after_gray, dpi, bounds=bounds)
+        lay.reserved = [(r["id"], tuple(b)) for r in ok for b in (r.get("line_boxes") or [r["display_box"]])]
+        return lay
+
+    layout = new_layout()
     smooth_em(ok, dpi)
     for r in ok:
         r["_base"] = row_base_size(r)
+    # big text first so titles keep their size when space is contested
+    order = after_heads(sorted(ok, key=lambda r: -max(slot_geometry(b, int(r.get("display_rotation", 0)))[3]
+                                                      for b in (r.get("line_boxes") or [r["display_box"]]))))
+    caps: dict[str, float] = {}
+    uniform_columns: list[dict] | None = None
+    from . import column_uniform
+
+    if column_uniform.enabled():
+        uniform_columns = []
+        if column_uniform.groups(ok):
+            # 同一列统一字号：先照常排一遍（不写），同一列的行统一用列里最小的比例再排
+            caps, uniform_columns = column_uniform.caps(
+                ok, _dry_plans(order, new_layout(), page, dpi, cand, fit, overflow_policy, rows))
     formulas = _inline_formulas(src_doc, ok)
     inserted: set[str] = set()
     placed, failed = [], []
-    # big text first so titles keep their size when space is contested
-    for r in after_heads(sorted(ok, key=lambda r: -max(slot_geometry(b, int(r.get("display_rotation", 0)))[3]
-                                                       for b in (r.get("line_boxes") or [r["display_box"]])))):
-        plan, why = layout_row(r, layout, page, dpi, cand, fit, overflow_policy=overflow_policy, page_rows=rows)
+    for r in order:
+        plan, why = layout_row(r, layout, page, dpi, cand, fit, overflow_policy=overflow_policy, page_rows=rows,
+                               cap=caps.get(r["id"]))
         if plan is None:
             failed.append(r)
             skipped[r["id"]] = why
@@ -1460,8 +1484,35 @@ def run(source: Path, manifest: Path, output: Path, preview: Path, report: Path,
         "replayed_paths": replayed,
         "paint_raster": bool(paint_raster),
     }
+    if uniform_columns is not None:
+        # 统一了几列、各缩到多少（scale 和 written[].scale 同一种比例）
+        rep["metrics"]["column_uniform"] = {"columns": len(uniform_columns),
+                                            "rows_lowered": sum(c["lowered"] for c in uniform_columns),
+                                            "scales": [c["scale"] for c in uniform_columns]}
     write_json(report, rep)
     return rep
+
+
+def _dry_plans(order, layout, page, dpi, cand, fit, overflow_policy, rows) -> dict:
+    """Lay every row out without writing anything (run's loop, rectangles from line_rect): row id -> plan."""
+    plans = {}
+    for r in order:
+        plan, _why = layout_row(r, layout, page, dpi, cand, fit, overflow_policy=overflow_policy, page_rows=rows)
+        if plan is None:
+            continue
+        rot = int(r.get("display_rotation", 0))
+        font = r["_font"].font
+        if r.get("_slots"):
+            from .inline_math import SlotFont
+
+            font = SlotFont(font, r["_slots"], r["_base"], r.get("_em"))
+        rects = [line_rect(font, line, plan["fontsize"], rot, start, centre, dpi, plan["squeeze"])
+                 for line, start, centre in plan["lines"]]
+        layout.occupied.extend(rects)
+        for b in (r.get("line_boxes") or [r["display_box"]]):
+            layout.written_at[tuple(b)] = rects
+        plans[r["id"]] = plan
+    return plans
 
 
 def _inline_slots(source, rows) -> None:

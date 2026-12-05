@@ -114,6 +114,10 @@ USER_RULES = "user_rules"
 # 字母上的点都留着；以前用译文字体重写成「heqH/k」「λn」（core.pdf_vector.inline_math，README 样本论文，
 # 2026-12-04）。只改怎么画，送去翻译的文字和译文都不变。
 PDF_INLINE_MATH = "pdf_inline_math"
+# PDF 原位替换：放不下时同一表格列的各行统一用这一列最小的缩放比例（表头不并组，写不下的行不拉低整列），
+# 以前每格各缩各的，同一列 100%、70%、60% 混在一起（core.pdf_vector.column_uniform）。只改字号，不改译文。
+# maple 2026-12-05 定默认开，仍随下一批批测看效果（docs/VERIFICATION_BATCHES.md）。
+PDF_INPLACE_COLUMN_UNIFORM = "pdf_inplace_column_uniform"
 
 _DEFAULTS: dict[str, bool] = {
     ORDERED_BATCHING: True,
@@ -142,6 +146,7 @@ _DEFAULTS: dict[str, bool] = {
     CONTEXT_COLUMN_STRICT: True,
     USER_RULES: True,
     PDF_INLINE_MATH: True,
+    PDF_INPLACE_COLUMN_UNIFORM: True,
 }
 
 _TRUE = {"1", "true", "on", "yes"}
