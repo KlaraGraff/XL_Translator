@@ -45,6 +45,7 @@ ALLOWED = {
     "[WARN] 共 {0} 个单元格超过 Excel 的 {1} 字上限": "{1} is Excel's 32767 limit",
     "自定义语言名称不能超过": "length limit",
     "{0} 等 {1} 个文件": "only shown for two or more files",
+    "{0} 等 {1} 个": "graphics notice, only shown for five or more",
     "{0}未生成译文，这 {1} 个文件均未生成": "only shown for two or more files",
     "仅显示前 30 个文件": "only shown above 30",
     "仅显示前 50 处": "only shown above 50",
