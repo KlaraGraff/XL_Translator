@@ -18,7 +18,7 @@ from config import (
 )
 from core import system_proxy
 from core.text_transport import request_text, TextTransportError, TOTAL_TIMEOUT
-from core.user_facing_errors import humanize_error
+from core.user_facing_errors import QUOTA_EXHAUSTED_SENTENCE, humanize_error, is_quota_problem
 from settings import AppSettings, get_cloud_provider_config, get_key
 
 DEFAULT_TIMEOUT_SECONDS = TOTAL_TIMEOUT
@@ -66,6 +66,9 @@ def _user_error(exc: Exception, *, secret: str = "") -> str:
     设置页已经在胶囊上写了「测试失败」，这里不再重复；httpx 的英文原文
     （如 All connection attempts failed）换成能照着做的中文，认不出的原样给出。
     """
+    # 中转站的额度用尽写在响应正文里，异常文字只有「401 Unauthorized」：连正文一起看。
+    if is_quota_problem(exc):
+        return QUOTA_EXHAUSTED_SENTENCE
     return humanize_error(_sanitize_error_message(exc, secret=secret))
 
 

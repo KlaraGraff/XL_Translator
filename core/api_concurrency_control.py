@@ -24,7 +24,7 @@ from core.api_scheduler import (
     ApiConcurrencyLimitDecision,
     WeightedApiScheduler,
 )
-from core.user_facing_errors import humanize_error
+from core.user_facing_errors import humanize_error, is_quota_problem
 
 
 class ApiKeyTemporarilyUnavailableError(RuntimeError):
@@ -74,7 +74,15 @@ def credential_rejection(exc: BaseException) -> ApiCredentialRejectedError | Non
         status = next((code for code in _CREDENTIAL_STATUS if f"'{code} " in message or f" {code} " in message), 0)
     if not status and not any(marker in lowered for marker in _CREDENTIAL_MARKERS):
         return None
-    if status == 402 or "quota" in lowered or "billing" in lowered or "余额" in message or "额度" in message:
+    if (
+        status == 402
+        or "quota" in lowered
+        or "billing" in lowered
+        or "余额" in message
+        or "额度" in message
+        # 中转站把原因写在响应正文里（「该令牌额度已用尽」「user quota is not enough」）。
+        or is_quota_problem(exc)
+    ):
         reason = "模型服务提示账户余额或额度不足"
     else:
         reason = "模型服务拒绝了此连接的 API 密钥，密钥可能有误、已失效或无权使用该模型"

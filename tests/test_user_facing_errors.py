@@ -149,6 +149,55 @@ class QuotaBeforeKeyAndPermissionTests(unittest.TestCase):
         self.assertFalse(is_quota_problem(raw))
 
 
+class QuotaInResponseBodyTests(unittest.TestCase):
+    """httpx 的异常文字只有「Client error '401 Unauthorized'」，原因在响应正文里。"""
+
+    @staticmethod
+    def _http_error(status: int, body: dict):
+        import json
+
+        import httpx
+
+        from core.text_transport import TextTransportHTTPError
+
+        request = httpx.Request("POST", "https://relay.example/v1/chat/completions")
+        response = httpx.Response(
+            status, request=request, text=json.dumps(body, ensure_ascii=False),
+            headers={"Content-Type": "application/json"},
+        )
+        return TextTransportHTTPError(
+            f"Client error '{status} Unauthorized' for url 'https://relay.example/v1/chat/completions'",
+            request=request, response=response, kind="http_status",
+        )
+
+    def test_body_only_quota_reasons_are_recognised_everywhere(self) -> None:
+        from core.api_concurrency_control import credential_rejection
+        from core.connectivity_check import _user_error
+
+        cases = (
+            (401, {"error": {"message": "该令牌额度已用尽 TokenStatusExhausted[sk-abc***]", "type": "new_api_error"}}),
+            (403, {"error": {"message": "user quota is not enough", "code": "insufficient_user_quota"}}),
+        )
+        for status, body in cases:
+            with self.subTest(status=status):
+                exc = self._http_error(status, body)
+                self.assertNotIn("额度", str(exc))  # 异常文字里确实没有原因
+                self.assertEqual(humanize_error(exc), QUOTA_EXHAUSTED_SENTENCE)
+                self.assertTrue(is_quota_problem(exc))
+                self.assertEqual(_user_error(exc), QUOTA_EXHAUSTED_SENTENCE)
+                rejected = credential_rejection(exc)
+                self.assertIsNotNone(rejected)
+                self.assertIn("余额或额度不足", str(rejected))
+
+    def test_a_plain_bad_key_body_still_says_key(self) -> None:
+        from core.api_concurrency_control import credential_rejection
+
+        exc = self._http_error(401, {"error": {"message": "Incorrect API key provided", "type": "invalid_request_error"}})
+        self.assertIn("密钥", humanize_error(exc))
+        self.assertFalse(is_quota_problem(exc))
+        self.assertNotIn("额度", str(credential_rejection(exc)))
+
+
 class UserFacingReasonTests(unittest.TestCase):
     """The gate all three runners pass a raw cause through before showing it."""
 
