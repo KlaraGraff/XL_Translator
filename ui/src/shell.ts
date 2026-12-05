@@ -217,6 +217,11 @@ export function setTranslateSideItems(items: TranslateSideItem[]): void {
   if (current) highlightSideItem(current.id);
 }
 
+/** 侧栏「翻译」组现在显示的类型（顺序同侧栏）：帮助页、快速开始的类型按钮跟着它走。 */
+export function translateSideItemList(): TranslateSideItem[] {
+  return translateItems.map(({ def }) => def);
+}
+
 /** 「我的规则」一项：后端说这项功能可用（内部开关打开）时才显示。 */
 export function setRulesSideItemVisible(visible: boolean): void {
   const el = sideItemEls?.get("rules");

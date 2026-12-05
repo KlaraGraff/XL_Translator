@@ -7,7 +7,7 @@ import { navigate } from "../router";
 import { setTopbar } from "../shell";
 import { createButton, createFold } from "../components";
 import { icon, type IconName } from "../icons";
-import { showQuickStart } from "../quickstart";
+import { showQuickStart, translateTypeButtons } from "../quickstart";
 import { guideList, openGuideOnPage } from "../guide";
 import { t, localized } from "../i18n";
 import { isMac } from "../platform";
@@ -39,21 +39,19 @@ const STEPS: StepSpec[] = localized(() => ([
   {
     iconName: "doc-file",
     title: t("把文件交给 Translator"),
-    body: t("拖入 Excel、Word、PDF、图片或 CAD 图纸（DWG / DXF），自动进入对应工作区并读取内容；也可以在路径栏选择文件或文件夹。源语言默认自动识别，PDF 和图片仅需选择目标语言。"),
+    // 类型清单：scripts/check_docs.py 查这句列全了左边栏默认显示的翻译类型。
+    body: t("拖入 Excel、Word、PPT、PDF、图片或 CAD 图纸（DWG / DXF），自动进入对应工作区并读取内容；也可以在路径栏选择文件或文件夹。源语言默认自动识别，PDF 和图片仅需选择目标语言。"),
     foot: (host) => {
       host.append(
         createButton({ label: t("前往翻译"), size: "mini", variant: "primary", onClick: () => navigate("home") }),
-        createButton({ label: "Excel", size: "mini", variant: "ghost", onClick: () => navigate("excel") }),
-        createButton({ label: "Word", size: "mini", variant: "ghost", onClick: () => navigate("word") }),
-        createButton({ label: t("PDF / 图片"), size: "mini", variant: "ghost", onClick: () => navigate("pdf") }),
-        createButton({ label: t("CAD 图纸"), size: "mini", variant: "ghost", onClick: () => navigate("cad") }),
+        ...translateTypeButtons((id) => navigate(id), "ghost"),
       );
     },
   },
   {
     iconName: "book",
     title: t("记忆库"),
-    body: t("Excel 和 Word 中已翻译的词句将保存到记忆库，之后翻译 Excel、Word 和 CAD 图纸时优先复用。固定词条始终按您设定的译法翻译；语言混杂或识别不准确的内容照常翻译，但不会保存到记忆库。"),
+    body: t("Excel、Word、PPT 和 CAD 图纸翻好的整句会存进记忆库，之后翻译这些文件时优先复用。固定词条始终按您设定的译法翻译；语言混杂或识别不准确的内容照常翻译，但不会保存到记忆库。"),
     foot: (host) => {
       host.append(createButton({ label: t("打开记忆库"), size: "mini", onClick: () => navigate("library") }));
     },
@@ -119,7 +117,8 @@ function buildHero(container: HTMLElement): void {
   const heading = document.createElement("h2");
   heading.textContent = t("欢迎使用 Translator");
   const description = document.createElement("p");
-  description.textContent = t("把 Excel、Word、PDF、图片和 CAD 图纸交给它，保留版式，中外文双向互译。帮助内容随应用提供，无需联网。");
+  // 类型清单：scripts/check_docs.py 查这句列全了左边栏默认显示的翻译类型。
+  description.textContent = t("把 Excel、Word、PPT、PDF、图片和 CAD 图纸交给它，保留版式，中外文双向互译。帮助内容随应用提供，无需联网。");
   copy.append(heading, description);
   const actions = document.createElement("div");
   actions.className = "acts";
