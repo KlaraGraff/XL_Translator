@@ -123,6 +123,10 @@ PDF_INPLACE_COLUMN_UNIFORM = "pdf_inplace_column_uniform"
 # 标题路径、封面保护到哪，会改译文，先默认关等批测（docs/VERIFICATION_BATCHES.md）。复核表的位置显示不跟开关，
 # 一直用新判定（core/word_positions.py）。
 WORD_HEADING_SENTENCE_RULE = "word_heading_sentence_rule"
+# PDF 段落重排（BabelDOC）的页接进统一翻译核心（core/pdf_reflow_core.py，整体审查 12-05 第 1 条）：BabelDOC 只取段和
+# 排版，段落走和 PPT、文本同一条「按文件」的核心，我的规则、记忆库整句复用、统一用词、前后文复查、残留修复、
+# 排印规则、关键信息核对、存记忆库都生效。会改译文：默认关，等批测（docs/VERIFICATION_BATCHES.md）。
+PDF_REFLOW_CORE = "pdf_reflow_core"
 
 _DEFAULTS: dict[str, bool] = {
     ORDERED_BATCHING: True,
@@ -153,6 +157,7 @@ _DEFAULTS: dict[str, bool] = {
     PDF_INLINE_MATH: True,
     PDF_INPLACE_COLUMN_UNIFORM: True,
     WORD_HEADING_SENTENCE_RULE: False,
+    PDF_REFLOW_CORE: False,
 }
 
 _TRUE = {"1", "true", "on", "yes"}
