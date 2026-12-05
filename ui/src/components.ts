@@ -5,7 +5,7 @@
 
 import { fmtNum, localeTag, t, tx } from "./i18n";
 import { icon, type IconName } from "./icons";
-import { EASE_SNAP, T_BASE, motionAllowed } from "./motion";
+import { EASE_SNAP, NOT_LEAVING, T_BASE, leaveAndRemove, motionAllowed } from "./motion";
 import { morphChildren, setReusableClick, syncAttributes } from "./morph";
 
 /** 清空一个元素的子节点；不用 replaceChildren（Safari 15.1 不支持）。 */
@@ -328,7 +328,7 @@ const badgeActions = new WeakMap<HTMLElement, HintAction>();
 export function hideHint(): void {
   window.clearTimeout(hoverTimer);
   if (!activeTip) return;
-  activeTip.element.remove();
+  leaveAndRemove(activeTip.element, "tip");
   activeTip = null;
 }
 
@@ -634,7 +634,8 @@ export function openMenu(
   }
 
   const close = () => {
-    menu.remove();
+    // 退场的 100ms 里菜单已经不算「开着」：这时再点触发按钮直接开一份新的，不用等它播完。
+    leaveAndRemove(menu, "popover");
     document.removeEventListener("pointerdown", onOutside, true);
     document.removeEventListener("keydown", onKey);
     window.removeEventListener("scroll", onScroll, true);
@@ -1083,7 +1084,7 @@ export function createDropdown(options: DropdownOptions): DropdownHandle {
 
   function close(): void {
     if (menu) {
-      menu.remove();
+      leaveAndRemove(menu, "popover");
       menu = null;
       delete root.dataset.open;
       input.setAttribute("aria-expanded", "false");
@@ -1374,7 +1375,7 @@ export function createLanguagePicker(options: LanguagePickerOptions): LanguagePi
     input.setAttribute("aria-expanded", "true");
 
     const close = () => {
-      pop.remove();
+      leaveAndRemove(pop, "popover");
       popover = null;
       filtering = false;
       delete root.dataset.open;
@@ -1964,7 +1965,7 @@ export function openModal(options: ModalOptions): ModalHandle {
   const close = () => {
     document.removeEventListener("keydown", onKey);
     const hadFocus = overlay.contains(document.activeElement);
-    overlay.remove();
+    leaveAndRemove(overlay, "modal", { inner: modal });
     // 焦点还在弹窗里才还回去；按钮的回调已经把焦点放到别处（比如新开的弹窗）时不抢。
     if (hadFocus && opener?.isConnected) opener.focus?.();
   };
@@ -2039,7 +2040,8 @@ export function openModal(options: ModalOptions): ModalHandle {
       return;
     }
     if (event.key !== "Escape" || event.defaultPrevented) return;
-    const overlays = document.querySelectorAll(".overlay");
+    // 正在退场的弹窗不算：它 140ms 后就没了，挡住下面那层的 Esc 不对。
+    const overlays = document.querySelectorAll(`.overlay${NOT_LEAVING}`);
     if (overlays[overlays.length - 1] !== overlay) return;
     const button = actionButtons[dismissIndex];
     if (!button || button.disabled) return;
@@ -2086,7 +2088,7 @@ export function showToast(options: ToastOptions): HTMLElement {
     const action = el("button", { className: "toast-act", text: options.action.label });
     action.type = "button";
     action.addEventListener("click", () => {
-      toast.remove();
+      dismissToast(toast);
       options.action?.onClick();
     });
     toast.append(text, action);
@@ -2095,7 +2097,12 @@ export function showToast(options: ToastOptions): HTMLElement {
   }
   (document.querySelector(".toast-stack .ts-toast") ?? document.body).append(toast);
   window.setTimeout(() => {
-    toast.remove();
+    dismissToast(toast);
   }, options.duration ?? (options.action ? 6000 : 3200));
   return toast;
+}
+
+/** 收起一条提示条：往上淡出，下面的提示条平滑补位。提前收掉 showToast 返回的元素也用它。 */
+export function dismissToast(toast: HTMLElement): void {
+  leaveAndRemove(toast, "toast", { reflow: true });
 }

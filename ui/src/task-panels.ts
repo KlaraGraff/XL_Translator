@@ -108,7 +108,7 @@ export interface TaskLogOptions {
 // 新日志行的「晕开」进场（app.css .log .ink）。日志区每来一个事件就整块重画，所以按行号记下每行
 // 第一次出现的时刻：重画时还没播完的行接着播（负的 animation-delay），播完的不再播。
 // 行号全局唯一（workspace.ts 的发号器），不用再按任务分。
-const INK_MS = 280;
+const INK_MS = 260; // 同 --t-page
 /** 同一批里相邻两行错开多久；一批最多错开 INK_WAVE_MAX 行，再多的同时出现，不让最后一行等太久。 */
 const INK_STAGGER_MS = 40;
 const INK_WAVE_MAX = 6;
@@ -257,8 +257,8 @@ export interface TaskResultOptions {
   entrance?: { slot: string; identity: string };
 }
 
-/** 勾弹出（--t-slow）加上勾线描出来（.15s 起、.5s）的总时长，同 workspace.css .res .mk。 */
-const RESULT_MARK_MS = 650;
+/** 勾弹出（--t-slow）加上勾线描出来（150ms 起、--t-slow）的总时长，同 workspace.css .res .mk。 */
+const RESULT_MARK_MS = 570;
 
 /** .res：已完成的状态区。左边勾（或感叹号）、结论和一句小结，右边是后续动作。 */
 export function createTaskResultCard(options: TaskResultOptions): HTMLElement {

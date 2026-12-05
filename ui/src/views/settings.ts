@@ -2325,7 +2325,7 @@ function renderLanguageCard(host: HTMLElement): void {
 }
 
 // 动效：完整 / 减少。只存在本机（localStorage），不写后端设置：这是这台电脑上的观感偏好，
-// settings.py 没有这一项。选「减少」时 <html data-motion="reduced">，motion.ts 和 app.css 已认
+// settings.py 没有这一项。选「减少」时 <html data-motion="reduced">，motion.ts 把它和系统设置合成 .motion-reduced
 // 这个属性；系统的「减弱动态效果」不管这里怎么选都照样生效。
 const MOTION_STORAGE_KEY = "translator.motion";
 type MotionPreference = "full" | "reduced";

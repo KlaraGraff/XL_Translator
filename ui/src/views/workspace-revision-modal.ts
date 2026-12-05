@@ -7,6 +7,7 @@ import { icon } from "../icons";
 import { el, num, redactedText } from "./workspace-util";
 import { invoke } from "@tauri-apps/api/core";
 import { type FileItem, type RevisionMode, type SurfaceState, fileLabel, submitAfterResumeCheck } from "./workspace";
+import { leaveAndRemove } from "../motion";
 
 /** 文件名列表接成一句话：「合同.docx」12 处，「补充协议.docx」3 处。 */
 function revisionCountPhrase(entries: Array<{ file: FileItem; count: number }>): string {
@@ -96,7 +97,7 @@ export function showRevisionModal(st: SurfaceState, entries: Array<{ file: FileI
   body.append(introLine, list);
 
   const acts = el("div", "macts");
-  const close = () => overlay.remove();
+  const close = () => leaveAndRemove(overlay, "modal", { inner: modal });
   const cancel = createButton({ label: t("取消"), onClick: close });
   const primary = createButton({
     label: t("开始翻译"),

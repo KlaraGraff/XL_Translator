@@ -34,6 +34,7 @@ import {
   type UserRule,
 } from "../user-rules";
 import "./rules.css";
+import { NOT_LEAVING, leaveAndRemove } from "../motion";
 
 type JsonObject = Record<string, unknown>;
 
@@ -514,10 +515,10 @@ function openEditor(existing: UserRule | null, pack: RulePack | null): void {
   overlay.append(modal);
   const close = () => {
     document.removeEventListener("keydown", onKey);
-    overlay.remove();
+    leaveAndRemove(overlay, "modal", { inner: modal });
   };
   const onKey = (event: KeyboardEvent) => {
-    if (event.key === "Escape" && !document.querySelector(".overlay .modal:not(.mr-dlg)")) close();
+    if (event.key === "Escape" && !document.querySelector(`.overlay${NOT_LEAVING} .modal:not(.mr-dlg)`)) close();
   };
   document.addEventListener("keydown", onKey);
 

@@ -247,7 +247,7 @@ svg.ic.lg { width: 22px; height: 22px; }
 .is-copied > .copy-swap > .copy-now { visibility: hidden; }
 .is-copied > .copy-swap > .copied-mark { visibility: visible; }
 .copied-mark .ic { stroke-width: 2.4; }
-.is-copied .copied-mark .ic { animation: copied-pop 360ms var(--ease-spring) both; }
+.is-copied .copied-mark .ic { animation: copied-pop var(--t-slow) var(--ease-spring) both; }
 @keyframes copied-pop { from { opacity: 0; transform: scale(.4); } 60% { opacity: 1; transform: scale(1.15); } to { opacity: 1; transform: none; } }
 .btn.pri .copied-mark { color: inherit; }
 .linklike.is-copied, .linklike.is-copied:hover { text-decoration: none; cursor: default; }
@@ -275,14 +275,14 @@ table.review-tbl { table-layout: fixed; }
 /* 摘录旁的「复制」：文字链接样式，不抢摘录的视线。 */
 /* 复制原文：只放图标，浮在文字框右上角（maple 12-05）：不单独占一列，只有第一行字绕开它换行，
    第二行起照常铺满整宽；内容再长图标也在开头那一行，不会被挤到下面。平时浅一些，鼠标移到这一行或这个框时变清楚。 */
-.rv-copy { float: right; margin: 0 -4px 0 6px; display: inline-grid; place-items: center; width: 22px; height: 22px; padding: 0; border: 0; border-radius: 5px; background: none; color: var(--ink-3); opacity: .55; cursor: pointer; transition: opacity .12s, color .12s, background-color .12s; }
+.rv-copy { float: right; margin: 0 -4px 0 6px; display: inline-grid; place-items: center; width: 22px; height: 22px; padding: 0; border: 0; border-radius: 5px; background: none; color: var(--ink-3); opacity: .55; cursor: pointer; transition: opacity var(--t-fast) var(--ease-out), color var(--t-fast) var(--ease-out), background-color var(--t-fast) var(--ease-out); }
 .rv-copy > .ic { grid-area: 1 / 1; width: 14px; height: 14px; }
 .rv-copy:hover { color: var(--accent); background: var(--line-3); opacity: 1; }
 .rv-copy:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; opacity: 1; }
 .rv-copy > .rv-copy-ok { visibility: hidden; color: var(--ok); stroke-width: 2.4; }
 .rv-copy.is-copied { opacity: 1; }
 .rv-copy.is-copied > .ic:not(.rv-copy-ok) { visibility: hidden; }
-.rv-copy.is-copied > .rv-copy-ok { visibility: visible; animation: copied-pop 360ms var(--ease-spring) both; }
+.rv-copy.is-copied > .rv-copy-ok { visibility: visible; animation: copied-pop var(--t-slow) var(--ease-spring) both; }
 .review-tbl td.excerpt > .rv-copy { margin-top: -1px; }
 .review-tbl tr:hover .rv-copy, .review-tbl tr:focus-within .rv-copy { opacity: 1; }
 /* 多文件时的分组行：文件名单行截断（.fit-clip，悬停看全名）。 */
@@ -395,7 +395,7 @@ table.review-tbl { table-layout: fixed; }
 .prog-stage span { color: var(--ink-2); font-size: 12.5px; }
 .prog-stage .pct { margin-left: auto; font-size: 19px; font-weight: var(--fw-650); font-variant-numeric: tabular-nums; color: var(--tint-ink); }
 .bar { height: 6px; border-radius: 99px; background: var(--surface-3); overflow: hidden; }
-.bar i { display: block; height: 100%; border-radius: 99px; background: linear-gradient(90deg, var(--accent), var(--glow)); transition: width .6s var(--ease-out); position: relative; overflow: hidden; }
+.bar i { display: block; height: 100%; border-radius: 99px; background: linear-gradient(90deg, var(--accent), var(--glow)); transition: width var(--t-slow) var(--ease-out); position: relative; overflow: hidden; }
 /* 进行中的条上一道光往右扫；不确定进度（.indet）本来就在动，不再叠加。 */
 .bar i::after { content: ""; position: absolute; inset: 0; background: linear-gradient(90deg, transparent, var(--sheen), transparent); transform: translateX(-100%); animation: bar-sheen 1.8s linear infinite; }
 .bar.indet i::after { content: none; }
@@ -411,7 +411,7 @@ table.review-tbl { table-layout: fixed; }
 .log .a { color: var(--tint-ink); }
 /* 新来的日志行：从一点模糊、透明里晕开再对焦，一批里的几行错开几十毫秒，连成一道波。
    哪些行算「新」、错开多少由 task-panels.ts 算好写在 animation-delay 上，整块重画也不会重播。 */
-.log .ink { animation: ink-in 280ms var(--ease-out) both; animation-delay: calc(0ms - var(--ink-elapsed, 0ms)); }
+.log .ink { animation: ink-in var(--t-page) var(--ease-out) both; animation-delay: calc(0ms - var(--ink-elapsed, 0ms)); }
 @keyframes ink-in { from { opacity: 0; filter: blur(4px); transform: translateY(2px); } to { opacity: 1; filter: none; transform: none; } }
 .filerow { display: flex; align-items: center; gap: 10px; padding: 8px 14px; border-top: 1px solid var(--line); font-size: 12.5px; }
 .filerow .nm { flex: 1; min-width: 0; }
@@ -522,7 +522,7 @@ table.review-tbl { table-layout: fixed; }
      网址由 JS 包成 .tip-url 单独成行、在「/」后可断；break-word 兜底：一段仍放不下时
      才在任意字符处断开，绝不伸出框外。 */
   text-align: justify; overflow-wrap: break-word;
-  pointer-events: none; animation: tip-in 120ms ease-out;
+  pointer-events: none; animation: tip-in var(--t-fast) var(--ease-out);
 }
 .tip .tip-url { display: block; text-align: left; }
 /* 中文不两端对齐：WebKit 会把中文行按字拉开（「三 种 方 式…」），中文本来在任意字间可断，左对齐右边也齐。
@@ -644,7 +644,7 @@ table.review-tbl { table-layout: fixed; }
 .lang-search input {
   width: 100%; height: 34px; border: 1px solid var(--line-2); border-radius: var(--r-sm);
   background: var(--surface); color: var(--ink); font: inherit; font-size: 13px; padding: 0 11px;
-  transition: border-color .12s, box-shadow .12s;
+  transition: border-color var(--t-fast) var(--ease-out), box-shadow var(--t-fast) var(--ease-out);
 }
 .lang-search input::placeholder { color: var(--ink-3); }
 .lang-list { max-height: 264px; overflow: auto; padding: 5px; }
@@ -783,7 +783,7 @@ table.review-tbl { table-layout: fixed; }
 }
 
 /* ========== Toast（适配点 5：样张未覆盖，新增） ========== */
-.toast { pointer-events: auto; max-width: 440px; padding: 10px 14px; border: 1px solid var(--line-2); border-radius: 10px; color: var(--ink); background: var(--surface); box-shadow: var(--sh-lg); font-size: 12px; animation: toast-in 180ms ease-out; }
+.toast { pointer-events: auto; max-width: 440px; padding: 10px 14px; border: 1px solid var(--line-2); border-radius: 10px; color: var(--ink); background: var(--surface); box-shadow: var(--sh-lg); font-size: 12px; animation: toast-in var(--t-base) var(--ease-out); }
 @keyframes toast-in { from { opacity: 0; transform: translateY(-8px); } to { opacity: 1; transform: translateY(0); } }
 .ts-toast .toast { max-width: 100%; }
 .toast.error { border-color: var(--danger-l); color: var(--danger); }
@@ -834,7 +834,7 @@ table.review-tbl { table-layout: fixed; }
 .utoast {
   pointer-events: auto; width: 392px; background: var(--surface); border: 1px solid var(--line-2);
   border-radius: var(--r-md); box-shadow: var(--sh-lg); overflow: hidden;
-  font-size: 12.8px; color: var(--ink-2); animation: toast-in 180ms ease-out;
+  font-size: 12.8px; color: var(--ink-2); animation: toast-in var(--t-base) var(--ease-out);
   display: flex; flex-direction: column; max-height: 100%;
 }
 /* 只有说明区可以被压缩，其它几块少一行都会缺信息。 */
@@ -890,8 +890,8 @@ table.review-tbl { table-layout: fixed; }
 .ut-prog { padding: 0 14px 12px 40px; }
 .ut-bar { height: 4px; border-radius: 99px; background: var(--ground-2); overflow: hidden; }
 /* 宽度走过渡：进度按整数百分比通知（见 update-controller 的节流），直接改宽度就是
-   一格一格地蹦；160ms 刚好把相邻两格接上，又不会慢到落在真实进度后面。 */
-.ut-bar i { display: block; height: 100%; border-radius: 99px; background: linear-gradient(90deg, var(--accent), var(--bar-end)); transition: width 160ms ease-out; }
+   一格一格地蹦。和任务进度条同一个时长（--t-slow），全软件的进度条走法一样。 */
+.ut-bar i { display: block; height: 100%; border-radius: 99px; background: linear-gradient(90deg, var(--accent), var(--bar-end)); transition: width var(--t-slow) var(--ease-out); }
 /* 长度未知时来回滑，而不是停在 0%——一条不动的进度条读起来就是「卡住了」。 */
 .ut-bar.indet i { width: 34%; animation: ut-slide 1.25s ease-in-out infinite alternate; }
 @keyframes ut-slide { from { margin-left: 0; } to { margin-left: 66%; } }
@@ -979,10 +979,17 @@ table.review-tbl { table-layout: fixed; }
    列表又从下往上浮一次，像是闪了一下。快照只该是离开那一刻的画面，所有动画定在播完的样子。 */
 .route-leaving, .route-leaving *, .route-leaving *::before, .route-leaving *::after { animation-delay: -60s !important; animation-play-state: paused !important; }
 
-/* 浮层（下拉、菜单、语言选择）出现时从按钮方向轻轻落下。 */
-.menu, .lang-pop { animation: pop-in 160ms var(--ease-out); }
+/* 浮层（下拉、菜单、语言选择）出现时从按钮那一侧滑出：向下弹出的往下落，向上弹出的往上升
+   （placePopover 写 data-placement）。退场由 motion.ts leaveAndRemove 播，方向相反。
+   遮罩和窗体一起进场：遮罩淡入，窗体从 97% 上移 6px 淡入。 */
+.menu, .lang-pop { animation: pop-in var(--t-pop) var(--ease-out); }
+.menu[data-placement="above"], .lang-pop[data-placement="above"] { animation-name: pop-in-up; }
+.overlay { animation: overlay-in var(--t-base) var(--ease-out); }
 .modal { animation: modal-in var(--t-base) var(--ease-out); }
 @keyframes pop-in { from { opacity: 0; transform: translateY(-4px); } to { opacity: 1; transform: none; } }
+@keyframes pop-in-up { from { opacity: 0; transform: translateY(4px); } to { opacity: 1; transform: none; } }
+@keyframes overlay-in { from { opacity: 0; } to { opacity: 1; } }
+@keyframes motion-fade { from { opacity: 0; } to { opacity: 1; } }
 @keyframes modal-in { from { opacity: 0; transform: scale(.97) translateY(6px); } to { opacity: 1; transform: none; } }
 
 /* 换主题或配色的那一小会儿（motion.ts withColorFade）：颜色类属性一起过渡，不一帧跳变。
@@ -991,12 +998,15 @@ table.review-tbl { table-layout: fixed; }
   transition: background-color var(--t-page) var(--ease-out), border-color var(--t-page) var(--ease-out), color var(--t-page) var(--ease-out), fill var(--t-page) var(--ease-out), stroke var(--t-page) var(--ease-out), box-shadow var(--t-page) var(--ease-out), outline-color var(--t-page) var(--ease-out) !important;
 }
 
-/* 减少动效：系统「减弱动态效果」或 <html data-motion="reduced">。所有动画和过渡压到 1ms，
-   只剩最终状态；循环动画只跑一次就停。 */
-@media (prefers-reduced-motion: reduce) {
-  *, *::before, *::after { animation-duration: 1ms !important; animation-iteration-count: 1 !important; animation-delay: 0ms !important; transition-duration: 1ms !important; transition-delay: 0ms !important; }
-}
-:root[data-motion="reduced"] *, :root[data-motion="reduced"] *::before, :root[data-motion="reduced"] *::after { animation-duration: 1ms !important; animation-iteration-count: 1 !important; animation-delay: 0ms !important; transition-duration: 1ms !important; transition-delay: 0ms !important; }
+/* 减少动效：系统「减弱动态效果」或设置里选「减少」，两者由 motion.ts 合成 <html class="motion-reduced">。
+   照 macOS 的做法：位移、缩放、回弹、错落浮现、流光一律不做（压到 1ms 只剩最终状态）；
+   弹窗、弹出层、提示条、气泡、复制对勾只留 --t-fast 以内的淡入；
+   表示「正在进行」的转圈和来回滑动照常动，停了看着像卡死。 */
+:root.motion-reduced *:not(.ut-spin, .btn-spin, .pdf-fixbar .spin, .bar.indet i, .ut-bar.indet i), :root.motion-reduced *::before, :root.motion-reduced *::after { animation-duration: 1ms !important; animation-iteration-count: 1 !important; animation-delay: 0ms !important; transition-duration: 1ms !important; transition-delay: 0ms !important; }
+:root.motion-reduced :is(.overlay, .modal, .rve-backdrop, .rve, .menu, .lang-pop, .toast, .utoast, .tip, .is-copied .copied-mark .ic, .rv-copy.is-copied > .rv-copy-ok) { animation: motion-fade var(--t-fast) var(--ease-out) !important; }
+/* 画在 ::after 上的「正在进行」（任务步骤条当前这一步的扫光）上面一刀切停了，这里单独恢复。
+   .btn-spin 是忙碌按钮里的转圈（components.ts createBusyButton）。 */
+:root.motion-reduced .seglink.is-now::after { animation-duration: 1.4s !important; animation-iteration-count: infinite !important; }
 
 /* 路径输入框（path-input.ts showPathWithMiddleEllipsis）：放不下时不在编辑的那一刻显示省略中间的
  * 路径，画在输入框上面一层；输入框的值始终是完整路径，聚焦后上层隐藏，编辑与普通输入框无异。 */

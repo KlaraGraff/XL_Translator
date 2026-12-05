@@ -33,7 +33,9 @@ def test_scan_toast_does_not_follow_the_user_to_another_page() -> None:
     assert "if (here) scanToasts.set(surface, showToast({ message: toastMessage }));" in source
     # 离开这一页时收掉这一页自己弹的扫描提示。
     unmount = source.split("export function unmountWorkspace(surface: Surface): void {", 1)[1].split("\n}\n", 1)[0]
-    assert "scanToasts.get(surface)?.remove();" in unmount
+    # 收起走 dismissToast（播退场再移除，动画统一规范），不再直接 remove()。
+    assert "const scanToast = scanToasts.get(surface);" in unmount
+    assert "if (scanToast) dismissToast(scanToast);" in unmount
     assert "if (!background || here) showToast({ message: toastMessage });" not in source
 
 

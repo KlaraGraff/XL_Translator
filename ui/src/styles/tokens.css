@@ -87,11 +87,20 @@
 
   /* 动效（V10.3「流光」）：所有过渡只引用这几档，视图里不写死时长。
      page 是页面切换的总长（旧页离场 110ms + 新页进场 240ms 部分重叠）；spring 只用于位移
-     小于 40px 的元素（导航高亮块、分段控件滑块）。「减少动效」时 app.css 统一压到 1ms。 */
+     小于 40px 的元素（导航高亮块、分段控件滑块）。「减少动效」时见 app.css 的 .motion-reduced：只留短淡入淡出和转圈。
+     tests/ui_motion_static.test.mjs 会查样式里有没有写死的时长。 */
   --t-fast: 120ms;
   --t-base: 200ms;
   --t-page: 260ms;
   --t-slow: 420ms;
+  /* 弹出层（下拉、菜单、语言框）进场，介于快和标准之间。 */
+  --t-pop: 160ms;
+  /* 退场比进场短，约六七成（动画统一规范 2026-12）：先慢后快（--ease-in），关得干脆。
+     JS 那边同值在 motion.ts 的 LEAVE_MS，改的时候两处一起改。 */
+  --t-out-modal: 140ms;
+  --t-out-pop: 100ms;
+  --t-out-toast: 160ms;
+  --t-out-tip: 80ms;
   --ease-out: cubic-bezier(.2, 0, 0, 1);
   --ease-in: cubic-bezier(.4, 0, 1, 1);
   --ease-spring: cubic-bezier(.3, 1.25, .5, 1);

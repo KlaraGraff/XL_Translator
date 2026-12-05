@@ -9,9 +9,11 @@
   justify-content: center;
   padding: 40px 72px;
   background: rgb(15 18 28 / 32%);
-  animation: rve-fade var(--t-fast, 120ms) var(--ease-out, ease-out);
+  /* 和其他弹窗同一套进出场（动画统一规范）：遮罩淡入，窗体从 97% 上移 6px 淡入；
+     关上由 motion.ts leaveAndRemove 播 140ms 退场。keyframes 在 app.css。 */
+  animation: overlay-in var(--t-base) var(--ease-out);
 }
-@keyframes rve-fade { from { opacity: 0; } to { opacity: 1; } }
+.rve-backdrop > .rve { animation: modal-in var(--t-base) var(--ease-out); }
 .rve {
   width: min(1160px, 100%);
   display: flex;

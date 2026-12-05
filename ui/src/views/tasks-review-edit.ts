@@ -20,6 +20,7 @@ import { isModKey, shortcutLabel } from "../platform";
 import { FIT_CLIP, fitPlaceholder } from "../text-fit";
 import { createCopySourceButton } from "./tasks-review-position";
 import "./tasks-review-edit.css";
+import { NOT_LEAVING, leaveAndRemove } from "../motion";
 
 /** 列表只放需复核的（maple 12-05：全部译文会很多，整体往下翻不现实还会卡）。
  *  待复核 = 还没处理的；已处理 = 改过、保留原文、点了「没问题」的。别的译文用搜索找。 */
@@ -758,7 +759,7 @@ export function openReviewEditor(options: ReviewEditOptions): ReviewEditHandle {
   function onKey(event: KeyboardEvent): void {
     if (closed) return;
     // 叠在上面的弹窗（撤销全部确认）自己处理按键。
-    if (document.querySelector(".overlay")) return;
+    if (document.querySelector(`.overlay${NOT_LEAVING}`)) return;
     if (event.key === "Escape") {
       if (event.target === search && search.value) return;
       event.preventDefault();
@@ -778,7 +779,7 @@ export function openReviewEditor(options: ReviewEditOptions): ReviewEditHandle {
     closed = true;
     if (pollTimer !== null) window.clearInterval(pollTimer);
     document.removeEventListener("keydown", onKey, true);
-    backdrop.remove();
+    leaveAndRemove(backdrop, "modal", { inner: root });
     options.onClose();
   }
 

@@ -23,6 +23,7 @@ import { isQuickStartOpen, onQuickStartClosed, readPreferences, updatePreference
 import { el, type Go } from "./guide-methods";
 import { guideContent, guideVersion, hasGuide, isTranslatePage, type GuideId, type GuideScreen } from "./guide-pages";
 import "./guide.css";
+import { leaveAndRemove } from "./motion";
 
 export type { GuideId } from "./guide-pages";
 
@@ -144,7 +145,7 @@ export function openGuide(id: GuideId, screenKey?: string): void {
     if (activeClose !== close) return;
     activeClose = null;
     document.removeEventListener("keydown", onKey, true);
-    overlay.remove();
+    leaveAndRemove(overlay, "modal", { inner: modal });
     markSeen(id);
   };
   /** 里面的入口：先关说明，再去对应页面。 */

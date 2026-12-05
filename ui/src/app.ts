@@ -8,7 +8,7 @@ import "./styles/palettes.css";
 import "./styles/app.css";
 import "./styles/latin-locale.css";
 
-import { installLoopingAnimationSync, withColorFade } from "./motion";
+import { installLoopingAnimationSync, installReducedMotionSync, withColorFade } from "./motion";
 import { injectIconSprite } from "./icons";
 import { mountShell, relocalizeShell } from "./shell";
 import { applyWindowChromeAttr } from "./window-chrome";
@@ -226,6 +226,7 @@ function main(): void {
   initTheme();
   injectIconSprite();
   installLoopingAnimationSync();
+  installReducedMotionSync();
   installTextFit();
   installWordWrap();
 
