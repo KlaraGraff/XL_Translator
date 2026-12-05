@@ -645,27 +645,52 @@
   color: var(--accent-ink);
   margin-top: 2px;
 }
-.recipe b {
+/* 配方卡固定三行（maple 2026-12-05 方案 A）：语言 / 输出方式·补充要求 / 设置来源 + 我的规则。 */
+.recipe .rc-lead {
+  display: block;
   font-weight: var(--fw-650);
 }
-/* 配方句一段一个整体（「自动识别 → 英文」「· 双语对照」），放不下时只在两段之间换行，不把词从中间拆开；
-   单独一段比整行还长时才在段内折行。 */
-.recipe .rc-seg {
-  display: inline-block;
-  max-width: 100%;
+/* 第二行：一项一个整体，放不下时只在两项之间换行，不把词从中间拆开。
+   每项前面的「·」放在左边 14px 的空隙里；整行向左多伸 14px 再把这 14px 裁掉，
+   换到行首那一项的「·」就看不见了，不会出现行首或行尾挂着孤零零的点。 */
+.recipe .rc-items {
+  display: flex;
+  flex-wrap: wrap;
+  margin-left: -14px;
+  clip-path: inset(-4px -4px -4px 14px);
+}
+.recipe .rc-item {
+  position: relative;
+  margin-left: 14px;
+  max-width: calc(100% - 14px);
+}
+.recipe .rc-item::before {
+  content: "·";
+  position: absolute;
+  left: -14px;
+  width: 14px;
+  text-align: center;
+  color: var(--ink-3);
 }
 .recipe > div {
   flex: 1;
   min-width: 0;
 }
-/* 设置来源单独一行，与配方句文字对齐，上面一条细线分开。 */
+/* 底行：左边设置从哪来，右边「我的规则 N 条」；上面一条细线分开。两样放不下时规则换到下一行靠右。 */
 .recipe .sub {
-  display: block;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px 8px;
   margin-top: 7px;
   padding-top: 7px;
   border-top: 1px solid var(--line);
   color: var(--ink-2);
   font-size: 11.5px;
+}
+.recipe .rc-rules {
+  margin-left: auto;
+  font-size: 11.5px;
+  white-space: nowrap;
 }
 .ws-side .field {
   margin-bottom: 12px;
