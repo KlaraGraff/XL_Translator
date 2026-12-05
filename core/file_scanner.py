@@ -4,15 +4,10 @@
 1) 文件夹路径：递归扫描目录下所有 .xlsx / .xls
 2) 单文件路径：若为支持类型则仅返回该文件
 
-嵌入图片 / 文本框计数：`core.image_detector` 那套按 openpyxl 对象锚点解析图片的
-方案已下线（见 KNOWN-ISSUE-VAL-006），这里改用与 `core/xlsx_patcher.py` 相同的
+嵌入图片 / 文本框计数：用与 `core/xlsx_patcher.py` 相同的
 思路——把 .xlsx 当 zip 直接解析目标部件的 XML，只统计「有多少」，不读取、不搬运
 图片本身。用于扫描阶段给界面提示「这些内容当前不会被翻译」，不接入翻译主流程。
 """
-# KNOWN-ISSUE-VAL-006:
-# core.image_detector（按 openpyxl 对象锚点解析图片）仍保留但未启用。
-# 本模块的图片/文本框计数走独立的 zip+XML 解析路径，与 image_detector 无关。
-# See docs/KNOWN_ISSUES.md for why image_detector source is retained but offline.
 import dataclasses
 import re
 import zipfile
