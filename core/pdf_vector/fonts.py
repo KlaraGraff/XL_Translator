@@ -23,7 +23,7 @@ from dataclasses import dataclass
 from pathlib import Path
 
 from core.zh_hant import is_traditional_chinese
-from core.cad_language import base_lang
+from core.text_language import base_lang
 
 from .common import fitz
 

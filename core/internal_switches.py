@@ -55,6 +55,24 @@ FULL_REVIEW = "full_review"
 # 限流本来就按共享退避重发，不在此列。会让中转站忙时多审几个窗口、改动译文，所以先关着等批测
 # （docs/VERIFICATION_BATCHES.md，2026-12-03 中转站忙时尺子里一份文档 7 个窗口读超时没审）。
 FULL_REVIEW_RETRY = "full_review_retry"
+# 全文审校接进「按文件」的走法（R7.7，core.translation_core.rules_text.full_review）：PPT、文本、字幕和装的
+# 扩展格式翻完、各道修复做完后也按窗口通读一遍（以前只有 Excel、Word 有）。整体审查 12-05 第 6 条。
+# 会改译文：先默认关，等批测（docs/VERIFICATION_BATCHES.md）。``full_review`` 关着时这个也不起作用。
+FULL_REVIEW_BY_FILE = "full_review_by_file"
+# 「按文件」的走法跳过已经是目标语言的内容（R1.2，core.translation_core.rules_text.skip_target_language）：
+# PPT、文本、字幕中译英时，原本就是英文的段落不再发给模型改写，原样写回。判断和 Excel、Word、CAD 用同一套
+# （core.translation_coverage、core.text_language），拿不准的照常翻。整体审查 12-05 第 15 条③。
+# 会改译文：先默认关，等批测（docs/VERIFICATION_BATCHES.md）。
+SKIP_TARGET_LANGUAGE = "skip_target_language"
+# 「按文件」的走法一个任务里同一句只翻一次（core.translation_core.pipeline.CoreFlow 的 DedupScope.TASK）：一批 PPT、
+# 文本、字幕里，前面文件定了稿的句子后面的文件直接沿用，不再问模型（以前每个文件各翻一遍，同一句可能两种译法）。
+# 整体审查 12-05 第 15 条②。会改译文：先默认关，等批测（docs/VERIFICATION_BATCHES.md）。
+DEDUP_ACROSS_FILES = "dedup_across_files"
+# 「按文件」的走法续译记账（core.translation_core.resume_ledger）：PPT、文本、字幕翻译时把模型每批的回答和每个文件的
+# 定稿记进任务过程文件夹；停止、出错、额度用完后「继续上次翻译」，定稿的直接用、付过钱的回答不再付一次。
+# 整体审查 12-05 第 15 条①（maple 12-05 15:49、16:03 定）。不开时不记不读、输出不变；开了接着翻的译文
+# 会和重新翻的不同，先默认关，等批测（docs/VERIFICATION_BATCHES.md）。
+RESUME_LEDGER = "resume_ledger"
 
 # 长文档的统一用词按规模加量（细则第十一节 Q3，core.document_terms.term_rounds）：每 3 万折算字多定一轮词，
 # 最多 6 轮，后一轮带上前几轮已定的词。不到 3 万折算字的文档不受影响。2026-12-03 用 7.2 万折算字的长样本 zh-x2
@@ -123,6 +141,10 @@ PDF_INPLACE_COLUMN_UNIFORM = "pdf_inplace_column_uniform"
 # 标题路径、封面保护到哪，会改译文，先默认关等批测（docs/VERIFICATION_BATCHES.md）。复核表的位置显示不跟开关，
 # 一直用新判定（core/word_positions.py）。
 WORD_HEADING_SENTENCE_RULE = "word_heading_sentence_rule"
+# Excel、Word 里图表和 SmartArt 的文字（core/office_graphics.py，取字和写回和 PPT 共用 core/pptx_charts.py、
+# core/pptx_smartart.py）：以前不翻也不提示，翻完图表标题、坐标轴还是原文。Excel 图表里链接到格子的系列名、
+# 类别名照格子写完的译文写。会改译文（多翻了这些字），先默认关等批测（docs/VERIFICATION_BATCHES.md）。
+OFFICE_CHARTS = "office_charts"
 
 _DEFAULTS: dict[str, bool] = {
     ORDERED_BATCHING: True,
@@ -144,6 +166,10 @@ _DEFAULTS: dict[str, bool] = {
     TYPOGRAPHY_RULES: True,
     FULL_REVIEW: True,
     FULL_REVIEW_RETRY: True,
+    FULL_REVIEW_BY_FILE: False,
+    SKIP_TARGET_LANGUAGE: False,
+    DEDUP_ACROSS_FILES: False,
+    RESUME_LEDGER: False,
     STRONG_LAST_RETRY: True,
     DOCUMENT_TERMS_ROUNDS: True,
     PDF_REFLOW_GLUED_WORDS: True,
@@ -153,6 +179,7 @@ _DEFAULTS: dict[str, bool] = {
     PDF_INLINE_MATH: True,
     PDF_INPLACE_COLUMN_UNIFORM: True,
     WORD_HEADING_SENTENCE_RULE: False,
+    OFFICE_CHARTS: False,
 }
 
 _TRUE = {"1", "true", "on", "yes"}

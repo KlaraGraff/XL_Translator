@@ -373,3 +373,25 @@ def find_process_dirs(output_dir: Path, kind: str | None = None) -> list[Path]:
         ]
     except OSError:
         return []
+
+
+def latest_resumable(output_dir: Path, kind: str) -> Path | None:
+    """这个输出文件夹最近一次 ``kind`` 任务的过程目录，只在它没正常做完时返回（read only）。
+
+    被停止、暂停、出错还留着记录的（``resumable``），或软件中途退出、状态还是 active 的，都算没做完；
+    最近一次已经成功的，说明更早的记录也用不上了，返回 None。
+    """
+    try:
+        root = _process_root(create=False)
+        if not root.is_dir():
+            return None
+        key = _output_key(output_dir)
+        for directory, metadata in _indexed_runs(root):
+            if metadata["output_dir"] != key or metadata["kind"] != kind:
+                continue
+            if metadata.get("resumable") or metadata.get("status") == "active":
+                return directory
+            return None
+    except OSError:
+        return None
+    return None

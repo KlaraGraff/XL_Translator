@@ -26,6 +26,8 @@ from core.internal_switches import (
     ALIGN_SKIP_LITERALS,
     ALIGN_STORE_SENTENCES,
     FULL_REVIEW,
+    FULL_REVIEW_BY_FILE,
+    SKIP_TARGET_LANGUAGE,
     TYPOGRAPHY_RULES,  # 「排印规则」（细则 13.1，Q7）：各格式共用这一个开关
     is_enabled,
 )
@@ -154,6 +156,12 @@ REGISTRY: tuple[Rule, ...] = (
         origin="反馈 #28、FB-20261013-UVW95F；扩展格式 2026-12-02 拉齐（PR #423）",
         tests=("test_aligned_quality_steps",),
     ),
+    Rule(
+        "R1.2", "skip_target_language", "已经是目标语言的段落原样写回，不送翻译（拿不准的照常翻）",
+        Position.UNIT_SELECT, T.skip_target_language, When(switch=SKIP_TARGET_LANGUAGE),
+        origin="Excel、Word、CAD 早就有各自的一份；按文件的走法 2026-12-05 整体审查第 15 条③",
+        tests=("test_skip_target_language",),
+    ),
     # ── ② 每条单元：送出前 ──
     Rule(
         "R2.3", "mask_protected", "受保护片段（行内代码、链接地址、字幕标签）换成 ⟦n⟧ 再发出",
@@ -211,6 +219,14 @@ REGISTRY: tuple[Rule, ...] = (
         Position.FIX, T.typography, When(switch=TYPOGRAPHY_RULES, target=_has_typography_pack),
         origin="细则第十一节 Q7（PR #431），2026-12-03 登记成核心里第一条语言方向规则；同日尺子量过，默认开",
         tests=("test_typography_rules", "test_translation_core"),
+    ),
+    # ── ⑦ 全文级 ──
+    Rule(
+        "R7.7", "full_review", "全文审校：按窗口（同一张幻灯片、同一节）通读成句的译文，只改窗口里看得出的问题，"
+        "改动过了把关才采用（采用的改动再过一遍排印规则）",
+        Position.WHOLE, T.full_review, When(switch=FULL_REVIEW_BY_FILE),
+        origin="工作包 4（PR #441）；按文件的走法 2026-12-05 整体审查第 6 条",
+        tests=("test_full_review_by_file",),
     ),
     # ── ⑤ 定稿后的检查（必须在所有改写之后） ──
     Rule(
@@ -445,7 +461,7 @@ REGISTRY: tuple[Rule, ...] = (
     Rule(
         "R5.6", "confirm_language", "程序拿不准语种的请模型翻并回报语种：已是目标语言的保留原文、不标复核",
         Position.RECEIVE, D.confirm_language,
-        origin="2026-10-12 #28", tests=("test_cad_language", "test_drawing_core_cad"), scope=DedupScope.DRAWING,
+        origin="2026-10-12 #28", tests=("test_text_language", "test_drawing_core_cad"), scope=DedupScope.DRAWING,
     ),
     # ── ⑥ 修复 ──
     Rule(
