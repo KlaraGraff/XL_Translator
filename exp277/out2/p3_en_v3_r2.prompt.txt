@@ -1,0 +1,46 @@
+Edit this document page image: produce the same page with all of its text translated into English. Return one complete full-page image.
+Follow these rules in priority order (an earlier rule wins over a later one):
+1. Fixed page geometry. Keep the orientation, aspect ratio, margins and scale. Every table, form field, row, column, cell border, line, drawing, symbol, image, logo, stamp, signature, header and footer stays in exactly the same place at the same size. Never mirror, reorder, crop, rotate, redesign, add or remove anything. The physical left-to-right order of columns and fields must stay exactly as in the source, even for right-to-left languages.
+2. Complete translation. Translate every piece of readable source-language text: titles, headings, paragraphs, labels, field names, table headers and cells, checkbox options, notes, footnotes, legends, drawing annotations, leader notes, title-block fields and small print. Translate each text from its own source text; never copy a neighbouring label or repeat a cell. After translation no source-language text may remain except the items in rule 4.
+3. Faithful meaning. Keep the full meaning, including leading qualifiers, negations, conditions, quantities and list numbering. Use the standard technical term a professional would use in this kind of document. Do not summarize, explain, or invent text. If some text is too blurry to read, leave it as it is instead of guessing.
+4. Keep exactly as in the source: numbers, units, dates, codes, reference and document numbers, standard numbers (such as GB/T 50081), grid and axis labels, part and model numbers, email addresses, phone numbers, URLs, checkbox marks and their checked state, signatures, logos, stamps and seals, and any text already in English. A cell that contains only such items stays unchanged. Keep names already written in Latin letters (companies, brands, people) unchanged. Names written in Chinese characters: for a Chinese target only convert the character form; for other targets write people's names in pinyin and translate company and project names. Keep units as written (kg stays kg).
+5. Fit and legibility. Put each translation inside its original text box or cell, in a similar font style, weight, colour and alignment. When the translation is longer, reduce the font size or wrap inside the same box rather than crossing borders or overlapping lines and other text. All text must be sharp, correctly spelled and made of complete, real characters; never draw garbled or made-up glyphs.
+Before returning the image, compare it with the source: same layout, every text translated once, nothing duplicated, every number identical.
+Language: concise professional English as used in engineering, administrative and document-control documents. Headings, field names, table headers and labels use compact official wording and short noun phrases, not explanatory sentences.
+Approved translations: the page text below was already translated by a professional translator and checked. For every listed source text, write exactly the given English text in its place; do not translate it again, shorten it, or change its wording or numbers. Only text that is not listed is translated by you.
+C => C
+B => B
+A => A
+高压配电室 => High-Voltage Distribution Room
+值班室 => Control Room
+变压器室 => Transformer Room
+(2×1250 kVA) => (2×1250 kVA)
+低压配电室 => Low-Voltage Distribution Room
+卫生间 => Restroom
+FM甲1524 => FM甲1524
+电缆沟 800×1000，盖板为 => Cable Trench 800×1000, Cover Plate:
+花纹钢板 δ=6 => Checkered Steel Plate δ=6
+变压器基础，详见结施-05 => Transformer Foundation, See Structural Drawing 05
+室内地坪 ±0.000 => Indoor Floor Level ±0.000
+室外地坪 -0.450 => Outdoor Ground Level -0.450
+说明： => Notes:
+1. 本图尺寸以毫米计，标高以米计。 => 1. Dimensions are in millimeters; elevations are in meters.
+2. 配电室门均向外开启，变压器室门为甲级防火门。 => 2. All distribution room doors shall open outward. The transformer room door shall be a Class A fire door.
+3. 墙体采用 240 厚 MU10 烧结砖，M7.5 混合砂浆砌筑。 => 3. Walls shall be built with 240-thick MU10 sintered brick and M7.5 mixed mortar.
+4. 电缆沟内做防水处理，沟底坡度 0.5% 坡向集水坑。 => 4. Waterproof the cable trench; slope the trench bottom at 0.5% toward the sump.
+5. 未注明之处按国家现行规范施工。 => 5. Carry out work in accordance with current national codes where not otherwise specified.
+工程名称 => Project Name
+摩洛哥光伏电站升压站 => Morocco PV Power Station Step-Up Substation
+图号 => Drawing No.
+电施-02 => 电施-02
+图名 => Drawing Title
+配电房一层平面图 => First-Floor Plan of Distribution Building
+比例 => Scale
+设计 => Designed by
+周明 => Zhou Ming
+日期 => Date
+校对 => Checked by
+吴芳 => Wu Fang
+审核 => Reviewed by
+郑国庆 => Zheng Guoqing
+一层平面图  1:100 => First-Floor Plan  1:100

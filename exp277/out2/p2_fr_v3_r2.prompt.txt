@@ -1,0 +1,49 @@
+Edit this document page image: produce the same page with all of its text translated into French. Return one complete full-page image.
+Follow these rules in priority order (an earlier rule wins over a later one):
+1. Fixed page geometry. Keep the orientation, aspect ratio, margins and scale. Every table, form field, row, column, cell border, line, drawing, symbol, image, logo, stamp, signature, header and footer stays in exactly the same place at the same size. Never mirror, reorder, crop, rotate, redesign, add or remove anything. The physical left-to-right order of columns and fields must stay exactly as in the source, even for right-to-left languages.
+2. Complete translation. Translate every piece of readable source-language text: titles, headings, paragraphs, labels, field names, table headers and cells, checkbox options, notes, footnotes, legends, drawing annotations, leader notes, title-block fields and small print. Translate each text from its own source text; never copy a neighbouring label or repeat a cell. After translation no source-language text may remain except the items in rule 4.
+3. Faithful meaning. Keep the full meaning, including leading qualifiers, negations, conditions, quantities and list numbering. Use the standard technical term a professional would use in this kind of document. Do not summarize, explain, or invent text. If some text is too blurry to read, leave it as it is instead of guessing.
+4. Keep exactly as in the source: numbers, units, dates, codes, reference and document numbers, standard numbers (such as GB/T 50081), grid and axis labels, part and model numbers, email addresses, phone numbers, URLs, checkbox marks and their checked state, signatures, logos, stamps and seals, and any text already in French. A cell that contains only such items stays unchanged. Keep names already written in Latin letters (companies, brands, people) unchanged. Names written in Chinese characters: for a Chinese target only convert the character form; for other targets write people's names in pinyin and translate company and project names. Keep units as written (kg stays kg).
+5. Fit and legibility. Put each translation inside its original text box or cell, in a similar font style, weight, colour and alignment. When the translation is longer, reduce the font size or wrap inside the same box rather than crossing borders or overlapping lines and other text. All text must be sharp, correctly spelled and made of complete, real characters; never draw garbled or made-up glyphs.
+Before returning the image, compare it with the source: same layout, every text translated once, nothing duplicated, every number identical.
+Language: concise professional French as used in engineering, administrative and document-control documents. Use compact official French labels and standard short forms when space is tight; keep correct accents (é, è, à, ç) and French typography; avoid long clauses that would overflow the boxes.
+Approved translations: the page text below was already translated by a professional translator and checked. For every listed source text, write exactly the given French text in its place; do not translate it again, shorten it, or change its wording or numbers. Only text that is not listed is translated by you.
+施工现场动火作业审批表 => Formulaire d’autorisation des travaux par points chauds sur le chantier
+编号：DH-0927 => N° : DH-0927
+填表日期：2026 年 11 月 25 日 => Date de remplissage : 2026 年 11 月 25 日
+申请单位 => Unité demandeuse
+机电安装分包（第二作业队） => Sous-traitant en installation électromécanique (deuxième équipe)
+动火负责人 => Responsable des travaux par points chauds
+陈志强　电话 0661-234-578 => 陈志强　Tél. 0661-234-578
+动火部位 => Emplacement des travaux
+3# 楼地下一层水泵房，消防管道焊接 => Bâtiment 3#, sous-sol, local des pompes à eau, soudage de la conduite d’incendie
+动火时间 => Période des travaux
+自 2026 年 11 月 26 日 08 时 00 分 至 2026 年 11 月 26 日 17 时 00 分 => Du 2026 年 11 月 26 日 08 时 00 分 au 2026 年 11 月 26 日 17 时 00 分
+动火等级 => Niveau de risque
+☐ 一级动火 => ☐ Niveau 1
+☑ 二级动火 => ☑ Niveau 2
+☐ 三级动火 => ☐ Niveau 3
+动火方式 => Méthode de travail
+☑ 电焊 => ☑ Soudage électrique
+☐ 气割 => ☐ Découpage au chalumeau
+☑ 打磨 => ☑ Meulage
+☐ 其他：__________ => ☐ Autre : __________
+安全措施 => Mesures de sécurité
+1. 清除动火点周围 10 米范围内的可燃物，无法移走的用防火毯覆盖。 => 1. Éloigner tout matériau combustible dans un rayon de 10 mètres du point de travail ; couvrir d’une couverture anti-feu les éléments qui ne peuvent être déplacés.
+2. 配备两具 4 kg 干粉灭火器，并设专人看火，动火结束后继续监护 30 分钟。 => 2. Prévoir deux extincteurs à poudre de 4 kg et désigner un surveillant incendie ; maintenir la surveillance pendant 30 minutes après la fin des travaux.
+3. 焊工持证上岗，焊机外壳可靠接地，严禁在雨天进行露天焊接。 => 3. Le soudeur doit être titulaire d’une qualification. Mettre à la terre le boîtier du poste à souder ; tout soudage en extérieur par temps de pluie est interdit.
+4. 地下室保持通风，作业前检测可燃气体浓度，低于 0.5% LEL 方可动火。 => 4. Assurer la ventilation du sous-sol et mesurer la concentration de gaz combustibles avant les travaux ; ceux-ci ne peuvent commencer que si elle est inférieure à 0,5 % LEL.
+看火人 => Surveillant incendie
+赵磊（安全员） => 赵磊 (agent de sécurité)
+灭火器材 => Matériel de lutte contre l’incendie
+干粉灭火器 2 具、消防水桶 1 只 => 2 extincteurs à poudre, 1 seau d’eau d’extinction
+项目安全部 => Service de sécurité du projet
+意见 => Avis
+同意动火，须严格落实上述措施。 => Travaux autorisés, sous réserve de l’application stricte des mesures ci-dessus.
+签字：刘洋 => Signature : 刘洋
+日期：2026.11.25 => Date : 2026.11.25
+项目经理 => Chef de projet
+审批 => Approbation
+同意。 => Accordé.
+签字：孙海涛 => Signature : 孙海涛
+注：本表一式三份，申请单位、安全部、看火人各执一份；动火许可证只在批准的时间和部位有效，超时须重新办理。 => Remarque : Le présent formulaire est établi en trois exemplaires, destinés respectivement à l’unité demandeuse, au service de sécurité et au surveillant incendie. Le permis de travaux par points chauds est valable uniquement aux dates et à l’emplacement approuvés ; toute prolongation nécessite une nouvelle demande.
