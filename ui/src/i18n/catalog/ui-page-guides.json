@@ -466,5 +466,9 @@
   "逐条检查后再打开。": {
     "en": "Check each rule before turning it on.",
     "fr": "Vérifiez chaque règle avant de l'activer."
+  },
+  "保持原样": {
+    "en": "Kept as is",
+    "fr": "Conservé tel quel"
   }
 }

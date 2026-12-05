@@ -14,6 +14,7 @@ import { icon } from "./icons";
 import { t, localized } from "./i18n";
 import { isExtSurface, localizedText, surfaceDescriptor, surfaceDescriptors } from "./surface-descriptors";
 import { buildCadBody, buildPdfBody, el, statusDot, type Go } from "./guide-methods";
+import { defaultArt, optionArt } from "./guide-defaults-art";
 import { extensionSteps, librarySteps, ruleKindArt, ruleSteps, smallIcon, stepWindows } from "./guide-art";
 
 /** 有使用说明的页面：内置四个翻译页、我的规则、记忆库、扩展，以及运行时注册的翻译类型 `ext:<id>`。 */
@@ -137,6 +138,10 @@ interface Item {
   text: string;
   /** 在哪里改（右栏的位置），不写就是改不了的固定做法。 */
   where?: string;
+  /** 配图（guide-defaults-art 里的 id）。 */
+  art?: string;
+  /** 配图画哪种结果：会翻 / 开着 / 双语 = true。不写时按所在栏决定。 */
+  shows?: boolean;
 }
 
 function itemList(items: Item[], state: "ok" | "idle"): HTMLElement {
@@ -153,20 +158,26 @@ function itemList(items: Item[], state: "ok" | "idle"): HTMLElement {
   return list;
 }
 
-/** 第二屏：会翻 / 不会翻两栏，下面一条「输出」。 */
+/** 一张图文卡：标签（会翻译 / 保持原样 / 输出）+ 原文 → 结果小图 + 一句话 + 在哪改。 */
+function defCard(item: Item, kind: "yes" | "no" | "out", chip: string): HTMLElement {
+  const cardEl = el("div", `g-defcard ${kind}`);
+  const pic = el("div");
+  pic.style.display = "contents";
+  pic.innerHTML = defaultArt(item.art ?? "", item.shows ?? kind !== "no", { sourceSuffix: "_原文", review: t("需复核"), name: item.text }); // i18n-ignore 表名后缀固定是「_原文」（core/xlsx_patcher.py），不随界面语言变
+  const words = el("div", "g-defwords");
+  words.append(el("b", undefined, item.text));
+  if (item.where) words.append(el("small", "g-where", item.where));
+  cardEl.append(el("span", `g-defchip ${kind}`, chip), pic, words);
+  return cardEl;
+}
+
+/** 第二屏：每项一张「原文 → 结果」图文卡（maple 12-05 13:59），先会翻译的，再保持原样的，最后是输出。 */
 function defaultsPane(pane: HTMLElement, on: Item[], off: Item[], output: Item[], note?: string): void {
-  const cols = el("div", "g-cols");
-  const yes = el("div", "g-col yes");
-  yes.append(el("h4", undefined, t("会翻译")), itemList(on, "ok"));
-  const no = el("div", "g-col no");
-  no.append(el("h4", undefined, t("不翻译，保持原样")), itemList(off, "idle"));
-  cols.append(yes, no);
-  pane.append(cols);
-  if (output.length) {
-    const out = el("div", "g-col out");
-    out.append(el("h4", undefined, t("输出")), itemList(output, "ok"));
-    pane.append(out);
-  }
+  const grid = el("div", "g-defcards");
+  for (const item of on) grid.append(defCard(item, "yes", t("会翻译")));
+  for (const item of off) grid.append(defCard(item, "no", t("保持原样")));
+  for (const item of output) grid.append(defCard(item, "out", t("输出")));
+  pane.append(grid);
   pane.append(el("p", "g-foot-note", note ?? t("这一屏按您现在的设置显示；在右栏改了设置，这里也跟着变。")));
 }
 
@@ -175,11 +186,11 @@ const advanced = (label: string): string => t("右栏：{0}", t("{0} → {1}", t
 const rightField = (label: string): string => t("右栏：{0}", label);
 
 /** 按开关现在的状态把一项放进「会翻」或「不会翻」。inverse：开关开着时反而不翻（如「保护封面和目录」）。 */
-function sortToggle(f: GuideFacts, key: string, text: string, on: Item[], off: Item[], inverse = false): void {
+function sortToggle(f: GuideFacts, key: string, text: string, on: Item[], off: Item[], art: string, inverse = false): void {
   const toggle = f.toggles.find((item) => item.key === key);
   if (!toggle) return;
   const translated = inverse ? !toggle.on : toggle.on;
-  (translated ? on : off).push({ text, where: advanced(toggle.label) });
+  (translated ? on : off).push({ text, where: advanced(toggle.label), art });
 }
 
 function toggleOn(f: GuideFacts, key: string): boolean | undefined {
@@ -262,91 +273,102 @@ function defaultsScreen(surface: string): GuideScreen {
   };
 }
 
-function outputModeItem(f: GuideFacts, bilingual: string, only: string): Item {
-  return { text: toggleOn(f, "translationOnly") ? only : bilingual, where: rightField(t("输出")) };
+function outputModeItem(f: GuideFacts, bilingual: string, only: string, art: string): Item {
+  const both = !toggleOn(f, "translationOnly");
+  return { text: both ? bilingual : only, where: rightField(t("输出")), art, shows: both };
 }
 
 function excelDefaults(pane: HTMLElement, f: GuideFacts): void {
-  const on: Item[] = [{ text: t("单元格里的文字") }, { text: t("文本框和形状里的文字") }];
-  const off: Item[] = [{ text: t("纯数字、日期、编号和网址") }];
-  sortToggle(f, "translateSheetNames", t("工作表名称（公式里的引用一起改）"), on, off);
-  sortToggle(f, "formulaBackfill", t("公式单元格（按显示内容写成文字）"), on, off);
-  sortToggle(f, "translateComments", t("批注"), on, off);
-  sortToggle(f, "translateOutputFilename", t("文件名"), on, off);
-  const output = [outputModeItem(f, t("双语对照：译文写在原文下一行，同一个单元格"), t("仅译文：单元格里只留译文"))];
-  if (toggleOn(f, "keepOriginal")) output.push({ text: t("另存一份原文工作表，表名后加「_原文」"), where: advanced(toggleLabel(f, "keepOriginal")) });
-  if (toggleOn(f, "reviewMark")) output.push({ text: t("需复核的单元格加底色"), where: advanced(toggleLabel(f, "reviewMark")) });
+  const on: Item[] = [{ text: t("单元格里的文字"), art: "xl-cell" }, { text: t("文本框和形状里的文字"), art: "xl-shape" }];
+  const off: Item[] = [{ text: t("纯数字、日期、编号和网址"), art: "xl-number" }];
+  sortToggle(f, "translateSheetNames", t("工作表名称（公式里的引用一起改）"), on, off, "xl-sheetname");
+  sortToggle(f, "formulaBackfill", t("公式单元格（按显示内容写成文字）"), on, off, "xl-formula");
+  sortToggle(f, "translateComments", t("批注"), on, off, "xl-comment");
+  sortToggle(f, "translateOutputFilename", t("文件名"), on, off, "filename-xlsx");
+  const output = [outputModeItem(f, t("双语对照：译文写在原文下一行，同一个单元格"), t("仅译文：单元格里只留译文"), "xl-bilingual")];
+  if (toggleOn(f, "keepOriginal")) output.push({ text: t("另存一份原文工作表，表名后加「_原文」"), where: advanced(toggleLabel(f, "keepOriginal")), art: "xl-keeporiginal" });
+  if (toggleOn(f, "reviewMark")) output.push({ text: t("需复核的单元格加底色"), where: advanced(toggleLabel(f, "reviewMark")), art: "xl-reviewmark" });
   defaultsPane(pane, on, off, output);
 }
 
 function wordDefaults(pane: HTMLElement, f: GuideFacts): void {
-  const on: Item[] = [{ text: t("正文、标题和表格") }, { text: t("文本框、脚注和尾注") }];
-  const off: Item[] = [{ text: t("页码、纯数字和编号") }];
-  sortToggle(f, "translateHeadersFooters", t("页眉页脚"), on, off);
-  sortToggle(f, "protectFrontMatter", t("封面和目录（正文第一个章节标题之前的内容）"), on, off, true);
-  sortToggle(f, "translateOutputFilename", t("文件名"), on, off);
-  const output = [outputModeItem(f, t("双语对照：每段原文下面接一段译文"), t("仅译文：原文换成译文"))];
-  output.push({ text: t("自动编号、样式和图片保持原样") });
-  if (toggleOn(f, "wordHighlight")) output.push({ text: t("需复核的段落加高亮"), where: advanced(toggleLabel(f, "wordHighlight")) });
+  const on: Item[] = [{ text: t("正文、标题和表格"), art: "wd-body" }, { text: t("文本框、脚注和尾注"), art: "wd-boxes" }];
+  const off: Item[] = [{ text: t("页码、纯数字和编号"), art: "wd-pagenum" }];
+  sortToggle(f, "translateHeadersFooters", t("页眉页脚"), on, off, "wd-header");
+  sortToggle(f, "protectFrontMatter", t("封面和目录（正文第一个章节标题之前的内容）"), on, off, "wd-cover", true);
+  sortToggle(f, "translateOutputFilename", t("文件名"), on, off, "filename-docx");
+  const output = [outputModeItem(f, t("双语对照：每段原文下面接一段译文"), t("仅译文：原文换成译文"), "wd-bilingual")];
+  output.push({ text: t("自动编号、样式和图片保持原样"), art: "wd-numbering" });
+  if (toggleOn(f, "wordHighlight")) output.push({ text: t("需复核的段落加高亮"), where: advanced(toggleLabel(f, "wordHighlight")), art: "wd-highlight" });
   defaultsPane(pane, on, off, output);
 }
 
 function pdfDefaults(pane: HTMLElement, f: GuideFacts): void {
   const route = rightField(t("翻译方式"));
   const on: Item[] = f.pdfRoute === "image"
-    ? [{ text: t("每一页都用图像翻译（需配置图像模型）"), where: route }]
+    ? [{ text: t("每一页都用图像翻译（需配置图像模型）"), where: route, art: "pdf-imageall" }]
     : [
-      { text: t("文字页、表格页：重新排版"), where: route },
-      { text: t("图纸和大幅面页：原位替换") },
-      { text: t("扫描件、拍照页：图像翻译（需配置图像模型）") },
+      { text: t("文字页、表格页：重新排版"), where: route, art: "pdf-reflow" },
+      { text: t("图纸和大幅面页：原位替换"), art: "pdf-inplace" },
+      { text: t("扫描件、拍照页：图像翻译（需配置图像模型）"), art: "pdf-scan" },
     ];
-  const off: Item[] = [{ text: t("公式和插图") }];
-  sortToggle(f, "pdfImages", t("图片文件（PNG、JPG 等）"), on, off);
-  sortToggle(f, "translateOutputFilename", t("文件名"), on, off);
-  const output: Item[] = [{ text: t("合成一份 PDF，页序和原文一致") }];
-  if (toggleOn(f, "pdfCompressed")) output.push({ text: t("另生成一份体积更小的压缩 PDF"), where: advanced(toggleLabel(f, "pdfCompressed")) });
-  output.push(toggleOn(f, "pdfReview")
-    ? { text: t("每页由审核模型检查一遍（另有费用）"), where: advanced(toggleLabel(f, "pdfReview")) }
-    : { text: t("逐页审核默认关闭：开启后每页多调用一次模型"), where: advanced(toggleLabel(f, "pdfReview")) });
+  const off: Item[] = [{ text: t("公式和插图"), art: "pdf-formula" }];
+  sortToggle(f, "pdfImages", t("图片文件（PNG、JPG 等）"), on, off, "pdf-imagefile");
+  sortToggle(f, "translateOutputFilename", t("文件名"), on, off, "filename-pdf");
+  const output: Item[] = [{ text: t("合成一份 PDF，页序和原文一致"), art: "pdf-merge" }];
+  if (toggleOn(f, "pdfCompressed")) output.push({ text: t("另生成一份体积更小的压缩 PDF"), where: advanced(toggleLabel(f, "pdfCompressed")), art: "pdf-compress" });
+  const review = Boolean(toggleOn(f, "pdfReview"));
+  output.push({
+    text: review ? t("每页由审核模型检查一遍（另有费用）") : t("逐页审核默认关闭：开启后每页多调用一次模型"),
+    where: advanced(toggleLabel(f, "pdfReview")),
+    art: "pdf-review",
+    shows: review,
+  });
   defaultsPane(pane, on, off, output);
 }
 
 function cadDefaults(pane: HTMLElement, f: GuideFacts): void {
   const lock = advanced(t("锁定不翻译"));
-  const on: Item[] = [{ text: t("单行文字、多行文字、标注和引线里的文字") }];
-  const off: Item[] = [{ text: t("线条、尺寸数字和图层") }];
-  sortToggle(f, "cadBlockText", t("图块里的文字（含属性）"), on, off);
-  if (f.cadLocked > 0) off.push({ text: t("已锁定的 {0} 个图块或图层", f.cadLocked), where: lock });
-  else on.push({ text: t("图框和标题栏里的文字（可锁定不翻译）"), where: lock });
-  sortToggle(f, "translateOutputFilename", t("文件名"), on, off);
+  const on: Item[] = [{ text: t("单行文字、多行文字、标注和引线里的文字"), art: "cad-text" }];
+  const off: Item[] = [{ text: t("线条、尺寸数字和图层"), art: "cad-lines" }];
+  sortToggle(f, "cadBlockText", t("图块里的文字（含属性）"), on, off, "cad-block");
+  if (f.cadLocked > 0) off.push({ text: t("已锁定的 {0} 个图块或图层", f.cadLocked), where: lock, art: "cad-frame" });
+  else on.push({ text: t("图框和标题栏里的文字（可锁定不翻译）"), where: lock, art: "cad-frame" });
+  sortToggle(f, "translateOutputFilename", t("文件名"), on, off, "filename-dwg");
   const display: Record<string, string> = {
     translation: t("仅译文：原文换成译文"),
     source_first: t("双语对照：原文在上，译文在下"),
     translation_first: t("双语对照：译文在上，原文在下"),
   };
-  const output: Item[] = [{ text: display[f.cadDisplay] ?? display.translation, where: rightField(t("输出")) }];
-  if (toggleOn(f, "cadFitLayout")) output.push({ text: t("译文放不下时自动缩小"), where: advanced(toggleLabel(f, "cadFitLayout")) });
-  output.push({ text: t("DXF 图纸直接翻译；DWG 图纸需要「图纸转换工具」") });
+  const output: Item[] = [{ text: display[f.cadDisplay] ?? display.translation, where: rightField(t("输出")), art: "cad-display", shows: f.cadDisplay !== "translation" && f.cadDisplay in display }];
+  if (toggleOn(f, "cadFitLayout")) output.push({ text: t("译文放不下时自动缩小"), where: advanced(toggleLabel(f, "cadFitLayout")), art: "cad-fit" });
+  output.push({ text: t("DXF 图纸直接翻译；DWG 图纸需要「图纸转换工具」"), art: "cad-dwg" });
   defaultsPane(pane, on, off, output);
 }
 
-/** 扩展翻译页：说明来自描述符（翻什么、不翻什么），下面列出右栏选项现在的值。
- *  扩展的开关含义各不相同（不一定是「翻不翻某样东西」），所以不分会翻 / 不会翻两栏。 */
+/** 扩展翻译页：说明来自描述符（翻什么、不翻什么），下面每个右栏选项一张卡，画出它现在的开关 / 选的值。
+ *  扩展的开关含义各不相同（不一定是「翻不翻某样东西」），所以不分会翻 / 不会翻。 */
 function extDefaults(pane: HTMLElement, surface: string, f: GuideFacts): void {
   const description = localizedText(surfaceDescriptor(surface)?.description);
   if (description) pane.append(el("p", "g-desc", description));
-  const items: Item[] = [];
+  const grid = el("div", "g-defcards");
+  const addCard = (art: string, title: string, state: string, where: string): void => {
+    const cardEl = el("div", "g-defcard out");
+    const pic = el("div");
+    pic.style.display = "contents";
+    pic.innerHTML = art;
+    const words = el("div", "g-defwords");
+    words.append(el("b", undefined, title), el("span", undefined, state), el("small", "g-where", where));
+    cardEl.append(pic, words);
+    grid.append(cardEl);
+  };
   for (const toggle of f.toggles) {
     if (toggle.key === "untranslated") continue;
     const where = toggle.key === "translationOnly" ? rightField(t("输出")) : advanced(toggle.label);
-    items.push({ text: t("{0}：{1}", toggle.label, toggle.on ? t("已开启") : t("已关闭")), where });
+    addCard(optionArt("toggle", toggle.on, "", toggle.label), toggle.label, toggle.on ? t("已开启") : t("已关闭"), where);
   }
-  for (const choice of f.choices) items.push({ text: t("{0}：{1}", choice.label, choice.value), where: advanced(choice.label) });
-  if (items.length) {
-    const out = el("div", "g-col out");
-    out.append(el("h4", undefined, t("当前选项")), itemList(items, "ok"));
-    pane.append(out);
-  }
+  for (const choice of f.choices) addCard(optionArt("choice", true, choice.value, choice.label), choice.label, choice.value, advanced(choice.label));
+  if (grid.childElementCount) pane.append(grid);
   pane.append(el("p", "g-foot-note", t("这一屏按您现在的设置显示；在右栏改了设置，这里也跟着变。")));
 }
 

@@ -8,12 +8,12 @@ const box = (label: string, inner: string): string =>
   `<svg class="g-ill g-step-ill" viewBox="${VB}" role="img" aria-label="${escapeAttr(label)}">${inner}</svg>`;
 
 /** 粗估一段文字的宽度（汉字约 1 个字号宽，其余约 0.55 个），用来定按钮宽度。 */
-function textWidth(text: string, size: number): number {
+export function textWidth(text: string, size: number): number {
   return [...text].reduce((sum, ch) => sum + (/[⺀-￿]/.test(ch) ? size : size * 0.56), 0);
 }
 
 /** 放得下就原样写，放不下就压窄到 max 宽。 */
-function fitText(x: number, y: number, text: string, size: number, max: number, cls: string, anchor = "start"): string {
+export function fitText(x: number, y: number, text: string, size: number, max: number, cls: string, anchor = "start"): string {
   const squeeze = textWidth(text, size) > max ? ` textLength="${max}" lengthAdjust="spacingAndGlyphs"` : "";
   return `<text class="${cls}" x="${x}" y="${y}" font-size="${size}" text-anchor="${anchor}"${squeeze}>${escapeAttr(text)}</text>`;
 }
