@@ -110,10 +110,10 @@ _RETRY_AFTER_HEADERS = ("retry-after",)
 
 # 一批被限流后，按「这一批已经等了多久」决定还重不重试，不按轮数。以前按轮数
 # （8 轮，间隔 0.5–8 秒）算，约 40 秒就用完，比上面 120 秒宽限先到，中转站限流
-# 一分钟整个任务就失败了。平常由调度器的 120 秒宽限先出手；这里只兜底：调度器
-# 的宽限被别的批次的进展反复刷新、这一批却一直过不去时，也不会无限转下去。
-# 多出的 60 秒留给从设置速度一档档降到最低速度。
-LIMIT_RETRY_BATCH_WINDOW_SECONDS = MINIMUM_CAPACITY_GRACE_SECONDS + 60.0
+# 一分钟整个任务就失败了。全都过不去时由调度器的 120 秒宽限停下整个任务；这里只管
+# 「别的批次在过、这一批一直被限流」：等满这么久就不再重试这一批，照旧保留原文、
+# 任务接着走。多出的 120 秒留给从设置速度一档档降到最低速度，免得抢在宽限前面。
+LIMIT_RETRY_BATCH_WINDOW_SECONDS = MINIMUM_CAPACITY_GRACE_SECONDS + 120.0
 
 
 def still_rate_limited_error(elapsed: float) -> ApiKeyTemporarilyUnavailableError:
@@ -151,6 +151,26 @@ def limit_scheduler_for(
             return scheduler
     except TypeError:  # 引擎不能弱引用：这一批单独记
         return WeightedApiScheduler(1)
+
+
+def note_limit_progress(api_scheduler: WeightedApiScheduler | None, owner: object) -> None:
+    """一批请求成功了：这一段限流算结束，最低速度下的 120 秒宽限从下一次限流重新算。
+
+    以前只在调度器自己决定「重试」时清零，最低速度下中间有请求成功也不清：每分钟被限流
+    一次、其余都成功，120 秒后整个任务照样被判「持续繁忙」。
+    """
+    scheduler = api_scheduler
+    if scheduler is None:
+        try:
+            with _LIMIT_ONLY_LOCK:
+                scheduler = _LIMIT_ONLY_SCHEDULERS.get(owner)
+        except TypeError:  # 引擎不能弱引用：没有记过限流
+            return
+    if scheduler is None:
+        return
+    watch = _WATCHES.get(scheduler)
+    if watch is not None and watch.first_hit:
+        reset_minimum_capacity_watch(scheduler)
 
 
 @dataclass

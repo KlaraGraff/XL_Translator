@@ -18,7 +18,9 @@ from core.api_concurrency_control import (
     credential_rejection,
     handle_api_concurrency_limit,
     is_local_descriptor_limit_error,
+    LIMIT_RETRY_BATCH_WINDOW_SECONDS,
     limit_scheduler_for,
+    note_limit_progress,
     wait_for_upstream_retry_after,
 )
 from core.api_scheduler import (
@@ -460,6 +462,7 @@ def _translate_units_with_fallback(
     local_resource_retry_round: int = 0,
     transient_retries: int = 0,
     transient_round: int = 0,
+    limit_since: float = 0.0,
 ) -> dict[tuple[str, int], str]:
     if not units:
         return {}
@@ -509,6 +512,7 @@ def _translate_units_with_fallback(
                         return {}
                     raw_results = _request_translation()
             _validate_batch_integrity(payloads, raw_results)
+        note_limit_progress(api_scheduler, engine)
         report_ok()
         if source_result_callback:
             for unit in units:
@@ -613,6 +617,20 @@ def _translate_units_with_fallback(
         )
         if decision is not None:
             stats.record_adaptive_concurrency_decision(decision)
+            limit_now = time.monotonic()
+            limit_since = limit_since or limit_now
+            if limit_now - limit_since >= LIMIT_RETRY_BATCH_WINDOW_SECONDS:
+                # 别的批次还在过，只有这一批一直被限流（core.api_concurrency_control
+                # LIMIT_RETRY_BATCH_WINDOW_SECONDS）：保留原文，任务接着走；拆小批救不了限流。
+                reason = user_facing_batch_reason(exc)
+                stats.failed_unit_count += len(units)
+                with stats._resource_lock:
+                    stats.failed_unit_keys.update((item.source, item.part_index) for item in units)
+                    stats.last_failure_reason = reason
+                logger.warning(f"Word 这一批已被限流 {int(limit_now - limit_since)} 秒，不再重试，保留原文")
+                if error_callback:
+                    error_callback(f"有 {len(units)} 段一直被限流，暂时保留原文：" + reason)
+                return {(unit.source, unit.part_index): unit.text for unit in units}
             if decision.action == API_CONCURRENCY_ACTION_REDUCED:
                 # 服务商说了多久后再试就按它说的等，不然立刻重发只会刷新限流窗口。
                 wait_for_upstream_retry_after(exc, should_stop)
@@ -635,6 +653,7 @@ def _translate_units_with_fallback(
                 local_resource_retry_round=local_resource_retry_round,
                 transient_retries=transient_retries,
                 transient_round=transient_round,
+                limit_since=limit_since,
             )
 
         # 服务暂时不可用（5xx、超时、回答中断）：先整批原样重发，拆小批救不了宕机的服务。
@@ -665,6 +684,7 @@ def _translate_units_with_fallback(
                 local_resource_retry_round=local_resource_retry_round,
                 transient_retries=transient_retries,
                 transient_round=transient_round + 1,
+                limit_since=limit_since,
             )
 
         if len(units) > 1:

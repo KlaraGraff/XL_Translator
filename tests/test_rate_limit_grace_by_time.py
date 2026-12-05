@@ -117,23 +117,56 @@ def test_a_limit_that_never_ends_fails_after_about_two_minutes(clock, engine_nam
     assert "放慢并重试" not in message
 
 
-def test_a_batch_whose_grace_keeps_being_refreshed_still_stops(clock):
-    """调度器的宽限被别处的进展反复刷新时，这一批按自己等了多久兜底，不会无限转。"""
+def test_one_batch_limited_while_others_get_through_keeps_its_source(clock):
+    """别的批次在过、只有这一批一直被限流：调度器的宽限不断被别处刷新，这一批按自己等了
+    多久兜底，等满就保留原文、任务接着走，不会无限转，也不拖垮整个任务。"""
     engine = _LimitedFor(clock, 10**9)
-    scheduler = WeightedApiScheduler(4)
     real_handle = concurrency_control.handle_api_concurrency_limit
 
     def refreshed(*args, **kwargs):
         concurrency_control.reset_minimum_capacity_watch(kwargs["scheduler"])
         return real_handle(*args, **kwargs)
 
+    stats = dispatcher.TranslationBatchRunStats()
     start = clock.monotonic()
-    with patch.object(dispatcher, "handle_api_concurrency_limit", refreshed), pytest.raises(
-        ApiKeyTemporarilyUnavailableError
-    ):
-        dispatcher.translate_texts(TEXTS, engine, "en", "sp", 20, 4, api_scheduler=scheduler)
+    with patch.object(dispatcher, "handle_api_concurrency_limit", refreshed):
+        result = dispatcher.translate_texts(
+            TEXTS, engine, "en", "sp", 20, 4, api_scheduler=WeightedApiScheduler(4), stats=stats
+        )
     waited = clock.monotonic() - start
     assert LIMIT_RETRY_BATCH_WINDOW_SECONDS <= waited <= LIMIT_RETRY_BATCH_WINDOW_SECONDS + 40
+    assert result == {text: text for text in TEXTS}
+
+
+class _LimitedNowAndThen(TranslationEngine):
+    """每隔约 60 秒（假时钟）回一次 429，其余请求都成功。"""
+
+    def __init__(self, clock: _FakeClock, name: str = "local_openai/relay") -> None:
+        self.clock = clock
+        self.name = name
+        self.next_limit = clock.monotonic()
+
+    @property
+    def engine_name(self) -> str:
+        return self.name
+
+    def translate_batch(self, texts, target_lang, system_prompt, source_lang="zh"):
+        self.clock.advance(10.0)
+        if self.clock.monotonic() >= self.next_limit:
+            self.next_limit = self.clock.monotonic() + 60
+            raise _Http429("HTTP 429: too many requests")
+        return {text: "译" + text for text in texts}
+
+
+@pytest.mark.parametrize("engine_name", ["openai/relay", "local_openai/relay"])
+def test_an_occasional_limit_between_successes_never_ends_the_task(clock, engine_name):
+    """最低速度下中间有请求成功，120 秒宽限就从下一次限流重新算；以前不清零，
+    每分钟一次 429、其余都成功，两分钟后整个任务照样失败。"""
+    engine = _LimitedNowAndThen(clock, engine_name)
+    texts = [f"第 {index} 段" for index in range(40)]
+    result = dispatcher.translate_texts(texts, engine, "en", "sp", 1, 1)
+    assert result == {text: "译" + text for text in texts}
+    assert clock.monotonic() - 1000.0 > 300  # 跑了好几分钟、被限流好几次
 
 
 def test_word_on_a_local_address_waits_out_a_limit_too(clock):

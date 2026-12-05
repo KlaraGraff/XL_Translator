@@ -54,7 +54,7 @@ from core.api_concurrency_control import (
     handle_api_concurrency_limit,
     is_api_concurrency_limit_error,
     limit_scheduler_for,
-    still_rate_limited_error,
+    note_limit_progress,
 )
 from core.language_registry import append_prompt_block, build_target_lang_note_block
 from core.language_preflight import TranslationLanguageResult
@@ -1123,6 +1123,7 @@ def _translate_batch_with_fallback(
                         batch, target_lang, system_prompt, source_lang=source_lang
                     )
             _validate_batch_integrity(batch, partial)
+        note_limit_progress(api_scheduler, engine)
         if split_depth == 0:
             report_ok()
         return partial
@@ -1154,6 +1155,7 @@ def _translate_batch_with_fallback(
                     api_scheduler=api_scheduler, request_category=request_category,
                     should_stop=should_stop, error_callback=error_callback, stats=stats,
                     split_depth=split_depth + 1,
+                    limit_since=limit_since,
                     max_transient_retries=max_transient_retries,
                     item_retries=item_retries,
                     context_label=context_label,
@@ -1172,7 +1174,13 @@ def _translate_batch_with_fallback(
             limit_now = time.monotonic()
             limit_since = limit_since or limit_now
             if limit_now - limit_since >= LIMIT_RETRY_BATCH_WINDOW_SECONDS:
-                raise still_rate_limited_error(limit_now - limit_since) from exc
+                # 别的批次还在过（不然调度器的 120 秒宽限早就停了任务），只有这一批一直被
+                # 限流：不再拖着整个任务，照旧记为未翻译、保留原文，任务接着走。
+                logger.warning(
+                    f"{context_label} 这一批已被限流 {int(limit_now - limit_since)} 秒，不再重试，保留原文"
+                )
+                decision = None
+        if decision is not None:
             if should_stop and should_stop():
                 stats.record_stopped(batch)
                 return {text: text for text in batch}
@@ -1231,6 +1239,7 @@ def _translate_batch_with_fallback(
                 stats=stats,
                 split_depth=split_depth,
                 concurrency_round=concurrency_round,
+                limit_since=limit_since,
                 transient_round=transient_round + 1,
                 max_transient_retries=max_transient_retries,
                 item_retries=item_retries,
@@ -1514,6 +1523,7 @@ def _translate_batch_with_sources_fallback(
                     )
             if len(items) != len(batch):
                 raise ValueError(f"返回条数不足：输入 {len(batch)}，返回 {len(items)}")
+        note_limit_progress(api_scheduler, engine)
         if split_depth == 0:
             report_ok()
         return {item.source_text: item for item in items}
@@ -1549,6 +1559,7 @@ def _translate_batch_with_sources_fallback(
                     request_category=request_category, should_stop=should_stop,
                     error_callback=error_callback, stats=stats,
                     split_depth=split_depth + 1,
+                    limit_since=limit_since,
                     max_transient_retries=max_transient_retries,
                     item_retries=item_retries,
                     context_label=context_label,
@@ -1567,7 +1578,13 @@ def _translate_batch_with_sources_fallback(
             limit_now = time.monotonic()
             limit_since = limit_since or limit_now
             if limit_now - limit_since >= LIMIT_RETRY_BATCH_WINDOW_SECONDS:
-                raise still_rate_limited_error(limit_now - limit_since) from exc
+                # 别的批次还在过（不然调度器的 120 秒宽限早就停了任务），只有这一批一直被
+                # 限流：不再拖着整个任务，照旧记为未翻译、保留原文，任务接着走。
+                logger.warning(
+                    f"{context_label} 这一批已被限流 {int(limit_now - limit_since)} 秒，不再重试，保留原文"
+                )
+                decision = None
+        if decision is not None:
             if should_stop and should_stop():
                 stats.record_stopped(batch)
                 return _untranslated_language_results(batch, target_lang)
@@ -1625,6 +1642,7 @@ def _translate_batch_with_sources_fallback(
                 stats=stats,
                 split_depth=split_depth,
                 concurrency_round=concurrency_round,
+                limit_since=limit_since,
                 transient_round=transient_round + 1,
                 max_transient_retries=max_transient_retries,
                 item_retries=item_retries,
