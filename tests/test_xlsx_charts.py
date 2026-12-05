@@ -224,3 +224,25 @@ def test_original_sheet_copy_gets_its_own_charts(tmp_path: Path) -> None:
     assert set(re.findall(r"<c:f>'([^']*)'!", copy)) == {"销售_原文"}
     assert set(re.findall(r"<cx:f>'([^']*)'!", copy_ex)) == {"销售_原文"}
     assert "Sales by product" in chart_part(path, CHART).decode()
+
+
+def test_fallback_placeholder_text_is_not_translated(tmp_path: Path) -> None:
+    """新式图表的 mc:Fallback 占位文字只给旧版 Excel 看，不收、不写。"""
+    from core.xlsx_embedded_text import collect_embedded_units
+
+    path = excel_with_chart(tmp_path / "a.xlsx", new_chart=True)
+    staged = tmp_path / "b.xlsx"
+    with zipfile.ZipFile(path) as source, zipfile.ZipFile(staged, "w") as target:
+        for info in source.infolist():
+            data = source.read(info.filename)
+            if info.filename == "xl/drawings/drawing1.xml":
+                data = data.replace(
+                    b"</xdr:spPr></xdr:sp></mc:Fallback>",
+                    b'</xdr:spPr><xdr:txBody><a:bodyPr xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main"/>'
+                    + '<a:p xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main"><a:r><a:t>此图表在您的 Excel 版本中不可用。</a:t></a:r></a:p>'.encode()
+                    + b"</xdr:txBody></xdr:sp></mc:Fallback>",
+                )
+                assert "不可用".encode() in data
+            target.writestr(info, data)
+    texts = [unit.text for unit in collect_embedded_units(staged, shapes=True, comments=False)]
+    assert not any("不可用" in text for text in texts)

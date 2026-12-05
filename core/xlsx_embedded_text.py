@@ -192,9 +192,24 @@ def _sheet_parts(package: _Package) -> list[_SheetParts]:
     return result
 
 
+_MC_FALLBACK = "{http://schemas.openxmlformats.org/markup-compatibility/2006}Fallback"
+
+
+def _in_fallback(element) -> bool:
+    return any(node.tag == _MC_FALLBACK for node in element.iterancestors())
+
+
 def _text_shapes(drawing_root) -> list:
-    """所有带文字框体的形状（含组合形状里的子形状），按文档顺序。"""
-    return [sp for sp in drawing_root.iter(_x("sp")) if sp.find(_x("txBody")) is not None]
+    """所有带文字框体的形状（含组合形状里的子形状），按文档顺序。
+
+    ``mc:Fallback`` 里的不算：那是给不认新式图表等内容的旧版 Excel 看的占位（「此图表在您的
+    Excel 版本中不可用」），新版 Excel 不显示，翻了反而在里面多一段译文。
+    """
+    return [
+        sp
+        for sp in drawing_root.iter(_x("sp"))
+        if sp.find(_x("txBody")) is not None and not _in_fallback(sp)
+    ]
 
 
 def _shape_label(sp) -> str:
