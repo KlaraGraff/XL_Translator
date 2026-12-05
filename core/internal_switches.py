@@ -55,6 +55,10 @@ FULL_REVIEW = "full_review"
 # 限流本来就按共享退避重发，不在此列。会让中转站忙时多审几个窗口、改动译文，所以先关着等批测
 # （docs/VERIFICATION_BATCHES.md，2026-12-03 中转站忙时尺子里一份文档 7 个窗口读超时没审）。
 FULL_REVIEW_RETRY = "full_review_retry"
+# 全文审校接进「按文件」的走法（R7.7，core.translation_core.rules_text.full_review）：PPT、文本、字幕和装的
+# 扩展格式翻完、各道修复做完后也按窗口通读一遍（以前只有 Excel、Word 有）。整体审查 12-05 第 6 条。
+# 会改译文：先默认关，等批测（docs/VERIFICATION_BATCHES.md）。``full_review`` 关着时这个也不起作用。
+FULL_REVIEW_BY_FILE = "full_review_by_file"
 
 # 长文档的统一用词按规模加量（细则第十一节 Q3，core.document_terms.term_rounds）：每 3 万折算字多定一轮词，
 # 最多 6 轮，后一轮带上前几轮已定的词。不到 3 万折算字的文档不受影响。2026-12-03 用 7.2 万折算字的长样本 zh-x2
@@ -144,6 +148,7 @@ _DEFAULTS: dict[str, bool] = {
     TYPOGRAPHY_RULES: True,
     FULL_REVIEW: True,
     FULL_REVIEW_RETRY: True,
+    FULL_REVIEW_BY_FILE: False,
     STRONG_LAST_RETRY: True,
     DOCUMENT_TERMS_ROUNDS: True,
     PDF_REFLOW_GLUED_WORDS: True,

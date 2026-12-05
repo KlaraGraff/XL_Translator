@@ -26,6 +26,7 @@ from core.internal_switches import (
     ALIGN_SKIP_LITERALS,
     ALIGN_STORE_SENTENCES,
     FULL_REVIEW,
+    FULL_REVIEW_BY_FILE,
     TYPOGRAPHY_RULES,  # 「排印规则」（细则 13.1，Q7）：各格式共用这一个开关
     is_enabled,
 )
@@ -211,6 +212,14 @@ REGISTRY: tuple[Rule, ...] = (
         Position.FIX, T.typography, When(switch=TYPOGRAPHY_RULES, target=_has_typography_pack),
         origin="细则第十一节 Q7（PR #431），2026-12-03 登记成核心里第一条语言方向规则；同日尺子量过，默认开",
         tests=("test_typography_rules", "test_translation_core"),
+    ),
+    # ── ⑦ 全文级 ──
+    Rule(
+        "R7.7", "full_review", "全文审校：按窗口（同一张幻灯片、同一节）通读成句的译文，只改窗口里看得出的问题，"
+        "改动过了把关才采用（采用的改动再过一遍排印规则）",
+        Position.WHOLE, T.full_review, When(switch=FULL_REVIEW_BY_FILE),
+        origin="工作包 4（PR #441）；按文件的走法 2026-12-05 整体审查第 6 条",
+        tests=("test_full_review_by_file",),
     ),
     # ── ⑤ 定稿后的检查（必须在所有改写之后） ──
     Rule(
