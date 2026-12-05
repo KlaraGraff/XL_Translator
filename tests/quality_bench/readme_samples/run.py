@@ -106,6 +106,7 @@ def main() -> int:
                     shutil.copy2(report, OUT / f"{Path(name).stem}_{dst}_report.md")
             # 查问题用：这一份的运行日志、段落重排接统一核心时的段落定稿（开关 pdf_reflow_core）
             stem = f"{Path(name).stem}_{dst}"
+            (OUT / f"{stem}_stderr.log").write_text(done.stderr[-400000:], encoding="utf-8")
             if (app_data / "app.log").is_file():
                 shutil.copy2(app_data / "app.log", OUT / f"{stem}_task.log")
             for index, found in enumerate(sorted(app_data.rglob("*_paragraphs.json"))):

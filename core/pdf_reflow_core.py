@@ -170,9 +170,16 @@ class _ReflowHost:
 class _ReflowService:
     """文本翻译服务原样转过去，只在提示词后面加上段落重排一直带的照抄规则（数字、日期、代码……）。"""
 
-    def __init__(self, service: Any, extra_rules: str) -> None:
+    def __init__(self, service: Any, extra_rules: str, document_profile: str | None = None) -> None:
         self._service = service
         self._extra = extra_rules
+        self._profile = document_profile
+
+    def document_profile(self, texts: list[str], **kwargs: Any) -> str:
+        """任务开始时已经为整份 PDF 写过文档说明、这些页就是整份文件时直接用，不再请模型读一遍。"""
+        if self._profile is not None:
+            return self._profile
+        return self._service.document_profile(texts, **kwargs)
 
     def __getattr__(self, name: str) -> Any:
         return getattr(self._service, name)
@@ -270,9 +277,11 @@ def translate_paragraphs(
     wait_if_paused: Callable[[], Any],
     add_api_calls: Callable[[int], None],
     page_numbers: list[int] | None = None,
+    document_profile: str | None = None,
 ) -> ReflowOutcome:
     """BabelDOC 取出的段落走一遍统一核心，返回每段交还给 BabelDOC 的译文。
 
+    ``document_profile``：已经写好的文档说明（None 时「自动识别场景」照常请模型读这些段落写一段）。
     失败（读不了、整份请求都失败）抛 ``core.translation_core.pipeline.Failure``；停止时 ``stopped``。"""
     from core.translation_core.pipeline import CoreFlow, Stopped
 
@@ -281,7 +290,7 @@ def translate_paragraphs(
     host = _ReflowHost(units)
     outcome = ReflowOutcome()
     shell = _Shell(
-        service=_ReflowService(service, extra_rules), host=host, term_memory=term_memory, target_lang=target_lang,
+        service=_ReflowService(service, extra_rules, document_profile), host=host, term_memory=term_memory, target_lang=target_lang,
         source_lang=source_lang, stop_event=stop_event, log=log, progress=progress, wait_if_paused=wait_if_paused,
         add_api_calls=add_api_calls, outcome=outcome, pages={unit.context: pages[i] for i, unit in enumerate(units)},
     )

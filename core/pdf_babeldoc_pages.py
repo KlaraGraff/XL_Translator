@@ -49,6 +49,7 @@ class PdfBabelDocPagesMixin:
     _send_translation_progress: Any
     _wait_while_paused: Any
     _record_api_call: Any
+    _shared_document_profile: Any
     #: 段落重排接统一核心时这次任务的记忆库会话（_reflow_term_memory）；收尾时并进「记忆库」一节。
     _reflow_memory: Any = None
     #: (源文件路径, 页码) → 这一页接统一核心翻出的需复核段数。
@@ -366,6 +367,7 @@ class PdfBabelDocPagesMixin:
                 stop_event=self._stop_event, log=self._log, progress=core_progress,
                 wait_if_paused=self._wait_while_paused, add_api_calls=add_calls,
                 page_numbers=locate_pages(source, pages, paragraphs),
+                document_profile=self._shared_document_profile(record.source_path, pages),
             )
         except Failure as exc:
             self._mark_babeldoc_pages(key, pages, "failed", "段落重排的译文没有拿到")

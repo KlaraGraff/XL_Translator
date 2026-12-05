@@ -310,3 +310,15 @@ def test_collecting_stops_once_babeldoc_has_asked_for_every_paragraph():
     for last in ("progress_end", "progress_update"):
         result = asyncio.run(component._consume(events(last), protocol, stop_after=component.TRANSLATE_STAGE))
         assert result is component._COLLECTED
+
+
+def test_the_profile_written_for_the_whole_pdf_is_reused():
+    from core.pdf_reflow_core import _ReflowService
+
+    asked: list[list[str]] = []
+    service = type("S", (), {"document_profile": lambda self, texts, **_k: asked.append(texts) or "new",
+                             "system_prompt": lambda self: "BASE"})()
+    assert _ReflowService(service, "RULES", "整份文件的说明").document_profile(["a"]) == "整份文件的说明"
+    assert _ReflowService(service, "RULES", "").document_profile(["a"]) == ""     # 「自动识别场景」关着
+    assert _ReflowService(service, "RULES", None).document_profile(["a"]) == "new" and asked == [["a"]]
+    assert _ReflowService(service, "RULES").system_prompt() == "BASE\nRULES"
