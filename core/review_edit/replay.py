@@ -19,7 +19,7 @@ from loguru import logger
 
 from core.review_edit import core_state
 from core.review_edit.record import call_key, shell_runner
-from core.review_edit.store import KEEP_SOURCE
+from core.review_edit.store import CONFIRMED, KEEP_SOURCE
 
 _local = threading.local()
 
@@ -96,6 +96,11 @@ def remask(text: str, found: list[str]) -> str:
     return pattern.sub(replace, text)
 
 
+def _changed(edits: Mapping[str, str]) -> dict[str, str]:
+    """译文真改了的那几条（「没问题」的译文没变，段内格式标记照用记录里的）。"""
+    return {key: value for key, value in edits.items() if value != CONFIRMED}
+
+
 class Plan:
     """一次写回：记录 + 用户的修改。``edits`` 按核心的原文键：整个任务去重时是原文，按文件时是
     ``{文件路径: {送去翻译的文字: 改后}}``。"""
@@ -140,7 +145,8 @@ class Plan:
             core_state.restore(runner, core.get("runner") or {})
         edits = {key: value for key, value in self.task_edits().items() if key in job.translations or key in job.texts}
         for key, value in edits.items():
-            job.translations[key] = key if value == KEEP_SOURCE else value
+            if value != CONFIRMED:  # 「没问题」：译文照旧，只去掉复核记号
+                job.translations[key] = key if value == KEEP_SOURCE else value
             job.marks.pop(key, None)
         if edits:
             sources = set(edits)
@@ -151,13 +157,13 @@ class Plan:
             if runner is not None:
                 core_state.drop_from_collections(runner, sources)
         if runner is not None and core.get("marks") is not None:
-            self._restore_marks(runner, core.get("marks"), edits)
+            self._restore_marks(runner, core.get("marks"), _changed(edits))
 
     def restore_after_marks(self, runner: Any) -> None:
         """Word：补段内格式标记那一步不再做，用记录里补好的那份。"""
         snapshot = self.replay.get("after_marks")
         if snapshot is not None:
-            self._restore_marks(runner, snapshot, self.task_edits())
+            self._restore_marks(runner, snapshot, _changed(self.task_edits()))
 
     def _restore_marks(self, runner: Any, snapshot: Any, edits: Mapping[str, str]) -> None:
         from core.word_inline_marks import InlineMarkEngine
@@ -185,9 +191,10 @@ class Plan:
                 continue
             if value == KEEP_SOURCE:
                 job.translations[key] = key
-            else:
+                job.origins[key] = "manual"
+            elif value != CONFIRMED:
                 job.translations[key] = remask(str(value), masks_by_sent.get(key) or [])
-            job.origins[key] = "manual"
+                job.origins[key] = "manual"
             for table in (job.reasons, job.review_drafts, job.review_accepted):
                 table.pop(key, None)
             job.unfinished.discard(key)

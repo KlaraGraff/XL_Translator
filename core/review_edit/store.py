@@ -31,6 +31,8 @@ EDITS_NAME = "edits.json"
 PREVIOUS_DIR = "previous"
 #: 改成「保留原文」时存的值（写回时这一段写原文）。
 KEEP_SOURCE = "\u0000keep-source"
+#: 「没问题」：这条复核是误报，译文不改，只是不再算需复核（输出里的复核底色也去掉）。
+CONFIRMED = "\u0000confirmed"
 
 _TASK_ID_RE = re.compile(r"^[A-Za-z0-9_-]{1,80}$")
 

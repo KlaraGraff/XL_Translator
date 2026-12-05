@@ -1,19 +1,34 @@
-/* 任务详情 ·「复核译文」（tasks-review-edit.ts）。盖住任务中心的列表和详情，Esc 收回。 */
-.content.tasks { position: relative; }
-.content.tasks.rve-open > .tk-list,
-.content.tasks.rve-open > .tk-detail { visibility: hidden; }
+/* 任务详情 ·「复核译文」（tasks-review-edit.ts）：像 Claude 桌面版点开一个对话，
+   页面上叠一个小一圈的窗口，后面压暗；Esc 或点窗口外面收起。 */
+.rve-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 60;
+  display: flex;
+  align-items: stretch;
+  justify-content: center;
+  padding: 40px 72px;
+  background: rgb(15 18 28 / 32%);
+  animation: rve-fade var(--t-fast, 120ms) var(--ease-out, ease-out);
+}
+@keyframes rve-fade { from { opacity: 0; } to { opacity: 1; } }
 .rve {
-  position: absolute;
-  inset: 4px 24px 24px;
-  z-index: 5;
+  width: min(1160px, 100%);
   display: flex;
   flex-direction: column;
   gap: 10px;
-  background: var(--surface);
   min-height: 0;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: var(--r-xl, 16px);
+  box-shadow: 0 24px 60px rgb(0 0 0 / 22%);
+  padding: 14px 16px 16px;
 }
+@media (max-width: 1199px) {
+  .rve-backdrop { padding: 24px 32px; }
+}
+.rve-close { width: 30px; padding: 0; }
 .rve-head { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
-.rve-head .rve-back svg { transform: rotate(90deg); }
 .rve-title { display: flex; align-items: baseline; gap: 8px; min-width: 0; flex: 0 1 auto; }
 .rve-title h2 { margin: 0; font-size: 17px; font-weight: var(--fw-650); white-space: nowrap; }
 .rve-title .muted { font-size: 12.5px; color: var(--ink-3); max-width: 320px; }
@@ -71,7 +86,8 @@
 .rve-text { font-size: 12.5px; line-height: 1.55; white-space: pre-wrap; overflow-wrap: break-word; color: var(--ink-2); }
 .rve-field.ctx .rve-text { color: var(--ink-3); font-size: 12px; border-left: 2px solid var(--line); padding-left: 8px; }
 .rve-field.model.muted .rve-text { color: var(--ink-3); }
-.rve-source { font-size: 13px; line-height: 1.6; white-space: pre-wrap; overflow-wrap: break-word; color: var(--ink); background: var(--surface-2); border-left: 3px solid var(--warn); border-radius: 0 var(--r-sm) var(--r-sm) 0; padding: 8px 12px; }
+.rve-source { font-size: 13px; line-height: 1.6; white-space: pre-wrap; overflow-wrap: break-word; color: var(--ink); background: var(--surface-2); border-left: 3px solid var(--line-2); border-radius: 0 var(--r-sm) var(--r-sm) 0; padding: 8px 12px; }
+.rve-source.flagged { border-left-color: var(--warn); }
 .rve-input { display: block; width: 100%; min-height: 64px; resize: none; overflow: hidden; border: 1.5px solid var(--accent); border-radius: var(--r-sm); padding: 8px 10px; font: inherit; font-size: 13px; line-height: 1.6; background: var(--surface); color: var(--ink); margin: 0; }
 .rve-input:focus { outline: none; box-shadow: 0 0 0 3px var(--tint); }
 .rve-input:disabled { border-color: var(--line); color: var(--ink-2); }
@@ -102,3 +118,4 @@
 .content.tasks .rv-head.stuck { box-shadow: 0 6px 8px -8px rgba(0, 0, 0, .25); }
 .content.tasks .review-tbl tr.rv-row { cursor: pointer; }
 .content.tasks .review-tbl tr.rv-row:hover td { background: var(--surface-2); }
+.content.tasks .review-tbl tr.rv-row:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }

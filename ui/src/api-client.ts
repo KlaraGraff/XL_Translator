@@ -423,6 +423,10 @@ export type ReviewEditRow = {
   /** 以前写回过的修改。 */
   applied: boolean;
   review: boolean;
+  /** 翻译时被标成需复核（写回以后也还是 true）：复核页列表只列这些。 */
+  flagged: boolean;
+  /** 点了「没问题」：复核是误报，译文不改。 */
+  confirmed: boolean;
   reason: string;
   count?: number | null;
   issue?: Record<string, unknown> | null;
@@ -958,11 +962,11 @@ export class ApiClient {
     taskId: string,
     file: string,
     key: string,
-    change: { value?: string; undo?: boolean; keepSource?: boolean },
+    change: { value?: string; undo?: boolean; keepSource?: boolean; confirm?: boolean },
   ): Promise<{ pending: number }> {
     return this.request(`/api/tasks/${taskId}/review-edit/edits`, {
       method: "PUT",
-      body: JSON.stringify({ file, key, value: change.value ?? "", undo: !!change.undo, keep_source: !!change.keepSource }),
+      body: JSON.stringify({ file, key, value: change.value ?? "", undo: !!change.undo, keep_source: !!change.keepSource, confirm: !!change.confirm }),
     });
   }
 

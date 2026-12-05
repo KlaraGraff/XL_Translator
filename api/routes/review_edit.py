@@ -12,7 +12,7 @@ from api.cad_review_service import CadReviewService
 from api.review_edit_service import ReviewEditService
 from api.schemas import ReviewEditImportRequest, ReviewEditSaveRequest
 from api.task_contracts import TaskInputError
-from core.review_edit.store import KEEP_SOURCE
+from core.review_edit.store import CONFIRMED, KEEP_SOURCE
 
 
 def register(app: FastAPI) -> None:
@@ -40,6 +40,8 @@ def register(app: FastAPI) -> None:
         value = None if payload.undo else payload.value
         if payload.keep_source:
             value = KEEP_SOURCE
+        if payload.confirm:
+            value = CONFIRMED
         return _service().save(task_id, payload.file, payload.key, value)
 
     @app.delete("/api/tasks/{task_id}/review-edit/edits")

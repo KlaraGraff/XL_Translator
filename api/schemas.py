@@ -133,6 +133,8 @@ class ReviewEditSaveRequest(BaseModel):
     value: str = ""
     undo: bool = False
     keep_source: bool = False
+    # 「没问题」：这条复核是误报，译文不改。
+    confirm: bool = False
 
 
 class ReviewEditImportRequest(BaseModel):

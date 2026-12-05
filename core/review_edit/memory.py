@@ -15,7 +15,7 @@ from collections.abc import Iterable
 from loguru import logger
 
 from core import tm_manager
-from core.review_edit.store import KEEP_SOURCE
+from core.review_edit.store import CONFIRMED, KEEP_SOURCE
 
 _CJK_RE = re.compile(r"[㐀-䶿一-鿿]")
 
@@ -59,7 +59,7 @@ def remember(
         tm_manager.init_db()
         for source, target in pairs:
             source, target = str(source or "").strip(), str(target or "").strip()
-            if not source or not target or target == KEEP_SOURCE or target == source:
+            if not source or not target or target in (KEEP_SOURCE, CONFIRMED) or target == source:
                 continue
             pair = memory_pair(source, source_lang, target_lang)
             if pair is None:

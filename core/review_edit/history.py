@@ -14,7 +14,7 @@ from typing import Any
 
 from loguru import logger
 
-from core.review_edit.store import KEEP_SOURCE, root_dir
+from core.review_edit.store import CONFIRMED, KEEP_SOURCE, root_dir
 
 HISTORY_NAME = "history.jsonl"
 #: 最多留这么多行，超了从最早的删。
@@ -36,8 +36,10 @@ def append(rows: Iterable[Mapping[str, Any]], *, surface: str, target_lang: str)
             "target_lang": target_lang,
             "source": str(row.get("source") or ""),
             "model": str(row.get("model") or ""),
-            "edited": "" if edited == KEEP_SOURCE else edited,
+            "edited": "" if edited in (KEEP_SOURCE, CONFIRMED) else edited,
             "kept_source": edited == KEEP_SOURCE,
+            # 用户说「没问题」：这条复核是误报。攒着看哪类复核原因总被判误报，好调敏感度。
+            "false_positive": edited == CONFIRMED,
             "reason": str(row.get("reason") or ""),
         }, ensure_ascii=False))
     if not lines:

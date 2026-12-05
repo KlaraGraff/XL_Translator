@@ -24,6 +24,7 @@ from core.review_edit.surfaces import review_edit_supported
 
 #: 界面上「保留原文」那一格。
 KEEP_SOURCE = store.KEEP_SOURCE
+CONFIRMED = store.CONFIRMED
 _UNAVAILABLE = {
     "state": "这次任务没有完成（停止或出错），只能查看，不能写回。请重新翻译后再改。",
     "resume": "这次是「接着上次继续」翻的，译文记录不完整，只能查看。请完整翻译一次后再改。",
@@ -87,8 +88,9 @@ class ReviewEditService:
                 key = str(row.get("key"))
                 applied = row.get("applied")
                 value = pending.get(key, applied if applied is not None else None)
-                current = row.get("translation") if value is None else value
-                kept = current == KEEP_SOURCE or (value is None and bool(row.get("kept")))
+                confirmed = value == CONFIRMED
+                current = row.get("translation") if value is None or confirmed else value
+                kept = current == KEEP_SOURCE or ((value is None or confirmed) and bool(row.get("kept")))
                 review = bool(row.get("review")) and applied is None
                 rows.append({
                     "key": key,
@@ -99,6 +101,9 @@ class ReviewEditService:
                     "pending": key in pending,
                     "applied": applied is not None,
                     "review": review,
+                    # 翻译时被标成需复核（写回以后也保留，复核页列表靠它列出这一条）。
+                    "flagged": bool(row.get("review")),
+                    "confirmed": confirmed,
                     "reason": row.get("reason") or "",
                     "count": row.get("count"),
                     "issue": row.get("issue"),
@@ -165,7 +170,7 @@ class ReviewEditService:
         edits = store.load_edits(task_id)
         pending = dict(edits.get(file_key) or {})
         baseline = row.get("applied") if row.get("applied") is not None else row.get("translation")
-        cleaned = None if value is None else (KEEP_SOURCE if value == KEEP_SOURCE else str(value).strip())
+        cleaned = None if value is None else (value if value in (KEEP_SOURCE, CONFIRMED) else str(value).strip())
         if cleaned is None or cleaned == "" or cleaned == baseline:
             pending.pop(key, None)
         else:
@@ -245,7 +250,13 @@ class ReviewEditService:
                     row["applied"] = applied[key]
                 else:
                     row.pop("applied", None)
-        manual = sum(1 for entry in ledger.get("files") or [] for row in entry.get("rows") or [] if row.get("applied") is not None)
+        # 「手动修改」只数真改了的；「没问题」（误报）译文没变，不算。
+        manual = sum(
+            1
+            for entry in ledger.get("files") or []
+            for row in entry.get("rows") or []
+            if row.get("applied") is not None and row.get("applied") != CONFIRMED
+        )
         stamp = time.strftime("%H:%M")
         ledger.setdefault("rewrites", []).append({"time": time.time(), "count": len(changed), "files": outcome.written})
         store.update_ledger(task_id, ledger)
@@ -261,9 +272,15 @@ class ReviewEditService:
             max_len=max_len,
         )
         review_history.append(changed, surface=str(ledger.get("surface") or ""), target_lang=str(ledger.get("target_lang") or ""))
-        lines = [f"手动修改 {len(changed)} 条（{stamp}），已写回：{'、'.join(outcome.written)}"]
+        edited_count = sum(1 for item in changed if item["edited"] != CONFIRMED)
+        confirmed_count = len(changed) - edited_count
+        head = f"手动修改 {edited_count} 条" + (f"、确认没问题 {confirmed_count} 条" if confirmed_count else "")
+        lines = [f"{head}（{stamp}），已写回：{'、'.join(outcome.written)}"]
         for item in changed[:50]:
-            after = "保留原文" if item["edited"] == KEEP_SOURCE else _clip(item["edited"], 40)
+            if item["edited"] == CONFIRMED:
+                after = "没问题（复核误报）"
+            else:
+                after = "保留原文" if item["edited"] == KEEP_SOURCE else _clip(item["edited"], 40)
             lines.append(f"· {_clip(item['source'], 40)} → {after}")
         if len(changed) > 50:
             lines.append(f"· 另有 {len(changed) - 50} 条")
@@ -374,6 +391,8 @@ class ReviewEditService:
                     "pending": bool(row.get("edited")),
                     "applied": False,
                     "review": review_row and not row.get("edited"),
+                    "flagged": review_row,
+                    "confirmed": False,
                     "reason": reason,
                     "count": row.get("count"),
                     "issue": None,
@@ -400,6 +419,8 @@ class ReviewEditService:
         }
 
     def _cad_save(self, task_id: str, file_key: str, changes: Mapping[str, str | None]) -> dict[str, Any]:
+        if CONFIRMED in changes.values():
+            raise TaskInputError("CAD 图纸还不能标「没问题」，请直接改译文或保留原文。")
         values = {key: ("" if value is None else (key if value == KEEP_SOURCE else value)) for key, value in changes.items()}
         self._cad.save(task_id, file_key, values)
         review = self._cad.review(task_id)

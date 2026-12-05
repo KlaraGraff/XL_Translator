@@ -2172,14 +2172,11 @@ function renderReviewHead(task: TaskStatus, reviewTotal: number, summary: Review
 }
 
 function openReviewEdit(task: TaskStatus, titleText: string, target: ReviewEditTarget | null): void {
-  const host = detailRootEl?.parentElement;
-  if (!host) return;
   reviewEditor?.close();
   reviewEditor = openReviewEditor({
     client: getClient,
     taskId: task.task_id,
     title: titleText,
-    host,
     target,
     describe: (row, file) => {
       if (row.issue && typeof row.issue === "object") {
@@ -2582,9 +2579,16 @@ function renderDetail(): void {
         // 点复核表任意一行 = 打开「复核译文」并选中这一行。
         tr.className = "rv-row";
         tr.title = t("点一下打开「复核译文」改这一条");
+        // 和代码扫描、问题清单类软件一样：整行都能点（位置、原文摘录、问题哪儿都行），「复制」按钮除外；
+        // 键盘上 Tab 到这一行按回车也能打开。
+        const open = () => openReviewEdit(task, titleText, { file: row.file, copyText: row.copyText, excerpt: row.excerpt, location: row.location });
+        tr.tabIndex = 0;
         tr.addEventListener("click", (event) => {
           if ((event.target as HTMLElement).closest("button")) return;
-          openReviewEdit(task, titleText, { file: row.file, copyText: row.copyText, excerpt: row.excerpt, location: row.location });
+          open();
+        });
+        tr.addEventListener("keydown", (event) => {
+          if (event.key === "Enter" && event.target === tr) open();
         });
       }
       // 位置：第一行是具体位置，第二行灰字是所在章节 / 工作表（标题原文可能很长，最多两行，悬停看全）。

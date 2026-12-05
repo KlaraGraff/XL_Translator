@@ -20,10 +20,14 @@ import { isModKey, shortcutLabel } from "../platform";
 import { FIT_CLIP, fitPlaceholder } from "../text-fit";
 import "./tasks-review-edit.css";
 
-type Filter = "all" | "review" | "edited";
+/** 列表只放需复核的（maple 12-05：全部译文会很多，整体往下翻不现实还会卡）。
+ *  待复核 = 还没处理的；已处理 = 改过、保留原文、点了「没问题」的。别的译文用搜索找。 */
+type Filter = "todo" | "done";
 
 /** 列表一次最多画这么多条，其余点「显示更多」：上千段的文档一次铺开会卡。 */
 const PAGE_ITEMS = 300;
+/** 搜索全部译文时最多列这么多条：要找的那句往往输几个字就出来了，列太多反而翻不到。 */
+const SEARCH_LIMIT = 50;
 const POLL_MS = 1000;
 
 export interface ReviewEditTarget {
@@ -40,8 +44,6 @@ export interface ReviewEditOptions {
   taskId: string;
   /** 任务名，显示在标题旁。 */
   title: string;
-  /** 盖在哪个元素上（任务中心的 .content.tasks）。 */
-  host: HTMLElement;
   /** 把一条译文的位置写成「3.2 节 · 第 4 段」+ 灰字章节（#508 的写法）；给不出时返回 null。 */
   describe: (row: ReviewEditRow, file: ReviewEditFile) => { main: string; sub: string } | null;
   /** 打开时选中复核表里点的那一行。 */
@@ -107,8 +109,14 @@ function itemId(file: ReviewEditFile, row: ReviewEditRow): string {
   return `${file.key}\u0000${row.key}`;
 }
 
-function edited(row: ReviewEditRow): boolean {
+/** 已处理：改过、保留原文、「没问题」（还没写回或已写回）。 */
+function handled(row: ReviewEditRow): boolean {
   return row.pending || row.applied;
+}
+
+/** 复核页列表里放哪些：翻译时标成需复核的，加上搜出来改过的。 */
+function listed(row: ReviewEditRow): boolean {
+  return row.flagged || handled(row);
 }
 
 /** 复核表里的一行对应哪条译文：先比内部位置，再比原文开头，最后比摘录的几截。 */
@@ -146,7 +154,7 @@ export function openReviewEditor(options: ReviewEditOptions): ReviewEditHandle {
   let page: ReviewEditPage | null = null;
   let items: Item[] = [];
   let selected: string | null = null;
-  let filter: Filter = "all";
+  let filter: Filter = "todo";
   let query = "";
   let limit = PAGE_ITEMS;
   let busy = false;
@@ -155,22 +163,22 @@ export function openReviewEditor(options: ReviewEditOptions): ReviewEditHandle {
   let closed = false;
   let targetPending = options.target ?? null;
   let dirtyValue: string | null = null;
+  let firstLoad = true;
 
   const root = el("div", { className: "rve" });
-  root.setAttribute("role", "region");
   root.setAttribute("aria-label", t("复核译文"));
 
   // ── 顶栏 ───────────────────────────────────────────
   const head = el("div", { className: "rve-head" });
   const back = createButton({
-    label: t("收起"),
-    icon: "chev",
+    icon: "close",
     size: "mini",
     variant: "ghost",
-    title: t("收起（Esc）"),
+    title: t("关闭（Esc）"),
     onClick: () => close(),
   });
-  back.classList.add("rve-back");
+  back.classList.add("rve-close");
+  back.setAttribute("aria-label", t("关闭（Esc）"));
   const titleWrap = el("div", { className: "rve-title" });
   const h2 = el("h2", { text: t("复核译文") });
   const sub = el("span", { className: `muted ${FIT_CLIP}`, text: options.title });
@@ -183,7 +191,7 @@ export function openReviewEditor(options: ReviewEditOptions): ReviewEditHandle {
   const rewriteBtn = createButton({ label: t("按修改写回"), size: "mini", variant: "primary", onClick: () => void startRewrite() });
   const tools = el("div", { className: "rve-tools" });
   tools.append(exportBtn, importBtn, undoAllBtn, rewriteBtn);
-  head.append(back, titleWrap, counts, tools);
+  head.append(titleWrap, counts, tools, back);
 
   const notice = el("div", { className: "rve-notice" });
   notice.hidden = true;
@@ -212,7 +220,7 @@ export function openReviewEditor(options: ReviewEditOptions): ReviewEditHandle {
   searchWrap.append(icon("search", { size: "sm" }), search);
   const filters = el("div", { className: "rve-filters" });
   const filterButtons = new Map<Filter, HTMLButtonElement>();
-  for (const key of ["all", "review", "edited"] as Filter[]) {
+  for (const key of ["todo", "done"] as Filter[]) {
     const button = document.createElement("button");
     button.type = "button";
     button.className = "f";
@@ -234,8 +242,15 @@ export function openReviewEditor(options: ReviewEditOptions): ReviewEditHandle {
   const body = el("div", { className: "rve-body" });
   body.append(listPane, editPane);
   root.append(head, notice, body);
-  options.host.classList.add("rve-open");
-  options.host.append(root);
+  // 像 Claude 桌面版点开一个对话那样：页面上叠一个小一圈的窗口，后面压暗，Esc 或点窗口外面收起。
+  const backdrop = el("div", { className: "rve-backdrop" });
+  backdrop.addEventListener("mousedown", (event) => {
+    if (event.target === backdrop) close();
+  });
+  root.setAttribute("role", "dialog");
+  root.setAttribute("aria-modal", "true");
+  backdrop.append(root);
+  document.body.append(backdrop);
   document.addEventListener("keydown", onKey, true);
 
   // ── 数据 ───────────────────────────────────────────
@@ -247,24 +262,26 @@ export function openReviewEditor(options: ReviewEditOptions): ReviewEditHandle {
     }
   }
 
-  /** 需复核的排最上，其余按文件、文档顺序。 */
-  function orderedItems(): Item[] {
-    const review = items.filter((item) => item.row.review);
-    const rest = items.filter((item) => !item.row.review);
-    return [...review, ...rest];
+  function inFilter(item: Item, key: Filter): boolean {
+    if (!listed(item.row)) return false;
+    return key === "todo" ? !handled(item.row) : handled(item.row);
   }
 
+  function matches(item: Item): boolean {
+    return (
+      item.row.source.toLocaleLowerCase().includes(query) ||
+      item.row.current.toLocaleLowerCase().includes(query) ||
+      item.row.model.toLocaleLowerCase().includes(query)
+    );
+  }
+
+  /** 平时：待复核 / 已处理，按文档顺序。搜索时：在全部译文里找（需复核的排前面），最多 SEARCH_LIMIT 条。 */
   function visibleItems(): Item[] {
-    return orderedItems().filter((item) => {
-      if (filter === "review" && !item.row.review) return false;
-      if (filter === "edited" && !edited(item.row)) return false;
-      if (!query) return true;
-      return (
-        item.row.source.toLocaleLowerCase().includes(query) ||
-        item.row.current.toLocaleLowerCase().includes(query) ||
-        item.row.model.toLocaleLowerCase().includes(query)
-      );
-    });
+    if (query) {
+      const hits = items.filter(matches);
+      return [...hits.filter((item) => listed(item.row)), ...hits.filter((item) => !listed(item.row))];
+    }
+    return items.filter((item) => inFilter(item, filter));
   }
 
   async function load(opts: { quiet?: boolean } = {}): Promise<void> {
@@ -284,10 +301,16 @@ export function openReviewEditor(options: ReviewEditOptions): ReviewEditHandle {
     buildItems();
     if (targetPending) {
       const hit = findTargetItem(items, targetPending);
-      if (hit) selected = hit.id;
+      if (hit) {
+        selected = hit.id;
+        if (handled(hit.row)) filter = "done";
+      }
       targetPending = null;
+    } else if (firstLoad && !items.some((item) => inFilter(item, "todo"))) {
+      filter = "done";
     }
-    if (!selected || !items.some((item) => item.id === selected)) selected = orderedItems()[0]?.id ?? null;
+    firstLoad = false;
+    if (!selected || !items.some((item) => item.id === selected)) selected = visibleItems()[0]?.id ?? null;
     renderAll();
     watchRewrite();
   }
@@ -341,9 +364,8 @@ export function openReviewEditor(options: ReviewEditOptions): ReviewEditHandle {
     const pending = totals?.pending ?? 0;
     counts.textContent = totals
       ? [
-          t("共 {0} 条译文", totals.rows),
-          totals.review ? t("需复核 {0}", totals.review) : "",
-          pending ? t("已改 {0}", pending) : "",
+          t("待复核 {0}", items.filter((item) => inFilter(item, "todo")).length),
+          pending ? t("待写回 {0}", pending) : "",
           totals.applied ? t("已写回 {0}", totals.applied) : "",
         ]
           .filter(Boolean)
@@ -368,6 +390,7 @@ export function openReviewEditor(options: ReviewEditOptions): ReviewEditHandle {
   }
 
   function chipFor(row: ReviewEditRow): HTMLElement | null {
+    if (row.confirmed) return createChip({ label: t("没问题"), tone: "ok" });
     if (row.pending) return createChip({ label: row.kept ? t("已保留原文") : t("已改"), tone: "tint" });
     if (row.applied) return createChip({ label: t("已写回"), tone: "ok" });
     if (row.review) return createChip({ label: t("待复核"), tone: "warn" });
@@ -376,11 +399,11 @@ export function openReviewEditor(options: ReviewEditOptions): ReviewEditHandle {
 
   function renderList(): void {
     for (const [key, button] of filterButtons) {
-      const on = key === filter;
+      const on = !query && key === filter;
       button.classList.toggle("on", on);
       button.setAttribute("aria-pressed", String(on));
-      const total = key === "all" ? items.length : key === "review" ? items.filter((item) => item.row.review).length : items.filter((item) => edited(item.row)).length;
-      const label = key === "all" ? t("全部") : key === "review" ? t("需复核") : t("已改");
+      const total = items.filter((item) => inFilter(item, key)).length;
+      const label = key === "todo" ? t("待复核") : t("已处理");
       button.textContent = `${label} ${fmtNum(total)}`; // i18n-ignore 名称已 t()，后面只是数字
     }
     listEl.replaceChildren();
@@ -389,22 +412,24 @@ export function openReviewEditor(options: ReviewEditOptions): ReviewEditHandle {
       return;
     }
     const visible = visibleItems();
+    if (query) {
+      const label = visible.length > SEARCH_LIMIT
+        ? t("在全部译文里找到 {0} 条，只列前 {1} 条，多输几个字", visible.length, SEARCH_LIMIT)
+        : t("在全部译文里找到 {0} 条", visible.length);
+      if (visible.length) listEl.append(el("div", { className: "rve-group", text: label }));
+    }
     if (!visible.length) {
-      listEl.append(el("div", { className: "rve-empty", text: query ? t("没有找到包含「{0}」的译文。", search.value.trim()) : t("这里没有译文。") }));
+      const empty = query
+        ? t("没有找到包含「{0}」的译文。", search.value.trim())
+        : filter === "todo"
+          ? t("需复核的都处理完了。要改别的译文，在上面搜索。")
+          : t("还没有处理过的。");
+      listEl.append(el("div", { className: "rve-empty", text: empty }));
       return;
     }
     const multiFile = (page.files.length ?? 0) > 1;
-    let group: "review" | "rest" | null = null;
-    const restCount = visible.filter((item) => !item.row.review).length;
-    for (const item of visible.slice(0, limit)) {
-      const nextGroup = item.row.review ? "review" : "rest";
-      if (nextGroup !== group && filter === "all") {
-        group = nextGroup;
-        const label = group === "review"
-          ? t("需复核 · {0}", visible.length - restCount)
-          : t("其余译文 · 按文档顺序 · {0}", restCount);
-        listEl.append(el("div", { className: "rve-group", text: label }));
-      }
+    const shownItems = query ? visible.slice(0, SEARCH_LIMIT) : visible.slice(0, limit);
+    for (const item of shownItems) {
       const button = document.createElement("button");
       button.type = "button";
       button.className = "rve-item";
@@ -425,7 +450,7 @@ export function openReviewEditor(options: ReviewEditOptions): ReviewEditHandle {
       button.addEventListener("click", () => void select(item.id));
       listEl.append(button);
     }
-    if (visible.length > limit) {
+    if (!query && visible.length > limit) {
       const more = createButton({
         label: t("显示更多（还有 {0} 条）", visible.length - limit),
         size: "mini",
@@ -478,7 +503,7 @@ export function openReviewEditor(options: ReviewEditOptions): ReviewEditHandle {
 
     const scroll = el("div", { className: "rve-scroll" });
     if (row.before.length) scroll.append(field(t("前文"), row.before.join("  |  "), "ctx"));
-    const source = el("div", { className: "rve-source", text: row.source });
+    const source = el("div", { className: row.flagged ? "rve-source flagged" : "rve-source", text: row.source });
     scroll.append(field(t("原文"), source));
     // 模型没给出译文（空，或原样返回、需复核）时写清楚输出里是原文，不把原文再抄一遍。
     const noTranslation = !row.model.trim() || (row.review && row.model.trim() === row.source.trim());
@@ -526,6 +551,18 @@ export function openReviewEditor(options: ReviewEditOptions): ReviewEditHandle {
       onClick: () => void confirmAndNext(),
     });
     next.append(el("kbd", { text: shortcutLabel("↵") }));
+    // 「没问题」：这条复核是误报，译文不用改（maple 12-05）。CAD 图纸的对照表还没有这一项。
+    if (page?.kind !== "cad" && row.flagged) {
+      const fine = createButton({
+        label: t("没问题"),
+        icon: "check",
+        size: "mini",
+        title: t("这条复核是误报，译文不用改。写回后不再算需复核。"),
+        disabled: locked || row.confirmed,
+        onClick: () => void save(item, { confirm: true }, true),
+      });
+      actions.append(fine);
+    }
     actions.append(keep, undo, next);
     editPane.append(actions);
     requestAnimationFrame(() => {
@@ -557,7 +594,7 @@ export function openReviewEditor(options: ReviewEditOptions): ReviewEditHandle {
 
   async function save(
     item: Item,
-    change: { value?: string; undo?: boolean; keepSource?: boolean },
+    change: { value?: string; undo?: boolean; keepSource?: boolean; confirm?: boolean },
     advance: boolean,
     opts: { quietRender?: boolean } = {},
   ): Promise<void> {
@@ -574,9 +611,10 @@ export function openReviewEditor(options: ReviewEditOptions): ReviewEditHandle {
     }
     busy = false;
     if (advance) {
+      // 处理完的这条会从「待复核」里拿掉：选它后面那条，后面没有了就选前面那条。
       const visible = visibleItems();
       const index = visible.findIndex((entry) => entry.id === item.id);
-      const following = visible[index + 1];
+      const following = visible[index + 1] ?? visible[index - 1];
       if (following) selected = following.id;
     }
     await load({ quiet: true });
@@ -718,8 +756,7 @@ export function openReviewEditor(options: ReviewEditOptions): ReviewEditHandle {
     closed = true;
     if (pollTimer !== null) window.clearInterval(pollTimer);
     document.removeEventListener("keydown", onKey, true);
-    root.remove();
-    options.host.classList.remove("rve-open");
+    backdrop.remove();
     options.onClose();
   }
 

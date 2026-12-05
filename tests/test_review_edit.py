@@ -304,6 +304,37 @@ class ReviewEditEndToEndTests(IsolatedAppDataTestCase):
         after = pending_reviews(self.client.get(f"/api/tasks/{task_id}").json()["result"])
         self.assertLess(len(after), len(before), after)
 
+    def test_confirm_marks_a_false_positive_without_changing_the_text(self) -> None:
+        # 「没问题」：复核是误报。译文不变、不存记忆库、不算手动修改，写回后不再算需复核。
+        OVERRIDE[LONG] = LONG
+        path = self.root / "c.docx"
+        _make_docx(path)
+        status = self._run("word", path)
+        task_id = status["task_id"]
+        ledger = store.load_ledger(task_id)
+        assert ledger is not None
+        output = Path(ledger["files"][0]["output_path"])
+        before_text = [p.text for p in Document(str(output)).paragraphs]
+        file_key, row = self._row(self._page(task_id), LONG)
+        self._edit(task_id, file_key, row["key"], confirm=True)
+        page_row = self._row(self._page(task_id), LONG)[1]
+        self.assertTrue(page_row["confirmed"] and page_row["pending"] and page_row["flagged"])
+        self.assertEqual(page_row["current"], row["model"])
+        state = self._rewrite(task_id)
+        self.assertTrue(state.get("ok"), state)
+        self.assertEqual([p.text for p in Document(str(output)).paragraphs], before_text)
+        task = self.client.get(f"/api/tasks/{task_id}").json()
+        self.assertEqual(task["result"]["kpi"]["manual_edit_count"], 0)
+        self.assertTrue(any("确认没问题 1 条" in line["message"] for line in task["logs"]), task["logs"][-3:])
+        pending = [i for i in task["result"]["review"]["items"] if i.get("severity") == "needs_review"]
+        self.assertFalse(any(LONG[:10] in str(i.get("snippet")) for i in pending), pending)
+        row_after = self._row(self._page(task_id), LONG)[1]
+        self.assertTrue(row_after["flagged"] and row_after["applied"] and row_after["confirmed"])
+        self.assertFalse(row_after["review"])
+        with sqlite3.connect(self.app_data_dir / "tm.db") as connection:
+            stored = connection.execute("SELECT COUNT(*) FROM tm_entries WHERE source_text = ?", (LONG,)).fetchone()[0]
+        self.assertEqual(stored, 0)
+
     def test_undo_one_and_undo_all(self) -> None:
         path = self.root / "u.xlsx"
         _make_xlsx(path)
