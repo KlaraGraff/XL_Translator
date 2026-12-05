@@ -3191,6 +3191,27 @@ def write_bilingual_workbook(
                     review_summary += "）"
                 log_callback(f"[INFO] 工作表已处理：{entry.name}{review_summary}")
 
+        # 图表和 SmartArt 在单元格之后写：链接到格子的系列名、类别名照格子写完的文字写。
+        if embedded_text is not None and getattr(embedded_text, "charts", False):
+            from core.xlsx_charts import apply_chart_translations
+
+            try:
+                apply_chart_translations(
+                    package,
+                    translations=embedded_text.translations,
+                    translation_only=output_translation_only,
+                    target_lang=embedded_text.target_lang,
+                    shared_strings=shared_strings,
+                    coverage=embedded_text.chart_coverage,
+                    review_marks=review_mark_map,
+                    review_positions=review_positions,
+                    log_callback=log_callback,
+                )
+            except Exception as exc:  # noqa: BLE001 - 图表写不了不该连累单元格的译文
+                logger.warning(f"写入图表和 SmartArt 失败：{exc!r}")
+                if log_callback:
+                    log_callback("[WARN] 图表和 SmartArt 写入失败，保持原文")
+
         if keep_original_sheets and snapshots:
             cloned_frozen = _clone_original_sheets(
                 package,

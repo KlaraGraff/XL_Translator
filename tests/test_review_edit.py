@@ -216,6 +216,23 @@ class ReviewEditEndToEndTests(IsolatedAppDataTestCase):
         values = [str(cell.value or "") for row in workbook.active.iter_rows() for cell in row]
         self.assertEqual(sum("Railing" in value for value in values), 2)
 
+    def test_excel_chart_text_is_translated_and_replayed(self) -> None:
+        """图表开关开着（office_charts）：图表标题走同一条翻译流程，改了以后写回图表也跟着改。"""
+        from core.internal_switches import OFFICE_CHARTS, env_name
+        from tests.office_chart_samples import chart_part, excel_with_chart
+
+        with patch.dict("os.environ", {env_name(OFFICE_CHARTS): "1"}):
+            task_id = self._check_format(
+                "excel", "c.xlsx", lambda path: excel_with_chart(path), "各产品销售额", "Sales by product"
+            )
+        ledger = store.load_ledger(task_id)
+        assert ledger is not None
+        chart = chart_part(Path(ledger["files"][0]["output_path"]), "xl/charts/chart1.xml").decode()
+        self.assertIn("Sales by product", chart)
+        # 类别缓存和格子一致（格子是「苹果」加假译文）。
+        workbook = load_workbook(ledger["files"][0]["output_path"])
+        self.assertIn(f"<c:v>{workbook.worksheets[0]['A2'].value}</c:v>", chart)
+
     def test_subtitle_rewrite_writes_the_edit_without_the_model(self) -> None:
         path = self.root / "c.srt"
         _make_srt(path)

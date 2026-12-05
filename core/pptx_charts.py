@@ -1,4 +1,7 @@
-"""PPT 里图表的文字：标题、坐标轴标题、系列名、类别名，连同图表的内嵌数据表一起改。
+"""PPT、Word、Excel 里图表的文字：标题、坐标轴标题、系列名、类别名，连同图表的内嵌数据表一起改。
+
+三种文件共用这一份取字和写回（Word、Excel 怎么找到图表见 ``core/office_graphics.py``）；
+下面说的「幻灯片」在 Word 里是正文部件，在 Excel 里是工作表的绘图部件。
 
 图表在幻灯片上是一个 ``p:graphicFrame``，内容在它关系指向的 ``chartN.xml`` 里（经典图表，
 ``c:`` 命名空间；Office 2016 起的瀑布图、旭日图这类新图表结构不同，不翻，扫描时报数）。
@@ -30,7 +33,7 @@ import io
 import re
 import tempfile
 import zipfile
-from collections.abc import Mapping
+from collections.abc import Callable, Mapping
 from dataclasses import dataclass, field
 from pathlib import Path
 
@@ -40,7 +43,7 @@ from config import BILINGUAL_SEPARATOR
 from core import xlsx_patcher as xp
 from core.text_box_fit import ParagraphMetrics, widest_line
 from core.drawingml_marks import A_P, ParagraphMarks, paragraph_marks, read_pieces
-from core.opc_package import rels_path
+from core.opc_package import OpcParts, rels_path
 from core.pptx_text import (
     GraphicText,
     GraphicWrite,
@@ -48,7 +51,6 @@ from core.pptx_text import (
     ReviewItem,
     Translation,
     _Context,
-    _Deck,
     _parse,
     _protected,
     _r,
@@ -97,7 +99,8 @@ _AXES = frozenset({_c("valAx"), _c("catAx"), _c("dateAx"), _c("serAx")})
 #: 这几处的字符串是数值的位置（理论上可以放文字，图表照样按数值画），不翻。
 _VALUE_PARENTS = frozenset({_c("val"), _c("yVal"), _c("bubbleSize")})
 
-REASON_DATA_NOT_SYNCED = "图表的数据表未能同步改为译文，在 PowerPoint 里「编辑数据」后图表文字会变回原文"
+_REASON_DATA_NOT_SYNCED = "图表的数据表未能同步改为译文，在 {app} 里「编辑数据」后图表文字会变回原文"
+REASON_DATA_NOT_SYNCED = _REASON_DATA_NOT_SYNCED.format(app="PowerPoint")
 REASON_LABELS_TOO_LONG = "图表的类别名译文比原文长很多，坐标轴标签可能挤在一起或被隔一个显示，请检查"
 #: 一个图表的类别名，译文总宽度（按字宽估算，每行取最宽）超过原文的这个倍数就列入需复核。
 #: 中译法常见是 1.5～2 倍，坐标轴还排得下；再长 PowerPoint 就开始斜排、隔一个显示。
@@ -248,11 +251,12 @@ def _in_values(element) -> bool:
 class ChartText(GraphicText):
     """一个经典图表（``chartN.xml``）里要翻的文字。"""
 
-    def __init__(self, deck: _Deck, part: str, root, owner_context: str) -> None:
+    def __init__(self, deck: OpcParts, part: str, root, owner_context: str, *, app: str = "PowerPoint") -> None:
         self.deck = deck
         self.part = part
         self.root = root
         self.owner_context = owner_context
+        self.app = app
         self.rich: list[_Rich] = []
         self.labels: list[_Label] = []
         self._collect()
@@ -366,7 +370,23 @@ class ChartText(GraphicText):
 
     # ── 写回 ──────────────────────────────────────────────────────────────
 
-    def write(self, translations: Mapping[str, Translation], context: _Context) -> GraphicWrite:
+    def title(self) -> str:
+        """图表标题的文字（几段连成一行）；没有标题时为空。"""
+        return " ".join(item.marks.plain.strip() for item in self.rich if item.context.startswith(f"{self.owner_context} · 图表标题"))
+
+    def write(
+        self,
+        translations: Mapping[str, Translation],
+        context: _Context,
+        *,
+        cell_text: Callable[[Cell], str | None] | None = None,
+    ) -> GraphicWrite:
+        """写回译文。
+
+        ``cell_text``：图表的数据就在宿主工作簿里（Excel）时给：格子 → 写完以后这一格显示的文字
+        （找不到这一格为 None）。链接到格子的系列名、类别名照这一格写，和格子里的译文一字不差；
+        格子没改的缓存也不改。这时不再改内嵌数据表（没有内嵌数据表）。
+        """
         result = GraphicWrite()
         changed = False
         for item in self.rich:
@@ -378,10 +398,16 @@ class ChartText(GraphicText):
         unlinked = False
         widths = [0.0, 0.0]
         for label in self.labels:
-            value = translations.get(label.unit_id)
-            if not should_write(value, label.text):
-                continue
-            text = f"{label.text}{BILINGUAL_SEPARATOR}{value.text}" if context.bilingual else value.text
+            shown = cell_text(label.cell) if cell_text is not None and label.cell is not None else None
+            if shown is not None:
+                if shown == label.text:
+                    continue
+                text = shown
+            else:
+                value = translations.get(label.unit_id)
+                if not should_write(value, label.text):
+                    continue
+                text = f"{label.text}{BILINGUAL_SEPARATOR}{value.text}" if context.bilingual else value.text
             text, _removed, _dropped = xp.sanitize_cell_text(text)
             for element in label.values:
                 element.text = text
@@ -397,10 +423,12 @@ class ChartText(GraphicText):
             return result
         result.parts[self.part] = _serialize(self.root)
         result.checks[self.part] = _verify_chart
-        if first_label:
+        if first_label and cell_text is None:
             synced = self._sync_workbook(updates, result)
             if not synced or (unlinked and self.root.find(C_EXTERNAL_DATA) is not None):
-                result.review.append(ReviewItem(first_label, self.owner_context, REASON_DATA_NOT_SYNCED))
+                reason = _REASON_DATA_NOT_SYNCED.format(app=self.app)
+                result.review.append(ReviewItem(first_label, self.owner_context, reason))
+        if first_label:
             if widths[0] and widths[1] > widths[0] * LONG_LABELS_RATIO:
                 result.review.append(ReviewItem(first_label, self.owner_context, REASON_LABELS_TOO_LONG))
         return result
@@ -427,8 +455,11 @@ class ChartText(GraphicText):
         return not missed
 
 
-def chart_text(deck: _Deck, slide: str, frame, owner_context: str) -> ChartText | None:
-    """幻灯片上图表框对应的图表；找不到图表部件时返回 None。"""
+def chart_text(deck: OpcParts, slide: str, frame, owner_context: str, *, app: str = "PowerPoint") -> ChartText | None:
+    """幻灯片上图表框对应的图表；找不到图表部件时返回 None。
+
+    ``deck`` 是任何 ``core.opc_package.OpcParts``；``slide`` 是 ``frame`` 所在、关系里有这个图表的部件。
+    """
     chart = next((item for item in frame.iter(C_CHART)), None)
     if chart is None:
         return None
@@ -439,7 +470,7 @@ def chart_text(deck: _Deck, slide: str, frame, owner_context: str) -> ChartText 
     root = deck.root(rel.target)
     if root is None or root.find(C_CHART) is None:
         return None
-    return ChartText(deck, rel.target, root, owner_context)
+    return ChartText(deck, rel.target, root, owner_context, app=app)
 
 
 # ── 内嵌工作簿 ────────────────────────────────────────────────────────────────
