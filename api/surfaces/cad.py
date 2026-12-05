@@ -37,6 +37,7 @@ from core.cad_columns import outside_order
 from core.aligned_quality_steps import ServiceQualitySteps
 from core.document_terms import make_term_picker
 from core.output_metadata import is_translation_output
+from core.output_dir_names import is_generated_output_dir_name
 from core.text_translation_service import TextTranslationService
 from core.user_facing_errors import user_facing_reason
 from core.file_progress import file_progress_id
@@ -203,7 +204,8 @@ class CadSurface(Surface):
                 and not under(candidate, output_root)
                 and not any(
                     part in {"CAD翻译输出", ".cad-work", ".cad-review"}
-                    or (part.endswith("_翻译输出") or "_翻译输出_" in part)
+                    or part.endswith("_翻译输出")
+                    or is_generated_output_dir_name(part)
                     for part in candidate.relative_to(root).parts
                 )
             ]

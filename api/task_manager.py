@@ -18,7 +18,7 @@ from typing import Any
 
 from core import bilingual_writer, diagnostics, tm_manager
 from core.source_layout import SourceLayout
-from core.file_scanner import GENERATED_OUTPUT_DIR_MARKER
+from core.output_dir_names import is_generated_output_dir_name
 from core.file_progress import FileProgressMsg, file_progress_entry, file_progress_id
 from core.model_api_identity import task_api_context_for_page
 from core.engine_dispatcher import activate_translation_surface, core_prompt_for
@@ -503,7 +503,7 @@ class TranslationTaskManager:
         if selected_options.batch_output_dir:
             # 只认批量接口建的那个文件夹：已存在、名字带「_翻译输出_」。不让请求把结果写到任意目录。
             batch_dir = Path(str(normalize_user_path(selected_options.batch_output_dir))).expanduser().resolve()
-            if not batch_dir.is_dir() or GENERATED_OUTPUT_DIR_MARKER not in batch_dir.name:
+            if not batch_dir.is_dir() or not is_generated_output_dir_name(batch_dir.name):
                 raise TaskInputError("这一批的输出文件夹不可用，请重新开始。")
             selected_options = replace(selected_options, batch_output_dir=str(batch_dir))
         settings = self._settings_loader().model_copy(deep=True)
@@ -2696,7 +2696,7 @@ def _drop_empty_output_dir(result: dict[str, Any]) -> dict[str, Any]:
     if not raw:
         return result
     folder = Path(str(raw))
-    if GENERATED_OUTPUT_DIR_MARKER not in folder.name:
+    if not is_generated_output_dir_name(folder.name):
         return result
     try:
         if not folder.is_dir():

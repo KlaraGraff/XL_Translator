@@ -32,6 +32,7 @@ from loguru import logger
 
 from core.user_rules.active import kept_by_user_rules
 from core.output_metadata import is_translation_output
+from core.output_dir_names import is_generated_output_dir_name
 
 from core.cad_cache import CadDxfCache
 from core.source_stats import SOURCE_STATS_MEMO
@@ -655,7 +656,7 @@ def list_cad_files(paths: Iterable[str | Path]) -> list[Path]:
                 and not any(
                     part in {"CAD翻译输出", ".cad-work", ".cad-review"}
                     or part.endswith("_翻译输出")
-                    or "_翻译输出_" in part
+                    or is_generated_output_dir_name(part)
                     for part in candidate.relative_to(path).parts
                 )
             )

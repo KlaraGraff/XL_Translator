@@ -20,7 +20,7 @@ from typing import Any
 from loguru import logger
 
 from config import APP_DATA_DIR, APP_VERSION
-from core.file_scanner import GENERATED_OUTPUT_DIR_MARKER
+from core.output_dir_names import is_generated_output_dir_name
 
 DIAGNOSTICS_DIR = APP_DATA_DIR / "diagnostics"
 DIAGNOSTIC_RECORDS_DIR = DIAGNOSTICS_DIR / "records"
@@ -556,7 +556,7 @@ def _pdf_output_summary(output_dir: str) -> dict[str, Any]:
     # 「有没有」「是不是本程序建的」，不记号名、更不记整条路径。
     return {
         "output_dir_present": True,
-        "output_dir_is_app_managed": GENERATED_OUTPUT_DIR_MARKER in Path(output_dir).name,
+        "output_dir_is_app_managed": is_generated_output_dir_name(Path(output_dir).name),
     }
 
 

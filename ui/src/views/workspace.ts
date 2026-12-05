@@ -151,7 +151,7 @@ export type FileItem = JsonObject & {
 type ScanSkippedItem = { path?: string; relative_path?: string; name?: string; reason?: string };
 
 // --- 续译：扫描响应里的 previous_output ------------------------------------
-// 后端在源目录旁（或自定义输出根目录下）找 `{文件夹名}_翻译输出_{时间戳}`，按当前目标
+// 后端在源目录旁（或自定义输出根目录下）找 `{文件夹名}_翻译输出_{时间戳}`（四种界面语言的名字都认），按当前目标
 // 语言的产物命名规则逐个文件比对。没有命中时整个字段是 null，前端一个字都不提。
 
 type ResumeFileStatus = "full" | "partial" | "none" | "found" | "diverged";

@@ -30,6 +30,7 @@ from config import REVIEW_MARK_COLOR_DEFAULTS
 from core.internal_switches import WORD_HEADING_SENTENCE_RULE
 from core.internal_switches import is_enabled as is_switch_enabled
 from core.safe_filename import clean_filename_fragment
+from core.output_dir_names import LEGACY_OUTPUT_DIR_MARKER, is_under_generated_output_dir
 from core.source_stats import DEFAULT_TIME_BUDGET_SECONDS, ScanBudget, xml_parts_size
 from core.zh_hant import is_chinese_lang
 from core.bilingual_writer import bilingual_output_name, build_output_dir
@@ -69,7 +70,7 @@ from core.word_revisions import (
 install_word_style_cache()  # 样式查询记下来重复用（细则 3.2）；内部开关见 core/word_style_cache.py
 install_docx_fast_text()  # 读写段落文字的快写法，结果逐字相同（core/docx_fast_text.py）
 
-GENERATED_OUTPUT_DIR_MARKER = "_翻译输出_"
+GENERATED_OUTPUT_DIR_MARKER = LEGACY_OUTPUT_DIR_MARKER
 EXISTING_HIGHLIGHT_POLICY_SKIP = "skip"
 EXISTING_HIGHLIGHT_POLICY_OVERWRITE = "overwrite"
 EXISTING_HIGHLIGHT_POLICY_RED_UNDERLINE = "red_underline"
@@ -2169,7 +2170,7 @@ def _temp_docx_path(original_path: Path) -> Path:
 
 
 def _is_generated_output(path: Path) -> bool:
-    return any(GENERATED_OUTPUT_DIR_MARKER in part for part in path.parts)
+    return is_under_generated_output_dir(path.parts)
 
 
 def _iter_unique_table_cells(table: Table, seen: set | None = None):

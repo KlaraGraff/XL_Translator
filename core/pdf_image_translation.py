@@ -42,6 +42,7 @@ from config import (
 from core.prompt_cache import carry_meter
 from core import bilingual_writer
 from core.safe_filename import clean_filename_fragment
+from core.output_dir_names import is_generated_output_dir_name, is_under_generated_output_dir
 from core.pdf_page_content_scale import content_scale, is_content_shrunk
 from core.source_layout import SourceLayout
 from core.local_endpoint import runtime_mode
@@ -810,7 +811,7 @@ def is_app_managed_pdf_output_dir(output_dir: str | Path) -> bool:
     path = Path(output_dir)
     return (
         (path / PDF_MANIFEST_FILENAME).exists()
-        or "_翻译输出_" in path.name
+        or is_generated_output_dir_name(path.name)
         or (path / PDF_PAGES_ROOT).exists()
     )
 
@@ -5074,7 +5075,7 @@ def _should_skip_scanned_input(relative_path: Path) -> bool:
         return True
     if PDF_PAGES_ROOT in parts:
         return True
-    if any("_翻译输出_" in part for part in parts):
+    if is_under_generated_output_dir(parts):
         return True
     name = relative_path.name
     if name in {PDF_REPORT_FILENAME, PDF_MANIFEST_FILENAME}:
