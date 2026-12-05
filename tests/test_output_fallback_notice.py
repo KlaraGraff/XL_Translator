@@ -53,3 +53,22 @@ def test_cad_and_extension_runners_are_read_too():
     runner = _Runner()
     runner._fallback_used = "desktop"
     assert _finish(runner, ErrorMsg(message="x")).output_fallback == "desktop"
+
+
+def test_a_batch_folder_that_landed_on_the_desktop_is_reported(tmp_path: Path, monkeypatch):
+    desktop = tmp_path / "Desktop"
+    desktop.mkdir()
+    monkeypatch.setattr(bilingual_writer, "desktop_output_root", lambda: desktop)
+    source = tmp_path / "docs"
+    source.mkdir()
+    batch_on_desktop = desktop / "docs_翻译输出_1"
+    resolved = bilingual_writer.resolve_output_directory(source, batch_output_dir=batch_on_desktop)
+    assert resolved.output_dir == batch_on_desktop
+    assert resolved.fallback_used == "desktop"
+    # 源文件本来就在桌面上：批量文件夹建在旁边是正常位置，不提示。
+    on_desktop_source = desktop / "合同"
+    on_desktop_source.mkdir()
+    normal = bilingual_writer.resolve_output_directory(on_desktop_source, batch_output_dir=desktop / "合同_翻译输出_1")
+    assert normal.fallback_used == ""
+    beside = bilingual_writer.resolve_output_directory(source, batch_output_dir=tmp_path / "docs_翻译输出_1")
+    assert beside.fallback_used == ""

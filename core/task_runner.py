@@ -587,7 +587,7 @@ class TaskRunner(TextRunnerSharedMixin, BaseTaskRunner):
         if output_resolution.fallback_used:
             self._log(
                 "WARN",
-                f"首选输出位置无法写入，已改存到桌面：{output_dir}",
+                "首选输出位置无法写入，已改存到桌面（位置见结果提示）。",
             )
 
         process_artifacts: ProcessArtifacts | None = None

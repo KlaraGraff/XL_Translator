@@ -126,13 +126,26 @@ def resolve_output_directory(
             return OutputDirectoryResolution(
                 output_dir=candidate,
                 requested_mode=mode,
-                fallback_used="" if label in {"primary", "source", "batch"} else label,
+                fallback_used=_batch_fallback(label, candidate, source, desktop_root)
+                if label == "batch"
+                else ("" if label in {"primary", "source"} else label),
                 attempts=tuple(attempts),
             )
         except (OSError, ValueError) as exc:
             attempts.append(f"{label}: {exc}")
 
     raise OSError("首选位置和桌面均无法写入")
+
+
+def _batch_fallback(label: str, candidate: Path, source: Path, desktop_root: Path) -> str:
+    """一批任务共用的输出文件夹是批量接口先建好的；它本身落到了桌面（源文件不在桌面上）时，
+    说明首选位置写不进、已经改存到桌面，每个任务都要照样提示。"""
+    try:
+        on_desktop = candidate.expanduser().resolve().parent == desktop_root.resolve()
+        source_on_desktop = source.expanduser().resolve().is_relative_to(desktop_root.resolve())
+    except OSError:
+        return ""
+    return "desktop" if on_desktop and not source_on_desktop else ""
 
 
 def _ensure_owner_writable(path: Path) -> None:

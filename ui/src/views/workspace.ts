@@ -5273,7 +5273,8 @@ function finishTask(surface: Surface, task: TaskStatus): void {
   // 首选位置写不进、改存到了桌面（core/runner_base.py 的 output_fallback）：放在最前面说，
   // 不然用户去源文件旁边找不到译文。「打开输出目录」按钮照样指向实际写出的位置。
   const savedToDesktop = text(result.output_fallback) === "desktop" && text(result.output_dir) !== "";
-  if (savedToDesktop) clauses.unshift(t("首选位置无法写入，已改存到桌面：{0}", outputPath));
+  const desktopClause = savedToDesktop ? t("首选位置无法写入，已改存到桌面：{0}", outputPath) : "";
+  if (desktopClause) clauses.unshift(desktopClause);
   else if (generated > 0) clauses.push(t("输出至 {0}", outputPath));
   const baseTone = resultTone(
     task.state,
@@ -5307,9 +5308,10 @@ function finishTask(surface: Surface, task: TaskStatus): void {
       : "";
     st.bannerInfo = {
       title: generated > 0 ? t("{0} · 已生成 {1} 个文件", stateWord, generated) : t("{0} · 没有生成文件", stateWord),
-      subtitle: condensed || [reason, ...clauses].filter(Boolean).join(" · "),
+      // 停止那一句只说进度；改存到桌面这件事得另外点明，不然用户去原位置找不到文件。
+      subtitle: condensed ? [desktopClause, condensed].filter(Boolean).join(" · ") : [reason, ...clauses].filter(Boolean).join(" · "),
       tone,
-      statusLabel: stateWord,
+      statusLabel: savedToDesktop ? [stateWord, t("已改存到桌面")].join(" · ") : stateWord,
       hasOutput: generated > 0,
     };
   } else if (tone === "fail") {

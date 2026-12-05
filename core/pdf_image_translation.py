@@ -2512,7 +2512,7 @@ class PdfImageTranslationRunner(
             if output_resolution.fallback_used:
                 self._log(
                     "WARN",
-                    f"首选输出位置无法写入，已改存到桌面：{output_dir}",
+                    "首选输出位置无法写入，已改存到桌面（位置见结果提示）。",
                 )
             image_file_count = sum(1 for item in self._files if item.source_type == SOURCE_TYPE_IMAGE)
             pdf_file_count = len(self._files) - image_file_count
