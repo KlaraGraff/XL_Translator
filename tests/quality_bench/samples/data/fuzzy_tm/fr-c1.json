@@ -1,0 +1,71 @@
+{
+ "doc": "fr-c1",
+ "source": "fr",
+ "targets": [
+  "zh"
+ ],
+ "picked": 9,
+ "entries": [
+  {
+   "unit": "p3",
+   "kind": "word",
+   "source": "Aucune armature ne sera posée avant durcissement du béton de propreté.",
+   "variant": "Aucune armature ne sera posée avant prise du béton de propreté.",
+   "translations": {
+    "zh": "垫层混凝土凝结前，不得安装钢筋。"
+   },
+   "manual": false
+  },
+  {
+   "unit": "p4",
+   "kind": "num",
+   "source": "Le remblai sera exécuté par couches de 30 cm compactées.",
+   "variant": "Le remblai sera exécuté par couches de 25 cm compactées.",
+   "translations": {
+    "zh": "回填应按每层25厘米分层施工并逐层压实。"
+   },
+   "manual": false
+  },
+  {
+   "unit": "p8",
+   "kind": "num",
+   "source": "Le décoffrage des voiles interviendra au plus tôt 48 heures après le coulage.",
+   "variant": "Le décoffrage des voiles interviendra au plus tôt 72 heures après le coulage.",
+   "translations": {
+    "zh": "池壁模板最早可在混凝土浇筑完成72小时后拆除。"
+   },
+   "manual": true
+  },
+  {
+   "unit": "p12",
+   "kind": "word",
+   "source": "Un joint de dilatation sera disposé tous les 25 mètres.",
+   "variant": "Un joint de fractionnement sera disposé tous les 25 mètres.",
+   "translations": {
+    "zh": "每隔25米应设置一道分隔缝。"
+   },
+   "manual": true
+  },
+  {
+   "unit": "p19",
+   "kind": "num",
+   "source": "Deux regards de visite de 80 × 80 cm seront prévus en toiture.",
+   "variant": "Trois regards de visite de 90 × 80 cm seront prévus en toiture.",
+   "translations": {
+    "zh": "池顶应设置三个90 × 80厘米的检修口。"
+   },
+   "manual": false
+  },
+  {
+   "unit": "p20",
+   "kind": "trap",
+   "source": "Chaque regard de visite sera muni d'un capot verrouillable en inox.",
+   "variant": "Chaque regard de visite sera muni d'un capot verrouillable en fonte.",
+   "translations": {
+    "zh": "每个检修口均应配备可上锁的铸铁盖板。"
+   },
+   "manual": false
+  }
+ ],
+ "errors": []
+}

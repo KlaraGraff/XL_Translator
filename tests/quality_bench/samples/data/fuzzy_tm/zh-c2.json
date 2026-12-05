@@ -1,0 +1,67 @@
+{
+ "doc": "zh-c2",
+ "source": "zh",
+ "targets": [
+  "en",
+  "fr"
+ ],
+ "picked": 8,
+ "entries": [
+  {
+   "unit": "p4",
+   "kind": "num",
+   "source": "第 2 条 合同价格与支付",
+   "variant": "第 3 条 合同价格与支付",
+   "translations": {
+    "en": "Article 3 Contract Price and Payment",
+    "fr": "Article 3 Prix du marché et paiement"
+   },
+   "manual": false
+  },
+  {
+   "unit": "p7",
+   "kind": "word",
+   "source": "工程竣工验收合格后，累计付款达到合同价格的 97%。",
+   "variant": "工程竣工验收合格后，本次付款达到合同价格的 97%。",
+   "translations": {
+    "en": "Once the completed works have passed final acceptance, the payment for this installment shall amount to 97% of the Contract Price.",
+    "fr": "Après réception sans réserve des travaux achevés, le montant du présent versement s’élève à 97 % du prix du marché."
+   },
+   "manual": true
+  },
+  {
+   "unit": "p13",
+   "kind": "num",
+   "source": "违约金累计不超过合同价格的 5%。",
+   "variant": "违约金累计不超过合同价格的 8%。",
+   "translations": {
+    "en": "The aggregate amount of contractual penalties shall not exceed 8% of the Contract Price.",
+    "fr": "Le montant cumulé des pénalités contractuelles ne peut excéder 8 % du prix du marché."
+   },
+   "manual": false
+  },
+  {
+   "unit": "p18",
+   "kind": "num",
+   "source": "第 5 条 竣工验收与缺陷责任",
+   "variant": "第 6 条 竣工验收与缺陷责任",
+   "translations": {
+    "en": "Article 6 Final Acceptance and Defects Liability",
+    "fr": "Article 6 Réception des travaux et responsabilité au titre des défauts"
+   },
+   "manual": false
+  },
+  {
+   "unit": "p19",
+   "kind": "num",
+   "source": "承包人完成全部工程后，应书面申请竣工验收。",
+   "variant": "承包人完成两项工程后，应书面申请竣工验收。",
+   "translations": {
+    "en": "Upon completion of the two items of work, the Contractor shall submit a written request for final acceptance.",
+    "fr": "Après avoir achevé les deux éléments de travaux, le titulaire doit demander par écrit la réception des travaux."
+   },
+   "manual": false
+  }
+ ],
+ "errors": []
+}

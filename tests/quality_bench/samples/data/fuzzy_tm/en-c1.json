@@ -1,0 +1,201 @@
+{
+ "doc": "en-c1",
+ "source": "en",
+ "targets": [
+  "zh"
+ ],
+ "picked": 19,
+ "entries": [
+  {
+   "unit": "p1",
+   "kind": "trap",
+   "source": "After the formation has been inspected, a 75 mm layer of blinding shall be placed without delay.",
+   "variant": "After the formation has been inspected, a 100 mm layer of blinding shall be placed without delay.",
+   "translations": {
+    "zh": "基底验收后，应立即浇筑一层厚 100 mm 的混凝土垫层。"
+   },
+   "manual": true
+  },
+  {
+   "unit": "p2",
+   "kind": "word",
+   "source": "The blinding shall be grade C12/15 concrete finished to within ±10 mm of the design level.",
+   "variant": "The blinding shall be grade C12/15 concrete screeded to within ±10 mm of the design level.",
+   "translations": {
+    "zh": "垫层应采用 C12/15 级混凝土，并用刮尺找平，使其顶面标高与设计标高的偏差不超过 ±10 mm。"
+   },
+   "manual": false
+  },
+  {
+   "unit": "p6",
+   "kind": "word",
+   "source": "The waterstop shall be held in position by clips at 300 mm centres so that it cannot be displaced during concreting.",
+   "variant": "The waterstop shall be held in position by clamps at 300 mm centres so that it cannot be displaced during concreting.",
+   "translations": {
+    "zh": "止水带应采用中心间距为 300 mm 的夹具固定，确保其在混凝土浇筑过程中不发生移位。"
+   },
+   "manual": false
+  },
+  {
+   "unit": "p8",
+   "kind": "word",
+   "source": "The location of every construction joint not shown on the drawings shall be agreed in advance.",
+   "variant": "The location of every construction joint not shown on the schedules shall be agreed in advance.",
+   "translations": {
+    "zh": "凡明细表中未列明位置的施工缝，其位置均应事先商定。"
+   },
+   "manual": false
+  },
+  {
+   "unit": "p9",
+   "kind": "name",
+   "source": "Welded corners and intersections of the waterstop shall be prefabricated in the factory.",
+   "variant": "Welded corners and intersections of the PVC waterstop shall be prefabricated in the factory.",
+   "translations": {
+    "zh": "PVC 止水带的焊接转角件和交叉件应在工厂预制。"
+   },
+   "manual": false
+  },
+  {
+   "unit": "p10",
+   "kind": "word",
+   "source": "3 Anchor bolts and access hatches",
+   "variant": "3 Anchor bolts and inspection hatches",
+   "translations": {
+    "zh": "3 地脚螺栓和检查口"
+   },
+   "manual": true
+  },
+  {
+   "unit": "p12",
+   "kind": "word",
+   "source": "The position of each anchor bolt shall be checked by survey before the concrete is placed.",
+   "variant": "The position of each anchor bolt shall be checked by measurement before the concrete is placed.",
+   "translations": {
+    "zh": "混凝土浇筑前，应通过量测核查每根地脚螺栓的位置。"
+   },
+   "manual": false
+  },
+  {
+   "unit": "p14",
+   "kind": "trap",
+   "source": "Every access hatch shall be lockable and fitted with a gas-tight seal.",
+   "variant": "Every access hatch shall be lockable and fitted with a watertight seal.",
+   "translations": {
+    "zh": "每个检修口均应可上锁，并配有水密密封件。"
+   },
+   "manual": true
+  },
+  {
+   "unit": "p15",
+   "kind": "trap",
+   "source": "Any anchor bolt damaged during the works shall be replaced with a chemical anchor of equal capacity.",
+   "variant": "Any anchor bolt damaged during the works shall be replaced with a chemical anchor of greater capacity.",
+   "translations": {
+    "zh": "施工期间受损的地脚螺栓均应更换为承载力更高的化学锚栓。"
+   },
+   "manual": false
+  },
+  {
+   "unit": "p19",
+   "kind": "num",
+   "source": "Each air valve shall be housed in a chamber with its own isolating valve.",
+   "variant": "Each air valve shall be housed in a chamber with its own single isolating valve.",
+   "translations": {
+    "zh": "每个空气阀均应设在阀室内，并配备一只专用隔离阀。"
+   },
+   "manual": true
+  },
+  {
+   "unit": "p20",
+   "kind": "num",
+   "source": "A thrust block shall be constructed at every bend of 22.5° or more.",
+   "variant": "A thrust block shall be constructed at every bend of 30° or more.",
+   "translations": {
+    "zh": "凡管道转弯角度达到或超过 30°，均应设置止推墩。"
+   },
+   "manual": false
+  },
+  {
+   "unit": "p21",
+   "kind": "num",
+   "source": "No pressure test shall be carried out until each thrust block is at least seven days old.",
+   "variant": "No pressure test shall be carried out until each thrust block is at least fourteen days old.",
+   "translations": {
+    "zh": "所有止推墩的龄期均达到 14 天后，方可进行压力试验。"
+   },
+   "manual": false
+  },
+  {
+   "unit": "p22",
+   "kind": "num",
+   "source": "The washout chambers shall be covered with ductile iron covers of class D400.",
+   "variant": "The washout chambers shall be covered with ductile iron covers of class D600.",
+   "translations": {
+    "zh": "排空阀井应采用 D600 级球墨铸铁井盖。"
+   },
+   "manual": false
+  },
+  {
+   "unit": "p24",
+   "kind": "trap",
+   "source": "A sump of 1.0 × 1.0 × 0.8 m shall be formed in the floor of the valve chamber.",
+   "variant": "A sump of 1.0 × 1.0 × 0.8 m shall not be formed in the floor of the valve chamber.",
+   "translations": {
+    "zh": "阀门井底板内不得设置尺寸为 1.0 × 1.0 × 0.8 m 的集水坑。"
+   },
+   "manual": true
+  },
+  {
+   "unit": "p25",
+   "kind": "word",
+   "source": "The sump shall be fitted with a submersible pump started by a float switch.",
+   "variant": "The sump shall be fitted with a submersible pump controlled by a float switch.",
+   "translations": {
+    "zh": "集水坑应配备由浮球开关控制的潜水泵。"
+   },
+   "manual": false
+  },
+  {
+   "unit": "p26",
+   "kind": "name",
+   "source": "Water from the sump shall be discharged to the surface water drain through a non-return valve.",
+   "variant": "Water from the sump shall be discharged to the stormwater retention tank through a non-return valve.",
+   "translations": {
+    "zh": "集水坑内的水应经止回阀排入雨水蓄水池。"
+   },
+   "manual": false
+  },
+  {
+   "unit": "p28",
+   "kind": "trap",
+   "source": "Handover shall take place only after the reservoir has passed the watertightness test and has been disinfected.",
+   "variant": "Commissioning shall take place only after the reservoir has passed the watertightness test and has been disinfected.",
+   "translations": {
+    "zh": "清水池通过水密性试验并完成消毒后，方可投入运行。"
+   },
+   "manual": false
+  },
+  {
+   "unit": "p29",
+   "kind": "name",
+   "source": "At handover, the Contractor shall deliver the as-built drawings and the operation and maintenance manuals.",
+   "variant": "At handover, the Supplier shall deliver the as-built drawings and the operation and maintenance manuals.",
+   "translations": {
+    "zh": "移交时，供应商应提交竣工图和运行维护手册。"
+   },
+   "manual": false
+  },
+  {
+   "unit": "p31",
+   "kind": "word",
+   "source": "The quantities above are provisional and shall be confirmed before ordering.",
+   "variant": "The quantities above are provisional and shall be reviewed before ordering.",
+   "translations": {
+    "zh": "上述数量为暂定数量，应在订货前复核。"
+   },
+   "manual": false
+  }
+ ],
+ "errors": []
+}

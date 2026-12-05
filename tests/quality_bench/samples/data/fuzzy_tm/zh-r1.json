@@ -1,0 +1,78 @@
+{
+ "doc": "zh-r1",
+ "source": "zh",
+ "targets": [
+  "en",
+  "fr"
+ ],
+ "picked": 7,
+ "entries": [
+  {
+   "unit": "p1",
+   "kind": "num",
+   "source": "本工程清水池为两格钢筋混凝土矩形水池，有效容积 8000 立方米，池壁与底板之间设钢板止",
+   "variant": "本工程清水池为两格钢筋混凝土矩形水池，有效容积 8500 立方米，池壁与底板之间设钢板止",
+   "translations": {
+    "en": "The clear-water reservoir for this project is a rectangular reinforced-concrete tank with two compartments and an effective capacity of 8,500 cubic metres. A steel plate waterstop is provided at the joint between the tank wall and the base slab…",
+    "fr": "Le réservoir d’eau claire du projet est un ouvrage rectangulaire en béton armé à deux compartiments, d’un volume utile de 8 500 mètres cubes. Une tôle d’étanchéité est prévue à la jonction entre la paroi du réservoir et le radier…"
+   },
+   "manual": false
+  },
+  {
+   "unit": "p3",
+   "kind": "name",
+   "source": "池壁迎水面混凝土保护",
+   "variant": "隔墙迎水面混凝土保护",
+   "translations": {
+    "en": "Concrete cover on the water-facing side of the partition wall…",
+    "fr": "Enrobage de béton sur la face de la cloison exposée à l’eau…"
+   },
+   "manual": false
+  },
+  {
+   "unit": "p4",
+   "kind": "trap",
+   "source": "层厚度为 50 mm，底板及顶板为 40 mm，保护层垫块应采用同强度等级的细石混凝土制作。",
+   "variant": "层厚度为 50 mm，底板及顶板为 40 mm，保护层垫块应采用较高强度等级的细石混凝土制作。",
+   "translations": {
+    "en": "The concrete cover is 50 mm thick and is 40 mm at the base slab and roof slab. Cover spacers shall be made of fine-aggregate concrete of a higher strength class.",
+    "fr": "L’épaisseur d’enrobage est de 50 mm et de 40 mm au droit du radier et de la dalle de couverture. Les cales d’enrobage doivent être fabriquées en béton à granulats fins d’une classe de résistance supérieure."
+   },
+   "manual": true
+  },
+  {
+   "unit": "p9",
+   "kind": "num",
+   "source": "阀，止回阀的关阀时间应能在 5 秒至 60 秒之间调整。",
+   "variant": "阀，止回阀的关阀时间应能在 8 秒至 60 秒之间调整。",
+   "translations": {
+    "en": "… valve, and the check valve closing time shall be adjustable between 8 and 60 seconds.",
+    "fr": "… vanne, et le temps de fermeture du clapet anti-retour doit être réglable entre 8 et 60 secondes."
+   },
+   "manual": true
+  },
+  {
+   "unit": "p10",
+   "kind": "name",
+   "source": "水泵机组安装前应复核基础标高和地脚螺栓孔位置，水泵机",
+   "variant": "潜水泵机组安装前应复核基础标高和地脚螺栓孔位置，水泵机",
+   "translations": {
+    "en": "Before installing the submersible pump unit, verify the foundation elevation and the locations of the anchor bolt holes. The pump unit…",
+    "fr": "Avant d’installer le groupe de pompage submersible, vérifier la cote altimétrique du massif de fondation et l’emplacement des trous des boulons d’ancrage. Le groupe de pompage…"
+   },
+   "manual": false
+  },
+  {
+   "unit": "p16",
+   "kind": "trap",
+   "source": "闸位置并挂牌上锁，然后方可合上接地开关。",
+   "variant": "闸位置并挂牌上锁，然后仍不得合上接地开关。",
+   "translations": {
+    "en": "… in the open position and locked and tagged out. Even then, the earthing switch must not be closed.",
+    "fr": "… en position ouverte, condamné par cadenas et muni d’une étiquette de consignation. Même après cette consignation, il reste interdit de fermer le sectionneur de terre."
+   },
+   "manual": false
+  }
+ ],
+ "errors": []
+}
