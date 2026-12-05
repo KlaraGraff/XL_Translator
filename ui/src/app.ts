@@ -26,6 +26,7 @@ import type { SurfaceDescriptor } from "./api-client";
 import { currentLocale, ensureLocaleReady, isLocale, localeTag, onLocaleChange, setLocale, storeLocale } from "./i18n";
 import { installCmdk } from "./cmdk";
 import { installTextFit } from "./text-fit";
+import { installWordWrap } from "./word-wrap";
 import { isMac, isWindows } from "./platform";
 
 import * as homeView from "./views/home";
@@ -225,6 +226,7 @@ function main(): void {
   injectIconSprite();
   installLoopingAnimationSync();
   installTextFit();
+  installWordWrap();
 
   const root = document.querySelector<HTMLDivElement>("#app");
   if (!root) {

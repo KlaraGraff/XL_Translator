@@ -46,7 +46,13 @@ body {
   font-variant-numeric: tabular-nums;
   /* 折行时避免最后一行只剩一个字（Chromium/WebView2 支持；旧版 WKWebView 不认，照常折行）。 */
   text-wrap: pretty;
+  /* 中文按词换行（ui/src/word-wrap.ts 在词与词之间插 <wbr>）：汉字之间默认不断，只在 <wbr>、空格、标点处断；
+     一个词比一整行还宽时 break-word 兜底在字间断开，不伸出框外。英法文不受影响。 */
+  word-break: keep-all;
+  overflow-wrap: break-word;
 }
+/* 用户输入、代码和标了 .no-word-wrap 的地方照常在任意字间折行。 */
+textarea, pre, code, [contenteditable], .no-word-wrap { word-break: normal; }
 
 h1, h2, h3 { text-wrap: balance; }
 b, strong { font-weight: var(--fw-700); }

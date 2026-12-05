@@ -131,6 +131,8 @@ jobs:
         run: node ../tests/i18n_engine.test.mjs
       - name: Feedback relay
         run: node ../tests/feedback_relay.test.mjs
+      - name: Chinese line breaks between words
+        run: node ../tests/word_wrap.test.mjs
       - name: Update flow (restart / install guards)
         run: node ../tests/test_update_activity.cjs
       - name: Update acceptance (check / ignore version)
@@ -219,6 +221,9 @@ jobs:
           sudo cp scripts/ui_text_fit_fonts.conf /etc/fonts/conf.d/56-prefer-inter.conf
           fc-cache -f
           fc-match system-ui
+      - name: Chinese line breaks between words (real browser)
+        if: steps.scope.outputs.run == 'true' && matrix.name == 'zh'
+        run: node tests/word_wrap.test.mjs
       - name: Check interface text
         if: steps.scope.outputs.run == 'true'
         env:

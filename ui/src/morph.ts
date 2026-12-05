@@ -12,6 +12,8 @@
 //      留旧按钮时把新的处理函数换上去）。
 // 其余带监听器的子树（输入框、下拉、折叠块……）照旧整块换成新的，行为和以前一样。
 
+import { restoreWordBreaks } from "./word-wrap";
+
 /** 绑过监听器的元素。只增不减：漏记会把带监听器的节点当成纯展示留下，多记只是少留几个。 */
 const listened = new WeakSet<EventTarget>();
 const nativeAddEventListener = EventTarget.prototype.addEventListener;
@@ -127,6 +129,8 @@ export function morphNode(old: Node, fresh: Node, memo = new Map<Element, boolea
 
 /** 把 parent 的子节点更新成 fresh 的子节点：同类（标签 + 第一个类名 + data-key）的按先后配对。 */
 export function morphChildren(parent: Element, fresh: Element, memo = new Map<Element, boolean>()): void {
+  // 中文按词换行插的 <wbr> 先并回原样，按原来的文字节点比较（word-wrap.ts 之后会重新切）。
+  restoreWordBreaks(parent);
   const remaining = Array.from(parent.childNodes);
   const pairs: Array<[Node | null, Node]> = [];
   for (const next of Array.from(fresh.childNodes)) {
