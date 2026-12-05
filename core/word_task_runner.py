@@ -11,6 +11,7 @@ import shutil
 import tempfile
 import threading
 import unicodedata
+from types import SimpleNamespace
 from collections import Counter
 from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass
@@ -270,6 +271,8 @@ from core.word_recovery_pool import (  # noqa: F401  moved, re-exported
 
 _HEADER_FOOTER_KINDS = ("header", "footer")
 _WORD_RECOVERY_NORMAL_SOFT_RATIO = 0.8
+# 任务中途失败、还没做全篇序号统一时存记忆库用：不按全篇序号惯例改写。
+_NO_RESIDUAL = SimpleNamespace(convention="")
 
 # 「保护封面和目录」上报到前端的标题文字截断长度——正常标题（如「第一章 工程概况」）
 # 远短于这个长度，只有正文标题识别跑偏、把整段正文当标题时才会触顶，截断避免把大段
@@ -1572,6 +1575,9 @@ class WordTaskRunner(TextRunnerSharedMixin, BaseTaskRunner):
         unit_order,
         unresolved_review_sources,
         word_batch_stats,
+        lang_pair=None,
+        max_len=0,
+        text_source_candidates=None,
     ) -> tuple[dict[str, str], _WordRecoveryOutcome]:
         """S9：分批送模型（含规则检查、恢复池逐段重译和复查、改稿、拆半重发、限流降并发，R5.1–R5.4、
         R5.6、R5.7、R5.14、R6.3、R6.4），夹杂多种语言的那一路（R1.4、R6.6、R6.7）和未采用词条的落账
@@ -1719,6 +1725,39 @@ class WordTaskRunner(TextRunnerSharedMixin, BaseTaskRunner):
             "其余段落保留原文；限流解除后，可使用「继续上次翻译」补译。"
         )
 
+        def keep_paid_results(partial: dict[str, str]) -> None:
+            """额度用完或 Key 被拒、整个任务要失败时，先把已付费的译文存进记忆库。
+
+            这一轮不出文件，但换 Key、充值后重翻时，这些段落直接命中记忆库，不用再付一次钱
+            （与 Excel 的 keep_paid_results 同一个做法，审计 高-6）。夹杂多种语言的段落
+            本来就不进记忆库，这里也不存。存法和正常收尾同一个（同样的过滤和清洗）。
+            """
+            if not partial:
+                return
+            written = self._store_final_translations_in_tm(
+                api_translations=partial,
+                auto_source_lang=auto_source_lang,
+                engine=engine,
+                global_translations={},
+                heading_majority=None,
+                lang_pair=lang_pair,
+                max_len=max_len,
+                mixed_texts=set(mixed_texts),
+                model_source_results=model_source_results,
+                quality_issues=[],
+                recovery_review_sources=set(),
+                residual_result=_NO_RESIDUAL,
+                target_lang=target_lang,
+                text_source_candidates=text_source_candidates or {},
+                unresolved_review_sources=set(),
+            )
+            if written:
+                self._log(
+                    "INFO",
+                    f"任务中断前已获得 {len(partial)} 条译文，其中 {written} 条已保存到记忆库；"
+                    "重新翻译时将直接从记忆库调用，不会重复计费。",
+                )
+
         def run_normal_main_translation() -> dict[str, str]:
             # 持续限流但已拿到部分译文：按「停止」收尾，写出已翻部分、留下可续译的
             # 进度，而不是整批失败、一个文件都不写。一条都没拿到时照旧失败。
@@ -1727,6 +1766,8 @@ class WordTaskRunner(TextRunnerSharedMixin, BaseTaskRunner):
             except ApiKeyTemporarilyUnavailableError as exc:
                 partial = getattr(exc, "partial_results", None) or {}
                 if not partial or isinstance(exc, ApiCredentialRejectedError):
+                    # Key 被拒、额度用完不是等一等就会好的事：照旧整批失败，但已付费的先存下。
+                    keep_paid_results(dict(partial))
                     raise
                 self._log("WARN", f"{exc}")
                 note_stop(rate_limit_note)
@@ -3362,8 +3403,9 @@ class WordTaskRunner(TextRunnerSharedMixin, BaseTaskRunner):
         target_lang,
         text_source_candidates,
         unresolved_review_sources,
-    ) -> None:
-        """把本次 API 译文的最终定稿版本（修复、标题归一之后）写进翻译记忆库。"""
+    ) -> int:
+        """把本次 API 译文的最终定稿版本（修复、标题归一之后）写进翻译记忆库，返回存了几条。"""
+        written = 0
         if api_translations:
 
             def _final_tm_text(source: str, fallback: str) -> str:
@@ -3458,6 +3500,7 @@ class WordTaskRunner(TextRunnerSharedMixin, BaseTaskRunner):
                 )
             if written:
                 self._log("INFO", f"已存入记忆库 {written} 条")
+        return written
 
     def _numbering_templates(self, engine, source_path, target_lang: str, source_lang: str | None, file_name: str) -> dict[str, str]:
         """这份文件编号格式里的字（「Article %1」）请模型翻一次；翻不出来的沿用原格式。"""
@@ -4923,6 +4966,9 @@ class _WordCoreShell:
             term_session=job.term_session,
             unit_order=job.unit_order,
             unresolved_review_sources=self.unresolved_review_sources,
+            lang_pair=self.lang_pair,
+            max_len=self.max_len,
+            text_source_candidates=self.text_source_candidates,
             word_batch_stats=self.word_batch_stats,
         )
 
