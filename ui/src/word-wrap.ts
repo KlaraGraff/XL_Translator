@@ -108,7 +108,7 @@ function noWrap(parent: Element): boolean {
 
 function skipped(node: Text): boolean {
   const parent = node.parentElement;
-  return !parent || parent.closest(SKIP) !== null || noWrap(parent);
+  return !parent || parent.closest(SKIP) !== null;
 }
 
 function unsplit(node: Text, info: Split): void {
@@ -142,19 +142,42 @@ function splitText(node: Text): void {
   splits.set(node, { full: value, first: chunks[0], extras });
 }
 
-function processTree(root: Node): void {
+/** 收集 root 里要切的文字节点（不改 DOM）。 */
+function collect(root: Node, into: Text[]): void {
   if (root.nodeType === Node.TEXT_NODE) {
-    splitText(root as Text);
+    into.push(root as Text);
     return;
   }
   if (root.nodeType !== Node.ELEMENT_NODE && root.nodeType !== Node.DOCUMENT_FRAGMENT_NODE) return;
   if (root instanceof Element && root.closest(SKIP)) return;
   const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
-  const found: Text[] = [];
   for (let node = walker.nextNode(); node; node = walker.nextNode()) {
-    if (!pieces.has(node as Text) && HAN.test(node.nodeValue ?? "")) found.push(node as Text);
+    if (!pieces.has(node as Text) && HAN.test(node.nodeValue ?? "")) into.push(node as Text);
   }
-  found.forEach(splitText);
+}
+
+/**
+ * 一批一起切：先把每个节点要不要切都判断完（只读样式，浏览器算一次样式），再统一改 DOM。
+ * 边判断边插 <wbr> 会让每个节点的 getComputedStyle 都重算一遍样式，长表格会卡。
+ */
+function splitAll(nodes: Text[]): void {
+  const nowrapCache = new Map<Element, boolean>();
+  const keep = nodes.filter((node) => {
+    const parent = node.parentElement;
+    if (!parent) return true;
+    let flag = nowrapCache.get(parent);
+    if (flag === undefined) {
+      flag = noWrap(parent);
+      nowrapCache.set(parent, flag);
+    }
+    if (flag) {
+      // 不切，但代码改过字的旧切法要收回，免得留着上一版的后半截。
+      const info = splits.get(node);
+      if (info && node.nodeValue !== info.first) unsplit(node, info);
+    }
+    return !flag;
+  });
+  keep.forEach(splitText);
 }
 
 /** 把 parent 下一层切开的文字节点并回原样（morph.ts 比较子节点前调用）。 */
@@ -173,16 +196,20 @@ let observer: MutationObserver | null = null;
 export function installWordWrap(root: HTMLElement = document.body): void {
   if (observer || !getSegmenter()) return;
   observer = new MutationObserver((records) => {
+    const nodes: Text[] = [];
     for (const record of records) {
       if (record.type === "characterData") {
-        splitText(record.target as Text);
+        nodes.push(record.target as Text);
       } else {
-        record.addedNodes.forEach(processTree);
+        record.addedNodes.forEach((node) => collect(node, nodes));
       }
     }
+    splitAll(nodes);
     // 自己插 <wbr> 产生的变动不用再看一遍。
     observer?.takeRecords();
   });
-  processTree(root);
+  const nodes: Text[] = [];
+  collect(root, nodes);
+  splitAll(nodes);
   observer.observe(root, { childList: true, characterData: true, subtree: true });
 }
