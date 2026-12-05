@@ -51,8 +51,8 @@ body {
   word-break: keep-all;
   overflow-wrap: break-word;
 }
-/* 用户输入和代码照常在任意字间折行。 */
-textarea, pre, code, [contenteditable] { word-break: normal; }
+/* 用户输入、代码和标了 .no-word-wrap 的地方照常在任意字间折行。 */
+textarea, pre, code, [contenteditable], .no-word-wrap { word-break: normal; }
 
 h1, h2, h3 { text-wrap: balance; }
 b, strong { font-weight: var(--fw-700); }
