@@ -60,8 +60,11 @@ function buildResumeFoundBox(surface: Surface, info: PreviousOutput, handle: () 
   } else if (info.ledger) {
     // 按续译记录：数句子不数文件（一个文件里翻好了多少段才是省下来的）。
     const row = el("div", "rf-stats");
-    if (info.ledger.done > 0) row.append(createChip({ label: t("已定稿 {0} 段", info.ledger.done), tone: "ok" }));
-    if (info.ledger.left > 0) row.append(createChip({ label: t("还差 {0} 段", info.ledger.left), tone: "warn" }));
+    // Excel 数格子，其余数段落。
+    const cells = surface === "excel";
+    const { done, left } = info.ledger;
+    if (done > 0) row.append(createChip({ label: cells ? t("已定稿 {0} 格", done) : t("已定稿 {0} 段", done), tone: "ok" }));
+    if (left > 0) row.append(createChip({ label: cells ? t("还差 {0} 格", left) : t("还差 {0} 段", left), tone: "warn" }));
     if (info.summary.none > 0) row.append(createChip({ label: t("{0} 个尚无译文", info.summary.none), tone: "mute" }));
     box.append(row);
   } else {
@@ -185,7 +188,9 @@ export function showResumeModal(surface: Surface, st: SurfaceState, onDecided?: 
     const { done, left } = info.ledger;
     body.push(resumeLead(
       t("继续上次翻译"),
-      left === 0 && s.none === 0
+      surface === "excel"
+        ? t("已定稿的 {0} 格直接用，只翻剩下的内容，最后写出完整的表格。已付费的译文不会重复花钱，换了模型也能接着翻。", done)
+        : left === 0 && s.none === 0
         ? t("已定稿的 {0} 段直接用，不再问模型，重新写出完整的文件。", done)
         : s.none > 0
         ? t("已定稿的 {0} 段直接用，只翻剩下的内容，最后写出完整的文件。已付费的译文不会重复花钱，换了模型也能接着翻。", done)
