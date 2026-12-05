@@ -1,0 +1,101 @@
+{
+ "doc": "fr-r1",
+ "source": "fr",
+ "targets": [
+  "zh"
+ ],
+ "picked": 10,
+ "entries": [
+  {
+   "unit": "p2",
+   "kind": "name",
+   "source": "propreté est coulé sur 10 cm d'épaisseur avant tout ferraillage.",
+   "variant": "remplissage est coulé sur 10 cm d'épaisseur avant tout ferraillage.",
+   "translations": {
+    "zh": "填充混凝土在钢筋安装前浇筑，厚度为10厘米。"
+   },
+   "manual": false
+  },
+  {
+   "unit": "p5",
+   "kind": "word",
+   "source": "L'enrobage des armatures est de 5 cm sur les parois et de 4 cm en ra-",
+   "variant": "L'enrobage des armatures est de 5 cm sur les poteaux et de 4 cm en ra-",
+   "translations": {
+    "zh": "柱的钢筋保护层厚度为5厘米，底板的钢筋保护层厚度为4厘米……"
+   },
+   "manual": false
+  },
+  {
+   "unit": "p6",
+   "kind": "word",
+   "source": "dier, les cales étant en mortier de même résistance que le béton.",
+   "variant": "dier, les cales étant en microbéton de même résistance que le béton.",
+   "translations": {
+    "zh": "……底板，钢筋垫块采用与主体混凝土同强度的细石混凝土。"
+   },
+   "manual": false
+  },
+  {
+   "unit": "p7",
+   "kind": "name",
+   "source": "Le réservoir est soumis à un essai d'étanchéi-",
+   "variant": "Le bassin est soumis à un essai d'étanchéi-",
+   "translations": {
+    "zh": "水池须进行水密性试验……"
+   },
+   "manual": true
+  },
+  {
+   "unit": "p11",
+   "kind": "num",
+   "source": "d'œuvre les plans d'exécution trente jours avant la fabrication.",
+   "variant": "d'œuvre les plans d'exécution quarante jours avant la fabrication.",
+   "translations": {
+    "zh": "……在制作前四十天向工程监理方提交施工详图。"
+   },
+   "manual": false
+  },
+  {
+   "unit": "p12",
+   "kind": "num",
+   "source": "Les pompes sont équipées de clapets anti-",
+   "variant": "Les pompes sont équipées de deux clapets anti-",
+   "translations": {
+    "zh": "水泵配备两个止回阀……"
+   },
+   "manual": true
+  },
+  {
+   "unit": "p13",
+   "kind": "word",
+   "source": "retour et de vannes papillon de sectionnement.",
+   "variant": "retour et de vannes papillon de régulation.",
+   "translations": {
+    "zh": "……止回阀和调节蝶阀。"
+   },
+   "manual": false
+  },
+  {
+   "unit": "p15",
+   "kind": "trap",
+   "source": "course ; la fréquence peut être modifiée en marche.",
+   "variant": "course ; la fréquence peut être modifiée à l'arrêt.",
+   "translations": {
+    "zh": "……行程，频率可在停机时调整。"
+   },
+   "manual": false
+  },
+  {
+   "unit": "p19",
+   "kind": "word",
+   "source": "Les câbles sont posés sur chemins de câbles galvanisés, séparés des réseaux courants faibles.",
+   "variant": "Les câbles sont posés sur chemins de câbles perforés, séparés des réseaux courants faibles.",
+   "translations": {
+    "zh": "电缆敷设在穿孔式电缆桥架上，与弱电线路分开布设。"
+   },
+   "manual": false
+  }
+ ],
+ "errors": []
+}

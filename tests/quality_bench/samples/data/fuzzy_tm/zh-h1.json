@@ -1,0 +1,122 @@
+{
+ "doc": "zh-h1",
+ "source": "zh",
+ "targets": [
+  "en",
+  "fr"
+ ],
+ "picked": 12,
+ "entries": [
+  {
+   "unit": "p1",
+   "kind": "num",
+   "source": "每组絮凝池设六台机械搅拌机，分三档调速。",
+   "variant": "每组絮凝池设八台机械搅拌机，分三档调速。",
+   "translations": {
+    "en": "Each group of flocculation tanks shall be equipped with eight mechanical mixers with three speed settings.",
+    "fr": "Chaque groupe de bassins de floculation doit être équipé de huit agitateurs mécaniques à trois vitesses."
+   },
+   "manual": false
+  },
+  {
+   "unit": "p2",
+   "kind": "name",
+   "source": "其减速机应采用硬齿面齿轮，服务系数不小于 1.5。",
+   "variant": "其齿轮箱应采用硬齿面齿轮，服务系数不小于 1.5。",
+   "translations": {
+    "en": "The gearboxes shall use gears with hardened tooth surfaces and have a service factor of at least 1.5.",
+    "fr": "Les boîtes d’engrenages doivent être équipées d’engrenages à denture durcie et présenter un facteur de service d’au moins 1,5."
+   },
+   "manual": true
+  },
+  {
+   "unit": "p5",
+   "kind": "word",
+   "source": "排泥阀采用气动快开阀，每座沉淀池八只。",
+   "variant": "排泥阀采用液动快开阀，每座沉淀池八只。",
+   "translations": {
+    "en": "Each sedimentation tank shall be equipped with eight hydraulically actuated quick-opening sludge discharge valves.",
+    "fr": "Chaque bassin de décantation doit être équipé de huit vannes de purge des boues à ouverture rapide et à commande hydraulique."
+   },
+   "manual": false
+  },
+  {
+   "unit": "p6",
+   "kind": "trap",
+   "source": "其开启时间和间隔由控制系统设定，可在中控室修改。",
+   "variant": "其开启时间和间隔由控制系统设定，不得在中控室修改。",
+   "translations": {
+    "en": "The control system shall set the opening duration and interval. These settings shall not be changed from the central control room.",
+    "fr": "Le système de commande doit définir la durée d’ouverture et l’intervalle entre les ouvertures. Ces paramètres ne doivent pas être modifiés depuis la salle de commande centrale."
+   },
+   "manual": true
+  },
+  {
+   "unit": "p8",
+   "kind": "word",
+   "source": "滤池共十二格，单排布置，每格面积 96 平方米。",
+   "variant": "滤池共十二格，双排布置，每格面积 96 平方米。",
+   "translations": {
+    "en": "The filter bank shall consist of twelve cells arranged in two rows, each with an area of 96 square metres.",
+    "fr": "La batterie de filtres doit comprendre douze cellules disposées sur deux rangées, chacune d’une superficie de 96 mètres carrés."
+   },
+   "manual": false
+  },
+  {
+   "unit": "p9",
+   "kind": "name",
+   "source": "其进水堰顶标高应一致，误差不大于 2 mm。",
+   "variant": "其出水堰顶标高应一致，误差不大于 2 mm。",
+   "translations": {
+    "en": "The outlet weir crests shall be set at the same elevation, with a maximum deviation of 2 mm.",
+    "fr": "Les crêtes des déversoirs de sortie doivent être à la même cote, avec un écart maximal de 2 mm."
+   },
+   "manual": false
+  },
+  {
+   "unit": "p10",
+   "kind": "word",
+   "source": "反冲洗采用气水联合冲洗，设两台鼓风机和三台冲洗水泵。",
+   "variant": "反冲洗采用气水交替冲洗，设两台鼓风机和三台冲洗水泵。",
+   "translations": {
+    "en": "Backwashing shall alternate between air scour and water wash, using two blowers and three backwash water pumps.",
+    "fr": "Le lavage à contre-courant doit alterner entre le détassage à l’air et le rinçage à l’eau, avec deux surpresseurs d’air et trois pompes d’eau de lavage."
+   },
+   "manual": false
+  },
+  {
+   "unit": "p11",
+   "kind": "word",
+   "source": "前者一用一备，后者两用一备。",
+   "variant": "前者一用一备，后者两用一停。",
+   "translations": {
+    "en": "One blower shall be in service and one on standby. Two backwash water pumps shall be in service and one switched off.",
+    "fr": "Un surpresseur d’air doit être en service et l’autre en réserve. Deux pompes d’eau de lavage doivent être en service et une à l’arrêt."
+   },
+   "manual": true
+  },
+  {
+   "unit": "p12",
+   "kind": "name",
+   "source": "滤池出水阀为电动调节蝶阀，按滤池液位恒定控制。",
+   "variant": "滤池出水阀为电动调节球阀，按滤池液位恒定控制。",
+   "translations": {
+    "en": "The filter outlet valves shall be motorized modulating ball valves controlled to maintain a constant water level in the filter cells.",
+    "fr": "Les vannes de sortie des filtres doivent être des vannes de régulation à boisseau sphérique à commande électrique, pilotées pour maintenir un niveau d’eau constant dans les cellules."
+   },
+   "manual": false
+  },
+  {
+   "unit": "p13",
+   "kind": "num",
+   "source": "它们应在全行程内线性调节，回差不大于 1%。",
+   "variant": "它们应在全行程内线性调节，回差不大于 0.5%。",
+   "translations": {
+    "en": "The valves shall provide linear modulation over their full travel, with hysteresis not exceeding 0.5%.",
+    "fr": "Les vannes doivent assurer une régulation linéaire sur toute leur course, avec une hystérésis maximale de 0,5 %."
+   },
+   "manual": false
+  }
+ ],
+ "errors": []
+}

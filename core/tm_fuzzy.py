@@ -14,7 +14,6 @@ from __future__ import annotations
 
 import os
 import re
-import sqlite3
 from collections import Counter, defaultdict
 from collections.abc import Iterable, Mapping, Sequence
 from dataclasses import dataclass
@@ -131,24 +130,22 @@ class FuzzyMemory:
 
         try:
             tm_manager.init_db()
-            conn = tm_manager._get_conn()  # noqa: SLF001 - 同一个库，只读
             marks = ",".join("?" for _ in pairs)
-            cursor = conn.execute(
-                "SELECT source_text, target_text, lang_pair, word_type, pinned, usage, note FROM tm_entries "
-                f"WHERE lang_pair IN ({marks}) AND length(source_text) >= ? AND length(source_text) <= ? "
-                "ORDER BY updated_at DESC LIMIT ?",
-                (*pairs, MIN_SOURCE_CHARS, MAX_SOURCE_CHARS, MAX_ROWS),
-            )
-            raw = cursor.fetchall()
-        except sqlite3.Error as exc:
+            with tm_manager._get_conn() as conn:  # noqa: SLF001 - 同一个库，只读
+                raw = [
+                    dict(row)
+                    for row in conn.execute(
+                        "SELECT source_text, target_text, lang_pair, word_type, pinned, usage, note FROM tm_entries "
+                        f"WHERE lang_pair IN ({marks}) AND length(source_text) >= ? AND length(source_text) <= ? "
+                        "ORDER BY updated_at DESC LIMIT ?",
+                        (*pairs, MIN_SOURCE_CHARS, MAX_SOURCE_CHARS, MAX_ROWS),
+                    )
+                ]
+        except Exception as exc:  # noqa: BLE001 - 参考例子读不出来不能让翻译失败
             logger.warning(f"记忆库相似句读取失败，本次不附参考例子：{exc!r}")
             return cls(())
         rows = []
-        for item in raw:
-            record = dict(item) if not isinstance(item, Mapping) else item
-            if not isinstance(item, Mapping):
-                keys = ("source_text", "target_text", "lang_pair", "word_type", "pinned", "usage", "note")
-                record = dict(zip(keys, item))
+        for record in raw:
             source = str(record.get("source_text") or "").strip()
             target = str(record.get("target_text") or "").strip()
             if not source or not target or source == target:
