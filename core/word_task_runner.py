@@ -212,9 +212,9 @@ from core.phase_progress import PhaseProgress
 from core.prompt_cache import carry_meter
 from core.request_log import BatchRequestLog
 from engines.base_engine import engine_supports_chat, strip_markdown_json
+from core.word_positions import attach_word_positions
 from settings import AppSettings
 # 以下名字已拆到 core.word_quality_report，这里原样再导出，保持旧的导入路径可用。
-from core.word_positions import attach_word_positions
 from core.word_quality_report import (  # noqa: F401
     _WORD_REVIEW_MARK_PRIORITY,
     _POST_WRITE_COVERAGE_ISSUE_LIMIT,
@@ -611,6 +611,8 @@ class WordTaskRunner(TextRunnerSharedMixin, BaseTaskRunner):
                     "file": file_identity,
                     "kind": unit.kind,
                     "location": unit.location,
+                    # 补译计划（core/word_coverage.py）的单元格编号是全文连着数的。
+                    "cell_numbering": "document",
                     "location_label": _format_location_label(unit.location),
                     "section_path": unit.section_path or "正文",
                     "snippet": _build_source_excerpt(unit.source_text),
@@ -4699,6 +4701,7 @@ def _remember_coverage_unit_locations(
                 "file": file_name,
                 "kind": unit.kind,
                 "location": unit.location,
+                "cell_numbering": "document",
                 "location_label": _format_location_label(unit.location),
                 "section_path": unit.section_path or "正文",
                 "snippet": _build_source_excerpt(source),

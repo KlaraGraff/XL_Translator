@@ -142,3 +142,53 @@ def test_heading_switch_off_keeps_old_rule(tmp_path, monkeypatch):
     assert _detect_heading_level(paragraph, labels, sentence_rule=True) is None
     heading = doc.add_paragraph("1 概述")
     assert _detect_heading_level(heading, labels, sentence_rule=True) == 1
+
+
+def test_column_follows_the_visible_grid_after_a_horizontal_merge(tmp_path):
+    doc = Document()
+    table = doc.add_table(rows=2, cols=3)
+    for column, text in enumerate(("A", "B", "C")):
+        table.cell(0, column).text = text
+    table.cell(1, 0).merge(table.cell(1, 1))
+    table.cell(1, 0).text = "AB"
+    table.cell(1, 2).text = "c"
+    path = tmp_path / "grid.docx"
+    doc.save(str(path))
+    # 摊平序号：A B C AB c → c 是第 4 个（从 0 起），在第 2 行第 3 列（不是第 2 列）。
+    pos = WordPositionFinder(path).locate("table[0].cell[4]")
+    assert (pos["row"], pos["column"]) == (2, 3)
+
+
+def test_cells_counted_across_tables_by_the_coverage_plan(tmp_path):
+    doc = Document()
+    first = doc.add_table(rows=2, cols=2)
+    first.cell(0, 0).text = "x"
+    second = doc.add_table(rows=2, cols=2)
+    second.cell(1, 0).text = "Plinthes"
+    path = tmp_path / "two.docx"
+    doc.save(str(path))
+    finder = WordPositionFinder(path)
+    # 补译计划、成品体检全文连着数：第一张表 4 格，第二张表第 2 行第 1 列是第 6 格（下标 6）。
+    across = finder.locate("table[1].cell[6]", cells_across_tables=True)
+    assert (across["table"], across["row"], across["column"]) == (2, 2, 1)
+    per_table = finder.locate("table[1].cell[2]")
+    assert (per_table["row"], per_table["column"]) == (2, 1)
+
+
+def test_bilingual_output_keeps_the_source_heading_as_the_section(tmp_path):
+    doc = Document()
+    doc.add_heading("3.2 Revêtements muraux", level=2)
+    doc.add_heading("3.2 墙面饰面", level=2)
+    doc.add_paragraph("Texte.")
+    doc.add_paragraph("正文。")
+    path = tmp_path / "bi.docx"
+    doc.save(str(path))
+    pos = WordPositionFinder(path, bilingual_output=True).locate("body.paragraph[3]")
+    assert pos["section_path"] == ["3.2 Revêtements muraux"]
+
+
+def test_colon_ended_numbered_line_is_still_a_heading(tmp_path):
+    doc = Document()
+    paragraph = doc.add_paragraph("5 Généralités :")
+    labels = _collect_numbering_labels(doc, list(doc.paragraphs))
+    assert _detect_heading_level(paragraph, labels, sentence_rule=True) == 1

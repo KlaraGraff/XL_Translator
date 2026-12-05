@@ -90,7 +90,9 @@ def _outline_level(paragraph: Paragraph) -> int | None:
     return value + 1 if 0 <= value <= 8 else None
 
 
-def _build_layout(doc) -> _Layout:
+def _build_layout(doc, *, bilingual_output: bool = False) -> _Layout:
+    """``bilingual_output``：成品是双语时每个标题后面紧跟着一段同样式的译文标题，那一段
+    不另起一节（否则节名就成了译文，和按原文算的那些行对不上）。"""
     from core.word_document import (
         _HAND_TYPED_TOC_LEADER_RE,
         _collect_numbering_labels,
@@ -108,6 +110,8 @@ def _build_layout(doc) -> _Layout:
     section = _Section()
     in_section = 0
     tables = 0
+    # 上一段有字的段落是不是标题、是第几级、号是多少（认双语成品里紧跟的译文标题用）。
+    last_heading: tuple[int, str] | None = None
 
     def heading_level(paragraph: Paragraph, text: str) -> int | None:
         if _is_toc_or_field_paragraph(paragraph) or _HAND_TYPED_TOC_LEADER_RE.search(text):
@@ -120,7 +124,7 @@ def _build_layout(doc) -> _Layout:
         return level if level is not None else _outline_level(paragraph)
 
     def visit(element) -> None:
-        nonlocal section, in_section, tables
+        nonlocal section, in_section, tables, last_heading
         layout.keep_alive.append(element)
         if element.tag == qn("w:p"):
             paragraph = wrapped.get(id(element)) or Paragraph(element, doc._body)
@@ -128,11 +132,22 @@ def _build_layout(doc) -> _Layout:
             level = heading_level(paragraph, text) if text else None
             if level is not None:
                 title = " ".join(_heading_text(paragraph, numbering_labels).split())[:_MAX_PATH_TITLE]
+                number = section_number(title)
+                if (
+                    bilingual_output
+                    and last_heading is not None
+                    and last_heading[0] == level
+                    and (not number or number == last_heading[1])
+                ):
+                    # 双语成品里原文标题后面那一段译文标题：算在本节标题里。
+                    layout.blocks[element] = _Block(section, False, paragraph=0, heading=True)
+                    return
+                last_heading = (level, number)
                 for existing in [key for key in stack if key >= level]:
                     stack.pop(existing)
                 stack[level] = title
                 section = _Section(
-                    number=section_number(title),
+                    number=number,
                     title=title,
                     path=tuple(stack[key] for key in sorted(stack)),
                 )
@@ -142,12 +157,14 @@ def _build_layout(doc) -> _Layout:
                 return
             number = None
             if text:
+                last_heading = None
                 in_section += 1
                 layout.text_paragraphs += 1
                 number = layout.text_paragraphs if not layout.has_headings else in_section
             layout.blocks[element] = _Block(section, not layout.has_headings, paragraph=number)
             return
         if element.tag == qn("w:tbl"):
+            last_heading = None
             tables += 1
             layout.blocks[element] = _Block(
                 section, not layout.has_headings, table=tables, table_element=element
@@ -177,13 +194,13 @@ def _cell_row_column(table_element, cell_index: int) -> tuple[int, int] | None:
     seen: set = set()
     counter = 0
     for row_index, row in enumerate(table.rows):
-        column = 0
         row_seen: set = set()
-        for cell in row.cells:
+        # row.cells 每个网格列一项（横向合并的格子重复出现），所以下标就是用户看到的第几列。
+        for grid_index, cell in enumerate(row.cells):
             if cell._tc in row_seen:
                 continue
             row_seen.add(cell._tc)
-            column += 1
+            column = grid_index + 1
             if cell._tc in seen:
                 continue
             seen.add(cell._tc)
@@ -201,9 +218,12 @@ def _cell_row_column(table_element, cell_index: int) -> tuple[int, int] | None:
 class WordPositionFinder:
     """一份 docx 的位置查询：只解析一次，按内部位置串逐条查。"""
 
-    def __init__(self, path: str | Path):
+    def __init__(self, path: str | Path, *, bilingual_output: bool = False):
         self._doc = Document(str(path))
-        self._layout = _build_layout(self._doc)
+        self._layout = _build_layout(self._doc, bilingual_output=bilingual_output)
+        # doc.paragraphs / doc.tables 每读一次都重新包一遍全文，几百条复核项时只取一次。
+        self._paragraphs = list(self._doc.paragraphs)
+        self._tables = list(self._doc.tables)
         self._textboxes: list | None = None
         self._controls: list | None = None
         self._revisions: list | None = None
@@ -244,6 +264,15 @@ class WordPositionFinder:
                 fields["paragraph_total"] = self._layout.text_paragraphs
         return fields
 
+    def _cell_count(self, table_index: int) -> int:
+        from core.word_document import _iter_unique_table_cells
+
+        if not hasattr(self, "_cell_counts"):
+            self._cell_counts: dict[int, int] = {}
+        if table_index not in self._cell_counts:
+            self._cell_counts[table_index] = sum(1 for _ in _iter_unique_table_cells(self._tables[table_index]))
+        return self._cell_counts[table_index]
+
     def _textbox_elements(self) -> list:
         if self._textboxes is None:
             from core.word_embedded_text import _inside_fallback
@@ -261,21 +290,24 @@ class WordPositionFinder:
                     self._notes.setdefault((name, str(ref.get(qn("w:id")))), ref)
         return self._notes.get((kind, note_id))
 
-    def locate(self, location: str) -> dict | None:
-        """内部位置串 → 结构化位置；认不出返回 None（界面照旧显示原来的位置）。"""
+    def locate(self, location: str, *, cells_across_tables: bool = False) -> dict | None:
+        """内部位置串 → 结构化位置；认不出返回 None（界面照旧显示原来的位置）。
+
+        ``cells_across_tables``：``table[t].cell[k]`` 的 k 是全文连着数的（补译计划、成品体检，
+        core/word_coverage.py），不是每张表从 0 起（抽取那一步）。"""
         raw = str(location or "").strip()
         if not raw:
             return None
         try:
-            return self._locate(raw)
+            return self._locate(raw, cells_across_tables)
         except Exception as exc:  # noqa: BLE001 - 位置只是显示，查不到不能拖垮任务收尾
             logger.debug(f"[复核位置] {raw} 查询失败：{exc!r}")
             return None
 
-    def _locate(self, raw: str) -> dict | None:
+    def _locate(self, raw: str, cells_across_tables: bool) -> dict | None:
         match = _LOCATION_PARAGRAPH_RE.match(raw)
         if match:
-            paragraphs = self._doc.paragraphs
+            paragraphs = self._paragraphs
             index = int(match.group(1))
             if index >= len(paragraphs):
                 return None
@@ -283,7 +315,7 @@ class WordPositionFinder:
 
         match = _LOCATION_CELL_RE.match(raw)
         if match:
-            tables = self._doc.tables
+            tables = self._tables
             index = int(match.group(1))
             if index >= len(tables):
                 return None
@@ -291,7 +323,10 @@ class WordPositionFinder:
             fields = {"kind": "table_cell", **self._section_fields(block)}
             if block is not None and block.table is not None:
                 fields["table"] = block.table
-            row_column = _cell_row_column(tables[index]._tbl, int(match.group(2)))
+            cell_index = int(match.group(2))
+            if cells_across_tables:
+                cell_index -= sum(self._cell_count(earlier) for earlier in range(index))
+            row_column = _cell_row_column(tables[index]._tbl, cell_index) if cell_index >= 0 else None
             if row_column is not None:
                 fields["row"], fields["column"] = row_column
             return fields
@@ -355,7 +390,7 @@ def attach_word_positions(issues: list[dict], documents: dict[str, Path], output
     （location_label 以「输出」开头）按它查。只打开有复核项的文件，每份只解析一次。
 
     返回补上了几条。任何一份打不开都跳过，不影响任务结果。"""
-    finders: dict[Path, WordPositionFinder | None] = {}
+    finders: dict[tuple[Path, bool], WordPositionFinder | None] = {}
     attached = 0
     for issue in issues:
         if not isinstance(issue, dict) or issue.get("position"):
@@ -368,17 +403,17 @@ def attach_word_positions(issues: list[dict], documents: dict[str, Path], output
         path = (outputs or {}).get(identity) if on_output else documents.get(identity)
         if path is None:
             continue
-        path = Path(path)
-        if path not in finders:
+        key = (Path(path), on_output)
+        if key not in finders:
             try:
-                finders[path] = WordPositionFinder(path) if path.exists() else None
+                finders[key] = WordPositionFinder(key[0], bilingual_output=on_output) if key[0].exists() else None
             except Exception as exc:  # noqa: BLE001 - 打不开就不显示新位置
-                logger.debug(f"[复核位置] 打不开 {path.name}：{exc!r}")
-                finders[path] = None
-        finder = finders[path]
+                logger.debug(f"[复核位置] 打不开 {key[0].name}：{exc!r}")
+                finders[key] = None
+        finder = finders[key]
         if finder is None:
             continue
-        position = finder.locate(location)
+        position = finder.locate(location, cells_across_tables=issue.get("cell_numbering") == "document")
         if not position:
             continue
         if on_output:

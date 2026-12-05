@@ -98,9 +98,10 @@ _LEADING_INLINE_WHITESPACE_RE = re.compile(r"^[ \t\u3000]+")
 # 挡不住「1 检查工作面清洁情况」这种又短又不带标点的列表项，代价见
 # find_word_front_matter_boundary 的注释。
 _BARE_NUMERIC_HEADING_RE = re.compile(r"^(\d{1,2})[ \u3000、.．](?!\d)([^。！？；;]{1,20})$")
-# 句末标点：只靠文字形状认标题时，以它结尾的是正文里的一句话（「7 pattes à scellement.」
-# 「1 Les travaux comprennent :」），不是标题。只看最后一个字，「3.2」这种号里的点不算。
-_SENTENCE_END_RE = re.compile(r"[.:。：；;]\s*$")
+# 句末标点：只靠文字形状认标题时，以它结尾的是正文里的一句话（「7 pattes à scellement.」），
+# 不是标题。只看最后一个字，「3.2」这种号里的点不算。冒号不算句末：「1.2 技术要求：」
+# 「5 Dispositions particulières :」这样的标题在法文、中文技术规范里很常见。
+_SENTENCE_END_RE = re.compile(r"[.。；;]\s*$")
 # 手打目录条目：标题文字 + 点划线（或中圆点）+ 页码，例如「第一章 工程概况 ...... 1」。
 # 自动生成的目录段落靠 _is_toc_or_field_paragraph 就能认出来，但工程文档的目录很多是
 # 手工敲的，没有任何样式或域标记——扫描正文标题时若不排除它，目录里抄的那行「第一章

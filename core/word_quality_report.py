@@ -257,6 +257,8 @@ def _append_post_write_coverage_issues(
             "file": file_name,
             "kind": unit.kind,
             "location": unit.location,
+            # 体检（core/word_coverage.py）给单元格编号是全文连着数的，不是每张表从 0 起。
+            "cell_numbering": "document",
             "location_label": _format_output_location_label(unit.location),
             "section_path": unit.section_path or "正文",
             "snippet": _build_source_excerpt(unit.source_text),
@@ -330,6 +332,7 @@ def _append_residual_cjk_issues(
             "file": file_name,
             "kind": unit.kind,
             "location": location,
+            "cell_numbering": "document",
             "location_label": _format_output_location_label(location),
             "section_path": unit.section_path or "正文",
             "snippet": _build_source_excerpt(
