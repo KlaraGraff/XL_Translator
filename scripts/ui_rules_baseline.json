@@ -4,8 +4,7 @@
     "color": 1
   },
   "ui/src/guide.css": {
-    "color": 2,
-    "weight": 2
+    "color": 13
   },
   "ui/src/styles/app.css": {
     "color": 30,

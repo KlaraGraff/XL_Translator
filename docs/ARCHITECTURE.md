@@ -464,7 +464,11 @@ status | stop`（源码里 `./.venv/bin/python3 -m cli …`）。`scripts/launch
 | `ui/src/drop-glow.ts` | 投放区的光（界面焕新阶段 2）：作用在「翻译」入口页的 .hero 和类型页空状态的 .drop |
 | `ui/src/feedback-shared.ts` | 反馈页和「反馈此任务」弹窗共用的部分：发送与进度、邮箱检查、只问一次的邮箱确认、 勾选原文件 / 译文时的隐私说明 |
 | `ui/src/file-progress.ts` | 文件进度状态：工作区和任务页共用的「每个文件翻到哪一步」的状态处理（带版本号，旧消息不覆盖新状态） |
-| `ui/src/guide.ts` | PDF / CAD 首次使用图文指引（maple 2026-10-27 拍板，方案见项目文档「PDF 与 CAD 首次使用指引：推荐方案」） |
+| `ui/src/guide-art.ts` | 各页「使用说明」第一屏的示意图（maple 2026-12-05）：代码画的小窗口，跟随深浅色，字很少 |
+| `ui/src/guide-defaults-art.ts` | 翻译页「默认会翻译什么」：每项一张「原文 → 结果」小图（maple 2026-12-05 13:59：要像「我的规则」那样一看就懂） |
+| `ui/src/guide-methods.ts` | 各页「使用说明」里 PDF、CAD 的「方式区别 / 常用设置」一屏（原来的 PDF / CAD 首次使用指引， maple 2026-10-27 拍板，2026-12-05 挪到… |
+| `ui/src/guide-pages.ts` | 各页「使用说明」的内容（maple 2026-12-05） |
+| `ui/src/guide.ts` | 各页「使用说明」（maple 2026-12-05 定的方案；前身是 2026-10-27 的 PDF / CAD 首次使用指引） |
 | `ui/src/icons.ts` | V9 图标库 —— 从 docs/archive/mockups/2026-08-06_v9_full_redesign.html 的 <symbol> 定义原样迁移 |
 | `ui/src/markdown.ts` | 更新说明的极简 Markdown 渲染器 |
 | `ui/src/model-pill.ts` | 顶栏右侧「当前模型」药丸的数据来源 |
