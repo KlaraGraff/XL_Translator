@@ -31,6 +31,8 @@ _UNAVAILABLE = {
 }
 _EXPORT_HEADERS = ("文件", "原文", "模型译文", "改成", "复核原因", "出现次数")
 _CONTEXT_ITEMS = 2
+_SHEET_REVIEW = "需复核"
+_SHEET_ALL = "全部译文"
 
 
 def _clip(text: str, limit: int = 80) -> str:
@@ -307,26 +309,34 @@ class ReviewEditService:
 
         page = self.page(task_id)
         workbook = Workbook()
-        sheet = workbook.create_sheet("复核译文", 0)
-        for extra in workbook.worksheets[1:]:
+        # 两张表（maple 12-05）：「需复核」只放被标出来的；「全部译文」放全部，需复核的标黄排在前面。
+        # 两张表都能改，导回时都读；同一句两张表改得不一样，以「需复核」那张为准。
+        review_sheet = workbook.create_sheet(_SHEET_REVIEW, 0)
+        all_sheet = workbook.create_sheet(_SHEET_ALL, 1)
+        for extra in workbook.worksheets[2:]:
             workbook.remove(extra)
-        sheet.append(list(_EXPORT_HEADERS))
-        for cell in sheet[1]:
-            cell.font = Font(bold=True)
         fill = PatternFill("solid", fgColor="FFF2CC")
+        for sheet in (review_sheet, all_sheet):
+            sheet.append(list(_EXPORT_HEADERS))
+            for cell in sheet[1]:
+                cell.font = Font(bold=True)
         for file in page["files"]:
             for row in sorted(file["rows"], key=lambda item: (not item["review"], item["order"])):
                 edited = row["current"] if (row["pending"] or row["applied"]) else ""
-                sheet.append([file["name"], row["source"], row["model"], edited, row["reason"], row["count"] or ""])
+                values = [file["name"], row["source"], row["model"], edited, row["reason"], row["count"] or ""]
+                if row["review"] or row.get("flagged"):
+                    review_sheet.append(values)
+                all_sheet.append(values)
                 if row["review"]:
-                    for cell in sheet[sheet.max_row]:
+                    for cell in all_sheet[all_sheet.max_row]:
                         cell.fill = fill
-        for column, width in zip("ABCDEF", (24, 48, 48, 48, 28, 10), strict=True):
-            sheet.column_dimensions[column].width = width
-        for row in sheet.iter_rows(min_row=2):
-            for cell in row[1:5]:
-                cell.alignment = Alignment(wrap_text=True, vertical="top")
-        sheet.freeze_panes = "B2"
+        for sheet in (review_sheet, all_sheet):
+            for column, width in zip("ABCDEF", (24, 48, 48, 48, 28, 10), strict=True):
+                sheet.column_dimensions[column].width = width
+            for row in sheet.iter_rows(min_row=2):
+                for cell in row[1:5]:
+                    cell.alignment = Alignment(wrap_text=True, vertical="top")
+            sheet.freeze_panes = "B2"
         buffer = io.BytesIO()
         workbook.save(buffer)
         return buffer.getvalue()
@@ -342,26 +352,36 @@ class ReviewEditService:
             workbook = load_workbook(io.BytesIO(payload), read_only=True, data_only=True)
         except Exception as exc:  # noqa: BLE001 - 文件不是 xlsx
             raise TaskInputError("读不出这个文件，请选择从这里导出、改好后保存的 Excel 文件（.xlsx）。") from exc
-        rows = workbook.worksheets[0].iter_rows(values_only=True)
-        header = [str(value or "").strip() for value in next(rows, ())]
-        try:
-            name_col, source_col, edit_col = (header.index(name) for name in ("文件", "原文", "改成"))
-        except ValueError as exc:
-            raise TaskInputError("表头不对：需要「文件」「原文」「改成」三列，请用从这里导出的表格修改。") from exc
         page = self.page(task_id)
         by_name = {str(file["name"]): file for file in page["files"]}
+        changes: dict[tuple[str, str], str] = {}
+        matched = False
+        # 先读「需复核」再读「全部译文」（老版本导出的只有一张表也能读）；同一句以先读到的修改为准。
+        for sheet in sorted(workbook.worksheets, key=lambda item: item.title != _SHEET_REVIEW):
+            rows = sheet.iter_rows(values_only=True)
+            header = [str(value or "").strip() for value in next(rows, ())]
+            try:
+                name_col, source_col, edit_col = (header.index(name) for name in ("文件", "原文", "改成"))
+            except ValueError:
+                continue
+            matched = True
+            for values in rows:
+                cells = list(values or ()) + [None] * 6
+                name, source = str(cells[name_col] or "").strip(), str(cells[source_col] or "")
+                edited = str(cells[edit_col] or "").strip()
+                file = by_name.get(name)
+                if not file or not edited:
+                    continue
+                row = next((item for item in file["rows"] if item["source"] == source), None)
+                if row is None or edited == row["current"]:
+                    continue
+                changes.setdefault((str(file["key"]), row["key"]), edited)
+        if not matched:
+            workbook.close()
+            raise TaskInputError("表头不对：需要「文件」「原文」「改成」三列，请用从这里导出的表格修改。")
         count = 0
-        for values in rows:
-            cells = list(values or ()) + [None] * 6
-            name, source = str(cells[name_col] or "").strip(), str(cells[source_col] or "")
-            edited = str(cells[edit_col] or "").strip()
-            file = by_name.get(name)
-            if not file or not edited:
-                continue
-            row = next((item for item in file["rows"] if item["source"] == source), None)
-            if row is None or edited == row["current"]:
-                continue
-            self.save(task_id, str(file["key"]), row["key"], edited)
+        for (file_key, row_key), edited in changes.items():
+            self.save(task_id, file_key, row_key, edited)
             count += 1
         workbook.close()
         return {"rows": count}

@@ -240,7 +240,8 @@ def test_excel_round_trip_imports_only_changed_rows(tmp_path, monkeypatch):
     batch = _run_task(tmp_path, monkeypatch)
     review = load_review(batch)
     workbook = load_workbook(BytesIO(export_workbook(review)))
-    sheet = workbook.active
+    assert workbook.sheetnames == ["需复核", "全部译文"]
+    sheet = workbook["全部译文"]
     header = [cell.value for cell in sheet[1]]
     assert header == ["图纸", "原文", "译文", "状态", "出现次数"]
     rows = {row[1].value: row for row in sheet.iter_rows(min_row=2)}
@@ -332,7 +333,7 @@ def test_api_edit_remember_export_import_and_rewrite(tmp_path, monkeypatch):
         exported = client.get("/api/tasks/t1/cad-review/export")
         assert exported.status_code == 200
         workbook = load_workbook(BytesIO(exported.content))
-        rows = {row[1].value: row for row in workbook.active.iter_rows(min_row=2)}
+        rows = {row[1].value: row for row in workbook["全部译文"].iter_rows(min_row=2)}
         assert rows["天花图"][2].value == "Faux plafond" and rows["天花图"][3].value == "已修改"
         rows["墙体拆除图"][2].value = "Démolition"
         buffer = BytesIO()
@@ -378,7 +379,7 @@ def test_importing_an_older_export_keeps_edits_made_since(tmp_path, monkeypatch)
     key = review["files"][0]["key"]
     # 导出之后，在应用里又改了一行；拿到表的人改的是另一行。
     save_edits(batch, key, {"天花图": "Faux plafond"})
-    for row in workbook.active.iter_rows(min_row=2):
+    for row in workbook["全部译文"].iter_rows(min_row=2):
         if row[1].value == "墙体拆除图":
             row[2].value = "Démolition"
     buffer = BytesIO()

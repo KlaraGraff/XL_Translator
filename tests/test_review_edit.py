@@ -304,6 +304,49 @@ class ReviewEditEndToEndTests(IsolatedAppDataTestCase):
         after = pending_reviews(self.client.get(f"/api/tasks/{task_id}").json()["result"])
         self.assertLess(len(after), len(before), after)
 
+    def test_export_has_a_review_sheet_and_an_all_sheet(self) -> None:
+        # 导出两张表：「需复核」只放被标出来的，「全部译文」放全部；两张表改的都能导回，
+        # 同一句两张表改得不一样以「需复核」为准。
+        import base64
+        from io import BytesIO
+
+        from openpyxl import load_workbook
+
+        OVERRIDE[LONG] = LONG
+        path = self.root / "x.docx"
+        _make_docx(path)
+        task_id = self._run("word", path)["task_id"]
+        page = self._page(task_id)
+        response = self.client.get(f"/api/tasks/{task_id}/review-edit/export")
+        self.assertEqual(response.status_code, 200)
+        workbook = load_workbook(BytesIO(response.content))
+        self.assertEqual(workbook.sheetnames, ["需复核", "全部译文"])
+        review_sources = [row[1].value for row in workbook["需复核"].iter_rows(min_row=2)]
+        all_sources = [row[1].value for row in workbook["全部译文"].iter_rows(min_row=2)]
+        flagged = [row["source"] for file in page["files"] for row in file["rows"] if row["review"] or row["flagged"]]
+        self.assertEqual(sorted(review_sources), sorted(flagged))
+        self.assertIn(LONG, review_sources)
+        self.assertEqual(len(all_sources), sum(len(file["rows"]) for file in page["files"]))
+        self.assertGreater(len(all_sources), len(review_sources))
+        for row in workbook["需复核"].iter_rows(min_row=2):
+            if row[1].value == LONG:
+                row[3].value = "复核表里改的"
+        for row in workbook["全部译文"].iter_rows(min_row=2):
+            if row[1].value == LONG:
+                row[3].value = "全部表里改的"
+            elif row[1].value == "栏杆":
+                row[3].value = "扶手"
+        buffer = BytesIO()
+        workbook.save(buffer)
+        result = self.client.post(
+            f"/api/tasks/{task_id}/review-edit/import",
+            json={"data": base64.b64encode(buffer.getvalue()).decode()},
+        ).json()
+        self.assertEqual(result["rows"], 2, result)
+        page = self._page(task_id)
+        self.assertEqual(self._row(page, LONG)[1]["current"], "复核表里改的")
+        self.assertEqual(self._row(page, "栏杆")[1]["current"], "扶手")
+
     def test_confirm_marks_a_false_positive_without_changing_the_text(self) -> None:
         # 「没问题」：复核是误报。译文不变、不存记忆库、不算手动修改，写回后不再算需复核。
         OVERRIDE[LONG] = LONG

@@ -18,6 +18,7 @@ import { fmtNum, isChineseLocale, t, tx } from "../i18n";
 import { icon } from "../icons";
 import { isModKey, shortcutLabel } from "../platform";
 import { FIT_CLIP, fitPlaceholder } from "../text-fit";
+import { createCopySourceButton } from "./tasks-review-position";
 import "./tasks-review-edit.css";
 
 /** 列表只放需复核的（maple 12-05：全部译文会很多，整体往下翻不现实还会卡）。
@@ -97,6 +98,43 @@ function pickWorkbook(onFile: (file: File) => void): void {
     if (file) onFile(file);
   };
   input.click();
+}
+
+/** 导出 Excel：两张表，「需复核」和「全部译文」（api/review_edit_service.py export）。
+ *  小窗里和任务详情标题行都用这一个。 */
+export async function exportReviewWorkbook(getClient: () => Promise<ApiClient>, taskId: string): Promise<void> {
+  try {
+    const client = await getClient();
+    const saved = await client.saveBinaryDownload(
+      `/api/tasks/${taskId}/review-edit/export`,
+      `${t("复核译文")}.xlsx`, // i18n-ignore
+    );
+    if (saved) showToast({ message: t("已导出到 {0}", saved) });
+  } catch (error) {
+    showToast({ message: errorText(error, t("导出失败。")), error: true });
+  }
+}
+
+async function importReviewWorkbookFile(getClient: () => Promise<ApiClient>, taskId: string, file: File): Promise<void> {
+  try {
+    const client = await getClient();
+    const result = await client.importReviewEdits(taskId, await readBase64(file));
+    showToast({
+      message: result.rows
+        ? t("已导入 {0} 处修改。", result.rows)
+        : t("表格里的译文和现在的一样，没有需要导入的修改。"),
+    });
+  } catch (error) {
+    showToast({ message: errorText(error, t("导入失败。")), error: true });
+  }
+}
+
+/** 导入 Excel：选文件 → 读进来存成待写回的修改，完了调 onDone 刷新。 */
+export function importReviewWorkbook(getClient: () => Promise<ApiClient>, taskId: string, onDone: () => void): void {
+  pickWorkbook(async (file) => {
+    await importReviewWorkbookFile(getClient, taskId, file);
+    onDone();
+  });
 }
 
 /** WKWebView（macOS）还不认 CSS field-sizing，输入框高度按内容手动撑开。 */
@@ -188,7 +226,7 @@ export function openReviewEditor(options: ReviewEditOptions): ReviewEditHandle {
   const exportBtn = createButton({ label: t("导出 Excel"), icon: "down", size: "mini", onClick: () => void exportWorkbook() });
   const importBtn = createButton({ label: t("导入 Excel"), icon: "upload", size: "mini", onClick: () => importWorkbook() });
   const undoAllBtn = createButton({ label: t("撤销全部"), size: "mini", onClick: () => confirmUndoAll() });
-  const rewriteBtn = createButton({ label: t("按修改写回"), size: "mini", variant: "primary", onClick: () => void startRewrite() });
+  const rewriteBtn = createButton({ label: t("按修改更新译文"), size: "mini", variant: "primary", onClick: () => void startRewrite() });
   const tools = el("div", { className: "rve-tools" });
   tools.append(exportBtn, importBtn, undoAllBtn, rewriteBtn);
   head.append(titleWrap, counts, tools, back);
@@ -331,12 +369,12 @@ export function openReviewEditor(options: ReviewEditOptions): ReviewEditHandle {
     options.onChange();
     if (state.results) {
       const failed = state.results.filter((result) => !result.ok);
-      if (failed.length) showToast({ message: tx(failed[0].message) || t("写回失败，输出文件没有改动。"), error: true });
-      else showToast({ message: t("已写回 {0} 个文件。", state.results.length) });
+      if (failed.length) showToast({ message: tx(failed[0].message) || t("更新译文失败，译文文件没有改动。"), error: true });
+      else showToast({ message: t("已更新 {0} 个译文文件。", state.results.length) });
       return;
     }
     if (state.ok) {
-      showToast({ message: t("已写回 {0} 条修改，日志里记下了改了哪些。", state.count ?? 0) });
+      showToast({ message: t("已把 {0} 条修改更新到译文文件，日志里记下了改了哪些。", state.count ?? 0) });
     } else if (state.message) {
       showToast({ message: tx(state.message), error: true });
     }
@@ -365,8 +403,8 @@ export function openReviewEditor(options: ReviewEditOptions): ReviewEditHandle {
     counts.textContent = totals
       ? [
           t("待复核 {0}", items.filter((item) => inFilter(item, "todo")).length),
-          pending ? t("待写回 {0}", pending) : "",
-          totals.applied ? t("已写回 {0}", totals.applied) : "",
+          pending ? t("待更新 {0}", pending) : "",
+          totals.applied ? t("已更新 {0}", totals.applied) : "",
         ]
           .filter(Boolean)
           .join(" · ")
@@ -381,7 +419,7 @@ export function openReviewEditor(options: ReviewEditOptions): ReviewEditHandle {
       const progress = state && "done" in state && typeof (state as { done?: number }).done === "number"
         ? ` ${(state as { done?: number }).done}/${(state as { total?: number }).total ?? "?"}`
         : "";
-      showNotice(t("正在按修改写回，不调用模型……") + progress, "busy");
+      showNotice(t("正在按修改更新译文文件，不调用模型……") + progress, "busy");
     } else if (page && !page.rewritable && page.reason) {
       showNotice(tx(page.reason), "warn");
     } else if (page) {
@@ -392,7 +430,7 @@ export function openReviewEditor(options: ReviewEditOptions): ReviewEditHandle {
   function chipFor(row: ReviewEditRow): HTMLElement | null {
     if (row.confirmed) return createChip({ label: t("没问题"), tone: "ok" });
     if (row.pending) return createChip({ label: row.kept ? t("已保留原文") : t("已改"), tone: "tint" });
-    if (row.applied) return createChip({ label: t("已写回"), tone: "ok" });
+    if (row.applied) return createChip({ label: t("已更新"), tone: "ok" });
     if (row.review) return createChip({ label: t("待复核"), tone: "warn" });
     return null;
   }
@@ -503,7 +541,9 @@ export function openReviewEditor(options: ReviewEditOptions): ReviewEditHandle {
 
     const scroll = el("div", { className: "rve-scroll" });
     if (row.before.length) scroll.append(field(t("前文"), row.before.join("  |  "), "ctx"));
-    const source = el("div", { className: row.flagged ? "rve-source flagged" : "rve-source", text: row.source });
+    const source = el("div", { className: row.flagged ? "rve-source flagged has-copy" : "rve-source has-copy", text: row.source });
+    // 原文框右上角的复制图标：复制整句原文（maple 12-05）。
+    source.append(createCopySourceButton(row.source, t("复制原文")));
     scroll.append(field(t("原文"), source));
     // 模型没给出译文（空，或原样返回、需复核）时写清楚输出里是原文，不把原文再抄一遍。
     const noTranslation = !row.model.trim() || (row.review && row.model.trim() === row.source.trim());
@@ -559,7 +599,7 @@ export function openReviewEditor(options: ReviewEditOptions): ReviewEditHandle {
         label: t("没问题"),
         icon: "check",
         size: "mini",
-        title: t("这条复核是误报，译文不用改。写回后不再算需复核。"),
+        title: t("这条复核是误报，译文不用改。更新译文后不再算需复核。"),
         disabled: locked || row.confirmed,
         onClick: () => void save(item, { confirm: true }, true),
       });
@@ -660,7 +700,7 @@ export function openReviewEditor(options: ReviewEditOptions): ReviewEditHandle {
       tone: "warn",
       icon: "warn",
       title: t("撤销全部 {0} 处修改？", pending),
-      body: [t("还没写回的修改都会丢掉，译文回到模型给的（或上次写回的）样子。")],
+      body: [t("还没更新到译文文件的修改都会丢掉，译文回到模型给的（或上次更新后的）样子。")],
       actions: [
         { label: t("取消") },
         {
@@ -690,7 +730,7 @@ export function openReviewEditor(options: ReviewEditOptions): ReviewEditHandle {
       await client.rewriteReviewEdits(taskId);
       awaitingRewrite = true;
     } catch (error) {
-      showToast({ message: errorText(error, t("写回失败，输出文件没有改动。")), error: true });
+      showToast({ message: errorText(error, t("更新译文失败，译文文件没有改动。")), error: true });
     } finally {
       busy = false;
     }
@@ -700,16 +740,7 @@ export function openReviewEditor(options: ReviewEditOptions): ReviewEditHandle {
 
   async function exportWorkbook(): Promise<void> {
     await flushDirty();
-    try {
-      const client = await options.client();
-      const saved = await client.saveBinaryDownload(
-        `/api/tasks/${taskId}/review-edit/export`,
-        `${t("复核译文")}.xlsx`, // i18n-ignore
-      );
-      if (saved) showToast({ message: t("已导出到 {0}", saved) });
-    } catch (error) {
-      showToast({ message: errorText(error, t("导出失败。")), error: true });
-    }
+    await exportReviewWorkbook(options.client, taskId);
   }
 
   function importWorkbook(): void {
@@ -717,19 +748,8 @@ export function openReviewEditor(options: ReviewEditOptions): ReviewEditHandle {
       await flushDirty();
       busy = true;
       renderHead();
-      try {
-        const client = await options.client();
-        const result = await client.importReviewEdits(taskId, await readBase64(file));
-        showToast({
-          message: result.rows
-            ? t("已导入 {0} 处修改。", result.rows)
-            : t("表格里的译文和现在的一样，没有需要导入的修改。"),
-        });
-      } catch (error) {
-        showToast({ message: errorText(error, t("导入失败。")), error: true });
-      } finally {
-        busy = false;
-      }
+      await importReviewWorkbookFile(options.client, taskId, file);
+      busy = false;
       await load({ quiet: true });
       options.onChange();
     });

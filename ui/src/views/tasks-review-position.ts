@@ -133,7 +133,7 @@ export function positionLines(raw: unknown, fallbackMain = ""): PositionLines | 
 export function reviewFindHint(): HTMLElement {
   const hint = document.createElement("p");
   hint.className = "tk-note review-find-hint";
-  hint.textContent = t("找原文：点原文旁的复制图标，在 Word 或 PDF 里按 ⌘F / Ctrl+F 粘贴即可找到；Word 也可以打开「导航窗格」按章节跳过去。");
+  hint.textContent = t("找原文：点原文摘录右上角的复制图标，在 Word 或 PDF 里按 ⌘F / Ctrl+F 粘贴即可找到；Word 也可以打开「导航窗格」按章节跳过去。");
   return hint;
 }
 
@@ -145,12 +145,12 @@ export function copyableSource(excerpt: string): string {
   return head || excerpt.trim();
 }
 
-export function createCopySourceButton(textToCopy: string): HTMLButtonElement {
+export function createCopySourceButton(textToCopy: string, title?: string): HTMLButtonElement {
   const button = document.createElement("button");
   button.type = "button";
   button.className = "rv-copy";
   // 只放常用的复制图标（两张叠着的纸），不放字；复制成功时图标原地换成对勾。
-  const label = t("复制这段原文（长段只复制开头），去 Word 或 PDF 里查找");
+  const label = title ?? t("复制这段原文（长段只复制开头），去 Word 或 PDF 里查找");
   button.title = label;
   button.setAttribute("aria-label", label);
   button.append(icon("copy", { size: "sm" }));

@@ -32,7 +32,7 @@ import {
 import { icon, type IconName } from "../icons";
 import { TASK_STATE_LABELS, stopConfirmBody } from "../task-state-labels";
 import { ApiClient, ApiError, type LocalizedText, type ReviewEditSummary, type SseEvent, type TaskStatus } from "../api-client";
-import { openReviewEditor, type ReviewEditHandle, type ReviewEditTarget } from "./tasks-review-edit";
+import { exportReviewWorkbook, importReviewWorkbook, openReviewEditor, type ReviewEditHandle, type ReviewEditTarget } from "./tasks-review-edit";
 import { refreshTermsAdvancedMode, renderTermsSection, resetTermsEntryCache } from "./task-terms";
 import { createTaskFeedbackButton } from "../task-feedback";
 import { renderFullReviewSection } from "./tasks-full-review";
@@ -2143,6 +2143,20 @@ function renderReviewHead(task: TaskStatus, reviewTotal: number, summary: Review
         variant: pending ? "default" : "primary",
         onClick: () => openReviewEdit(task, titleText, null),
       }),
+      // 导出 / 导入 Excel 外面也放一份（maple 12-05）：不用先打开小窗。
+      createButton({
+        label: t("导出 Excel"),
+        icon: "down",
+        size: "mini",
+        onClick: () => void exportReviewWorkbook(getClient, task.task_id),
+      }),
+      createButton({
+        label: t("导入 Excel"),
+        icon: "upload",
+        size: "mini",
+        disabled: rewriting,
+        onClick: () => importReviewWorkbook(getClient, task.task_id, () => void refreshReviewEditSummary(task.task_id)),
+      }),
       createButton({
         label: t("撤销全部"),
         size: "mini",
@@ -2150,7 +2164,7 @@ function renderReviewHead(task: TaskStatus, reviewTotal: number, summary: Review
         onClick: () => confirmUndoAllReviewEdits(task.task_id, pending),
       }),
       createButton({
-        label: rewriting ? t("正在写回…") : t("按修改写回"),
+        label: rewriting ? t("正在更新译文…") : t("按修改更新译文"),
         size: "mini",
         variant: pending ? "primary" : "default",
         disabled: !pending || rewriting || !summary.rewritable,
@@ -2205,7 +2219,7 @@ function confirmUndoAllReviewEdits(taskId: string, pending: number): void {
     tone: "warn",
     icon: "warn",
     title: t("撤销全部 {0} 处修改？", pending),
-    body: [t("还没写回的修改都会丢掉，译文回到模型给的（或上次写回的）样子。")],
+    body: [t("还没更新到译文文件的修改都会丢掉，译文回到模型给的（或上次更新后的）样子。")],
     actions: [
       { label: t("取消") },
       {
@@ -2230,7 +2244,7 @@ async function startReviewRewrite(taskId: string): Promise<void> {
     const client = await getClient();
     await client.rewriteReviewEdits(taskId);
   } catch (error) {
-    showToast({ message: error instanceof Error ? tx(error.message) : t("写回失败，输出文件没有改动。"), error: true });
+    showToast({ message: error instanceof Error ? tx(error.message) : t("更新译文失败，译文文件没有改动。"), error: true });
     return;
   }
   await refreshReviewEditSummary(taskId);
@@ -2247,10 +2261,10 @@ async function startReviewRewrite(taskId: string): Promise<void> {
       const state = summary.rewrite;
       if (state?.results) {
         const failed = state.results.filter((result) => !result.ok);
-        if (failed.length) showToast({ message: tx(failed[0].message) || t("写回失败，输出文件没有改动。"), error: true });
-        else showToast({ message: t("已写回 {0} 个文件。", state.results.length) });
+        if (failed.length) showToast({ message: tx(failed[0].message) || t("更新译文失败，译文文件没有改动。"), error: true });
+        else showToast({ message: t("已更新 {0} 个译文文件。", state.results.length) });
       } else if (state?.ok) {
-        showToast({ message: t("已写回 {0} 条修改，日志里记下了改了哪些。", state.count ?? 0) });
+        showToast({ message: t("已把 {0} 条修改更新到译文文件，日志里记下了改了哪些。", state.count ?? 0) });
       } else if (state?.message) {
         showToast({ message: tx(state.message), error: true });
       }
