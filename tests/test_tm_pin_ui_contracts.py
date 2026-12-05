@@ -111,7 +111,7 @@ class BulkDeletePinnedTests(unittest.TestCase):
         # 默认不勾。
         self.assertIn("box.checked = false;", body)
         # 按钮上的数字跟着勾选变。
-        self.assertIn('deleteBtn.textContent = t("删除 {0} 条", fmtNum(deleting));', body)
+        self.assertIn('setButtonLabel(deleteBtn, t("删除 {0} 条", fmtNum(deleting)));', body)
         # 未勾 → allow_pinned=false（固定的保留）；勾上才 true。
         self.assertIn("JSON.stringify({ ids, allow_pinned: deletePinned })", body)
         # 没有固定词条时保留原来的弹窗。
