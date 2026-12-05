@@ -4542,11 +4542,14 @@ def _title_term_groups(
         for word in _title_content_words(source):
             groups.setdefault(word, set()).add(source)
     groups.update(_cjk_shared_words([source for source in titles if _CJK_RE.search(source)]))
-    return {
+    kept = {
         word: sorted(sources, key=titles.index)
         for word, sources in groups.items()
         if 2 <= len(sources) <= _TITLE_WORD_MAX_TEXTS
     }
+    # 词的先后也按标题在文档里的先后定：中文共有词是从集合里取的，不排序的话每次运行顺序都不同，
+    # 发给模型的标题顺序、超过上限时留下哪几组也跟着变（同一份文件两次翻译请求不一样）。
+    return dict(sorted(kept.items(), key=lambda item: ([titles.index(source) for source in item[1]], item[0])))
 
 
 def _build_title_review_prompt(target_lang: str) -> str:

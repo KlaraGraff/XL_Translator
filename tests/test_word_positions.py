@@ -192,3 +192,30 @@ def test_colon_ended_numbered_line_is_still_a_heading(tmp_path):
     paragraph = doc.add_paragraph("5 Généralités :")
     labels = _collect_numbering_labels(doc, list(doc.paragraphs))
     assert _detect_heading_level(paragraph, labels, sentence_rule=True) == 1
+
+
+def test_switch_on_keeps_numbered_sentences_out_of_the_extracted_section_path(monkeypatch, tmp_path):
+    """开关打开后，抽取给组批、上下文包用的章节路径不再被「7 pattes à scellement.」截断。"""
+    from docx import Document
+
+    from core.word_document import extract_word_segments
+
+    path = tmp_path / "cps.docx"
+    doc = Document()
+    doc.add_paragraph("3.2 Garde-corps", style="Heading 2")
+    doc.add_paragraph("Les garde-corps comprennent :")
+    doc.add_paragraph("7 pattes à scellement.")
+    doc.add_paragraph("Les modules sont constitués de lisses horizontales.")
+    doc.save(path)
+
+    def paths():
+        segments = extract_word_segments(path, target_lang="zh", source_lang="fr")
+        return {segment.source: segment.section_path for segment in segments}
+
+    monkeypatch.delenv(env_name(WORD_HEADING_SENTENCE_RULE), raising=False)
+    old = paths()
+    monkeypatch.setenv(env_name(WORD_HEADING_SENTENCE_RULE), "1")
+    new = paths()
+    last = "Les modules sont constitués de lisses horizontales."
+    assert "7 pattes" in old[last]
+    assert "7 pattes" not in new[last] and "3.2 Garde-corps" in new[last]
