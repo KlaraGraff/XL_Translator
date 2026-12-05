@@ -112,6 +112,8 @@ def main() -> int:
                 shutil.copy2(engine_log, OUT / f"{stem}_engine.log")
             if (app_data / "app.log").is_file():
                 shutil.copy2(app_data / "app.log", OUT / f"{stem}_task.log")
+            for index, found in enumerate(sorted(app_data.rglob("candidates/page_*.pdf"))):
+                shutil.copy2(found, OUT / f"{stem}_reflow_{index}_{found.name}")  # 段落重排没过检查的那一页
             for index, found in enumerate(sorted(app_data.rglob("*_paragraphs.json"))):
                 shutil.copy2(found, OUT / f"{stem}_paragraphs_{index}.json")
             print(json.dumps(item, ensure_ascii=False))
