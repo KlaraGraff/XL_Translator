@@ -245,6 +245,21 @@ def _placeholder_methods(cls):
     return cls
 
 
+def _dumping(call: Callable[[str, str], str]) -> Callable[[str, str], str]:
+    """查问题用：设了 ``TRANSLATOR_BABELDOC_DUMP``（一个文件路径）时，BabelDOC 每次要的原文逐行记进去
+    （README 样本运行开着它，看段落重排两种走法给的原文有什么不同）。"""
+    path = os.environ.get("TRANSLATOR_BABELDOC_DUMP", "")
+    if not path:
+        return call
+
+    def wrapped(kind: str, text: str) -> str:
+        with open(path, "a", encoding="utf-8") as dump:
+            dump.write(json.dumps({"kind": kind, "text": text}, ensure_ascii=False) + "\n")
+        return call(kind, text)
+
+    return wrapped
+
+
 def _make_translators():
     from babeldoc.translator.translator import BaseTranslator  # pyright: ignore[reportMissingImports]  # only in the component
 
@@ -257,7 +272,7 @@ def _make_translators():
                      plain_only: bool = False) -> None:
             super().__init__(lang_in, lang_out, True)
             self.model = "app"
-            self._call = call
+            self._call = _dumping(call)
             self._plain_only = plain_only
 
         def do_llm_translate(self, text, rate_limit_params=None):
