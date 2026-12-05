@@ -11,6 +11,7 @@ import { navigate } from "../router";
 import {
   clearElement,
   createChip,
+  createBusyButton,
   createButton,
   createDropdown,
   createField,
@@ -796,13 +797,15 @@ export function renderModelsPage(host: HTMLElement): void {
 
   const doSaveModel = () => {
     const form = readModelForm();
-    void reRenderAfter(
+    return reRenderAfter(
       () => queueModelFormSave(() => saveModel(form)),
       { preserveDraft: false },
     );
   };
   const formActions = fieldRow([
-    createButton({ label: t("获取模型列表"), size: "mini", onClick: () => void reRenderAfter(async () => {
+    // 三个按钮都要等结果：点下就转圈锁住，连点只发一次（maple 12-05：以前点了没反应，容易多点）。
+    // busyKey 带上用途和连接：等结果时表单被整块重画，新画的按钮照样在转。
+    createBusyButton({ label: t("获取模型列表"), busyLabel: t("获取中…"), busyKey: `catalog:${role}:${selected?.id ?? ""}`, size: "mini", onClick: () => reRenderAfter(async () => {
       await ensureFormSavedBeforeCatalog();
       const result = await client.request<{ ok: boolean; models: string[]; message: string }>(
         `/api/models/catalog/${encodeURIComponent(role)}`,
@@ -815,7 +818,7 @@ export function renderModelsPage(host: HTMLElement): void {
       // 表单已经被 ensureFormSavedBeforeCatalog 提交了，重画该显示服务端回填的值，
       // 再把草稿盖回去只会让「已保存的密钥」以明文停在框里。
     }, { preserveDraft: false }) }),
-    createButton({ label: t("测试连接"), size: "mini", onClick: () => void reRenderAfter(async () => {
+    createBusyButton({ label: t("测试连接"), busyLabel: t("测试中…"), busyKey: `test:${role}:${selected?.id ?? ""}`, size: "mini", onClick: () => reRenderAfter(async () => {
       await ensureFormSavedBeforeCatalog();
       // 测的必须是面板正在显示的这条连接：不带 id 时后端一律拨主连接。
       const result = await client.request<{ ok: boolean; message: string }>(
@@ -825,7 +828,7 @@ export function renderModelsPage(host: HTMLElement): void {
       showToast({ message: tx(result.message), error: !result.ok });
       await refreshModelRoles();
     }, { preserveDraft: false }) }),
-    createButton({ label: t("保存配置"), icon: "check", variant: "primary", size: "mini", onClick: doSaveModel }),
+    createBusyButton({ label: t("保存配置"), busyLabel: t("保存中…"), busyKey: `save:${role}`, icon: "check", variant: "primary", size: "mini", onClick: doSaveModel }),
   ]);
   formActions.classList.add("acts");
   formFoot.append(statusRow, formActions);
@@ -986,9 +989,9 @@ function buildConnectionListCard(role: string): HTMLElement {
     else if (connection.availability_status === "unavailable") chips.push(createChip({ label: t("未通过"), tone: "warn" }));
     const actions = document.createElement("div");
     actions.className = "acts";
-    actions.append(...chips, createButton({
-      label: t("测试"), size: "mini", variant: "ghost",
-      onClick: (e) => { e.stopPropagation(); void testConnectionRow(role, connection.id); },
+    actions.append(...chips, createBusyButton({
+      label: t("测试"), busyLabel: t("测试中…"), busyKey: `test:${role}:${connection.id}`, size: "mini", variant: "ghost",
+      onClick: (e) => { e.stopPropagation(); return testConnectionRow(role, connection.id); },
     }));
     if (index > 0) {
       actions.append(createButton({

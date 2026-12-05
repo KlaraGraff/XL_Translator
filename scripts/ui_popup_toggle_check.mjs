@@ -227,6 +227,7 @@ async function run(info) {
     if (args.includes("--only-motion")) {
       await checkSharedMotion(page);
       await checkReducedMotion(browser);
+      await checkBusyButtons(page);
       return;
     }
     const side = page.locator(".side .side-item");
@@ -267,6 +268,7 @@ async function run(info) {
     }
     await checkSharedMotion(page);
     await checkReducedMotion(browser);
+    await checkBusyButtons(page);
   } finally {
     await browser.close();
   }
@@ -289,7 +291,10 @@ async function checkSharedMotion(page) {
     const components = await import("/src/components.ts");
     const cmdk = await import("/src/cmdk.ts");
     const wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
-    const longest = (el) => Math.max(0, ...el.getAnimations({ subtree: true }).map((a) => Number(a.effect?.getTiming().duration) || 0));
+    // 循环动画（转圈）不是进出场，不算。
+    const longest = (el) => Math.max(0, ...el.getAnimations({ subtree: true })
+      .filter((a) => a.effect?.getTiming().iterations !== Infinity)
+      .map((a) => Number(a.effect?.getTiming().duration) || 0));
     const check = async (name, open, find, close, limits) => {
       open();
       const el = find();
@@ -328,6 +333,55 @@ async function checkSharedMotion(page) {
   for (const [name, problem] of outcome) record("共用件动画", name, problem);
 }
 
+/**
+ * 要等结果的按钮（components.ts createBusyButton）：点下 100ms 内进入忙碌（转圈 + 换字），
+ * 连点两下只发一次请求，结果回来后恢复。请求故意拖 600ms，模拟慢的服务商。
+ */
+async function checkBusyButtons(page) {
+  await closeOverlays(page);
+  await page.locator(".side .side-item").filter({ hasText: "设置" }).first().click();
+  await page.waitForTimeout(700);
+  await closeOverlays(page);
+  const cases = [
+    { name: "模型服务 · 测试连接", label: "测试连接", url: /\/api\/models\/connectivity\// },
+    { name: "模型服务 · 获取模型列表", label: "获取模型列表", url: /\/api\/models\/catalog\// },
+  ];
+  for (const item of cases) {
+    let hits = 0;
+    const handler = async (route) => {
+      hits += 1;
+      await new Promise((resolve) => setTimeout(resolve, 600));
+      await route.continue().catch(() => undefined);
+    };
+    await page.route(item.url, handler);
+    try {
+      const button = page.locator(".content button.btn").filter({ hasText: item.label }).first();
+      if (!await button.count()) { record("忙碌按钮", item.name, "页面上找不到这个按钮"); continue; }
+      await button.click();
+      const started = Date.now();
+      const busy = await page.waitForFunction((label) => [...document.querySelectorAll("button.btn.is-busy")]
+        .some((el) => el.querySelector(".busy-now")?.textContent?.includes(label) && el.querySelector(".btn-spin")),
+      item.label, { timeout: 100, polling: "raf" }).then(() => true, () => false);
+      const delay = Date.now() - started;
+      // 再点两下（真实用户着急时的样子）：force 绕过 Playwright 自己的可点性等待。
+      await button.click({ force: true, timeout: 500 }).catch(() => undefined);
+      await page.locator(".content button.btn").filter({ hasText: item.label }).first().click({ force: true, timeout: 500 }).catch(() => undefined);
+      await page.waitForFunction(() => !document.querySelector("button.btn.is-busy"), null, { timeout: 8000 }).catch(() => undefined);
+      const stillBusy = await page.locator("button.btn.is-busy").count();
+      let problem = null;
+      if (!busy) problem = `点下 ${delay}ms 内没有进入忙碌状态`;
+      else if (hits === 0) problem = "一次请求都没发出去（多半是连接没配好，检查本身的准备有问题）";
+      else if (hits !== 1) problem = `连点三下发了 ${hits} 次请求`;
+      else if (stillBusy) problem = "结果回来后没有恢复";
+      record("忙碌按钮", item.name, problem);
+    } finally {
+      await page.unroute(item.url, handler);
+    }
+    await page.waitForTimeout(400);
+    await closeOverlays(page);
+  }
+}
+
 /** 模拟系统「减弱动态效果」：弹窗和弹出层只淡入淡出（不缩放不位移），转圈照转。 */
 async function checkReducedMotion(browser) {
   const page = await browser.newPage({ viewport: { width: 1380, height: 900 }, reducedMotion: "reduce" });
@@ -338,7 +392,7 @@ async function checkReducedMotion(browser) {
     await closeOverlays(page);
     const outcome = await page.evaluate(async () => {
       const components = await import("/src/components.ts");
-      const moves = (el) => el.getAnimations({ subtree: true }).some((animation) => {
+      const moves = (el) => el.getAnimations({ subtree: true }).filter((animation) => animation.effect?.getTiming().iterations !== Infinity).some((animation) => {
         const frames = animation.effect?.getKeyframes?.() ?? [];
         const computed = getComputedStyle(animation.effect?.target ?? el);
         return frames.some((frame) => frame.transform && frame.transform !== "none") || (computed.transform !== "none" && animation.playState === "running" && "animationName" in animation && animation.animationName !== "motion-fade");

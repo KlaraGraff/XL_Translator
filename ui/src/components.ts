@@ -181,6 +181,19 @@ const BUTTON_SIZE_CLASS: Record<ButtonSize, string> = {
   mini: "mini",
 };
 
+/** 英文、法文按钮名首字母一律大写：有的词条（「选择」）同时用在句中小写的位置，按钮上要写成「Select」「Choisir」。 */
+function buttonLabel(label: string): string {
+  return label.charAt(0).toLocaleUpperCase(localeTag()) + label.slice(1);
+}
+
+/** 按钮里面的东西：图标（有的话）+ 文字。 */
+function buttonFace(options: { icon?: IconName; label?: string }): Node[] {
+  const nodes: Node[] = [];
+  if (options.icon) nodes.push(icon(options.icon, { size: "sm" }));
+  if (options.label) nodes.push(document.createTextNode(buttonLabel(options.label)));
+  return nodes;
+}
+
 /** .btn 按钮（含 .pri / .dgr / .dgr-solid / .ghost / .big / .mini 变体）。 */
 export function createButton(options: ButtonOptions): HTMLButtonElement {
   const classes = ["btn"];
@@ -190,13 +203,7 @@ export function createButton(options: ButtonOptions): HTMLButtonElement {
   if (sizeClass) classes.push(sizeClass);
   const button = el("button", { className: classes.join(" ") });
   button.type = "button";
-  if (options.icon) {
-    button.append(icon(options.icon, { size: "sm" }));
-  }
-  if (options.label) {
-    // 英文、法文按钮名首字母一律大写：有的词条（「选择」）同时用在句中小写的位置，按钮上要写成「Select」「Choisir」。
-    button.append(document.createTextNode(options.label.charAt(0).toLocaleUpperCase(localeTag()) + options.label.slice(1)));
-  }
+  button.append(...buttonFace(options));
   if (options.title) {
     button.title = options.title;
   }
@@ -206,6 +213,107 @@ export function createButton(options: ButtonOptions): HTMLButtonElement {
     else button.addEventListener("click", options.onClick);
   }
   return button;
+}
+
+// ---------------------------------------------------------------------------
+// busy button（要等结果的按钮：转圈 + 「测试中…」，锁住不能连点）
+// ---------------------------------------------------------------------------
+
+/** 正在等结果的按钮，按 busyKey 记在模块里：请求途中整块重画，新画出来的同一个按钮接着转。 */
+const busyKeys = new Set<string>();
+const busyButtons = new WeakSet<HTMLButtonElement>();
+
+export interface BusyButtonOptions extends Omit<ButtonOptions, "onClick" | "reusable"> {
+  /** 等结果时按钮上的字，如「测试中…」。 */
+  busyLabel: string;
+  /**
+   * 「哪一个」按钮：请求途中页面整块重画时，按它认出新画出来的同一个按钮，让它也显示忙碌、也点不动。
+   * 同一页里不同对象的同一种按钮要带上对象，如 `test:${role}:${connectionId}`。不给就只管这一个节点。
+   */
+  busyKey?: string;
+  /** 返回 Promise：Promise 结束（成功或失败）按钮才恢复。 */
+  onClick: (event: MouseEvent) => unknown;
+}
+
+/**
+ * 会发请求的按钮。点下当帧就换成「转圈 + busyLabel」并锁住（再点、回车都不会再发一次），
+ * onClick 返回的 Promise 结束后恢复原样。两套文字叠在同一格里，宽度从一开始就取较宽的那个，换字时不跳。
+ * 结果怎么样由调用方用提示条和状态标签说，按钮只管「在忙」。
+ */
+export function createBusyButton(options: BusyButtonOptions): HTMLButtonElement {
+  const { busyLabel, busyKey, onClick, icon: iconName, label, ...rest } = options;
+  const button = createButton(rest);
+  const now = el("span", { className: "busy-now" });
+  now.append(...buttonFace({ icon: iconName, label }));
+  // 「测试中…」画在伪元素上（content: attr(data-label)），不进 textContent：按文字找按钮、读屏都只认原文字。
+  // 忙碌时字不变（弹窗按钮）就只换成一个转圈，不再叠一份同样的字：按钮不会因此变宽。
+  const mark = el("span", { className: "busy-mark" });
+  mark.setAttribute("aria-hidden", "true");
+  if (busyLabel !== label) mark.dataset.label = buttonLabel(busyLabel);
+  mark.append(el("span", { className: "btn-spin" }));
+  const swap = el("span", { className: "busy-swap" });
+  swap.append(now, mark);
+  button.append(swap);
+  if (busyKey) button.dataset.busyKey = busyKey;
+  if (busyKey && busyKeys.has(busyKey)) paintBusy(button, true);
+  button.addEventListener("click", (event) => {
+    if (isButtonBusy(button)) {
+      event.preventDefault();
+      event.stopImmediatePropagation();
+      return;
+    }
+    // 同一件事的其他按钮（如模型页下方的「测试连接」和连接列表里这一行的「测试」）一起转、一起锁。
+    const sameKey = (busy: boolean) => {
+      if (!busyKey) return;
+      for (const other of document.querySelectorAll<HTMLButtonElement>("button[data-busy-key]")) {
+        if (other.dataset.busyKey === busyKey) paintBusy(other, busy);
+      }
+    };
+    if (busyKey) busyKeys.add(busyKey);
+    paintBusy(button, true);
+    sameKey(true);
+    const finish = () => {
+      if (busyKey) busyKeys.delete(busyKey);
+      sameKey(false);
+      paintBusy(button, false);
+    };
+    let result: unknown;
+    try {
+      result = onClick(event);
+    } catch (error) {
+      finish();
+      throw error;
+    }
+    // 回调自己没接住的错误在这里落地：按钮照样恢复，并用提示条说出来，不变成没人管的报错。
+    void Promise.resolve(result)
+      .catch((error: unknown) => showToast({ message: error instanceof Error ? error.message : String(error), error: true }))
+      .finally(finish);
+  });
+  return button;
+}
+
+/** 改按钮上的字（如「删除 3 条」）。忙碌按钮只改原文字那一层，不能直接写 textContent：那会把转圈那层一起删掉。 */
+export function setButtonLabel(button: HTMLButtonElement, label: string): void {
+  const now = button.querySelector<HTMLElement>(":scope > .busy-swap > .busy-now");
+  if (!now) {
+    button.textContent = buttonLabel(label);
+    return;
+  }
+  const text = Array.from(now.childNodes).find((node) => node.nodeType === Node.TEXT_NODE);
+  if (text) text.textContent = buttonLabel(label);
+  else now.append(document.createTextNode(buttonLabel(label)));
+}
+
+function isButtonBusy(button: HTMLButtonElement): boolean {
+  return busyButtons.has(button) || Boolean(button.dataset.busyKey && busyKeys.has(button.dataset.busyKey));
+}
+
+function paintBusy(button: HTMLButtonElement, busy: boolean): void {
+  if (busy) busyButtons.add(button);
+  else busyButtons.delete(button);
+  button.classList.toggle("is-busy", busy);
+  if (busy) button.setAttribute("aria-busy", "true");
+  else button.removeAttribute("aria-busy");
 }
 
 // ---------------------------------------------------------------------------
@@ -1962,7 +2070,11 @@ export function openModal(options: ModalOptions): ModalHandle {
   }
   modal.append(bodyWrap);
 
+  let closed = false;
   const close = () => {
+    // 主按钮还在等结果时用户已经按 Esc 或「取消」关掉了：结果回来再关一次什么都不做。
+    if (closed) return;
+    closed = true;
     document.removeEventListener("keydown", onKey);
     const hadFocus = overlay.contains(document.activeElement);
     leaveAndRemove(overlay, "modal", { inner: modal });
@@ -1984,8 +2096,11 @@ export function openModal(options: ModalOptions): ModalHandle {
   }
 
   options.actions.forEach((action, index) => {
-    const button = createButton({
+    // 回调要等结果（删除、保存、导入）时按钮转圈锁住，连点、连按回车都只执行一次。
+    // 同步的回调在同一轮里就结束，画面上看不到转圈。
+    const button = createBusyButton({
       label: action.label,
+      busyLabel: action.label,
       variant: action.variant,
       // 回调里抛出的异常必须在这里落地。之前是裸 `await action.onClick()`，回调一抛错
       // （典型是后端 409，例如删除固定词条）就变成 unhandled rejection：close() 不执行、

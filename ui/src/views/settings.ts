@@ -9,6 +9,7 @@ import { navigate, type ViewParams } from "../router";
 import { setTopbar } from "../shell";
 import {
   createChip,
+  createBusyButton,
   createButton,
   createField,
   createSelectField,
@@ -1479,7 +1480,7 @@ function renderParamsPage(host: HTMLElement): void {
     title: t("翻译参数"),
     desc: t("按文件类型设置；记忆库对所有类型生效。"),
     actions: [
-      createButton({ label: t("导出配置"), icon: "upload", size: "mini", title: bundleTitle, onClick: () => void exportDocumentConfig() }),
+      createBusyButton({ label: t("导出配置"), busyLabel: t("导出中…"), busyKey: "export:document-config", icon: "upload", size: "mini", title: bundleTitle, onClick: () => exportDocumentConfig() }),
       createButton({ label: t("导入配置"), icon: "down", size: "mini", title: bundleTitle, onClick: () => importDocumentConfig() }),
     ],
     className: "params-head",
@@ -2164,7 +2165,7 @@ function renderDomainPromptCard(surface: TranslationSurface): HTMLDivElement {
   actionsHost.replaceWith(actionsRow);
 
   tools.push(
-    createButton({ label: t("导出提示词"), size: "mini", onClick: () => void exportPromptConfig() }),
+    createBusyButton({ label: t("导出提示词"), busyLabel: t("导出中…"), busyKey: "export:prompt", size: "mini", onClick: () => exportPromptConfig() }),
     createButton({ label: t("导入提示词"), size: "mini", onClick: () => importPromptConfig() }),
   );
   card.append(promptCardHead(surface, tools), body);
@@ -2626,7 +2627,7 @@ function renderDataPage(host: HTMLElement): void {
     title: t("数据位置"),
     desc: t("设置、密钥、记忆库与任务记录保存在本机的应用数据目录；数据格式升级前会自动备份旧文件。"),
     actions: [
-      createButton({ label: t("刷新"), size: "mini", icon: "restart", onClick: () => void reRenderAfter(async () => { await refreshMaintenance(); await refreshActiveTaskCount(); }) }),
+      createBusyButton({ label: t("刷新"), busyLabel: t("刷新中…"), busyKey: "refresh:maintenance", size: "mini", icon: "restart", onClick: () => reRenderAfter(async () => { await refreshMaintenance(); await refreshActiveTaskCount(); }) }),
       createButton({ label: t("打开目录"), size: "mini", icon: "folder", onClick: () => void openAppDataDirectory() }),
     ],
   });
@@ -2721,7 +2722,7 @@ function renderDataPage(host: HTMLElement): void {
     title: t("诊断"),
     desc: t("诊断仅记录版本、系统、任务进度、已隐去密钥的连接信息、计数和错误代码，不会自动上传。"),
     actions: [
-      createButton({ label: t("导出全部诊断"), size: "mini", onClick: () => void exportDiagnostics("/api/diagnostics/history.zip", "translator-diagnostics.zip") }),
+      createBusyButton({ label: t("导出全部诊断"), busyLabel: t("导出中…"), busyKey: "export:diagnostics", size: "mini", onClick: () => exportDiagnostics("/api/diagnostics/history.zip", "translator-diagnostics.zip") }),
       createButton({ label: t("清空诊断"), size: "mini", variant: "danger", disabled: activeTaskCount > 0, onClick: () => requestMaintenanceClear("diagnostics") }),
     ],
   });
@@ -2763,7 +2764,7 @@ function renderDataPage(host: HTMLElement): void {
       tdSize.textContent = formatBytes(item.size_bytes);
       const tdActions = document.createElement("td");
       tdActions.append(fieldRow([
-        createButton({ label: t("导出"), size: "mini", onClick: () => void exportDiagnostics(`/api/diagnostics/${encodeURIComponent(id)}.zip`, "translator-diagnostic.zip") }),
+        createBusyButton({ label: t("导出"), busyLabel: t("导出中…"), busyKey: `export:diagnostic:${id}`, size: "mini", onClick: () => exportDiagnostics(`/api/diagnostics/${encodeURIComponent(id)}.zip`, "translator-diagnostic.zip") }),
         createButton({
           label: t("删除"), size: "mini", variant: "danger", disabled: activeTaskCount > 0,
           onClick: () => void reRenderAfter(async () => {

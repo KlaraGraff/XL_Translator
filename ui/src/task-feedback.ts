@@ -5,7 +5,7 @@
 // 还得写一句哪里不对。原文件始终要用户自己勾。要贴截图或加别的文件，点「在反馈页填写」去完整的反馈页。
 
 import { ApiClient, ApiError } from "./api-client";
-import { clearElement, createButton, openModal, showToast, type ModalHandle } from "./components";
+import { clearElement, createButton, openModal, setButtonLabel, showToast, type ModalHandle } from "./components";
 import { currentLocale, t, tx } from "./i18n";
 import { navigate } from "./router";
 import {
@@ -179,7 +179,7 @@ export function openTaskFeedback(options: TaskFeedbackOptions): void {
     const configured = context ? context.endpoint_configured : true;
     const needsText = !options.hasProblem && !state.description.trim();
     sendButton.disabled = state.busy || !configured || !emailOk || needsText;
-    sendButton.textContent = state.busy ? t("正在发送…") : t("发送");
+    setButtonLabel(sendButton, state.busy ? t("正在发送…") : t("发送"));
     area.disabled = state.busy;
     contact.disabled = state.busy;
     if (!configured && !state.busy) showStatus(t("此版本尚未开通在线发送，请点「在反馈页填写」保存为 ZIP。"), true);

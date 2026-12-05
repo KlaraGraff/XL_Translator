@@ -1,0 +1,8 @@
+{
+  "测试中…": {"en": "Testing…", "fr": "Test en cours…"},
+  "获取中…": {"en": "Fetching…", "fr": "Récupération…"},
+  "保存中…": {"en": "Saving…", "fr": "Enregistrement…"},
+  "导出中…": {"en": "Exporting…", "fr": "Exportation…"},
+  "刷新中…": {"en": "Refreshing…", "fr": "Actualisation…"},
+  "检测中…": {"en": "Checking…", "fr": "Vérification…"}
+}

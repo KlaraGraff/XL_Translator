@@ -27,6 +27,7 @@ import {
   type MenuItem,
   type ChipTone,
   type LanguageOption,
+  setButtonLabel,
 } from "../components";
 import { icon } from "../icons";
 import { ApiClient, ApiError } from "../api-client";
@@ -978,7 +979,7 @@ async function confirmBulkDelete(): Promise<void> {
     note.style.display = deletePinned ? "none" : "";
     note.textContent = t("不勾选时只删 {0} 条，固定的 {1} 条保留。", fmtNum(count - kept), fmtNum(kept));
     if (deleteBtn) {
-      deleteBtn.textContent = t("删除 {0} 条", fmtNum(deleting));
+      setButtonLabel(deleteBtn, t("删除 {0} 条", fmtNum(deleting)));
       // 选中的全是固定词条又没勾「一起删除」时，一条都不会删，按钮不能点。
       deleteBtn.disabled = deleting === 0;
     }
