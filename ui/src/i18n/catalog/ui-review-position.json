@@ -1,0 +1,16 @@
+{
+  "{0} 节": {"en": "Section {0}", "fr": "Section {0}"},
+  "封面": {"en": "Cover", "fr": "Page de garde"},
+  "第一个标题之前": {"en": "Before the first heading", "fr": "Avant le premier titre"},
+  "本节标题": {"en": "Section heading", "fr": "Titre de la section"},
+  "第 {0} 段": {"en": "Paragraph {0}", "fr": "Paragraphe {0}"},
+  "第 {0} 段（共 {1} 段）": {"en": "Paragraph {0} of {1}", "fr": "Paragraphe {0} sur {1}"},
+  "表 {0} 第 {1} 行": {"en": "Table {0}, row {1}", "fr": "Tableau {0}, ligne {1}"},
+  "表 {0}": {"en": "Table {0}", "fr": "Tableau {0}"},
+  "第 {0} 行": {"en": "Row {0}", "fr": "Ligne {0}"},
+  "第 {0} 列": {"en": "Column {0}", "fr": "Colonne {0}"},
+  "在 {0}": {"en": "In {0}", "fr": "Dans {0}"},
+  "在 {0} 节": {"en": "In section {0}", "fr": "Dans la section {0}"},
+  "复制这段原文（长段只复制开头），去 Word 或 PDF 里查找": {"en": "Copy this source text (only the start of a long paragraph) to search for it in Word or the PDF", "fr": "Copier ce texte source (le début seulement pour un long paragraphe) pour le rechercher dans Word ou le PDF"},
+  "找原文：点「复制」，在 Word 或 PDF 里按 ⌘F / Ctrl+F 粘贴即可找到；Word 也可以打开「导航窗格」按章节跳过去。": {"en": "To find a passage: click Copy, then press ⌘F / Ctrl+F in Word or the PDF and paste. In Word you can also open the Navigation pane to jump by section.", "fr": "Pour retrouver un passage : cliquez sur Copier, puis appuyez sur ⌘F / Ctrl+F dans Word ou le PDF et collez. Dans Word, le volet de navigation permet aussi d'aller directement à la section."}
+}

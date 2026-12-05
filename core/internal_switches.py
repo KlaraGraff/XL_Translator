@@ -118,6 +118,11 @@ PDF_INLINE_MATH = "pdf_inline_math"
 # 以前每格各缩各的，同一列 100%、70%、60% 混在一起（core.pdf_vector.column_uniform）。只改字号，不改译文。
 # maple 2026-12-05 定默认开，仍随下一批批测看效果（docs/VERIFICATION_BATCHES.md）。
 PDF_INPLACE_COLUMN_UNIFORM = "pdf_inplace_column_uniform"
+# Word 只靠文字形状认标题（不是标题样式）时，以句末标点结尾的不算标题（core.word_document._detect_heading_level）。
+# 以前「7 pattes à scellement.」被当成第 7 章，后面整段挂错章。这个判断也决定有序组批怎么分章节、上下文包写的
+# 标题路径、封面保护到哪，会改译文，先默认关等批测（docs/VERIFICATION_BATCHES.md）。复核表的位置显示不跟开关，
+# 一直用新判定（core/word_positions.py）。
+WORD_HEADING_SENTENCE_RULE = "word_heading_sentence_rule"
 
 _DEFAULTS: dict[str, bool] = {
     ORDERED_BATCHING: True,
@@ -147,6 +152,7 @@ _DEFAULTS: dict[str, bool] = {
     USER_RULES: True,
     PDF_INLINE_MATH: True,
     PDF_INPLACE_COLUMN_UNIFORM: True,
+    WORD_HEADING_SENTENCE_RULE: False,
 }
 
 _TRUE = {"1", "true", "on", "yes"}

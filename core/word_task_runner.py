@@ -212,6 +212,7 @@ from core.phase_progress import PhaseProgress
 from core.prompt_cache import carry_meter
 from core.request_log import BatchRequestLog
 from engines.base_engine import engine_supports_chat, strip_markdown_json
+from core.word_positions import attach_word_positions
 from settings import AppSettings
 # 以下名字已拆到 core.word_quality_report，这里原样再导出，保持旧的导入路径可用。
 from core.word_quality_report import (  # noqa: F401
@@ -610,6 +611,8 @@ class WordTaskRunner(TextRunnerSharedMixin, BaseTaskRunner):
                     "file": file_identity,
                     "kind": unit.kind,
                     "location": unit.location,
+                    # 补译计划（core/word_coverage.py）的单元格编号是全文连着数的。
+                    "cell_numbering": "document",
                     "location_label": _format_location_label(unit.location),
                     "section_path": unit.section_path or "正文",
                     "snippet": _build_source_excerpt(unit.source_text),
@@ -814,6 +817,9 @@ class WordTaskRunner(TextRunnerSharedMixin, BaseTaskRunner):
         file_results: list[dict] = []
         stopped_message: str | None = None
         fatal_error_message: str | None = None
+        # 复核表「位置」用（core/word_positions.py）：文件标识 → 抽取时读的工作副本 / 成品。
+        self._position_sources: dict[str, Path] = {}
+        self._position_outputs: dict[str, Path] = {}
 
         try:
             config_check = check_translation_api_config(settings)
@@ -1303,6 +1309,16 @@ class WordTaskRunner(TextRunnerSharedMixin, BaseTaskRunner):
                 fallback="出现了未预期的问题，已生成的文件仍可使用。",
             )
         finally:
+            # 复核项补上用户看得懂的位置（「3.2 节 · 第 4 段」）。要在删临时工作副本之前做：
+            # 位置串是按工作副本数的。只是显示，出什么错都不影响任务结果。
+            try:
+                attach_word_positions(
+                    quality_issues,
+                    getattr(self, "_position_sources", {}),
+                    getattr(self, "_position_outputs", {}),
+                )
+            except Exception as exc:  # noqa: BLE001 - 位置只是显示
+                logger.debug(f"Word 复核位置补充失败：{exc!r}")
             # 无论走哪条路径，线程池与临时 docx 都必须被回收。
             if recovery_pool is not None:
                 try:
@@ -2781,6 +2797,10 @@ class WordTaskRunner(TextRunnerSharedMixin, BaseTaskRunner):
                     prepare_message = f"{file_item.name} 准备完成"
                 self._log("INFO", prepare_message)
             process_paths.append(process_path)
+            # 写盘那一步的文件标识按「源目录或第一个文件所在目录」算，抽取这一步按 self._source_root；
+            # 没给源目录时两者不同，两种写法都登记。
+            for position_root in (self._source_root, self._files[0].path.parent if self._files else None):
+                self._position_sources[_file_result_identity(file_item, position_root)] = Path(process_path)
             hidden_content = detect_hidden_word_content(process_path)
             if hidden_content.found:
                 # 真正还读不到的只剩行内内容控件（日期、勾选框）：文字挂在 w:r 上、和正文
@@ -3704,6 +3724,7 @@ class WordTaskRunner(TextRunnerSharedMixin, BaseTaskRunner):
             }
             _publish_word_file(out_path, final_path)
             committed_out_path = final_path
+            self._position_outputs[_file_result_identity(file_item, source_root)] = Path(final_path)
             metadata = build_translation_metadata(
                 surface="word",
                 source_path=file_item.path,
@@ -3955,6 +3976,7 @@ class WordTaskRunner(TextRunnerSharedMixin, BaseTaskRunner):
             severity = str(issue.get("severity") or "needs_review")
             item = {
                 "file": str(issue.get("file") or ""),
+                **({"position": issue["position"]} if issue.get("position") else {}),
                 "section_path": str(issue.get("section_path") or "正文"),
                 "location": str(issue.get("location_label") or "未知位置"),
                 "snippet": str(issue.get("snippet") or ""),
@@ -4678,6 +4700,7 @@ def _remember_coverage_unit_locations(
                 "file": file_name,
                 "kind": unit.kind,
                 "location": unit.location,
+                "cell_numbering": "document",
                 "location_label": _format_location_label(unit.location),
                 "section_path": unit.section_path or "正文",
                 "snippet": _build_source_excerpt(source),
