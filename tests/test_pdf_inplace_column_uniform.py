@@ -15,10 +15,10 @@ from unittest import mock
 
 import pytest
 
-fitz = pytest.importorskip("fitz")
-
 from core.internal_switches import PDF_INPLACE_COLUMN_UNIFORM, env_name, is_enabled
 from core.pdf_vector import column_uniform
+
+fitz = pytest.importorskip("fitz")
 
 
 def _row(rid, x, y, em=10.0, w=60, h=10, rot=0):
