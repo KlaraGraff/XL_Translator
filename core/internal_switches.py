@@ -124,6 +124,11 @@ PDF_INPLACE_COLUMN_UNIFORM = "pdf_inplace_column_uniform"
 # 一直用新判定（core/word_positions.py）。
 WORD_HEADING_SENTENCE_RULE = "word_heading_sentence_rule"
 
+# 记忆库里相似的句子当参考例子（细则第十一节 Q8，core.tm_fuzzy）：翻每批之前给批里每句找记忆库里最相似的
+# 一两条旧译文（整句不同），随批附上当参考，用户改过的优先，不直接套用。maple 2026-12-05「先测试看看效果」：
+# 实验，默认关；maple 看过尺子结果再定开不开，定之前不登记批测。
+TM_FUZZY_EXAMPLES = "tm_fuzzy_examples"
+
 _DEFAULTS: dict[str, bool] = {
     ORDERED_BATCHING: True,
     ORDERED_COLUMNS: True,
@@ -153,6 +158,7 @@ _DEFAULTS: dict[str, bool] = {
     PDF_INLINE_MATH: True,
     PDF_INPLACE_COLUMN_UNIFORM: True,
     WORD_HEADING_SENTENCE_RULE: False,
+    TM_FUZZY_EXAMPLES: False,
 }
 
 _TRUE = {"1", "true", "on", "yes"}

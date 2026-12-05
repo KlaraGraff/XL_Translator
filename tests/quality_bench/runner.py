@@ -101,7 +101,7 @@ def _term_log(app_data: Path) -> list[str]:
         except OSError:
             continue
         for line in text.splitlines():
-            if ("统一用词" in line or "全文审校" in line) and len(lines) < 16:
+            if ("统一用词" in line or "全文审校" in line or "相似句参考" in line) and len(lines) < 16:
                 lines.append(line.strip()[:300])
     return lines
 
@@ -119,6 +119,10 @@ def run_job(doc, target: str, *, model: str, cleaner: str, base_url: str, api_ke
         env.pop("TRANSLATOR_SIDECAR_PARENT_PID", None)
         try:
             _seed(app_data, env, model=model, cleaner=cleaner, base_url=base_url, concurrency=concurrency)
+            from tests.quality_bench import fuzzy_tm
+
+            if fuzzy_tm.enabled():  # Q8: a synthetic memory of similar sentences, in off and on runs alike
+                job["fuzzy_seeded"] = fuzzy_tm.seed(app_data, env, doc.id, target, ROOT)
             source = render(doc, tmp_path / "in")
             options = [arg for value in RUN_OPTIONS.get(doc.fmt, ()) for arg in ("--option", value)]
             done = subprocess.run(

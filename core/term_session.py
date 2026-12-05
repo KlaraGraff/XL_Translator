@@ -115,6 +115,9 @@ class TaskTermSession:
         self._stale_entries: dict[int, str] = {}
         # 关键信息对不上的 {原文: 对不上的几处}（check_key_info）。
         self.key_info_review: dict[str, list[KeyInfoIssue]] = {}
+        # 记忆库相似句当参考（内部开关 tm_fuzzy_examples，默认关；core.tm_fuzzy）。
+        self.fuzzy = None
+        self.fuzzy_stats: dict[str, int] = {"requests": 0, "with_examples": 0, "examples": 0, "manual": 0}
 
     # ── 整段 ──────────────────────────────────────────────────────────────
 
@@ -141,6 +144,7 @@ class TaskTermSession:
             self._log("WARN", "记忆库词条读取失败，本次仅整段复用已有译文，不在句中采用设定译法")
             self.index = TermIndex([])
         self.whole = self.index.resolve_whole(self._text_pairs, has_profile=bool(self.profile))
+        self._load_fuzzy(all_pairs)
         self._add_plain_lookup_hits(tm_manager.lookup_batch)
         self._drop_stale_whole_hits()
         if self.whole.scene_texts:
@@ -354,7 +358,22 @@ class TaskTermSession:
 
     # ── 批次 ──────────────────────────────────────────────────────────────
 
+    def _load_fuzzy(self, pairs: set[str]) -> None:
+        from core.internal_switches import TM_FUZZY_EXAMPLES, is_enabled
+
+        if not is_enabled(TM_FUZZY_EXAMPLES):
+            return
+        from core.tm_fuzzy import FuzzyMemory
+
+        self.fuzzy = FuzzyMemory.load(pairs)
+        if len(self.fuzzy):
+            self._log("INFO", f"记忆库：{len(self.fuzzy)} 条整句译文可作相似句参考，随批附上最相似的几条")
+
     def wrap(self, engine: TranslationEngine) -> TranslationEngine:
+        if self.fuzzy is not None and len(self.fuzzy):
+            from core.tm_fuzzy import FuzzyExampleEngine
+
+            engine = FuzzyExampleEngine(engine, self.fuzzy, self._text_pairs, self.fuzzy_stats)  # type: ignore[assignment]
         # 译成中文时即使记忆库里没有词条也包一层：原文里有拼音人名时随批提醒原样保留。
         name_hints = str(self.target_lang or "").lower().startswith("zh")
         has_entries = self.index is not None and self.index.has_entries
@@ -557,6 +576,13 @@ class TaskTermSession:
         locations_for_text: Callable[[str], list[str]] | None = None,
     ) -> dict[str, object]:
         """记下使用次数，返回任务详情里的「记忆库」一节（结果 ``terms``）。"""
+        if self.fuzzy_stats["requests"] and self.fuzzy is not None:
+            stats = self.fuzzy_stats
+            self._log(
+                "INFO",
+                f"记忆库相似句参考：{stats['requests']} 次请求中 {stats['with_examples']} 次附了参考，"
+                f"共 {stats['examples']} 条（用户改过的 {stats['manual']} 条）",
+            )
         uses: Counter[int] = Counter(self.stats.entry_uses())
         whole_counts = {USAGE_ALWAYS: 0, USAGE_SCENE: 0, USAGE_SEGMENT: 0}
         for text, ids in self.whole.entry_ids.items():
