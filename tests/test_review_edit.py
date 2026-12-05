@@ -257,6 +257,53 @@ class ReviewEditEndToEndTests(IsolatedAppDataTestCase):
         self.assertFalse(state.get("ok"))
         self.assertIn("翻译之后改过", state["message"])
 
+    def test_recording_does_not_change_the_translation(self) -> None:
+        # 留译文记录只是旁听：同一份文件，记和不记，输出逐字节相同（XML 部分）。
+        from api.task_manager import TranslationTaskManager
+
+        for surface, name, make in (("word", "r.docx", _make_docx), ("excel", "r.xlsx", _make_xlsx), ("ext:subtitle", "r.srt", _make_srt)):
+            with self.subTest(surface=surface):
+                path = self.root / name
+                make(path)
+                recorded = self._run(surface, path)
+                ledger = store.load_ledger(recorded["task_id"])
+                assert ledger is not None
+                with_record = _parts(Path(ledger["files"][0]["output_path"]))
+                self._clear_memory()
+                with patch.object(TranslationTaskManager, "_attach_review_recorder", lambda *_a, **_k: None):
+                    plain = self._run(surface, path)
+                self.assertIsNone(store.load_ledger(plain["task_id"]))
+                outputs = [
+                    Path(item.get("output_path") or item.get("output"))
+                    for item in plain["result"].get("files") or []
+                    if isinstance(item, dict) and (item.get("output_path") or item.get("output"))
+                ]
+                self.assertTrue(outputs, plain["result"].get("files"))
+                self.assertEqual(with_record, _parts(outputs[0]))
+                self._clear_memory()
+
+    def test_keep_source_clears_the_review_item(self) -> None:
+        # 模型原样返回长句 → 「保留原文，待复核」；用户选「保留原文」写回后，这一条不再算需复核。
+        OVERRIDE[LONG] = LONG
+        path = self.root / "k.docx"
+        _make_docx(path)
+        status = self._run("word", path)
+        task_id = status["task_id"]
+
+        def pending_reviews(result: dict) -> list[dict]:
+            items = [*(result.get("review") or {}).get("items", [])]
+            return [item for item in items if item.get("severity") == "needs_review"]
+
+        before = pending_reviews(status["result"])
+        self.assertTrue(before, status["result"].get("review"))
+        file_key, row = self._row(self._page(task_id), LONG)
+        self.assertTrue(row["review"])
+        self._edit(task_id, file_key, row["key"], keep_source=True)
+        state = self._rewrite(task_id)
+        self.assertTrue(state.get("ok"), state)
+        after = pending_reviews(self.client.get(f"/api/tasks/{task_id}").json()["result"])
+        self.assertLess(len(after), len(before), after)
+
     def test_undo_one_and_undo_all(self) -> None:
         path = self.root / "u.xlsx"
         _make_xlsx(path)
@@ -267,6 +314,11 @@ class ReviewEditEndToEndTests(IsolatedAppDataTestCase):
         self._edit(task_id, file_key, row["key"], value="Railing")
         self._edit(task_id, file_key, row2["key"], value="Reinforced concrete")
         self.assertEqual(self._page(task_id)["totals"]["pending"], 2)
+        # 任务详情标题行用的摘要：一结束就能问到（译文记录赶在终态之前存好）
+        summary = self.client.get(f"/api/tasks/{task_id}/review-edit/summary").json()
+        self.assertTrue(summary["available"])
+        self.assertEqual(summary["totals"]["pending"], 2)
+        self.assertEqual(self.client.get("/api/tasks/no-such-task/review-edit/summary").json()["available"], False)
         self._edit(task_id, file_key, row["key"], undo=True)
         self.assertEqual(self._page(task_id)["totals"]["pending"], 1)
         self.assertEqual(self.client.delete(f"/api/tasks/{task_id}/review-edit/edits").status_code, 200)

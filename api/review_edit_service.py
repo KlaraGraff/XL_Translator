@@ -19,7 +19,7 @@ from api.task_contracts import TaskConflictError, TaskInputError
 from core.review_edit import history as review_history
 from core.review_edit import memory as review_memory
 from core.review_edit import store
-from core.review_edit.rewrite import RewriteError, rewrite
+from core.review_edit.rewrite import RewriteError, drop_confirmed, rewrite
 from core.review_edit.surfaces import review_edit_supported
 
 #: 界面上「保留原文」那一格。
@@ -102,6 +102,7 @@ class ReviewEditService:
                     "reason": row.get("reason") or "",
                     "count": row.get("count"),
                     "issue": row.get("issue"),
+                    "location": row.get("location") or "",
                     "before": [_clip(text) for text in sources[max(0, index - _CONTEXT_ITEMS):index]],
                     "after": [_clip(text) for text in sources[index + 1:index + 1 + _CONTEXT_ITEMS]],
                     "order": index,
@@ -129,6 +130,23 @@ class ReviewEditService:
             "totals": totals,
             "rewrite": rewrite_state,
             "last_rewrite": (ledger.get("rewrites") or [None])[-1],
+            "max_len": review_memory.current_max_len(),
+        }
+
+    def summary(self, task_id: str) -> dict[str, Any]:
+        """任务详情标题行用：能不能打开「复核译文」、改了几条。不抛错，打不开时 available=False。"""
+        try:
+            page = self.page(task_id)
+        except (TaskInputError, TaskConflictError, LookupError) as exc:
+            return {"available": False, "reason": str(exc)}
+        return {
+            "available": True,
+            "kind": page["kind"],
+            "rewritable": page["rewritable"],
+            "reason": page["reason"],
+            "totals": page["totals"],
+            "rewrite": page["rewrite"],
+            "max_len": review_memory.current_max_len(),
         }
 
     # ── 改一条 / 撤销 ───────────────────────────────────
@@ -251,7 +269,14 @@ class ReviewEditService:
             lines.append(f"· 另有 {len(changed) - 50} 条")
         if remembered:
             lines.append(f"已存进记忆库 {remembered} 条（短的始终采用，长句只在整句相同时复用）")
-        self._tasks.apply_review_rewrite(task_id, outcome.result, lines, manual_count=manual)
+        confirmed = {
+            str(row.get("source") or "")
+            for entry in ledger.get("files") or []
+            for row in entry.get("rows") or []
+            if row.get("applied") is not None
+        }
+        result = drop_confirmed(outcome.result, confirmed)
+        self._tasks.apply_review_rewrite(task_id, result, lines, manual_count=manual)
         return {"ok": True, "message": "", "count": len(changed), "files": outcome.written, "remembered": remembered}
 
     # ── Excel 导出 / 导入 ────────────────────────────────
@@ -265,8 +290,9 @@ class ReviewEditService:
 
         page = self.page(task_id)
         workbook = Workbook()
-        sheet = workbook.active
-        sheet.title = "复核译文"
+        sheet = workbook.create_sheet("复核译文", 0)
+        for extra in workbook.worksheets[1:]:
+            workbook.remove(extra)
         sheet.append(list(_EXPORT_HEADERS))
         for cell in sheet[1]:
             cell.font = Font(bold=True)
@@ -370,6 +396,7 @@ class ReviewEditService:
             "totals": totals,
             "rewrite": review.get("rewrite") or {"active": False},
             "last_rewrite": None,
+            "max_len": review_memory.current_max_len(),
         }
 
     def _cad_save(self, task_id: str, file_key: str, changes: Mapping[str, str | None]) -> dict[str, Any]:

@@ -384,3 +384,37 @@ def test_importing_an_older_export_keeps_edits_made_since(tmp_path, monkeypatch)
     buffer = BytesIO()
     workbook.save(buffer)
     assert parse_workbook(load_review(batch), buffer.getvalue()) == {key: {"墙体拆除图": "Démolition"}}
+
+
+def test_review_edit_page_works_for_cad(tmp_path, monkeypatch):
+    # 任务详情「复核译文」：CAD 走同一套接口（页、改一条、保留原文、撤销全部、写回、导出）。
+    import time
+
+    from core import tm_manager
+
+    batch = _run_task(tmp_path, monkeypatch)
+    monkeypatch.setattr(tm_manager, "DB_PATH", tmp_path / "tm.db")
+    monkeypatch.setattr("api.cad_review_service.probe_status", lambda: {"converter": None})
+    with _client(_Tasks(batch)) as client:
+        summary = client.get("/api/tasks/t1/review-edit/summary").json()
+        assert summary["available"] and summary["kind"] == "cad", summary
+        page = client.get("/api/tasks/t1/review-edit").json()
+        file_key = page["files"][0]["key"]
+        sources = [row["source"] for row in page["files"][0]["rows"]]
+        assert "天花图" in sources
+        saved = client.put("/api/tasks/t1/review-edit/edits", json={"file": file_key, "key": "天花图", "value": "Faux plafond"})
+        assert saved.json() == {"pending": 1}, saved.text
+        assert client.get("/api/tasks/t1/review-edit/summary").json()["totals"]["pending"] == 1
+        assert client.delete("/api/tasks/t1/review-edit/edits").json() == {"pending": 0}
+        client.put("/api/tasks/t1/review-edit/edits", json={"file": file_key, "key": "天花图", "value": "Faux plafond"})
+        assert client.get("/api/tasks/t1/review-edit/export").status_code == 200
+        started = client.post("/api/tasks/t1/review-edit/rewrite")
+        assert started.status_code == 200, started.text
+        for _ in range(100):
+            rewrite = client.get("/api/tasks/t1/review-edit").json()["rewrite"]
+            if not rewrite["active"]:
+                break
+            time.sleep(0.05)
+        assert rewrite["results"][0]["ok"], rewrite
+        output = tmp_path / "results" / page["files"][0]["output_name"]
+        assert "Faux plafond" in _texts(output)

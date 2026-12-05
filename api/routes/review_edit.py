@@ -31,6 +31,10 @@ def register(app: FastAPI) -> None:
     def review_edit_page(task_id: str) -> dict[str, Any]:
         return _service().page(task_id)
 
+    @app.get("/api/tasks/{task_id}/review-edit/summary")
+    def review_edit_summary(task_id: str) -> dict[str, Any]:
+        return _service().summary(task_id)
+
     @app.put("/api/tasks/{task_id}/review-edit/edits")
     def review_edit_save(task_id: str, payload: ReviewEditSaveRequest) -> dict[str, Any]:
         value = None if payload.undo else payload.value

@@ -93,14 +93,9 @@ class CadReviewService:
         source_lang = str(options.get("source_lang") or "auto")
         # 短的存成始终采用，长句只整段复用（maple 2026-12-05）。以前长句也存成始终采用，会被当成
         # 词条塞进别的句子的提示里。
-        try:
-            from settings import load_settings
-
-            max_len = int(load_settings().tm.max_len)
-        except Exception as exc:  # noqa: BLE001 - 读不到设置按默认值
-            logger.debug(f"[CAD 对照表] 读不到记忆库设置，按默认：{exc!r}")
-            from config import DEFAULT_MAX_LEN as max_len
-        return review_memory.remember(saved.items(), source_lang=source_lang, target_lang=target, max_len=max_len)
+        return review_memory.remember(
+            saved.items(), source_lang=source_lang, target_lang=target, max_len=review_memory.current_max_len()
+        )
 
     @staticmethod
     def _options_of(manifest: Path) -> dict[str, Any]:

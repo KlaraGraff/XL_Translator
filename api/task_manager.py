@@ -2067,6 +2067,8 @@ class TranslationTaskManager:
             # 它就记成「没有」。也要赶在 runner 换成 RetiredRunner 之前（连接摘要
             # 用它冻结的那份设置）。
             self._archive_diagnostics(task)
+            # 「复核译文」的译文记录也赶在终态之前存好：界面一看到任务结束就会问能不能打开。
+            self._save_review_ledger(task, state, result)
             task.terminal = True
             task.updated_at = time.time()
             # Append while still holding the condition (it is reentrant): a
@@ -2074,7 +2076,6 @@ class TranslationTaskManager:
             # event, or an SSE stream ends cleanly without ever carrying it.
             self._append_event(task, event_type, task.result)
         task.lease.release()
-        self._save_review_ledger(task, state, result)
         self._retire_terminal_task(task)
 
     # ── 复核译文：任务的译文记录 ─────────────────────────
@@ -2098,7 +2099,8 @@ class TranslationTaskManager:
         self._review_recorders[task_id] = (recorder, prepared)
 
     def _save_review_ledger(self, task: ApiTask, state: str, result: dict[str, Any]) -> None:
-        entry = self._review_recorders.pop(task.task_id, None)
+        recorders = getattr(self, "_review_recorders", None)
+        entry = recorders.pop(task.task_id, None) if recorders is not None else None
         if entry is None:
             return
         recorder, prepared = entry

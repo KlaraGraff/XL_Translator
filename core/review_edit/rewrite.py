@@ -24,7 +24,7 @@ from typing import Any
 
 from loguru import logger
 
-from core.review_edit import store
+from core.review_edit import core_state, store
 from core.review_edit.replay import Plan
 
 _RUN_TIMEOUT_SECONDS = 1800
@@ -100,7 +100,9 @@ def plan_edits(ledger: Mapping[str, Any], edits: Mapping[str, Mapping[str, str]]
 
 
 def _message_payload(message: Any) -> dict[str, Any]:
-    return asdict(message) if is_dataclass(message) else dict(message or {})
+    if is_dataclass(message) and not isinstance(message, type):
+        return asdict(message)
+    return dict(message) if isinstance(message, Mapping) else {}
 
 
 def _run(runner: Any, *, stop_requested: Callable[[], bool] | None) -> Any:
@@ -204,3 +206,42 @@ def _find_staged(staging: Path, output: Path, payload: Mapping[str, Any]) -> Pat
         if value and Path(value).name == output.name and Path(value).is_file():
             return Path(value)
     return None
+
+
+def drop_confirmed(result: dict[str, Any], sources: set[str]) -> dict[str, Any]:
+    """用户在「复核译文」里改过或确认保留原文的那几段，不再算需复核。
+
+    写文件之后的成品体检（输出里还有没译的原文……）不知道「保留原文」是用户定的，会再报一遍；
+    这里按原文把这些条目从复核清单里拿掉，计数跟着改。
+    """
+    if not sources:
+        return result
+    out = dict(result)
+
+    def keep(item: Any) -> bool:
+        return not any(core_state.issue_is_about(item, source) for source in sources)
+
+    removed = 0
+    if isinstance(out.get("issues"), list):
+        out["issues"] = [item for item in out["issues"] if keep(item)]
+    if isinstance(out.get("review_items"), list):
+        out["review_items"] = [item for item in out["review_items"] if keep(item)]
+    review = out.get("review")
+    if isinstance(review, dict) and isinstance(review.get("items"), list):
+        review = dict(review)
+        items = [item for item in review["items"] if keep(item)]
+        removed = len(review["items"]) - len(items)
+        review["items"] = items
+        if "total_count" in review:
+            review["total_count"] = len(items)
+        if isinstance(review.get("counts"), dict):
+            counts: dict[str, int] = {}
+            for item in items:
+                severity = str(item.get("severity") or "") if isinstance(item, dict) else ""
+                counts[severity] = counts.get(severity, 0) + 1
+            review["counts"] = counts
+        out["review"] = review
+    kpi = out.get("kpi")
+    if removed and isinstance(kpi, dict) and isinstance(kpi.get("review_text_count"), int):
+        out["kpi"] = {**kpi, "review_text_count": max(0, kpi["review_text_count"] - removed)}
+    return out

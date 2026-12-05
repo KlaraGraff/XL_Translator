@@ -70,3 +70,15 @@ def remember(
     except Exception as exc:  # noqa: BLE001 - 记忆库出错不能让写回失败
         logger.warning(f"[复核译文] 修改未能存进记忆库：{exc!r}")
     return count
+
+
+def current_max_len() -> int:
+    """记忆库设置里的「短词」长度上限；读不到设置按默认值。"""
+    try:
+        from settings import load_settings
+
+        return int(load_settings().tm.max_len)
+    except Exception:  # noqa: BLE001 - 读不到设置按默认值
+        from config import DEFAULT_MAX_LEN
+
+        return int(DEFAULT_MAX_LEN)

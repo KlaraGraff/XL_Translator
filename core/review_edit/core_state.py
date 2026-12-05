@@ -15,6 +15,7 @@
 from __future__ import annotations
 
 import pickle
+import re
 from collections.abc import Iterable, Mapping
 from typing import Any
 
@@ -125,6 +126,9 @@ def _issue_source(issue: Mapping[str, Any]) -> str:
     return ""
 
 
+_ELLIPSIS_RE = re.compile(r"…+|\.{3,}")
+
+
 def issue_is_about(issue: Any, source: str) -> bool:
     if not isinstance(issue, Mapping):
         return False
@@ -135,9 +139,12 @@ def issue_is_about(issue: Any, source: str) -> bool:
         return False
     if snippet == source:
         return True
-    if "……" in snippet:  # Excel 的摘录是「开头……结尾」
-        head, _, tail = snippet.partition("……")
+    # 摘录是「开头……结尾」（Excel 用「……」，Word 报告用「......」）：开头、结尾都对得上就是这段。
+    parts = [part for part in _ELLIPSIS_RE.split(snippet) if part.strip()]
+    if len(parts) >= 2:
         compact = " ".join(source.split())
+        head = " ".join(parts[0].split())
+        tail = " ".join(parts[-1].split())
         return bool(head) and compact.startswith(head) and compact.endswith(tail)
     stem = snippet.rstrip("…").rstrip(".").rstrip()
     return snippet != stem and len(stem) >= 8 and source.startswith(stem)

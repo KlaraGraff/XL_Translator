@@ -82,8 +82,9 @@ def _outputs_by_source(result: Mapping[str, Any], source_root: Path) -> dict[str
 
 
 def _result_issues(result: Mapping[str, Any]) -> list[Any]:
-    review = result.get("review") if isinstance(result.get("review"), Mapping) else {}
-    return [*(result.get("issues") or []), *(review.get("items") or [])]
+    review = result.get("review")
+    items = review.get("items") if isinstance(review, Mapping) else None
+    return [*(result.get("issues") or []), *(items or [])]
 
 
 def _task_rows(recorder: Recorder, paths: list[Path], result: Mapping[str, Any]) -> list[list[dict[str, Any]]]:

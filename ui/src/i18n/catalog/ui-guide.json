@@ -179,8 +179,8 @@
     "en": "Drawing converter not connected",
     "fr": "Convertisseur de plans non connecté"
   },
-  "翻译完成后，可在「任务」中打开「查看与修改译文」，逐条修改后重新写回图纸，无需再次调用模型。": {
-    "en": "After translation, open “Review and edit translations” in Tasks to edit entries one by one and write them back into the drawing, without calling the model again.",
+  "翻译完成后，可在「任务」中打开「复核译文」，逐条修改后重新写回图纸，无需再次调用模型。": {
+    "en": "After translation, open “Review translations” in Tasks to edit entries one by one and write them back into the drawing, without calling the model again.",
     "fr": "Après la traduction, ouvrez « Consulter et modifier les traductions » dans Tâches pour modifier les entrées une à une et les réécrire dans le plan, sans rappeler le modèle."
   },
   "三种方式适合的页面不同；自动组合会逐页选用合适的方式。": {
