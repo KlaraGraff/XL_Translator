@@ -1764,6 +1764,9 @@ class PdfImageTranslationRunner(
         self._babeldoc_reason: str | None = None
         # 页面翻译开始前已经译好的页数（段落重排通过检查的），转 Word 的进度接着它算。
         self._pretranslated_pages = 0
+        # 段落重排接统一核心（开关 pdf_reflow_core，core/pdf_reflow_core.py）：记忆库会话和每页需复核段数。
+        self._reflow_memory = None
+        self._reflow_review: dict[tuple[str, int], int] = {}
 
     @property
     def task_id(self) -> str:
@@ -3887,12 +3890,13 @@ class PdfImageTranslationRunner(
             self._log("ERROR", f"[{record.name}] {record.error}")
 
     def _terms_result(self) -> dict[str, Any]:
-        """任务详情里的「记忆库」一节：转 Word 的各段正文 + 原位替换的各页，合成一份。"""
+        """任务详情里的「记忆库」一节：转 Word 的各段正文 + 原位替换的各页 + 段落重排接统一核心的页，合成一份。"""
         from core.term_session import merge_term_results
 
         parts: list[dict[str, Any]] = list(self._word_terms)
-        memory = getattr(self._inplace_hooks, "memory", None)
-        if memory is not None:
+        for memory in (getattr(self._inplace_hooks, "memory", None), self._reflow_memory):
+            if memory is None:
+                continue
             try:
                 parts.append(memory.finish())
             except Exception as exc:  # noqa: BLE001 - statistics never fail a finished task
