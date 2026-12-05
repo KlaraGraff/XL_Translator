@@ -2676,6 +2676,7 @@ def _clone_original_sheets(
     if sheets_el is None:
         return 0
     frozen_total = 0
+    chart_names = _ChartNames(workbook_root)
 
     used_names = {
         str(el.get("name") or "")
@@ -2733,6 +2734,7 @@ def _clone_original_sheets(
                     snapshot.owned_rels.get(source_part),
                     nested=snapshot.nested_parts,
                     cloned=cloned_nested,
+                    chart_names=chart_names,
                     clone_title=title,
                     sheet_name=snapshot.name,
                 )
@@ -2851,6 +2853,7 @@ def _clone_owned_part(
     cloned: dict[str, str] | None = None,
     clone_title: str = "",
     sheet_name: str = "",
+    chart_names: _ChartNames | None = None,
 ) -> str:
     new_part = _next_free_part(package, source_part)
     package.write(new_part, data)
@@ -2859,7 +2862,16 @@ def _clone_owned_part(
         # （nested 里有的）各复制一份，关系指向复制件。
         if nested:
             rels_data = _clone_nested_rels(
-                package, content_types, source_part, new_part, rels_data, nested, cloned if cloned is not None else {}, clone_title, sheet_name
+                package,
+                content_types,
+                source_part,
+                new_part,
+                rels_data,
+                nested,
+                cloned if cloned is not None else {},
+                clone_title,
+                sheet_name,
+                chart_names,
             )
         package.write(_rels_path(new_part), rels_data)
     content_type = content_types.content_type_of(source_part)
@@ -2880,6 +2892,7 @@ def _clone_nested_rels(
     cloned: dict[str, str],
     clone_title: str,
     sheet_name: str,
+    chart_names: _ChartNames | None = None,
 ) -> bytes:
     rels_root = _parse(rels_data)
     for rel in rels_root:
@@ -2894,6 +2907,8 @@ def _clone_nested_rels(
             target_data, target_rels = entry
             if sheet_name and clone_title and target.startswith("xl/charts/"):
                 target_data = _point_chart_at(target, target_data, sheet_name, clone_title)
+                if chart_names is not None:
+                    target_data = chart_names.point_at(target_data, sheet_name, clone_title)
             copy_part = _clone_owned_part(
                 package,
                 content_types,
@@ -2904,10 +2919,72 @@ def _clone_nested_rels(
                 cloned=cloned,
                 clone_title=clone_title,
                 sheet_name=sheet_name,
+                chart_names=chart_names,
             )
             cloned[target] = copy_part
         rel.set("Target", _relative_part(new_part, copy_part))
     return _serialize(rels_root)
+
+
+_CX_F = "{http://schemas.microsoft.com/office/drawing/2014/chartex}f"
+_XLCHART_NAME = re.compile(r"_xlchart\.v(\d+)\.(\d+)$")
+
+
+class _ChartNames:
+    """新式图表（瀑布图等）不直接写格子引用，写的是工作簿里的隐藏定义名 ``_xlchart.v1.N``。
+
+    原文分表复制出来的图表要画原文表的数：照原来那个名字再建一个指向原文表的，图表改用新名字。
+    """
+
+    def __init__(self, workbook_root) -> None:
+        self._root = workbook_root
+        self._copies: dict[tuple[str, str], str] = {}
+
+    def _names(self):
+        container = self._root.find(_m("definedNames"))
+        return container, ({} if container is None else {el.get("name"): el for el in container if el.get("name")})
+
+    def point_at(self, data: bytes, sheet_name: str, clone_title: str) -> bytes:
+        if b"_xlchart." not in data:
+            return data
+        root = _parse(data)
+        changed = False
+        for node in root.iter(_CX_F):
+            name = (node.text or "").strip()
+            if _XLCHART_NAME.match(name):
+                new_name = self._copy(name, sheet_name, clone_title)
+                if new_name:
+                    node.text = new_name
+                    changed = True
+        return _serialize(root) if changed else data
+
+    def _copy(self, name: str, sheet_name: str, clone_title: str) -> str:
+        key = (name, clone_title)
+        if key in self._copies:
+            return self._copies[key]
+        from core.excel_sheet_naming import UnsafeSheetRename, _rewrite_formula
+
+        container, names = self._names()
+        source = names.get(name)
+        if container is None or source is None or not source.text:
+            return ""
+        try:
+            formula = _rewrite_formula(source.text, {sheet_name: clone_title})
+        except UnsafeSheetRename:
+            return ""
+        if formula == source.text:
+            return ""
+        version = _XLCHART_NAME.match(name).group(1)  # type: ignore[union-attr]
+        used = [int(m.group(2)) for item in names if (m := _XLCHART_NAME.match(item)) and m.group(1) == version]
+        new_name = f"_xlchart.v{version}.{max(used, default=-1) + 1}"
+        element = etree.SubElement(container, _m("definedName"))
+        element.set("name", new_name)
+        for attr, value in source.attrib.items():
+            if attr != "name":
+                element.set(attr, value)
+        element.text = formula
+        self._copies[key] = new_name
+        return new_name
 
 
 def _point_chart_at(part: str, data: bytes, sheet_name: str, clone_title: str) -> bytes:
