@@ -471,6 +471,7 @@ status | stop`（源码里 `./.venv/bin/python3 -m cli …`）。`scripts/launch
 | `ui/src/guide.ts` | 各页「使用说明」（maple 2026-12-05 定的方案；前身是 2026-10-27 的 PDF / CAD 首次使用指引） |
 | `ui/src/icons.ts` | V9 图标库 —— 从 docs/archive/mockups/2026-08-06_v9_full_redesign.html 的 <symbol> 定义原样迁移 |
 | `ui/src/markdown.ts` | 更新说明的极简 Markdown 渲染器 |
+| `ui/src/model-missing.ts` | 还没连文本翻译模型时的「还差一步：连接翻译模型」：首页「已就绪」一栏和各翻译页顶部说同一句话、给同一个按钮 |
 | `ui/src/model-pill.ts` | 顶栏右侧「当前模型」药丸的数据来源 |
 | `ui/src/morph.ts` | 原地更新：把新建好的一棵 DOM 套到页面上已有的那棵上，能留的旧节点留着，只改属性和文字 |
 | `ui/src/motion.ts` | 动效开关与参数（V10.3「流光」） |
