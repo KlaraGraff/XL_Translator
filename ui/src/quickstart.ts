@@ -11,14 +11,15 @@
 //   2. 帮助页 hero「重新查看快速开始」按钮调用 showQuickStart()。
 //   3. 设置页「数据与维护」子页「快速开始 · 重新显示」按钮调用 showQuickStart()。
 
-import { navigate } from "./router";
+import { navigate, type ViewId } from "./router";
+import { TRANSLATE_SIDE_ITEMS_EVENT, translateSideItemList } from "./shell";
 import { openModal, createButton, type ModalHandle } from "./components";
 import { ApiClient } from "./api-client";
 import { t } from "./i18n";
 import "./quickstart.css";
 
 type JsonObject = Record<string, unknown>;
-type QuickStartDestination = "config" | "excel" | "word" | "pdf" | "cad" | "feedback";
+type QuickStartDestination = "config" | "feedback" | ViewId;
 
 const client = new ApiClient();
 let connectPromise: Promise<void> | null = null;
@@ -88,6 +89,45 @@ function buildStep(title: string, body: string, actions?: HTMLElement[]): HTMLDi
   return step;
 }
 
+/** 内置类型在按钮上用短名（侧栏写「Excel 表格」，按钮写「Excel」）；扩展类型用侧栏上的名字。 */
+function shortTypeLabel(id: string, label: string): string {
+  const short: Record<string, () => string> = {
+    excel: () => "Excel",
+    word: () => "Word",
+    pdf: () => t("PDF / 图片"),
+    cad: () => t("CAD 图纸"),
+  };
+  return short[id]?.() ?? label;
+}
+
+/**
+ * 左边栏「翻译」组里的每个类型一个按钮（帮助页「三步开始」和快速开始共用），
+ * 侧栏加了新类型（装了扩展、在「扩展」页打开显示）这里自动跟着有。
+ * 返回一个 display: contents 的容器：首次启动时快速开始比侧栏读到设置还早弹出，
+ * 侧栏重画后（TRANSLATE_SIDE_ITEMS_EVENT）按钮跟着重排。
+ */
+export function translateTypeButtons(onPick: (id: ViewId) => void, variant?: "ghost"): HTMLElement {
+  const wrap = document.createElement("span");
+  wrap.style.display = "contents";
+  const paint = () => {
+    wrap.replaceChildren(...translateSideItemList().map((item) =>
+      createButton({ label: shortTypeLabel(item.id, item.label()), size: "mini", variant, onClick: () => onPick(item.id) })));
+  };
+  paint();
+  // 放进页面后又被拿掉（弹窗关了、离开帮助页）就不再听。
+  let shown = false;
+  const onChange = () => {
+    if (wrap.isConnected) shown = true;
+    else if (shown) {
+      window.removeEventListener(TRANSLATE_SIDE_ITEMS_EVENT, onChange);
+      return;
+    }
+    paint();
+  };
+  window.addEventListener(TRANSLATE_SIDE_ITEMS_EVENT, onChange);
+  return wrap;
+}
+
 function finish(destination?: QuickStartDestination): void {
   activeHandle?.close();
   activeHandle = null;
@@ -114,17 +154,13 @@ function openQuickStartModal(): void {
     ),
     buildStep(
       t("2. 选择文件类型与语言"),
-      t("进入 Excel、Word、PDF / 图片或 CAD 图纸页面。源语言默认自动识别，PDF 和图片只需选择目标语言。"),
-      [
-        createButton({ label: "Excel", size: "mini", onClick: () => finish("excel") }),
-        createButton({ label: "Word", size: "mini", onClick: () => finish("word") }),
-        createButton({ label: t("PDF / 图片"), size: "mini", onClick: () => finish("pdf") }),
-        createButton({ label: t("CAD 图纸"), size: "mini", onClick: () => finish("cad") }),
-      ],
+      // 类型清单：scripts/check_docs.py 查这句列全了左边栏默认显示的翻译类型。
+      t("进入 Excel、Word、PPT、PDF / 图片或 CAD 图纸页面。源语言默认自动识别，PDF 和图片只需选择目标语言。"),
+      [translateTypeButtons((id) => finish(id))],
     ),
     buildStep(
       t("3. 选择文件并开始"),
-      t("点击路径栏右侧的「选择」选择文件或文件夹，勾选要翻译的文件，确认右侧选项后点击「开始翻译」。开始后修改的设置仅对下一次任务生效。"),
+      t("把文件拖进首页或对应页面（也可以点「选择文件」），勾选要翻译的文件，确认右侧选项后点击「开始翻译」。开始后修改的设置仅对下一次任务生效。"),
     ),
   );
   // 不算翻译步骤，单独放在三步之后：首次使用就知道有问题可以反馈、处理完会收到邮件。
