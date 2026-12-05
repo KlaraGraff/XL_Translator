@@ -19,8 +19,19 @@ const NO_LINE_START = /^[，。、；：？！）」』》〉】〕〗”’…�
 const NO_LINE_END = /[（「『《〈【〔〖“‘([{]$/u;
 /** 单独成词时跟着前一个词走的字（「翻译的」「好了」不在「的」「了」前断）。 */
 const CLINGY = /^[的了着过吗呢吧啊呀嘛地得们]$/u;
+/** 单独成词时和后一个词连着的字（「未 / 开始」「已 / 完成」不在中间断）。 */
+const PREFIX = /[未已]/u;
 /** 这些地方的字不动：代码、可编辑区、图形里的字。 */
 const SKIP = "script, style, textarea, pre, code, svg, [contenteditable], .no-word-wrap";
+/**
+ * 界面常用词，分词词典会切开它们（「单元 / 格」「工作 / 表」「审 / 校」），这里整个不拆。
+ * 新加界面用词被切开时（ui_text_fit_check 的「中文词中间断行」看不出来，词典认为那是词界），往这里加。
+ */
+export const KEEP_WORDS = [
+  "单元格", "工作表", "工作簿", "工作区", "记忆库", "术语表", "文本框", "文件夹", "页眉", "页脚",
+  "审校", "进行中", "排队中", "翻译中", "读取中", "处理中", "导入中", "导出中",
+];
+const KEEP_RE = new RegExp(KEEP_WORDS.join("|"), "gu");
 
 interface Split {
   /** 切开前的全文。 */
@@ -47,9 +58,14 @@ function getSegmenter(): Intl.Segmenter | null {
 export function phraseChunks(text: string): string[] {
   const seg = getSegmenter();
   if (!seg || !HAN.test(text)) return [text];
+  // KEEP_WORDS 里每个词内部的位置都不许断。
+  const keep = new Set<number>();
+  for (const match of text.matchAll(KEEP_RE)) {
+    for (let i = 1; i < match[0].length; i += 1) keep.add((match.index ?? 0) + i);
+  }
   const chunks: string[] = [];
   let current = "";
-  for (const { segment } of seg.segment(text)) {
+  for (const { segment, index } of seg.segment(text)) {
     if (!current) {
       current = segment;
       continue;
@@ -63,6 +79,8 @@ export function phraseChunks(text: string): string[] {
       !NO_LINE_START.test(segment) &&
       !NO_LINE_END.test(current) &&
       !CLINGY.test(segment) &&
+      !PREFIX.test(prevChar) &&
+      !keep.has(index) &&
       // 数字和后面的量词、单位连着（「7 项」「3页」）。
       !(/\p{N}$/u.test(current) && HAN.test(nextChar) && segment.length === 1);
     if (breakable) {
@@ -76,9 +94,21 @@ export function phraseChunks(text: string): string[] {
   return chunks;
 }
 
+/**
+ * 本来就不换行的元素（white-space: nowrap / pre，表头、状态徽章、按钮）里不插断行点：
+ * Chromium（Windows 版的 WebView2 同内核）在 nowrap 里也会在 <wbr> 处断行，
+ * 「单元格外内容」「未开始」就被拆成两三行。white-space 会继承，看父元素的计算样式就够。
+ */
+function noWrap(parent: Element): boolean {
+  const style = getComputedStyle(parent);
+  const mode = (style as CSSStyleDeclaration & { textWrapMode?: string }).textWrapMode;
+  if (mode === "nowrap") return true;
+  return /^(nowrap|pre)$/.test(style.whiteSpace);
+}
+
 function skipped(node: Text): boolean {
   const parent = node.parentElement;
-  return !parent || parent.closest(SKIP) !== null;
+  return !parent || parent.closest(SKIP) !== null || noWrap(parent);
 }
 
 function unsplit(node: Text, info: Split): void {
