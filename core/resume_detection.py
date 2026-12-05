@@ -19,7 +19,11 @@ from loguru import logger
 from core.bilingual_writer import bilingual_output_name
 from core.bilingual_writer import _sanitize_filename_fragment as _sanitize_bilingual_fragment
 from core.excel_coverage import build_excel_coverage_plan, workbook_sheet_titles
-from core.file_scanner import GENERATED_OUTPUT_DIR_MARKER
+from core.output_dir_names import (
+    generated_output_dir_prefixes,
+    generated_output_dir_timestamp,
+    is_generated_output_dir_name,
+)
 from core.language_registry import get_target_lang_display
 from core.output_metadata import read_translation_metadata
 from core.pdf_image_translation import (
@@ -33,9 +37,6 @@ from core.word_document import _normalize_word_output_name
 _MAX_CANDIDATES = 5
 _DEFAULT_SOURCE_LANG = "zh"
 
-_TIMESTAMP_RE = re.compile(
-    re.escape(GENERATED_OUTPUT_DIR_MARKER) + r"(\d{8}_\d{6})(?:_\d+)?$"
-)
 
 
 def _safe_int(value: Any) -> int:
@@ -55,14 +56,15 @@ def _glob_output_dirs(parent: Path, root_name: str) -> list[Path]:
     # 不用 glob：root_name 是用户的文件夹名，含 [ ] * ? 这类通配符元字符时
     # glob 会把它当模式解释（「附件[终稿]」反而匹配不到自己的产物目录）。
     # iterdir + 前缀字面量比对，任何名字都按字面处理。
-    prefix = f"{root_name}{GENERATED_OUTPUT_DIR_MARKER}"
+    # 四种界面语言建的都算（换了界面语言也能续上次的）。
+    prefixes = generated_output_dir_prefixes(root_name)
     try:
         if not parent.is_dir():
             return []
         return [
             candidate
             for candidate in parent.iterdir()
-            if candidate.name.startswith(prefix) and candidate.is_dir()
+            if candidate.name.startswith(prefixes) and candidate.is_dir()
         ]
     except OSError:
         return []
@@ -84,10 +86,10 @@ def _root_output_dirs(root: Path, custom_output_root: Path | None) -> list[Path]
 
 
 def _dir_timestamp(dirpath: Path) -> datetime:
-    match = _TIMESTAMP_RE.search(dirpath.name)
-    if match:
+    stamp = generated_output_dir_timestamp(dirpath.name)
+    if stamp:
         try:
-            return datetime.strptime(match.group(1), "%Y%m%d_%H%M%S")
+            return datetime.strptime(stamp, "%Y%m%d_%H%M%S")
         except ValueError:
             pass
     try:
@@ -113,7 +115,7 @@ def _is_valid_preferred_dir(preferred_dir: str | None) -> Path | None:
             return None
     except OSError:
         return None
-    if GENERATED_OUTPUT_DIR_MARKER not in path.name:
+    if not is_generated_output_dir_name(path.name):
         return None
     return path
 

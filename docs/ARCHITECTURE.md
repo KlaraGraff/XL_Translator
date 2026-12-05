@@ -223,7 +223,8 @@ adapters/<id>/
   5. 还原标记，做残留原文体检（`run_residual_pass`），按单元记进 `UnitLedger`。带段内格式的单元：模型带回的
      标记去掉后与定稿一致就直接用，否则（记忆库命中、混合内容那一路、标记丢了、体检改过）用 `place_marks` 让模型
      只补标记，补不上的 `marked_translation` 留空。
-  6. `write` 到 `{来源文件夹}_翻译输出_{时间}/`（页面「输出位置」选了自定义时放在那个文件夹里，
+  6. `write` 到 `{来源文件夹}_翻译输出_{时间}/`（「翻译输出」随界面语言变成 Translation / Traduction / 翻譯輸出，
+     起名和认名都在 `core/output_dir_names.py`；页面「输出位置」选了自定义时放在那个文件夹里，
      `settings.extensions[<id>].use_custom_output_dir` / `custom_output_dir`）下与来源相同的相对路径，文件名
      `{原名}_{目标语言}[_双语].{扩展名}`。
 

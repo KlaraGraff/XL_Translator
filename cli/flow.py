@@ -15,6 +15,7 @@ from typing import Any
 
 from core.engine_client import EngineClient, EngineError, TaskEvent
 from core.format_adapter import format_number_value, parse_number_value
+from core.output_dir_names import is_generated_output_dir_name
 
 EXIT_OK = 0
 EXIT_FAILED = 1
@@ -221,6 +222,7 @@ def _suffixes_under(root: Path) -> list[str]:
             name
             for name in directories
             if not name.startswith(".") and not any(marker in name for marker in _SKIPPED_DIR_MARKERS)
+                and not is_generated_output_dir_name(name)
         ]
         for name in files:
             if name.startswith((".", "~$")):

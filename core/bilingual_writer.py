@@ -23,6 +23,7 @@ from pathlib import Path
 from loguru import logger
 
 from config import EXCEL_REVIEW_EXISTING_FILL_POLICY_DEFAULT
+from core.output_dir_names import output_dir_marker
 from core.safe_filename import clean_filename_fragment
 from core.language_registry import get_target_lang_display
 from core.user_facing_errors import humanize_error
@@ -216,6 +217,7 @@ def build_output_dir(source_dir: str | Path, custom_output_dir: str | Path | Non
     
     默认行为：在源文件夹内部创建 {源文件夹名}_翻译输出_{时间戳}
     自定义行为：在指定目录内创建 {源文件夹名}_翻译输出_{时间戳}
+    「翻译输出」这一段跟界面语言走（英文界面是 Translation），见 core/output_dir_names.py。
 
     时间戳到秒即止。以前还带六位微秒和一段 uuid 前缀，出来的目录名长成
     `fixtures_翻译输出_20260811_190017_854547_acb7b37a`——用户要在访达里认它、
@@ -224,7 +226,7 @@ def build_output_dir(source_dir: str | Path, custom_output_dir: str | Path | Non
     """
     source_dir = Path(source_dir)
     timestamp = datetime.now().strftime("%Y%m%d_%H%M%S")
-    base_name = f"{source_dir.name}_翻译输出_{timestamp}"
+    base_name = f"{source_dir.name}{output_dir_marker()}{timestamp}"
 
     custom_output_root = resolve_custom_output_dir(custom_output_dir)
     parent = custom_output_root if custom_output_root is not None else source_dir

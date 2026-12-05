@@ -10,7 +10,7 @@ import os
 from dataclasses import dataclass, field
 from pathlib import Path
 
-from core.file_scanner import GENERATED_OUTPUT_DIR_MARKER
+from core.output_dir_names import is_generated_output_dir_name
 
 # 有人把整个用户目录拖进来时不能一直数下去：数到这么多个文件就停，结果标成「不完整」。
 DEFAULT_FILE_LIMIT = 50_000
@@ -51,8 +51,8 @@ def classify_source_paths(paths: list[str], *, file_limit: int = DEFAULT_FILE_LI
         counts: dict[str, int] = {}
         if not truncated:
             for current, dirs, files in os.walk(source):
-                # 和扫描器一样跳过程序自己的输出目录（名字里带「_翻译输出_」）。
-                dirs[:] = sorted(d for d in dirs if GENERATED_OUTPUT_DIR_MARKER not in d)
+                # 和扫描器一样跳过程序自己的输出目录（名字里带「_翻译输出_」或别的界面语言的同名段）。
+                dirs[:] = sorted(d for d in dirs if not is_generated_output_dir_name(d))
                 for name in files:
                     if name.startswith(("~", ".")):
                         continue

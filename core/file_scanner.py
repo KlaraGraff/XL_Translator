@@ -20,6 +20,7 @@ from lxml import etree
 from core.source_stats import DEFAULT_TIME_BUDGET_SECONDS, ScanBudget, file_size, xml_parts_size
 from core.user_facing_errors import humanize_error
 from core.output_metadata import is_translation_output
+from core.output_dir_names import LEGACY_OUTPUT_DIR_MARKER, is_under_generated_output_dir
 from core.opc_package import resolve_part as _resolve_part
 from core.xlsx_names import (
     NS_A,
@@ -32,7 +33,8 @@ SUPPORTED_EXCEL_SUFFIXES = {".xlsx", ".xls"}
 # Translator owns output folders with this marker.  Keeping the exclusion at
 # the scanner boundary prevents a recursive scan from treating a previous
 # bilingual result as new source input.
-GENERATED_OUTPUT_DIR_MARKER = "_翻译输出_"
+# 中文界面建的那种（老名字）；按界面语言起名、四种都认见 core/output_dir_names.py。
+GENERATED_OUTPUT_DIR_MARKER = LEGACY_OUTPUT_DIR_MARKER
 
 
 @dataclass
@@ -173,7 +175,7 @@ def is_supported_excel_file(path: str | Path) -> bool:
 
 def _is_generated_output(path: Path) -> bool:
     """跳过程序自己生成的输出目录，避免双语结果在下次扫描时被重复纳入任务。"""
-    return any(GENERATED_OUTPUT_DIR_MARKER in part for part in path.parts)
+    return is_under_generated_output_dir(path.parts)
 
 
 def scan_path(path: str | Path, *, budget: ScanBudget | None = None) -> list[FileItem]:

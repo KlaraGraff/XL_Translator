@@ -47,6 +47,7 @@ from core.format_adapter import (
 )
 from core.language_registry import get_target_lang_display
 from core.output_metadata import is_translation_output
+from core.output_dir_names import is_generated_output_dir_name
 from core.source_stats import DEFAULT_TIME_BUDGET_SECONDS, ScanBudget
 from core.surface_settings import EXTENSION_PAGE_KEY, extension_settings
 from core.user_facing_errors import user_facing_reason
@@ -119,7 +120,7 @@ class AdapterScanResult:
 
 
 def _is_output_or_hidden(part: str) -> bool:
-    return part.startswith(".") or part.endswith("_翻译输出") or "_翻译输出_" in part
+    return part.startswith(".") or part.endswith("_翻译输出") or is_generated_output_dir_name(part)
 
 
 def _is_office_lock_file(filename: str) -> bool:
