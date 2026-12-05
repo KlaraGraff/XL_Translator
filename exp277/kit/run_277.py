@@ -41,7 +41,7 @@ def main():
     from core.language_registry import get_target_lang_display
     from core.model_roles import ROLE_IMAGE, resolve_effective_model_config
     from settings import load_settings
-    import prompt_v2, prompt_v3
+    import prompt_v2, prompt_v3, prompt_v4
     from core.model_roles import ROLE_TRANSLATION
     from core import system_proxy
 
@@ -96,6 +96,9 @@ def main():
             return prompt_v3.build_v2b(target_lang_code or "", target_language)
         if v == "v3":
             return prompt_v3.build_v3(target_lang_code or "", target_language, translations(local.page, target_lang_code))
+        if v == "v4":
+            return prompt_v4.build_v4(target_lang_code or "", target_language,
+                                      translations(local.page, target_lang_code), segments[local.page])
         return old_build(target_language, target_lang_code=target_lang_code,
                          review_feedback=review_feedback, document_context=document_context)
     ig.build_pdf_image_translation_prompt = build
