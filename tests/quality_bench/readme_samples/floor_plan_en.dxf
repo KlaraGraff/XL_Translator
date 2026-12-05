@@ -493,7 +493,7 @@ $SKPOLY
   9
 $TDCREATE
  40
-2461380.8613773147
+2461380.8623842592
   9
 $TDUCREATE
  40
@@ -501,7 +501,7 @@ $TDUCREATE
   9
 $TDUPDATE
  40
-2461380.8613773147
+2461380.8623842592
   9
 $TDUUPDATE
  40
@@ -937,7 +937,7 @@ $FINGERPRINTGUID
   9
 $VERSIONGUID
   2
-{48823BB9-FFF9-46F3-AF59-9877A72E93E1}
+{92F7A25D-72B9-424B-BFD5-CDCA9E1A4382}
   9
 $EXTNAMES
 290
@@ -8881,7 +8881,7 @@ AcDbText
  40
 600.0
   1
-示例建筑设计工作室
+Sample Design Studio
   7
 HZ
  72
@@ -8917,7 +8917,7 @@ AcDbText
  40
 300.0
   1
-工程名称
+Project
   7
 HZ
  11
@@ -8951,7 +8951,7 @@ AcDbText
  40
 340.0
   1
-示例厂区综合楼项目
+Sample Office Building
   7
 HZ
  11
@@ -8985,7 +8985,7 @@ AcDbText
  40
 300.0
   1
-图号
+Drawing No.
   7
 HZ
  11
@@ -9019,7 +9019,7 @@ AcDbText
  40
 340.0
   1
-建施-03
+AR-03
   7
 HZ
  11
@@ -9053,7 +9053,7 @@ AcDbText
  40
 300.0
   1
-图　　名
+Title
   7
 HZ
  11
@@ -9087,7 +9087,7 @@ AcDbText
  40
 340.0
   1
-一层平面图
+Floor Plan
   7
 HZ
  11
@@ -9121,7 +9121,7 @@ AcDbText
  40
 300.0
   1
-比例
+Scale
   7
 HZ
  11
@@ -9213,7 +9213,7 @@ AcDbText
  40
 300.0
   1
-日期
+Date
   7
 HZ
  11
@@ -21227,7 +21227,7 @@ AcDbText
  40
 400.0
   1
-Entrance Hall
+Lobby
   7
 HZ
  72
@@ -21371,7 +21371,7 @@ AcDbText
  40
 400.0
   1
-Meeting Room
+Meeting
   7
 HZ
  72
@@ -21407,7 +21407,7 @@ AcDbText
  40
 400.0
   1
-Power Distribution Room
+Power Room
   7
 HZ
  72
@@ -21479,7 +21479,7 @@ AcDbText
  40
 400.0
   1
-Men's Restroom
+Men's WC
   7
 HZ
  72
@@ -21515,7 +21515,7 @@ AcDbText
  40
 400.0
   1
-Women's Restroom
+Women's WC
   7
 HZ
  72
@@ -21551,7 +21551,7 @@ AcDbText
  40
 400.0
   1
-Archive Room
+Archives
   7
 HZ
  72
@@ -21587,7 +21587,7 @@ AcDbText
  40
 400.0
   1
-Electrical Room
+Electrical
   7
 HZ
  72
@@ -21623,7 +21623,7 @@ AcDbText
  40
 400.0
   1
-Janitor Room
+Cleaning
   7
 HZ
  72
@@ -21767,7 +21767,7 @@ AcDbText
  40
 350.0
   1
-Main Entrance
+Entrance
   7
 HZ
  72
@@ -23921,7 +23921,7 @@ AcDbText
  40
 800.0
   1
-Ground Floor Plan
+Floor Plan
   7
 HZ
  72
@@ -24485,7 +24485,7 @@ AcDbText
  40
 300.0
   1
-Opening Size
+Size
   7
 HZ
  72
@@ -24593,7 +24593,7 @@ AcDbText
  40
 300.0
   1
-Single Door
+Door
   7
 HZ
  72
@@ -24737,7 +24737,7 @@ AcDbText
  40
 300.0
   1
-Plywood Door
+Wood door
   7
 HZ
  72
@@ -24773,7 +24773,7 @@ AcDbText
  40
 300.0
   1
-Single Door
+Door
   7
 HZ
  72
@@ -24953,7 +24953,7 @@ AcDbText
  40
 300.0
   1
-Fire Door
+Fire door
   7
 HZ
  72
@@ -25097,7 +25097,7 @@ AcDbText
  40
 300.0
   1
-Class A fire door, normally closed
+Class A, kept closed
   7
 HZ
  72
@@ -25133,7 +25133,7 @@ AcDbText
  40
 300.0
   1
-Fire Door
+Fire door
   7
 HZ
  72
@@ -25277,7 +25277,7 @@ AcDbText
  40
 300.0
   1
-Class B fire door, normally closed
+Class B, kept closed
   7
 HZ
  72
@@ -25457,7 +25457,7 @@ AcDbText
  40
 300.0
   1
-Thermally Broken Aluminium Window
+Aluminium window
   7
 HZ
  72
@@ -25637,7 +25637,7 @@ AcDbText
  40
 300.0
   1
-Thermally Broken Aluminium Window
+Aluminium window
   7
 HZ
  72
@@ -25707,7 +25707,7 @@ AcDbText
  40
 320.0
   1
-1. Dimensions are in millimetres and levels are in metres.
+1. Dimensions in mm, levels in m.
   7
 HZ
  11
@@ -25741,7 +25741,7 @@ AcDbText
  40
 320.0
   1
-2. The height difference between indoors and outdoors is 0.300 m.
+2. Indoor/outdoor level difference: 0.300 m.
   7
 HZ
  11
@@ -25775,7 +25775,7 @@ AcDbText
  40
 320.0
   1
-3. All fire doors are fitted with door closers; the door of the power distribution room is a Class A fire door.
+3. Fire doors have door closers; the power room door is Class A.
   7
 HZ
  11
@@ -25809,7 +25809,7 @@ AcDbText
  40
 320.0
   1
-4. Walls not otherwise marked are 200 mm aerated concrete block walls.
+4. Unmarked walls are 200 mm aerated concrete block walls.
   7
 HZ
  11
@@ -25843,7 +25843,7 @@ AcDbText
  40
 320.0
   1
-5. Door and window quantities follow the schedule; check opening sizes on site before construction.
+5. Quantities follow the schedule; check sizes on site.
   7
 HZ
  11
@@ -33541,7 +33541,7 @@ DictionaryVariables
 280
 0
   1
-1.4.5 @ 2026-12-05T20:40:23.941077+00:00
+1.4.5 @ 2026-12-05T20:41:50.588575+00:00
   0
 ENDSEC
   0
