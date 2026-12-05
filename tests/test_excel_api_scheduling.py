@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+import shutil
+import tempfile
 import threading
 import unittest
 from pathlib import Path
@@ -30,6 +32,13 @@ class FakeExcelSchedulingEngine(TranslationEngine):
 
 
 class ExcelApiSchedulingTests(unittest.TestCase):
+    def setUp(self) -> None:
+        # A private output folder: a fixed path under the shared temp folder can
+        # belong to another user on a shared machine (maple's Mac runner), and
+        # then it is not writable.
+        self.out_dir = Path(tempfile.mkdtemp(prefix="excel-api-scheduling-"))
+        self.addCleanup(shutil.rmtree, self.out_dir, ignore_errors=True)
+
     def test_normal_and_mixed_api_paths_start_concurrently(self) -> None:
         settings = AppSettings(
             engine=EngineSettings(
@@ -121,10 +130,10 @@ class ExcelApiSchedulingTests(unittest.TestCase):
                 "core.task_runner.translate_mixed_language_texts",
                 side_effect=fake_translate_mixed_language_texts,
             ),
-            patch("core.task_runner.bilingual_writer.build_output_dir", return_value=Path("/tmp/excel-api-scheduling")),
+            patch("core.task_runner.bilingual_writer.build_output_dir", return_value=self.out_dir),
             patch(
                 "core.task_runner.bilingual_writer.write_bilingual_file",
-                return_value=Path("/tmp/excel-api-scheduling/out.xlsx"),
+                return_value=self.out_dir / "out.xlsx",
             ),
         ):
             runner = TaskRunner(
@@ -183,10 +192,10 @@ class ExcelApiSchedulingTests(unittest.TestCase):
             patch("core.task_runner.tm_manager.lookup_batch", return_value={"施工内容": None}),
             patch("core.task_runner.tm_manager.insert_batch", return_value=0),
             patch("core.task_runner.translate_texts", return_value={"施工内容": "Travaux"}),
-            patch("core.task_runner.bilingual_writer.build_output_dir", return_value=Path("/tmp/same-name")),
+            patch("core.task_runner.bilingual_writer.build_output_dir", return_value=self.out_dir),
             patch(
                 "core.task_runner.bilingual_writer.write_bilingual_file",
-                return_value=Path("/tmp/same-name/out.xlsx"),
+                return_value=self.out_dir / "out.xlsx",
             ) as writer,
         ):
             runner = TaskRunner(

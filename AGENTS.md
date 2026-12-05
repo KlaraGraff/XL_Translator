@@ -106,7 +106,7 @@ them or install another runner here; ask that thread for rule changes, which the
   in the Mac's queue.
 - `timeout-minutes` counts the wait in the Mac's queue too: at least 60 for any job that can land on the Mac. Keep
   window-lane jobs under 30 minutes (another repository's window job waits for them); split longer ones.
-- Formal releases (tag pushes, `release.yml`) always build on GitHub's Mac.
+- Formal releases (tag pushes, `release.yml`) always build on GitHub's Mac. A manual test package (`build-distributions.yml`) follows the route on the build lane; its `mac-route` job runs on every run (a skipped job would skip the formal release with it), and releases ignore its answer.
 - Anything heavy run by hand on that Mac (a local verification, a script, a simulator) takes a place with
   `mac-ci-turn <command>` (ahead of queued CI jobs, released when done; `--wait 600` gives up after 10 minutes with exit
   code 75); a timing that needs the whole Mac uses `mac-ci-turn --alone <command>`. Do not wait for "no Runner.Worker
