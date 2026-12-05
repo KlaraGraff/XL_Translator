@@ -52,8 +52,9 @@ jobs:
           $dir = Join-Path $env:LOCALAPPDATA 'Translator'
           Get-ChildItem $dir | Format-Table Name, Length
           $app = Get-ChildItem $dir -Filter *.exe | Where-Object { $_.Name -notmatch 'uninstall' } | Select-Object -First 1
-          $sidecar = Join-Path $dir 'sidecar\translator-sidecar.exe'
-          if (-not (Test-Path $sidecar)) { throw "sidecar missing: $sidecar" }
+          $sidecar = (Get-ChildItem (Join-Path $dir 'sidecar') -Recurse -Filter translator-sidecar.exe | Select-Object -First 1).FullName
+          if (-not $sidecar) { throw "sidecar missing" }
+          Write-Host "sidecar: $sidecar"
           "SIDECAR=$sidecar" | Out-File -Append -Encoding utf8 $env:GITHUB_ENV
           $proc = Start-Process -FilePath $app.FullName -PassThru
           $engine = Join-Path $dir 'run\engine.json'
@@ -75,8 +76,8 @@ jobs:
           cp -R /tmp/translator-dmg/*.app /Applications/
           hdiutil detach /tmp/translator-dmg
           app=$(ls -d /Applications/Translator*.app | head -1)
-          sidecar="$app/Contents/Resources/sidecar/translator-sidecar"
-          test -x "$sidecar"
+          sidecar=$(find "$app/Contents" -type f -name translator-sidecar | head -1)
+          echo "sidecar: $sidecar"; test -x "$sidecar"
           echo "SIDECAR=$sidecar" >> "$GITHUB_ENV"
           open "$app"
           engine="$HOME/Library/Application Support/Translator/run/engine.json"
