@@ -49,6 +49,8 @@ export const EASE_SPRING = "cubic-bezier(.3, 1.25, .5, 1)";
 export const EASE_SNAP = "cubic-bezier(.2, .8, .2, 1)";
 /** 同 tokens.css 的 --t-fast。 */
 export const T_FAST = 120;
+/** 同 tokens.css 的 --t-pop（弹出层进场、页内翻页）。 */
+export const T_POP = 160;
 /** 同 tokens.css 的 --t-base。 */
 export const T_BASE = 200;
 /** 同 tokens.css 的 --t-page。 */
@@ -225,6 +227,58 @@ function reflowSnapshot(node: HTMLElement): (() => void) | null {
       item.animate([{ transform: `translateY(${delta}px)` }, { transform: "none" }], { duration: LEAVE_MS.toast, easing: EASE_OUT });
     });
   };
+}
+
+/**
+ * 页面里的黄条、结果横幅这类「出现一次」的块：第一次出现时 200ms 淡入（不做高度动画）。
+ * 这些块大多跟着整块重画一起重建：slot 是页面上的位置，identity 是此刻说的内容。同一条重画时不重播、
+ * 播到一半的接着播；内容换了（另一条提示）才算新的一条再淡入一次。减少动效时淡入不超过 120ms。
+ */
+export function appearOnce(node: HTMLElement, slot: string, identity: string): void {
+  const now = performance.now();
+  const seen = appearSeen.get(slot);
+  // 这个位置有一阵没画过（横幅关掉了、离开页面又回来）：再出现算新的一次。重画间隔远小于这个值。
+  const fresh = !seen || seen.identity !== identity || now - seen.lastSeen > APPEAR_FORGET_MS;
+  const started = fresh ? now : seen.started;
+  appearSeen.set(slot, { identity, started, lastSeen: now });
+  const elapsed = now - started;
+  if (elapsed >= T_BASE) return;
+  // 减少动效时样式表把 animation-delay 压成 0，接不上播到一半的：只在第一次出现时淡入。
+  if (elapsed > 0 && motionLevel() !== "full") return;
+  // 用 CSS 动画（app.css .appear-once）而不是 element.animate：节点多半是先建好、后挂进页面的。
+  node.classList.add("appear-once");
+  if (elapsed > 0) node.style.animationDelay = `-${Math.round(elapsed)}ms`;
+}
+
+const appearSeen = new Map<string, { identity: string; started: number; lastSeen: number }>();
+const APPEAR_FORGET_MS = 10000;
+
+/** 刚展开的内容 120ms 淡入（折叠块「高级」）。只淡入，不做高度动画：见 components.ts createFold。 */
+export function fadeIn(node: HTMLElement): void {
+  if (motionLevel() === "none") return;
+  node.animate([{ opacity: 0 }, { opacity: 1 }], { duration: T_FAST, easing: EASE_OUT });
+}
+
+/**
+ * 页内翻页（使用说明的几屏叠在同一格里）：旧一屏 100ms 淡出，新一屏从前进方向 12px 处 160ms 淡入。
+ * direction 1 = 下一步（从右边进来），-1 = 上一步（从左边）。减少动效时只淡入淡出。
+ * 旧一屏在淡出这一小会儿临时留着 visibility: visible，播完交还给样式表。
+ */
+export function flipPanes(oldPane: HTMLElement | null, newPane: HTMLElement, direction: 1 | -1): void {
+  const level = motionLevel();
+  if (level === "none") return;
+  const full = level === "full";
+  if (oldPane && oldPane !== newPane) {
+    oldPane.style.visibility = "visible";
+    const out = oldPane.animate([{ opacity: 1 }, { opacity: 0 }], { duration: LEAVE_MS.popover, easing: EASE_IN, fill: "forwards" });
+    const restore = () => {
+      oldPane.style.visibility = "";
+      out.cancel();
+    };
+    out.finished.then(restore, restore);
+  }
+  const shift = full ? `translateX(${12 * direction}px)` : "none";
+  newPane.animate([{ opacity: 0, transform: shift }, { opacity: 1, transform: "none" }], { duration: full ? T_POP : T_FAST, easing: EASE_OUT });
 }
 
 /**

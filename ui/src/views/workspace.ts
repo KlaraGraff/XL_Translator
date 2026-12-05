@@ -87,6 +87,7 @@ import { showStartBlockedModal } from "./workspace-start-blocked";
 import { buildPdfRouteSection, markPdfRouteCapsStale } from "./workspace-pdf-route";
 import { buildOutputLocation } from "./workspace-output-location";
 import { buildSourceCountBar, cancelSourceInspection, countsPending, ensureCountedBeforeStart, inspectPendingAfterScan, pendingCountText } from "./workspace-source-stats";
+import { appearOnce } from "../motion";
 
 // ---------------------------------------------------------------------------
 // 类型
@@ -2603,6 +2604,7 @@ function buildCadConverterBanner(st: SurfaceState): HTMLElement | null {
   tx.append(title, body);
   banner.append(tx);
   banner.append(createButton({ label: t("打开组件"), onClick: () => navigate("plugins", { focus: "oda" }) }));
+  appearOnce(banner, "cad-converter", banner.textContent ?? "");
   return banner;
 }
 
@@ -2655,6 +2657,7 @@ function buildOutsideCellBanner(st: SurfaceState): HTMLElement | null {
   tx.append(title, body);
   banner.append(tx);
   banner.append(createButton({ label: t("查看是哪些文件"), onClick: () => showOutsideCellModal(st) }));
+  appearOnce(banner, "outside-cell", banner.textContent ?? "");
   return banner;
 }
 
@@ -4155,6 +4158,7 @@ function buildResumeBanner(surface: Surface, st: SurfaceState): HTMLElement | nu
   revert.addEventListener("click", () => chooseFresh(surface, st));
   acts.append(revert);
   banner.append(badge, copy, acts);
+  appearOnce(banner, `resume:${surface}`, banner.textContent ?? "");
   return banner;
 }
 
