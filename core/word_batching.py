@@ -18,6 +18,7 @@ from core.api_concurrency_control import (
     credential_rejection,
     handle_api_concurrency_limit,
     is_local_descriptor_limit_error,
+    limit_scheduler_for,
     wait_for_upstream_retry_after,
 )
 from core.api_scheduler import (
@@ -599,39 +600,42 @@ def _translate_units_with_fallback(
                 transient_retries=transient_retries,
                 transient_round=transient_round,
             )
-        if api_scheduler is not None and not is_local_engine_name(engine.engine_name):
-            decision = handle_api_concurrency_limit(
-                exc,
-                scheduler=api_scheduler,
-                request_generation=request_generation,
-                context_label="Word",
+        # 模型地址是本机时没有任务调度器（core.local_endpoint.settings_runs_locally），以前
+        # 遇到 429 就拆批、最后放弃；本机地址也可能是转发到云端的中转程序，同样走
+        # 「降到最低速度 + 120 秒宽限」。真正在本机算的模型不回 429，不受影响。
+        decision = handle_api_concurrency_limit(
+            exc,
+            scheduler=limit_scheduler_for(api_scheduler, engine),
+            request_generation=request_generation,
+            context_label="Word",
+            error_callback=error_callback,
+            should_stop=should_stop,
+        )
+        if decision is not None:
+            stats.record_adaptive_concurrency_decision(decision)
+            if decision.action == API_CONCURRENCY_ACTION_REDUCED:
+                # 服务商说了多久后再试就按它说的等，不然立刻重发只会刷新限流窗口。
+                wait_for_upstream_retry_after(exc, should_stop)
+            if should_stop and should_stop():
+                return {}
+            return _translate_units_with_fallback(
+                units,
+                engine=engine,
+                target_lang=target_lang,
+                system_prompt=system_prompt,
+                source_lang=source_lang,
+                api_scheduler=api_scheduler,
+                request_category=request_category,
+                candidate_callback=candidate_callback,
+                report_source_languages=report_source_languages,
+                source_result_callback=source_result_callback,
+                should_stop=should_stop,
                 error_callback=error_callback,
+                stats=stats,
+                local_resource_retry_round=local_resource_retry_round,
+                transient_retries=transient_retries,
+                transient_round=transient_round,
             )
-            if decision is not None:
-                stats.record_adaptive_concurrency_decision(decision)
-                if decision.action == API_CONCURRENCY_ACTION_REDUCED:
-                    # 服务商说了多久后再试就按它说的等，不然立刻重发只会刷新限流窗口。
-                    wait_for_upstream_retry_after(exc, should_stop)
-                if should_stop and should_stop():
-                    return {}
-                return _translate_units_with_fallback(
-                    units,
-                    engine=engine,
-                    target_lang=target_lang,
-                    system_prompt=system_prompt,
-                    source_lang=source_lang,
-                    api_scheduler=api_scheduler,
-                    request_category=request_category,
-                    candidate_callback=candidate_callback,
-                    report_source_languages=report_source_languages,
-                    source_result_callback=source_result_callback,
-                    should_stop=should_stop,
-                    error_callback=error_callback,
-                    stats=stats,
-                    local_resource_retry_round=local_resource_retry_round,
-                    transient_retries=transient_retries,
-                    transient_round=transient_round,
-                )
 
         # 服务暂时不可用（5xx、超时、回答中断）：先整批原样重发，拆小批救不了宕机的服务。
         if _should_retry_transient(exc, transient_round, transient_retries):

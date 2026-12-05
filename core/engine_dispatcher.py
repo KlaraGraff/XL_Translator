@@ -50,8 +50,11 @@ from core.api_concurrency_control import (
     ApiKeyTemporarilyUnavailableError,
     credential_rejection,
     extract_retry_after,
+    LIMIT_RETRY_BATCH_WINDOW_SECONDS,
     handle_api_concurrency_limit,
     is_api_concurrency_limit_error,
+    limit_scheduler_for,
+    still_rate_limited_error,
 )
 from core.language_registry import append_prompt_block, build_target_lang_note_block
 from core.language_preflight import TranslationLanguageResult
@@ -100,9 +103,10 @@ _API_WEIGHT_OUTPUT_MULTIPLIER = 1.15
 _MAX_BATCH_SPLIT_DEPTH = 3
 _SPLIT_RETRY_BASE_DELAY = 0.5
 _SPLIT_RETRY_MAX_DELAY = 8.0
-# Retries triggered by adaptive concurrency reduction: bounded so a key that
-# keeps answering 429 cannot spin the same batch forever.
-_MAX_CONCURRENCY_RETRY_ROUNDS = 8
+# Retries triggered by adaptive concurrency reduction.  They are bounded by
+# time, not by a round count: 8 rounds used to run out after ~40 s, well before
+# the scheduler's 120 s at-minimum grace window (core.api_concurrency_control
+# LIMIT_RETRY_BATCH_WINDOW_SECONDS).
 _CONCURRENCY_RETRY_BASE_DELAY = 0.5
 _CONCURRENCY_RETRY_MAX_DELAY = 8.0
 # A 5xx, a timeout or a connection dropped mid-answer is usually gone a few
@@ -1085,6 +1089,7 @@ def _translate_batch_with_fallback(
     stats: TranslationBatchRunStats,
     split_depth: int = 0,
     concurrency_round: int = 0,
+    limit_since: float = 0.0,
     transient_round: int = 0,
     max_transient_retries: int = DEFAULT_TRANSIENT_RETRIES,
     item_retries: int = 0,
@@ -1154,50 +1159,54 @@ def _translate_batch_with_fallback(
                     context_label=context_label,
                 )
                 return {**kept, **more}
-        if api_scheduler is not None and concurrency_round < _MAX_CONCURRENCY_RETRY_ROUNDS:
-            decision = handle_api_concurrency_limit(
-                exc,
-                scheduler=api_scheduler,
-                request_generation=request_generation,
-                context_label=context_label,
-                error_callback=error_callback,
+        decision = handle_api_concurrency_limit(
+            exc,
+            scheduler=limit_scheduler_for(api_scheduler, engine),
+            request_generation=request_generation,
+            context_label=context_label,
+            error_callback=error_callback,
+            should_stop=should_stop,
+        )
+        if decision is not None:
+            stats.record_adaptive_concurrency_decision(decision)
+            limit_now = time.monotonic()
+            limit_since = limit_since or limit_now
+            if limit_now - limit_since >= LIMIT_RETRY_BATCH_WINDOW_SECONDS:
+                raise still_rate_limited_error(limit_now - limit_since) from exc
+            if should_stop and should_stop():
+                stats.record_stopped(batch)
+                return {text: text for text in batch}
+            # Retrying the identical batch the instant the cap dropped is
+            # what turned upstream 429 jitter into a local request storm.
+            _backoff_sleep(
+                concurrency_round,
+                base=_CONCURRENCY_RETRY_BASE_DELAY,
+                cap=_CONCURRENCY_RETRY_MAX_DELAY,
                 should_stop=should_stop,
+                exc=exc,
             )
-            if decision is not None:
-                stats.record_adaptive_concurrency_decision(decision)
-                if should_stop and should_stop():
-                    stats.record_stopped(batch)
-                    return {text: text for text in batch}
-                # Retrying the identical batch the instant the cap dropped is
-                # what turned upstream 429 jitter into a local request storm.
-                _backoff_sleep(
-                    concurrency_round,
-                    base=_CONCURRENCY_RETRY_BASE_DELAY,
-                    cap=_CONCURRENCY_RETRY_MAX_DELAY,
-                    should_stop=should_stop,
-                    exc=exc,
-                )
-                if should_stop and should_stop():
-                    stats.record_stopped(batch)
-                    return {text: text for text in batch}
-                return _translate_batch_with_fallback(
-                    batch,
-                    engine=engine,
-                    target_lang=target_lang,
-                    system_prompt=system_prompt,
-                    source_lang=source_lang,
-                    api_scheduler=api_scheduler,
-                    request_category=request_category,
-                    should_stop=should_stop,
-                    error_callback=error_callback,
-                    stats=stats,
-                    split_depth=split_depth,
-                    concurrency_round=concurrency_round + 1,
-                    transient_round=transient_round,
-                    max_transient_retries=max_transient_retries,
-                    item_retries=item_retries,
-                    context_label=context_label,
-                )
+            if should_stop and should_stop():
+                stats.record_stopped(batch)
+                return {text: text for text in batch}
+            return _translate_batch_with_fallback(
+                batch,
+                engine=engine,
+                target_lang=target_lang,
+                system_prompt=system_prompt,
+                source_lang=source_lang,
+                api_scheduler=api_scheduler,
+                request_category=request_category,
+                should_stop=should_stop,
+                error_callback=error_callback,
+                stats=stats,
+                split_depth=split_depth,
+                concurrency_round=concurrency_round + 1,
+                limit_since=limit_since,
+                transient_round=transient_round,
+                max_transient_retries=max_transient_retries,
+                item_retries=item_retries,
+                context_label=context_label,
+            )
         rejected = credential_rejection(exc)
         if rejected is not None:
             # 401/403、Key 无效、没额度：后面每一批都会同样被拒，整个任务直接失败。
@@ -1462,6 +1471,7 @@ def _translate_batch_with_sources_fallback(
     stats: TranslationBatchRunStats,
     split_depth: int = 0,
     concurrency_round: int = 0,
+    limit_since: float = 0.0,
     transient_round: int = 0,
     max_transient_retries: int = DEFAULT_TRANSIENT_RETRIES,
     item_retries: int = 0,
@@ -1544,47 +1554,51 @@ def _translate_batch_with_sources_fallback(
                     context_label=context_label,
                 )
                 return {**kept_items, **more}
-        if api_scheduler is not None and concurrency_round < _MAX_CONCURRENCY_RETRY_ROUNDS:
-            decision = handle_api_concurrency_limit(
-                exc,
-                scheduler=api_scheduler,
-                request_generation=request_generation,
-                context_label=context_label,
-                error_callback=error_callback,
+        decision = handle_api_concurrency_limit(
+            exc,
+            scheduler=limit_scheduler_for(api_scheduler, engine),
+            request_generation=request_generation,
+            context_label=context_label,
+            error_callback=error_callback,
+            should_stop=should_stop,
+        )
+        if decision is not None:
+            stats.record_adaptive_concurrency_decision(decision)
+            limit_now = time.monotonic()
+            limit_since = limit_since or limit_now
+            if limit_now - limit_since >= LIMIT_RETRY_BATCH_WINDOW_SECONDS:
+                raise still_rate_limited_error(limit_now - limit_since) from exc
+            if should_stop and should_stop():
+                stats.record_stopped(batch)
+                return _untranslated_language_results(batch, target_lang)
+            _backoff_sleep(
+                concurrency_round,
+                base=_CONCURRENCY_RETRY_BASE_DELAY,
+                cap=_CONCURRENCY_RETRY_MAX_DELAY,
                 should_stop=should_stop,
+                exc=exc,
             )
-            if decision is not None:
-                stats.record_adaptive_concurrency_decision(decision)
-                if should_stop and should_stop():
-                    stats.record_stopped(batch)
-                    return _untranslated_language_results(batch, target_lang)
-                _backoff_sleep(
-                    concurrency_round,
-                    base=_CONCURRENCY_RETRY_BASE_DELAY,
-                    cap=_CONCURRENCY_RETRY_MAX_DELAY,
-                    should_stop=should_stop,
-                    exc=exc,
-                )
-                if should_stop and should_stop():
-                    stats.record_stopped(batch)
-                    return _untranslated_language_results(batch, target_lang)
-                return _translate_batch_with_sources_fallback(
-                    batch,
-                    engine=engine,
-                    target_lang=target_lang,
-                    system_prompt=system_prompt,
-                    api_scheduler=api_scheduler,
-                    request_category=request_category,
-                    should_stop=should_stop,
-                    error_callback=error_callback,
-                    stats=stats,
-                    split_depth=split_depth,
-                    concurrency_round=concurrency_round + 1,
-                    transient_round=transient_round,
-                    max_transient_retries=max_transient_retries,
-                    item_retries=item_retries,
-                    context_label=context_label,
-                )
+            if should_stop and should_stop():
+                stats.record_stopped(batch)
+                return _untranslated_language_results(batch, target_lang)
+            return _translate_batch_with_sources_fallback(
+                batch,
+                engine=engine,
+                target_lang=target_lang,
+                system_prompt=system_prompt,
+                api_scheduler=api_scheduler,
+                request_category=request_category,
+                should_stop=should_stop,
+                error_callback=error_callback,
+                stats=stats,
+                split_depth=split_depth,
+                concurrency_round=concurrency_round + 1,
+                limit_since=limit_since,
+                transient_round=transient_round,
+                max_transient_retries=max_transient_retries,
+                item_retries=item_retries,
+                context_label=context_label,
+            )
         # Splitting a batch cannot fix a rejected key or a missing model, and
         # the sources variant used to keep bisecting anyway — mirror the plain
         # path so a permanent failure costs one request, not fifteen.

@@ -108,6 +108,51 @@ UPSTREAM_RETRY_AFTER_MAX_SECONDS = 30.0
 _RETRY_AFTER_HEADERS = ("retry-after",)
 
 
+# 一批被限流后，按「这一批已经等了多久」决定还重不重试，不按轮数。以前按轮数
+# （8 轮，间隔 0.5–8 秒）算，约 40 秒就用完，比上面 120 秒宽限先到，中转站限流
+# 一分钟整个任务就失败了。平常由调度器的 120 秒宽限先出手；这里只兜底：调度器
+# 的宽限被别的批次的进展反复刷新、这一批却一直过不去时，也不会无限转下去。
+# 多出的 60 秒留给从设置速度一档档降到最低速度。
+LIMIT_RETRY_BATCH_WINDOW_SECONDS = MINIMUM_CAPACITY_GRACE_SECONDS + 60.0
+
+
+def still_rate_limited_error(elapsed: float) -> ApiKeyTemporarilyUnavailableError:
+    """限流等满了还没恢复：整个任务停下，告诉用户等了多久。"""
+    return ApiKeyTemporarilyUnavailableError(
+        (
+            f"模型服务持续提示繁忙：已降至最低速度，{int(elapsed)} 秒内仍未恢复。请稍后重试，"
+            "或在设置中更换连接或 API 密钥后重新开始。"
+        )
+    )
+
+
+_LIMIT_ONLY_SCHEDULERS: "WeakKeyDictionary[object, WeightedApiScheduler]" = WeakKeyDictionary()
+_LIMIT_ONLY_LOCK = threading.Lock()
+
+
+def limit_scheduler_for(
+    api_scheduler: WeightedApiScheduler | None, owner: object
+) -> WeightedApiScheduler:
+    """限流处理用哪个调度器：有任务调度器就用它；没有时（模型地址是本机）按引擎给一个。
+
+    本机地址（``core.local_endpoint.settings_runs_locally``）的任务不建调度器，以前遇到
+    429 直接放弃。可本机地址也可能是转发到云端的中转程序，一样会限流。这里给每个引擎
+    一个并发 1 的调度器，只用来走同一套「最低速度 + 120 秒宽限」，不拿它排队发请求。
+    真正在本机算的模型不回 429，不受影响。
+    """
+    if api_scheduler is not None:
+        return api_scheduler
+    try:
+        with _LIMIT_ONLY_LOCK:
+            scheduler = _LIMIT_ONLY_SCHEDULERS.get(owner)
+            if scheduler is None:
+                scheduler = WeightedApiScheduler(1)
+                _LIMIT_ONLY_SCHEDULERS[owner] = scheduler
+            return scheduler
+    except TypeError:  # 引擎不能弱引用：这一批单独记
+        return WeightedApiScheduler(1)
+
+
 @dataclass
 class _MinimumCapacityWatch:
     """Per-scheduler record of one continuous upstream rate-limit episode.
@@ -431,12 +476,7 @@ def _wait_out_minimum_capacity_limit(
                 "本机同时打开的网络连接持续过多，已降至最低速度仍无法继续。"
                 "请关闭其他占用网络的程序后重试。"
             ) from exc
-        raise ApiKeyTemporarilyUnavailableError(
-            (
-                f"模型服务持续提示繁忙：已降至最低速度，{int(elapsed)} 秒内仍未恢复。请稍后重试，"
-                "或在设置中更换连接或 API 密钥后重新开始。"
-            )
-        ) from exc
+        raise still_rate_limited_error(elapsed) from exc
 
     delay = min(
         MINIMUM_CAPACITY_MAX_DELAY,
