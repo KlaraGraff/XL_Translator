@@ -18,7 +18,7 @@ from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime
 from pathlib import Path
 from collections.abc import Mapping, Sequence
-from typing import Any
+from typing import Any, cast
 from zipfile import ZipFile
 
 from loguru import logger
@@ -2884,7 +2884,7 @@ class TaskRunner(TextRunnerSharedMixin, BaseTaskRunner):
 
             graphics_left = [
                 *self._graphics_left.get(str(process_path), []),
-                *list(write_stats.get("charts_failed") or []),
+                *cast("list[dict[str, object]]", write_stats.get("charts_failed") or []),
             ]
             file_results.append({
                 "name":    file_item.name,
