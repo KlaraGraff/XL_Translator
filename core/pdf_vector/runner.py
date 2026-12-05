@@ -21,7 +21,7 @@ from collections.abc import Callable
 from dataclasses import asdict, dataclass, field
 from pathlib import Path
 
-from core.cad_language import NON_LATIN_LANGS
+from core.text_language import NON_LATIN_LANGS
 from core.cad_layout import FitSettings, default_fit_settings
 from core.ppocr_component_install import PACK_FOR_LANG
 

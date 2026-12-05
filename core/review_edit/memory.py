@@ -30,7 +30,7 @@ def memory_pair(source_text: str, source_lang: str, target_lang: str) -> str | N
         if _CJK_RE.search(source_text):
             source = "zh"
         else:
-            from core.cad_language import latin_language_scores
+            from core.text_language import latin_language_scores
 
             scores = {lang: score for lang, score in latin_language_scores(source_text).items() if score > 0}
             if not scores:

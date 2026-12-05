@@ -37,6 +37,38 @@ _NOISE_PATTERNS = (
 QUOTA_EXHAUSTED_SENTENCE = "该账号的接口额度或余额不足，请充值或更换连接。"
 
 
+RATE_LIMITED_SENTENCE = "接口反馈请求过于频繁，程序已自动放慢并重试。"
+
+# 额度、余额、欠费的说法只此一份：humanize_error 的规则和 is_quota_problem 共用。
+# 以前两处各写一份，内容早就对不上（一处认 quota exceeded，一处不认）。
+_QUOTA_MARKERS: tuple[str, ...] = (
+    r"insufficient[_\s-]*(?:user[_\s-]*)?quota",  # OpenAI insufficient_quota、new-api insufficient_user_quota
+    r"quota (?:is )?(?:not enough|exceeded|exhausted)",
+    r"exceeded your current quota",
+    r"tokenstatusexhausted",
+    r"billing hard limit",
+    r"\bbilling\b",
+    r"payment required",
+    # 只认「余额不够」的说法：光一个 balance 会把 load balance 一类的网关报错也算进来。
+    r"insufficient (?:account )?balance",
+    r"balance (?:is )?(?:not enough|insufficient|too low)",
+    r"\b402\b",
+    r"余额不足",
+    r"额度不足",
+    r"额度或余额不足",
+    r"额度已用尽",
+    r"额度已用完",
+    r"令牌额度",
+    r"欠费",
+)
+
+# 写着 quota、其实是「每分钟次数」一类的限流（Gemini 429 的写法），等一会儿就好，不是没钱。
+_RATE_QUOTA_MARKERS: tuple[str, ...] = (
+    r"quota exceeded for (?:quota )?metric",
+    r"per[_\s-]?minute",
+)
+
+
 def strip_error_noise(value: object) -> str:
     """Collapse an exception (or message) to a single trimmed line."""
     raw = value if isinstance(value, str) else str(value or "")
@@ -160,13 +192,15 @@ _RULES: tuple[tuple[tuple[str, ...], str], ...] = (
         # 所以只说观察得到的事实（重试常常就过）和一个不越界的倾向（反复超时多半在上游）。
         "模型服务响应超时，重试通常即可解决；如反复超时，多为该连接的服务端正在排队。",
     ),
+    # 额度必须排在 401、403 前面：new-api 这类中转站令牌额度用完时回 401
+    # 「该令牌额度已用尽 TokenStatusExhausted[…]」，账户额度用完时回 403
+    # 「user quota is not enough」。以前先命中 401/403，用户被指去查密钥、查模型权限。
+    # 但每分钟次数一类的「quota」其实是限流（Gemini 的 429 写法），要先认出来。
+    (_RATE_QUOTA_MARKERS, RATE_LIMITED_SENTENCE),
+    (_QUOTA_MARKERS, QUOTA_EXHAUSTED_SENTENCE),
     (
         (r"invalid api key", r"incorrect api key", r"\bunauthorized\b", r"\b401\b"),
         "接口拒绝了此 API 密钥，请在设置中检查该连接的密钥是否正确。",
-    ),
-    (
-        (r"insufficient_quota", r"billing hard limit", r"余额不足", r"额度不足", r"\b402\b"),
-        QUOTA_EXHAUSTED_SENTENCE,
     ),
     (
         (r"\bforbidden\b", r"\b403\b"),
@@ -178,7 +212,7 @@ _RULES: tuple[tuple[tuple[str, ...], str], ...] = (
     ),
     (
         (r"rate limit", r"too many requests", r"\b429\b", r"并发达到上限"),
-        "接口反馈请求过于频繁，程序已自动放慢并重试。",
+        RATE_LIMITED_SENTENCE,
     ),
     (
         (r"service unavailable", r"service temporarily unavailable", r"\b503\b"),
@@ -194,11 +228,8 @@ _RULES: tuple[tuple[tuple[str, ...], str], ...] = (
     ),
 )
 
-_QUOTA_RE = re.compile(
-    r"insufficient_quota|quota exceeded|billing|payment required|\bbalance\b|\b402\b"
-    r"|余额不足|额度不足|额度或余额不足|欠费",
-    re.IGNORECASE,
-)
+_QUOTA_RE = re.compile("|".join(_QUOTA_MARKERS), re.IGNORECASE)
+_RATE_QUOTA_RE = re.compile("|".join(_RATE_QUOTA_MARKERS), re.IGNORECASE)
 
 _COMPILED: tuple[tuple[re.Pattern[str], str], ...] = tuple(
     (re.compile("|".join(markers), re.IGNORECASE), sentence) for markers, sentence in _RULES
@@ -210,7 +241,8 @@ def is_quota_problem(value: object) -> bool:
 
     认原始报文，也认已经换成人话的那句。
     """
-    return bool(_QUOTA_RE.search(strip_error_noise(value) or str(value or "")))
+    text = strip_error_noise(value) or str(value or "")
+    return bool(_QUOTA_RE.search(text)) and not _RATE_QUOTA_RE.search(text)
 
 
 def humanize_error(value: object, fallback: str = "") -> str:

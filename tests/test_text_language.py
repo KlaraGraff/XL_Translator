@@ -9,7 +9,7 @@ from pathlib import Path
 
 import pytest
 
-from core.cad_language import FOREIGN, TARGET, UNSURE, classify_text_language
+from core.text_language import FOREIGN, TARGET, UNSURE, classify_text_language
 from core.cad_translation import CadPipelineOptions, CadTranslationPipeline, scan_cad_file
 
 
