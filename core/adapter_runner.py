@@ -55,6 +55,8 @@ from core.output_metadata import build_translation_metadata
 from core.document_terms import make_term_picker
 from core.internal_switches import (
     ALIGN_DOCUMENT_TERMS,
+    DEDUP_ACROSS_FILES,
+    RESUME_LEDGER,
     is_enabled,
 )
 from core.file_progress import FileProgressReporter, file_progress_id
@@ -111,6 +113,10 @@ class AdapterTaskRunner(BaseTaskRunner):
 
     _thread_name = "adapter-translation"
 
+    #: 「继续上次翻译」：上一次任务的输出文件夹；读那次没做完留下的续译记录（内部开关 resume_ledger 开着时才有用；
+    #: 扫描接口和弹窗接上之前只由调用方设）。这次照常写进新的输出文件夹。
+    resume_output_dir: str | Path | None = None
+
     def __init__(
         self,
         files: list[Any],
@@ -162,7 +168,12 @@ class AdapterTaskRunner(BaseTaskRunner):
         # 规则没过、复查判意思一致而采用的：不算需复核，结果报告里单列一行。
         self._review_accepted: list[_ReviewEntry] = []
         self._languages: dict[str, list[str]] = {}
+        # 全文审校（R7.7，按文件走）每个文件的改动：相对路径 → core.full_review_step.report 的结果。
+        self._full_review_reports: dict[str, dict[str, Any]] = {}
         self._core: Any = None
+        self._process_artifacts: Any = None
+        self._resume_writer: Any = None
+        self._resume_replay: Any = None
 
     # ── 暂停 ─────────────────────────────────────────────────────────────
 
@@ -226,6 +237,43 @@ class AdapterTaskRunner(BaseTaskRunner):
     # ── 主流程 ───────────────────────────────────────────────────────────
 
     def _run(self) -> None:
+        """续译记账开着时，任务包在一个过程目录里：没做完（停止、出错、软件退出）记录就留着，下次接着翻。"""
+        if not is_enabled(RESUME_LEDGER):
+            self._run_files()
+            return
+        self._open_resume()
+        status = "interrupted"
+        try:
+            status = self._run_files()
+        finally:
+            if self._process_artifacts is not None:
+                try:
+                    self._process_artifacts.finish(status)
+                except (OSError, ValueError) as exc:
+                    logger.warning(f"[{self._label or '扩展'}] 续译记录收尾失败：{exc!r}")
+
+    def _open_resume(self) -> None:
+        from core.process_artifacts import ProcessArtifacts, latest_resumable
+        from core.translation_core import resume_ledger
+
+        if self.resume_output_dir:
+            previous = latest_resumable(Path(self.resume_output_dir), "adapter")
+            ledger = previous / resume_ledger.LEDGER_NAME if previous is not None else None
+            if ledger is not None and ledger.is_file():
+                self._resume_replay = resume_ledger.load([ledger])
+                finals, answered = self._resume_replay.counts()
+                self._log("INFO", f"接着上次翻译：上次已定稿 {finals} 段，另有 {answered} 段的回答已付费")
+            else:
+                self._log("INFO", "没有找到上次没翻完的记录，从头翻译")
+        try:
+            self._process_artifacts = ProcessArtifacts.create("adapter", self._output_dir)
+        except (OSError, ValueError) as exc:
+            logger.warning(f"[{self._label or '扩展'}] 建不了续译记录目录：{exc!r}，这次不记")
+            return
+        self._resume_writer = resume_ledger.LedgerWriter(self._process_artifacts.work_dir / resume_ledger.LEDGER_NAME)
+
+    def _run_files(self) -> str:
+        """跑完所有文件，交回过程目录的收尾状态（succeeded / failed / cancelled）。"""
         started = time.monotonic()
         results: list[dict[str, Any]] = []
         try:
@@ -236,11 +284,11 @@ class AdapterTaskRunner(BaseTaskRunner):
                 self._wait_if_paused()
                 if self._stop_event.is_set():
                     self._stopped(results, index)
-                    return
+                    return "cancelled"
                 results.append(self._process_file(index, item))
                 if self._stop_event.is_set():
                     self._stopped(results, index + 1)
-                    return
+                    return "cancelled"
         except Exception as exc:  # noqa: BLE001 - a crash ends the task with a sentence
             logger.opt(exception=exc).error(f"[{self._label or '扩展'}] 任务出错：{exc!r}")
             message = user_facing_reason(exc, fallback="出现意外问题，任务未能完成。")
@@ -252,9 +300,10 @@ class AdapterTaskRunner(BaseTaskRunner):
                     files=results,
                     review=self._review_summary(),
                     terms=self._finish_terms(),
+                    full_review=self._full_review_summary(),
                 )
             )
-            return
+            return "failed"
         review = self._review_summary()
         if results and not any(result.get("success") for result in results):
             self._queue.put(
@@ -264,9 +313,10 @@ class AdapterTaskRunner(BaseTaskRunner):
                     files=results,
                     review=review,
                     terms=self._finish_terms(),
+                    full_review=self._full_review_summary(),
                 )
             )
-            return
+            return "failed"
         self._queue.put(
             DoneMsg(
                 output_dir=str(self._output_dir),
@@ -277,9 +327,12 @@ class AdapterTaskRunner(BaseTaskRunner):
                 files=results,
                 review=review,
                 terms=self._finish_terms(),
+                full_review=self._full_review_summary(),
                 language={"detected": dict(self._languages)} if self._languages else {},
             )
         )
+        # 有文件没做成（如额度用完）：记录留着，下次接着翻。
+        return "succeeded" if all(result.get("success") for result in results) else "failed"
 
     def _stopped(self, results: list[dict[str, Any]], next_index: int) -> None:
         for item in self._files[next_index:]:
@@ -293,6 +346,7 @@ class AdapterTaskRunner(BaseTaskRunner):
                 files=results,
                 review=self._review_summary(),
                 terms=self._finish_terms(),
+                full_review=self._full_review_summary(),
             )
         )
 
@@ -327,11 +381,19 @@ class AdapterTaskRunner(BaseTaskRunner):
 
     def _process_file(self, index: int, item: Any) -> dict[str, Any]:
         """统一翻译核心（``core.translation_core``）跑一个文件；这里只把结果交回任务。"""
+        from core.translation_core.hooks import DedupScope
         from core.translation_core.pipeline import CoreFlow, Failure, Stopped
 
         path = Path(item.path)
         if self._core is None:
-            self._core = CoreFlow(_RunnerShell(self))
+            # 一个任务里同一句只翻一次（内部开关 dedup_across_files，默认关）。
+            scope = DedupScope.TASK if is_enabled(DEDUP_ACROSS_FILES) else DedupScope.FILE
+            self._core = CoreFlow(
+                _RunnerShell(self),
+                dedup_scope=scope,
+                resume_writer=self._resume_writer,
+                resume_replay=self._resume_replay,
+            )
         try:
             outcome = self._core.process_file(index, item, self._output_path(path))
         except Failure as failure:
@@ -390,6 +452,7 @@ class AdapterTaskRunner(BaseTaskRunner):
 
     def _forget_review(self, path: Path) -> None:
         relative = str(self._relative(path))
+        self._full_review_reports.pop(relative, None)
         self._review = [entry for entry in self._review if entry.file != relative]
         self._review_accepted = [entry for entry in self._review_accepted if entry.file != relative]
 
@@ -402,6 +465,33 @@ class AdapterTaskRunner(BaseTaskRunner):
         result = self._file_result(item, status="failed", success=False, error=message)
         self._file_progress.emit(path, "failed", "done", result=result, force=True)
         return result
+
+    # ── 全文审校改动 ─────────────────────────────────────────────────────
+
+    def _full_review_summary(self) -> dict[str, Any]:
+        """各文件的审校改动并成任务详情里的一节（和 Excel、Word 同一个样子，``ui/src/views/tasks-full-review.ts``）。
+
+        一个任务里有几个文件时，位置前面写上文件名。一处都没审（全被小测验没跑完挡住）时才说「这次没做」。
+        """
+        reports = self._full_review_reports
+        if not reports:
+            return {}
+        several = len(reports) > 1
+        changes = [
+            {**change, "location": " · ".join(part for part in (name if several else "", change.get("location") or "") if part)}
+            for name, report in reports.items()
+            for change in report.get("changes") or ()
+        ]
+        windows = sum(int(report.get("windows") or 0) for report in reports.values())
+        reasons = {str(report.get("skipped_reason") or "") for report in reports.values()}
+        return {
+            "changes": changes,
+            "windows": windows,
+            "failed_windows": sum(int(report.get("failed_windows") or 0) for report in reports.values()),
+            "rejected": sum(int(report.get("rejected") or 0) for report in reports.values()),
+            "skipped_reason": "quiz_unfinished" if not windows and "quiz_unfinished" in reasons else "",
+            "too_many_changes": any(report.get("too_many_changes") for report in reports.values()),
+        }
 
     # ── 需复核清单 ───────────────────────────────────────────────────────
 
@@ -542,6 +632,10 @@ class _RunnerShell:
 
     def forget_review(self, path: Path) -> None:
         self._runner._forget_review(path)
+
+    def add_full_review(self, path: Path, report: dict[str, Any]) -> None:
+        runner = self._runner
+        runner._full_review_reports[str(runner._relative(path))] = report
 
     def translation_metadata(self, path: Path) -> dict[str, Any]:
         return self._runner._translation_metadata(path)

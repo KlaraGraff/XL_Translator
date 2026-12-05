@@ -91,7 +91,7 @@ from core.grid_context import grid_context_block
 from core.translation_core.drawing_job import DrawingJob
 from core.translation_core.wording import REASON_RESIDUAL
 from core.key_info_check import REVIEW_PROBLEM as KEY_INFO_PROBLEM
-from core.cad_language import (
+from core.text_language import (
     NON_LATIN_SCRIPT_RE as _NON_LATIN_SCRIPT_RE,
     TARGET as _LANG_TARGET,
     UNSURE as _LANG_UNSURE,
@@ -1384,7 +1384,7 @@ def extract_cad_text_units(
 
 
 def _is_likely_target_language(text: str, target_lang: str) -> bool:
-    """Whether the text is confidently already in ``target_lang`` (see core.cad_language)."""
+    """Whether the text is confidently already in ``target_lang`` (see core.text_language)."""
     return classify_text_language(text, target_lang) == _LANG_TARGET
 
 

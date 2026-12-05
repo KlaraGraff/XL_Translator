@@ -23,6 +23,8 @@ from __future__ import annotations
 
 import re
 
+from loguru import logger
+
 __all__ = ["humanize_error", "strip_error_noise"]
 
 
@@ -35,6 +37,40 @@ _NOISE_PATTERNS = (
 
 
 QUOTA_EXHAUSTED_SENTENCE = "该账号的接口额度或余额不足，请充值或更换连接。"
+
+
+# 只说发生了什么。以前写「程序已自动放慢并重试」，可这句话多半出现在已经放弃之后
+# （重试用完、连接测试、本机地址不重试），等于说反了。
+RATE_LIMITED_SENTENCE = "接口反馈请求过于频繁（被限流）。"
+
+# 额度、余额、欠费的说法只此一份：humanize_error 的规则和 is_quota_problem 共用。
+# 以前两处各写一份，内容早就对不上（一处认 quota exceeded，一处不认）。
+_QUOTA_MARKERS: tuple[str, ...] = (
+    r"insufficient[_\s-]*(?:user[_\s-]*)?quota",  # OpenAI insufficient_quota、new-api insufficient_user_quota
+    r"quota (?:is )?(?:not enough|exceeded|exhausted)",
+    r"exceeded your current quota",
+    r"tokenstatusexhausted",
+    r"billing hard limit",
+    r"\bbilling\b",
+    r"payment required",
+    # 只认「余额不够」的说法：光一个 balance 会把 load balance 一类的网关报错也算进来。
+    r"insufficient (?:account )?balance",
+    r"balance (?:is )?(?:not enough|insufficient|too low)",
+    r"\b402\b",
+    r"余额不足",
+    r"额度不足",
+    r"额度或余额不足",
+    r"额度已用尽",
+    r"额度已用完",
+    r"令牌额度",
+    r"欠费",
+)
+
+# 写着 quota、其实是「每分钟次数」一类的限流（Gemini 429 的写法），等一会儿就好，不是没钱。
+_RATE_QUOTA_MARKERS: tuple[str, ...] = (
+    r"quota exceeded for (?:quota )?metric",
+    r"per[_\s-]?minute",
+)
 
 
 def strip_error_noise(value: object) -> str:
@@ -160,13 +196,15 @@ _RULES: tuple[tuple[tuple[str, ...], str], ...] = (
         # 所以只说观察得到的事实（重试常常就过）和一个不越界的倾向（反复超时多半在上游）。
         "模型服务响应超时，重试通常即可解决；如反复超时，多为该连接的服务端正在排队。",
     ),
+    # 额度必须排在 401、403 前面：new-api 这类中转站令牌额度用完时回 401
+    # 「该令牌额度已用尽 TokenStatusExhausted[…]」，账户额度用完时回 403
+    # 「user quota is not enough」。以前先命中 401/403，用户被指去查密钥、查模型权限。
+    # 但每分钟次数一类的「quota」其实是限流（Gemini 的 429 写法），要先认出来。
+    (_RATE_QUOTA_MARKERS, RATE_LIMITED_SENTENCE),
+    (_QUOTA_MARKERS, QUOTA_EXHAUSTED_SENTENCE),
     (
         (r"invalid api key", r"incorrect api key", r"\bunauthorized\b", r"\b401\b"),
         "接口拒绝了此 API 密钥，请在设置中检查该连接的密钥是否正确。",
-    ),
-    (
-        (r"insufficient_quota", r"billing hard limit", r"余额不足", r"额度不足", r"\b402\b"),
-        QUOTA_EXHAUSTED_SENTENCE,
     ),
     (
         (r"\bforbidden\b", r"\b403\b"),
@@ -178,7 +216,7 @@ _RULES: tuple[tuple[tuple[str, ...], str], ...] = (
     ),
     (
         (r"rate limit", r"too many requests", r"\b429\b", r"并发达到上限"),
-        "接口反馈请求过于频繁，程序已自动放慢并重试。",
+        RATE_LIMITED_SENTENCE,
     ),
     (
         (r"service unavailable", r"service temporarily unavailable", r"\b503\b"),
@@ -194,23 +232,57 @@ _RULES: tuple[tuple[tuple[str, ...], str], ...] = (
     ),
 )
 
-_QUOTA_RE = re.compile(
-    r"insufficient_quota|quota exceeded|billing|payment required|\bbalance\b|\b402\b"
-    r"|余额不足|额度不足|额度或余额不足|欠费",
-    re.IGNORECASE,
-)
+_QUOTA_RE = re.compile("|".join(_QUOTA_MARKERS), re.IGNORECASE)
+_RATE_QUOTA_RE = re.compile("|".join(_RATE_QUOTA_MARKERS), re.IGNORECASE)
 
 _COMPILED: tuple[tuple[re.Pattern[str], str], ...] = tuple(
     (re.compile("|".join(markers), re.IGNORECASE), sentence) for markers, sentence in _RULES
 )
 
 
+def _response_bodies(value: object) -> str:
+    """异常（和它包着的异常）带的 HTTP 响应正文。
+
+    httpx 的异常文字只有「Client error '401 Unauthorized' for url …」，中转站写的原因
+    （「该令牌额度已用尽」「user quota is not enough」）只在响应正文里。不看正文，
+    额度用完永远被当成密钥错（401）或没权限（403）。
+    """
+    if not isinstance(value, BaseException):
+        return ""
+    texts: list[str] = []
+    seen: set[int] = set()
+    stack: list[BaseException] = [value]
+    while stack and len(seen) < 8:
+        current = stack.pop()
+        if id(current) in seen:
+            continue
+        seen.add(id(current))
+        response = getattr(current, "response", None)
+        if response is not None:
+            try:
+                body = response.text
+            except Exception as exc:  # noqa: BLE001 - 流式响应没读过正文：这里只是补充线索
+                logger.debug(f"读取错误响应正文失败：{exc!r}")
+                body = ""
+            if isinstance(body, str) and body:
+                texts.append(body[:2000])
+        for linked in (current.__cause__, current.__context__):
+            if linked is not None:
+                stack.append(linked)
+    return " ".join(texts)
+
+
+def _says_quota(text: str) -> bool:
+    return bool(_QUOTA_RE.search(text)) and not _RATE_QUOTA_RE.search(text)
+
+
 def is_quota_problem(value: object) -> bool:
     """额度、余额、欠费一类的失败：充了值就好，模型和配置本身没问题。
 
-    认原始报文，也认已经换成人话的那句。
+    认原始报文，也认已经换成人话的那句；是异常时连它带的响应正文一起看。
     """
-    return bool(_QUOTA_RE.search(strip_error_noise(value) or str(value or "")))
+    text = strip_error_noise(value) or str(value or "")
+    return _says_quota(text) or _says_quota(_response_bodies(value))
 
 
 def humanize_error(value: object, fallback: str = "") -> str:
@@ -224,6 +296,9 @@ def humanize_error(value: object, fallback: str = "") -> str:
     message = strip_error_noise(value)
     if not message:
         return fallback
+    # 原因写在响应正文里的额度用尽（异常文字只有状态码），排在 401/403 那几条前面认出来。
+    if not _says_quota(message) and _says_quota(_response_bodies(value)):
+        return QUOTA_EXHAUSTED_SENTENCE
     for pattern, sentence in _COMPILED:
         if pattern.search(message):
             return sentence

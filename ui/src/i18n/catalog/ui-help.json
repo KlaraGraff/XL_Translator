@@ -122,5 +122,25 @@
   "配置翻译模型": {
     "en": "Set up the translation model",
     "fr": "Configurer le modèle de traduction"
+  },
+  "Excel、Word、PPT 和 CAD 图纸翻好的整句会存进记忆库，之后翻译这些文件时优先复用。固定词条始终按您设定的译法翻译；语言混杂或识别不准确的内容照常翻译，但不会保存到记忆库。": {
+    "en": "Sentences translated in Excel, Word, PowerPoint and CAD drawings are saved to the translation memory and reused first when you translate these files later. Locked entries are always translated as you defined them. Mixed-language text or text whose language cannot be identified reliably is still translated, but is not saved to the memory.",
+    "fr": "Les phrases traduites dans Excel, Word, PowerPoint et les plans CAO sont enregistrées dans la mémoire de traduction et réutilisées en priorité lors des traductions suivantes de ces fichiers. Les entrées verrouillées sont toujours traduites comme vous l'avez défini. Les textes en plusieurs langues ou dont la langue est mal identifiée sont traduits normalement, mais ne sont pas enregistrés dans la mémoire."
+  },
+  "把 Excel、Word、PPT、PDF、图片和 CAD 图纸交给它，保留版式，中外文双向互译。帮助内容随应用提供，无需联网。": {
+    "en": "Hand it Excel, Word, PowerPoint, PDF, images and CAD drawings: it translates between Chinese and other languages in both directions and keeps the layout. This help is built into the app and works offline.",
+    "fr": "Confiez-lui vos fichiers Excel, Word, PowerPoint, PDF, images et plans CAO : il traduit du chinois vers d'autres langues et inversement, en conservant la mise en page. Cette aide est intégrée à l'application et fonctionne hors ligne."
+  },
+  "拖入 Excel、Word、PPT、PDF、图片或 CAD 图纸（DWG / DXF），自动进入对应工作区并读取内容；也可以在路径栏选择文件或文件夹。源语言默认自动识别，PDF 和图片仅需选择目标语言。": {
+    "en": "Drag in Excel, Word, PowerPoint, PDF, image or CAD (DWG / DXF) files: the matching workspace opens and reads them. You can also choose files or folders in the path bar. The source language is detected automatically; for PDF and images, choose only the target language.",
+    "fr": "Faites glisser des fichiers Excel, Word, PowerPoint, PDF, images ou plans CAO (DWG / DXF) : l'espace de travail correspondant s'ouvre et les lit. Vous pouvez aussi choisir des fichiers ou des dossiers dans la barre de chemin. La langue source est détectée automatiquement ; pour les PDF et les images, choisissez seulement la langue cible."
+  },
+  "进入 Excel、Word、PPT、PDF / 图片或 CAD 图纸页面。源语言默认自动识别，PDF 和图片只需选择目标语言。": {
+    "en": "Open the Excel, Word, PowerPoint, PDF / images or CAD drawings page. The source language is detected automatically; for PDFs and images, you only choose the target language.",
+    "fr": "Ouvrez la page Excel, Word, PowerPoint, PDF / images ou Plans CAO. La langue source est détectée automatiquement ; pour les PDF et les images, il suffit de choisir la langue cible."
+  },
+  "把文件拖进首页或对应页面（也可以点「选择文件」），勾选要翻译的文件，确认右侧选项后点击「开始翻译」。开始后修改的设置仅对下一次任务生效。": {
+    "en": "Drag files onto the home page or the matching page (or click “Choose files”), select the files to translate, review the options on the right, then click “Start translation”. Settings changed after starting apply only to the next task.",
+    "fr": "Faites glisser les fichiers sur l'accueil ou sur la page correspondante (ou cliquez sur « Choisir des fichiers »), cochez les fichiers à traduire, vérifiez les options à droite, puis cliquez sur « Lancer la traduction ». Les réglages modifiés après le lancement ne s'appliquent qu'à la tâche suivante."
   }
 }

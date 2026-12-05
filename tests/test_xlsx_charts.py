@@ -1,0 +1,171 @@
+"""Excel 里的图表和 SmartArt（core/xlsx_charts.py，内部开关 office_charts）。
+
+样本是合成的（tests/office_chart_samples.py）：一张表、一个柱形图（标题、两个坐标轴标题、链接到格子的
+系列名和类别、一个直接写的系列名），可选一个瀑布图（新式图表，只数不翻）。
+"""
+
+from __future__ import annotations
+
+import re
+import shutil
+import subprocess
+import zipfile
+from pathlib import Path
+
+import pytest
+from lxml import etree
+from openpyxl import load_workbook
+
+from config import REVIEW_MARK_UNRESOLVED
+from core.pptx_charts import NS_C
+from core.xlsx_charts import collect_chart_units
+from core.xlsx_embedded_text import EmbeddedTextOptions
+from core.xlsx_patcher import write_bilingual_workbook
+from tests.office_chart_samples import chart_part, excel_with_chart
+
+TRANSLATIONS = {
+    "产品": "Product",
+    "销售额": "Sales",
+    "苹果": "Apple",
+    "香蕉": "Banana",
+    "橙子": "Orange",
+    "各产品销售额": "Sales by product",
+    "金额（万元）": "Amount (10k CNY)",
+    "目标值": "Target",
+}
+CHART = "xl/charts/chart1.xml"
+
+
+def _values(data: bytes, tag: str = "v") -> list[str]:
+    root = etree.fromstring(data)
+    return [item.text or "" for item in root.iter(f"{{{NS_C}}}{tag}")]
+
+
+def _texts(data: bytes) -> list[str]:
+    root = etree.fromstring(data)
+    return [item.text or "" for item in root.iter("{http://schemas.openxmlformats.org/drawingml/2006/main}t")]
+
+
+def _write(path: Path, *, translation_only: bool, charts: bool = True, translations=None, review_marks=None):
+    positions: list[dict[str, str]] = []
+    logs: list[str] = []
+    write_bilingual_workbook(
+        path,
+        translations=dict(TRANSLATIONS if translations is None else translations),
+        target_lang="en",
+        output_translation_only=translation_only,
+        review_marks=review_marks,
+        review_positions=positions,
+        log_callback=logs.append,
+        embedded_text=EmbeddedTextOptions(
+            shapes=True,
+            translations=dict(TRANSLATIONS if translations is None else translations),
+            charts=charts,
+            target_lang="en",
+        ),
+    )
+    return positions, logs
+
+
+def test_collects_chart_texts_and_counts_new_charts(tmp_path: Path) -> None:
+    path = excel_with_chart(tmp_path / "a.xlsx", new_chart=True)
+    units, new_charts = collect_chart_units(path)
+    assert new_charts == 1
+    assert [unit.text for unit in units] == ["各产品销售额", "产品", "金额（万元）", "销售额", "苹果", "香蕉", "橙子", "目标值"]
+    assert {unit.sheet for unit in units} == {"销售"}
+    # 复核表的位置：图表「标题」 · 哪一处。
+    assert units[1].location == "图表「各产品销售额」 · 坐标轴标题"
+    assert units[4].location == "图表「各产品销售额」 · 类别"
+
+
+def test_bilingual_cache_follows_the_cells(tmp_path: Path) -> None:
+    path = excel_with_chart(tmp_path / "a.xlsx")
+    source_chart = chart_part(path, CHART)
+    _positions, logs = _write(path, translation_only=False)
+    chart = chart_part(path, CHART)
+    # 类别、系列名的缓存和格子写完的文字一字不差（双语：原文换行译文）。
+    wb = load_workbook(path)
+    ws = wb["销售"]
+    cells = [ws["B1"].value, ws["A2"].value, ws["A3"].value, ws["A4"].value]
+    assert cells == ["销售额\nSales", "苹果\nApple", "香蕉\nBanana", "橙子\nOrange"]
+    assert _values(chart) == [*cells, "10", "20", "15", "目标值\nTarget", "12", "18", "16"]
+    # 标题、坐标轴标题：原段后面接一段译文。
+    assert _texts(chart) == ["各产品销售额", "Sales by product", "产品", "Product", "金额（万元）", "Amount (10k CNY)"]
+    # 数值和引用一个不变。
+    for tag in ("numCache", "numLit", "f"):
+        before = [etree.tostring(item, method="c14n") for item in etree.fromstring(source_chart).iter(f"{{{NS_C}}}{tag}")]
+        after = [etree.tostring(item, method="c14n") for item in etree.fromstring(chart).iter(f"{{{NS_C}}}{tag}")]
+        assert before == after, tag
+    assert "[INFO] 已翻译图表 1 个" in logs
+
+
+def test_translation_only(tmp_path: Path) -> None:
+    path = excel_with_chart(tmp_path / "a.xlsx")
+    _write(path, translation_only=True)
+    chart = chart_part(path, CHART)
+    assert _values(chart)[:4] == ["Sales", "Apple", "Banana", "Orange"]
+    assert _texts(chart) == ["Sales by product", "Product", "Amount (10k CNY)"]
+    assert 'lang="en-US"' in chart.decode()
+
+
+def test_cache_keeps_the_text_of_a_cell_left_alone(tmp_path: Path) -> None:
+    """格子没改（这句没有译文），图表缓存也不改；直接写的系列名照查表。"""
+    path = excel_with_chart(tmp_path / "a.xlsx")
+    translations = {key: value for key, value in TRANSLATIONS.items() if key != "香蕉"}
+    _write(path, translation_only=True, translations=translations)
+    assert _values(chart_part(path, CHART))[:4] == ["Sales", "Apple", "香蕉", "Orange"]
+
+
+def test_unlinked_series_name_uses_the_table(tmp_path: Path) -> None:
+    path = excel_with_chart(tmp_path / "a.xlsx", series_ref=False)
+    _write(path, translation_only=False)
+    assert _values(chart_part(path, CHART))[0] == "销售额\nSales"
+
+
+def test_switch_off_leaves_the_chart_byte_identical(tmp_path: Path) -> None:
+    path = excel_with_chart(tmp_path / "a.xlsx")
+    before = chart_part(path, CHART)
+    _write(path, translation_only=False, charts=False)
+    assert chart_part(path, CHART) == before
+
+
+def test_review_marks_list_the_chart_position(tmp_path: Path) -> None:
+    path = excel_with_chart(tmp_path / "a.xlsx")
+    positions, _logs = _write(path, translation_only=False, review_marks={"金额（万元）": REVIEW_MARK_UNRESOLVED})
+    chart_items = [item for item in positions if item["cell"].startswith("图表")]
+    assert chart_items == [
+        {
+            "worksheet": "销售",
+            "cell": "图表「各产品销售额」 · 坐标轴标题",
+            "category": REVIEW_MARK_UNRESOLVED,
+            "action": "listed_only",
+        }
+    ]
+
+
+def test_coverage_skips_a_chart_already_translated(tmp_path: Path) -> None:
+    from core.xlsx_charts import scan_workbook
+    from core.opc_package import OpcPackage, OpcParts
+
+    path = excel_with_chart(tmp_path / "a.xlsx")
+    _write(path, translation_only=False)
+    with OpcPackage(path) as package:
+        found = scan_workbook(OpcParts(package), coverage=("zh", "en"))
+    assert found.sheets == [] and found.skipped == 1
+
+
+@pytest.mark.skipif(shutil.which("soffice") is None, reason="没有 LibreOffice")
+def test_libreoffice_opens_the_output(tmp_path: Path) -> None:
+    path = excel_with_chart(tmp_path / "a.xlsx", new_chart=True)
+    _write(path, translation_only=False)
+    out = tmp_path / "pdf"
+    subprocess.run(
+        ["soffice", "--headless", f"-env:UserInstallation=file://{tmp_path / 'lo'}", "--convert-to", "pdf", "--outdir", str(out), str(path)],
+        check=True,
+        capture_output=True,
+        timeout=180,
+    )
+    assert (out / "a.pdf").stat().st_size > 1000
+    with zipfile.ZipFile(path) as package:
+        assert package.testzip() is None
+    assert re.search(r"Sales", chart_part(path, CHART).decode())

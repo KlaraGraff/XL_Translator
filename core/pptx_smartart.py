@@ -1,4 +1,7 @@
-"""PPT 里 SmartArt 的文字：内容（``dataN.xml``）和上一次排版的结果（``drawingN.xml``）两边一起改。
+"""PPT、Word、Excel 里 SmartArt 的文字：内容（``dataN.xml``）和上一次排版的结果（``drawingN.xml``）两边一起改。
+
+三种文件共用这一份取字和写回（Word、Excel 怎么找到 SmartArt 见 ``core/office_graphics.py``）；
+下面说的「幻灯片」在 Word 里是正文部件，在 Excel 里是工作表的绘图部件，「PowerPoint」换成 Word、Excel。
 
 SmartArt 在幻灯片上是一个 ``p:graphicFrame``，``dgm:relIds`` 的 ``r:dm`` 经幻灯片的关系文件
 指向内容部件：``dgm:ptLst`` 里每个节点（``dgm:pt``）的 ``dgm:t`` 是一个文字框，一段一个
@@ -27,6 +30,7 @@ from dataclasses import dataclass
 from lxml import etree
 
 from core.drawingml_marks import A_END_PARA_RPR, A_P, A_RPR, NS_A, ParagraphMarks, paragraph_marks, read_pieces
+from core.opc_package import OpcParts
 from core.pptx_text import (
     GraphicText,
     GraphicWrite,
@@ -34,7 +38,6 @@ from core.pptx_text import (
     ReviewItem,
     Translation,
     _Context,
-    _Deck,
     _parse,
     _protected,
     _r,
@@ -77,8 +80,10 @@ EMU_PER_PT = 12700
 _DEFAULT_INSETS = {"lIns": 91440, "rIns": 91440, "tIns": 45720, "bIns": 45720}
 _DEFAULT_SIZE = 1800
 
-REASON_DRAWING_NOT_SYNCED = "SmartArt 有文字未能同步到显示副本，在 PowerPoint 以外的软件里可能仍显示原文"
-REASON_TEXT_TOO_LONG = "SmartArt 译文比原文长很多，PowerPoint 会把字缩得很小或放不下，请检查"
+_REASON_DRAWING_NOT_SYNCED = "SmartArt 有文字未能同步到显示副本，在 {app} 以外的软件里可能仍显示原文"
+_REASON_TEXT_TOO_LONG = "SmartArt 译文比原文长很多，{app} 会把字缩得很小或放不下，请检查"
+REASON_DRAWING_NOT_SYNCED = _REASON_DRAWING_NOT_SYNCED.format(app="PowerPoint")
+REASON_TEXT_TOO_LONG = _REASON_TEXT_TOO_LONG.format(app="PowerPoint")
 #: 译文放进框要缩到原文所需比例的这个倍数以下，就算「长很多」，列入需复核。
 LONG_TEXT_RATIO = 0.8
 
@@ -108,7 +113,10 @@ def _paragraphs(body) -> list[ParagraphMarks]:
 class DiagramText(GraphicText):
     """一个 SmartArt 的内容部件（单元 id 的前缀）和排版结果部件。"""
 
-    def __init__(self, part: str, root, owner_context: str, drawing_part: str = "", drawing=None) -> None:
+    def __init__(
+        self, part: str, root, owner_context: str, drawing_part: str = "", drawing=None, *, app: str = "PowerPoint"
+    ) -> None:
+        self.app = app
         self.part = part
         self.root = root
         self.owner_context = owner_context
@@ -176,9 +184,9 @@ class DiagramText(GraphicText):
             result.checks[self.drawing_part] = _verify_drawing
             first = written[0][0].unit_id
             if missed:
-                result.review.append(ReviewItem(first, self.owner_context, REASON_DRAWING_NOT_SYNCED))
+                result.review.append(ReviewItem(first, self.owner_context, _REASON_DRAWING_NOT_SYNCED.format(app=self.app)))
             if too_long:
-                result.review.append(ReviewItem(first, self.owner_context, REASON_TEXT_TOO_LONG))
+                result.review.append(ReviewItem(first, self.owner_context, _REASON_TEXT_TOO_LONG.format(app=self.app)))
         return result
 
     def _write_drawing(self, written: list[tuple[_Node, Translation]], context: _Context) -> tuple[bool, bool]:
@@ -291,8 +299,11 @@ def _shrink_drawing(drawing, changed: list[tuple[object, list[ParagraphMetrics]]
     return too_long
 
 
-def diagram_text(deck: _Deck, slide: str, frame, owner_context: str) -> DiagramText | None:
-    """幻灯片上 SmartArt 框对应的内容和排版结果；找不到内容部件时返回 None。"""
+def diagram_text(deck: OpcParts, slide: str, frame, owner_context: str, *, app: str = "PowerPoint") -> DiagramText | None:
+    """幻灯片上 SmartArt 框对应的内容和排版结果；找不到内容部件时返回 None。
+
+    ``deck`` 是任何 ``core.opc_package.OpcParts``；``slide`` 是 ``frame`` 所在、关系里有这个 SmartArt 的部件。
+    """
     rel_ids = next((item for item in frame.iter(DGM_REL_IDS)), None)
     if rel_ids is None:
         return None
@@ -316,7 +327,7 @@ def diagram_text(deck: _Deck, slide: str, frame, owner_context: str) -> DiagramT
     drawing = deck.root(drawing_part) if drawing_part and deck.package.has(drawing_part) else None
     if drawing is None or etree.QName(drawing).localname != "drawing":
         drawing_part, drawing = "", None
-    return DiagramText(data_rel.target, root, owner_context, drawing_part, drawing)
+    return DiagramText(data_rel.target, root, owner_context, drawing_part, drawing, app=app)
 
 
 # ── 保存后核对 ────────────────────────────────────────────────────────────────

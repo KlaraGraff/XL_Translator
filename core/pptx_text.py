@@ -65,7 +65,7 @@ from core.drawingml_marks import (
     read_pieces,
     write_paragraph,
 )
-from core.opc_package import OpcPackage, PackageVerificationError, rels_path, resolve_part
+from core.opc_package import OpcPackage, OpcParts, PackageVerificationError, PartRel, parse_part
 from core.pptx_fit import DEFAULT_GAP_PT, LAYOUT_FIT, FitIssue, fit_after_write
 
 NS_P = "http://schemas.openxmlformats.org/presentationml/2006/main"
@@ -165,29 +165,21 @@ class PptxError(ValueError):
 # ── 读包 ────────────────────────────────────────────────────────────────────
 
 
-def _parse(data: bytes):
-    return etree.fromstring(data, parser=etree.XMLParser(huge_tree=True, remove_blank_text=False))
+_parse = parse_part
 
 
 def _serialize(root) -> bytes:
     return etree.tostring(root.getroottree(), xml_declaration=True, encoding="UTF-8", standalone=True)
 
 
-@dataclass
-class _Rel:
-    id: str
-    type: str
-    target: str
-    external: bool
+_Rel = PartRel
 
 
-class _Deck:
+class _Deck(OpcParts):
     """一个打开的演示文稿：部件、关系、幻灯片和母版的顺序。"""
 
     def __init__(self, package: OpcPackage) -> None:
-        self.package = package
-        self._roots: dict[str, object] = {}
-        self._rels: dict[str, list[_Rel]] = {}
+        super().__init__(package)
         main = next((rel for rel in self.rels("") if rel.type == REL_OFFICE_DOCUMENT), None)
         if main is None or not package.has(main.target):
             raise PptxError("文件里没有找到演示文稿内容，可能不是 PowerPoint 文件。")
@@ -199,6 +191,9 @@ class _Deck:
         self.slides = self._listed(presentation, "sldIdLst", "sldId", by_id, REL_SLIDE)
         self.masters = self._listed(presentation, "sldMasterIdLst", "sldMasterId", by_id, REL_SLIDE_MASTER)
 
+    def broken(self, part: str, exc: Exception) -> Exception:
+        return PptxError("文件内容已损坏，无法读取。")
+
     def _listed(self, root, list_tag: str, item_tag: str, by_id: Mapping[str, _Rel], rel_type: str) -> list[str]:
         container = root.find(_p(list_tag))
         parts: list[str] = []
@@ -209,44 +204,6 @@ class _Deck:
             if rel is not None and rel.type == rel_type and not rel.external and self.package.has(rel.target):
                 parts.append(rel.target)
         return parts
-
-    def rels(self, part: str) -> list[_Rel]:
-        if part in self._rels:
-            return self._rels[part]
-        data = self.package.read(rels_path(part) if part else "_rels/.rels")
-        found: list[_Rel] = []
-        if data:
-            try:
-                root = _parse(data)
-            except etree.XMLSyntaxError:
-                root = None
-            for item in root if root is not None else ():
-                if not isinstance(item.tag, str) or etree.QName(item).localname != "Relationship":
-                    continue
-                external = str(item.get("TargetMode") or "") == "External"
-                target = str(item.get("Target") or "")
-                found.append(
-                    _Rel(
-                        id=str(item.get("Id") or ""),
-                        type=str(item.get("Type") or ""),
-                        target=target if external else resolve_part(part, target),
-                        external=external,
-                    )
-                )
-        self._rels[part] = found
-        return found
-
-    def related(self, part: str, rel_type: str) -> list[str]:
-        return [rel.target for rel in self.rels(part) if rel.type == rel_type and not rel.external]
-
-    def root(self, part: str):
-        if part not in self._roots:
-            data = self.package.read(part)
-            try:
-                self._roots[part] = _parse(data) if data else None
-            except etree.XMLSyntaxError as exc:
-                raise PptxError("文件内容已损坏，无法读取。") from exc
-        return self._roots[part]
 
     def layouts(self, master: str) -> list[str]:
         root = self.root(master)

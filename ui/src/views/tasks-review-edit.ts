@@ -224,8 +224,8 @@ export function openReviewEditor(options: ReviewEditOptions): ReviewEditHandle {
   sub.title = options.title;
   titleWrap.append(h2, sub);
   const counts = el("span", { className: "rve-counts" });
-  const exportBtn = createButton({ label: t("导出 Excel"), icon: "down", size: "mini", onClick: () => void exportWorkbook() });
-  const importBtn = createButton({ label: t("导入 Excel"), icon: "upload", size: "mini", onClick: () => importWorkbook() });
+  const exportBtn = createButton({ label: t("导出 Excel"), icon: "upload", size: "mini", onClick: () => void exportWorkbook() });
+  const importBtn = createButton({ label: t("导入 Excel"), icon: "down", size: "mini", onClick: () => importWorkbook() });
   const undoAllBtn = createButton({ label: t("撤销全部"), size: "mini", onClick: () => confirmUndoAll() });
   const rewriteBtn = createButton({ label: t("按修改更新译文"), size: "mini", variant: "primary", onClick: () => void startRewrite() });
   const tools = el("div", { className: "rve-tools" });

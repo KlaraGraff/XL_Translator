@@ -1,0 +1,276 @@
+"""续译记账（整体审查 12-05 第 15 条①，maple 12-05 15:49 定「核心记账为主」）。
+
+翻译时核心把两样东西追加写进这个任务过程文件夹里的 ``translation_checkpoint.jsonl``（文件名带 checkpoint，
+``core.process_artifacts`` 中断、出错的任务会留着它，下次成功才清）：
+
+- ``answer``：模型每一批交回的每一条（还没过检查）。软件中途退出、额度用完、被停止时，付过钱的回答都在这里；
+- ``final``：一个文件走完全部检查、不需复核的定稿译文。
+
+下次「继续上次翻译」时（:func:`load`）：
+
+- 定稿过的句子直接用，不再问模型、不再过一遍检查；
+- 只有回答、还没定稿的句子，由 :class:`ReplayEngine` 按原来的先后交回同一个回答，照常过全部检查和复查，
+  不重复付费；没记过的才真的发给模型。
+
+每条都带「决定对的译文是什么」的设置指纹（目标语言、源语言、提示词、我的规则）：这些变了，这一条就不用。
+模型不在指纹里：额度用完换一家接着翻很常见。按原文对，不按位置：原文改过的句子对不上，自然重翻。
+记录只在本机，不进记忆库；记忆库只收走完检查的定稿。
+"""
+
+from __future__ import annotations
+
+import hashlib
+import json
+import threading
+from collections import deque
+from collections.abc import Iterable, Mapping
+from dataclasses import dataclass, field
+from pathlib import Path
+from typing import Any
+
+from loguru import logger
+
+#: 记下的一次回答：(译文, 带标记版本或 None, 模型报的原文语言, 能不能存记忆库)。
+Answer = tuple[str, Any, str, bool]
+
+#: 过程文件夹里的文件名（带 checkpoint：core.process_artifacts._has_resume_data 认它）。
+LEDGER_NAME = "translation_checkpoint.jsonl"
+_VERSION = 1
+
+
+def fingerprint(*, target_lang: str, source_lang: str, prompt: str, rules: Any = None) -> str:
+    """决定译文对不对的设置，压成一个短指纹。模型、并发这类只影响怎么翻的不放。"""
+    rules_repr = repr([getattr(live, "rule", live) for live in getattr(rules, "rules", ()) or ()])
+    raw = json.dumps([_VERSION, target_lang, source_lang, prompt, rules_repr], ensure_ascii=False)
+    return hashlib.sha1(raw.encode("utf-8")).hexdigest()[:16]
+
+
+def term_signature(entries: Iterable[tuple[str, str]], text: str) -> str:
+    """这句原文里出现的固定术语（手动维护、始终采用的词条）压成签名；没有就是空串。
+
+    术语改了或加了新的，签名就对不上，这句的定稿不再沿用（回答照常交回，由术语核对决定要不要重译）。
+    """
+    hits = sorted({(source, target) for source, target in entries if source and source in text})
+    if not hits:
+        return ""
+    raw = json.dumps(hits, ensure_ascii=False)
+    return hashlib.sha1(raw.encode("utf-8")).hexdigest()[:12]
+
+
+class LedgerWriter:
+    """追加写；每条写完就 flush（软件被强退时，前面写完的行都在）。线程安全：分批是并发的。"""
+
+    def __init__(self, path: Path) -> None:
+        self.path = Path(path)
+        self._lock = threading.Lock()
+        self._failed = False
+
+    def _write(self, record: dict[str, Any]) -> None:
+        if self._failed:
+            return
+        line = json.dumps(record, ensure_ascii=False, separators=(",", ":"))
+        with self._lock:
+            try:
+                with self.path.open("a", encoding="utf-8") as handle:
+                    handle.write(line + "\n")
+                    handle.flush()
+            except OSError as exc:
+                # 记不下只是这次不能续译，翻译照常；只提示一次。
+                self._failed = True
+                logger.warning(f"[续译记录] 写不进 {self.path}：{exc!r}，这次任务之后不能接着翻")
+
+    def answer(
+        self, fp: str, source: str, translation: str, *, marked: Any = None, lang: str = "", eligible: bool = False
+    ) -> None:
+        record: dict[str, Any] = {"k": "answer", "p": fp, "s": source, "t": translation}
+        if marked is not None:
+            record["m"] = list(marked)
+        if lang:
+            # 自动识别源语言时模型报的原文语言，和能不能存记忆库（TranslationLanguageResult.tm_eligible）
+            record["l"] = lang
+            record["e"] = bool(eligible)
+        self._write(record)
+
+    def finals(
+        self,
+        fp: str,
+        pairs: Mapping[str, str],
+        marked: Mapping[str, Any] | None = None,
+        terms: Mapping[str, str] | None = None,
+    ) -> None:
+        for source, translation in pairs.items():
+            record: dict[str, Any] = {"k": "final", "p": fp, "s": source, "t": translation}
+            entry = (marked or {}).get(source)
+            if entry is not None:
+                record["m"] = list(entry)
+            signature = (terms or {}).get(source)
+            if signature:
+                record["g"] = signature
+            self._write(record)
+
+
+@dataclass
+class Replay:
+    """上一次的记录，按指纹分开。``take`` 一次交回一个回答（同一句被问过几次就记了几次，按先后交回）。"""
+
+    #: 指纹 → 原文 → 先后几次的 (译文, 带标记版本或 None, 模型报的原文语言, 能不能存记忆库)
+    answers: dict[str, dict[str, deque[Answer]]] = field(default_factory=dict)
+    #: 指纹 → 原文 → (译文, 带标记版本或 None, 定稿时适用的固定术语签名)
+    finals: dict[str, dict[str, tuple[str, Any, str]]] = field(default_factory=dict)
+    _lock: threading.Lock = field(default_factory=threading.Lock, repr=False)
+
+    def final(self, fp: str, source: str) -> tuple[str, Any, str] | None:
+        return self.finals.get(fp, {}).get(source)
+
+    def take(self, fp: str, source: str) -> Answer | None:
+        with self._lock:
+            queue = self.answers.get(fp, {}).get(source)
+            return queue.popleft() if queue else None
+
+    def put_back(self, fp: str, source: str, entry: Answer) -> None:
+        with self._lock:
+            self.answers.setdefault(fp, {}).setdefault(source, deque()).appendleft(entry)
+
+    def counts(self, fp: str | None = None) -> tuple[int, int]:
+        """(定稿句数, 只有回答的句数)；``fp`` 为空时数全部。"""
+        groups = [fp] if fp is not None else list({*self.finals, *self.answers})
+        finals = {source for key in groups for source in self.finals.get(key, {})}
+        answered = {source for key in groups for source in self.answers.get(key, {}) if source not in finals}
+        return len(finals), len(answered)
+
+
+def load(paths: Iterable[Path]) -> Replay:
+    """读几份记录（旧的在前），合成一份。坏行跳过；读不了的文件当没有。"""
+    replay = Replay()
+    for path in paths:
+        try:
+            lines = Path(path).read_text(encoding="utf-8").splitlines()
+        except OSError as exc:
+            logger.debug(f"[续译记录] 读不了 {path}：{exc!r}")
+            continue
+        for line in lines:
+            try:
+                record = json.loads(line)
+                kind, fp, source, translation = record["k"], record["p"], record["s"], record["t"]
+            except (ValueError, KeyError, TypeError) as exc:
+                # 强退时最后一行可能只写了一半。
+                logger.debug(f"[续译记录] 跳过读不出的一行：{exc!r}")
+                continue
+            marked = tuple(record["m"]) if isinstance(record.get("m"), list) else None
+            if kind == "final":
+                replay.finals.setdefault(fp, {})[source] = (translation, marked, str(record.get("g") or ""))
+            elif kind == "answer":
+                replay.answers.setdefault(fp, {}).setdefault(source, deque()).append(
+                    (translation, marked, str(record.get("l") or ""), bool(record.get("e")))
+                )
+    return replay
+
+
+class ReplayEngine:
+    """包住这个文件送模型用的引擎：记过回答的句子交回同一个回答（不发请求），其余照常发、交回后记下来。
+
+    包在段内格式引擎外面时，交回记过的回答同时把模型带回的带标记版本放回段内格式引擎，补标记那一步就不再问模型。
+    """
+
+    # engines.base_engine.engine_supports_chat 等据此看里面那个引擎
+    _delegates_capabilities = True
+
+    def __init__(self, inner: Any, *, fp: str, replay: Replay | None, writer: LedgerWriter | None) -> None:
+        self.inner = inner
+        self._fp = fp
+        self._replay = replay
+        self._writer = writer
+        #: 这次从记录里交回的条数（日志用）。
+        self.replayed = 0
+
+    def __getattr__(self, name: str) -> Any:
+        return getattr(self.inner, name)
+
+    def _marks(self) -> dict[str, Any] | None:
+        table = getattr(self.inner, "marked_translations", None)
+        return table if isinstance(table, dict) else None
+
+    def _split(self, texts: list[str]) -> tuple[dict[str, Answer], list[str]]:
+        hits: dict[str, Answer] = {}
+        misses: list[str] = []
+        for text in texts:
+            if text in hits:
+                continue
+            entry = self._replay.take(self._fp, text) if self._replay is not None else None
+            if entry is None:
+                misses.append(text)
+            else:
+                hits[text] = entry
+        return hits, misses
+
+    def _give_back(self, hits: Mapping[str, Answer]) -> None:
+        if self._replay is not None:
+            for text, entry in hits.items():
+                self._replay.put_back(self._fp, text, entry)
+
+    def _restore_marks(self, hits: Mapping[str, Answer]) -> None:
+        table = self._marks()
+        if table is None:
+            return
+        for text, (_value, marked, _lang, _eligible) in hits.items():
+            if marked is not None:
+                table[text] = tuple(marked)
+
+    def _record(self, text: str, value: str, lang: str = "", eligible: bool = False) -> None:
+        if self._writer is None or not isinstance(value, str):
+            return
+        table = self._marks()
+        self._writer.answer(self._fp, text, value, marked=(table or {}).get(text), lang=lang, eligible=eligible)
+
+    def translate_batch(self, texts, target_lang, system_prompt, source_lang="zh"):
+        hits, misses = self._split(list(texts))
+        out: dict[str, str] = {}
+        if misses:
+            try:
+                answered = self.inner.translate_batch(misses, target_lang, system_prompt, source_lang=source_lang)
+            except BaseException:
+                self._give_back(hits)
+                raise
+            for text, value in (answered or {}).items():
+                out[text] = value
+                if text in misses and value != text:
+                    self._record(text, value)
+        self._restore_marks(hits)
+        self.replayed += len(hits)
+        for text, (value, _marked, _lang, _eligible) in hits.items():
+            out[text] = value
+        return out
+
+    def translate_batch_with_sources(self, texts, target_lang, system_prompt, source_lang="auto"):
+        from core.language_preflight import TranslationLanguageResult
+
+        hits, misses = self._split(list(texts))
+        results: list[Any] = []
+        if misses:
+            try:
+                answered = self.inner.translate_batch_with_sources(
+                    misses, target_lang, system_prompt, source_lang=source_lang
+                )
+            except BaseException:
+                self._give_back(hits)
+                raise
+            for item in answered or ():
+                results.append(item)
+                text, value = getattr(item, "source_text", None), getattr(item, "translation", None)
+                if isinstance(text, str) and isinstance(value, str) and value and value != text:
+                    lang = str(getattr(item, "source_lang", "") or "")
+                    self._record(text, value, lang, bool(getattr(item, "tm_eligible", False)))
+        self._restore_marks(hits)
+        self.replayed += len(hits)
+        for text, (value, _marked, lang, eligible) in hits.items():
+            results.append(
+                TranslationLanguageResult(
+                    text, value, source_lang=lang or source_lang, target_lang=target_lang, tm_eligible=eligible
+                )
+            )
+        order = {text: index for index, text in enumerate(texts)}
+        results.sort(key=lambda item: order.get(getattr(item, "source_text", ""), len(order)))
+        return results
+
+
+__all__ = ["LEDGER_NAME", "LedgerWriter", "Replay", "ReplayEngine", "fingerprint", "load", "term_signature"]
