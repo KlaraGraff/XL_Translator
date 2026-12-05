@@ -4,7 +4,7 @@
 为什么要有：文档没人盯就会过时，过时的文档会把后面的任务带偏（2026-12-04 才发现架构说明落后了一个月）。
 规则写在 AGENTS.md 的「Documents」一节，这里是它的把关。
 
-查四件事：
+查五件事：
 1. 现行文档里用反引号或链接写的仓库路径必须存在（`core/x.py`、[text](docs/X.md)）。
    用户数据文件名、占位写法、仓库外路径不查，见 scripts/docs_check_allowlist.txt。
 2. docs/ 顶层的每份文档开头要有一行「现行文档」说明它管什么；按日期命名的记录不该留在顶层
@@ -12,6 +12,9 @@
 3. 生成的表（架构说明里的界面文件速查）和代码一致：`--fix` 会重写它。
 4. 联动（给了 --base 才查）：改了下面 LINKED 里的代码而对应文档一个字没动，报红。
    确实不用改文档时，在任一提交说明里写一行 `docs-ok: <原因>` 放行。
+5. 帮助页、快速开始里列文件类型的句子（前一行注释写「类型清单：」）要列全左边栏默认显示的翻译类型：
+   内置的 Excel、Word、PDF、CAD，加上随应用提供、默认显示的扩展（adapters/*/adapter.json 里
+   visible_by_default 为 true 的，用它的中文名，如 PPT）。以后加新类型忘了改帮助就报红。
 
 历史文档（docs/archive/）、发布说明、更新日志、尺子报告不查：它们是当时的记录。
 
@@ -21,6 +24,7 @@
 from __future__ import annotations
 
 import argparse
+import json
 import re
 import subprocess
 import sys
@@ -217,6 +221,43 @@ def check_linked(base: str) -> list[str]:
     return problems
 
 
+TYPE_LIST_FILES = ("ui/src/views/help.ts", "ui/src/quickstart.ts")
+TYPE_LIST_MARK = "类型清单："
+BUILTIN_TYPE_NAMES = ("Excel", "Word", "PDF", "CAD")
+T_CALL = re.compile(r't\(\s*"((?:[^"\\]|\\.)*)"')
+
+
+def sidebar_type_names() -> list[str]:
+    """左边栏默认显示的翻译类型在中文界面里的名字。"""
+    names = list(BUILTIN_TYPE_NAMES)
+    for manifest in sorted((ROOT / "adapters").glob("*/adapter.json")):
+        data = json.loads(manifest.read_text(encoding="utf-8"))
+        if data.get("visible_by_default"):
+            label = data.get("label")
+            names.append(label.get("zh") if isinstance(label, dict) else str(label or data.get("id")))
+    return names
+
+
+def check_type_lists() -> list[str]:
+    names = sidebar_type_names()
+    problems: list[str] = []
+    for rel in TYPE_LIST_FILES:
+        source = (ROOT / rel).read_text(encoding="utf-8")
+        marks = [m.end() for m in re.finditer(re.escape(TYPE_LIST_MARK), source)]
+        if not marks:
+            problems.append(f"{rel}: 找不到「{TYPE_LIST_MARK}」注释（列文件类型的句子前要有，check_docs.py 靠它查）")
+        for end in marks:
+            call = T_CALL.search(source, end)
+            line = source.count("\n", 0, end) + 1
+            if not call:
+                problems.append(f"{rel}:{line}: 「{TYPE_LIST_MARK}」后面没有 t(\"…\")")
+                continue
+            missing = [name for name in names if name not in call.group(1)]
+            if missing:
+                problems.append(f"{rel}:{line}: 列文件类型的句子少了 {'、'.join(missing)}（左边栏默认有 {'、'.join(names)}）")
+    return problems
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("--base", help="和哪个提交比（如 origin/main）。给了才查联动。")
@@ -224,7 +265,7 @@ def main() -> int:
     args = parser.parse_args()
     files = tracked()
     docs = current_docs(files)
-    problems = check_generated(files, args.fix) + check_refs(files, docs) + check_headers(docs)
+    problems = check_generated(files, args.fix) + check_refs(files, docs) + check_headers(docs) + check_type_lists()
     if args.base:
         problems += check_linked(args.base)
     for problem in problems:
