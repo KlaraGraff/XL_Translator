@@ -43,7 +43,7 @@ from config import BILINGUAL_SEPARATOR
 from core import xlsx_patcher as xp
 from core.text_box_fit import ParagraphMetrics, widest_line
 from core.drawingml_marks import A_P, ParagraphMarks, paragraph_marks, read_pieces
-from core.opc_package import rels_path
+from core.opc_package import OpcParts, rels_path
 from core.pptx_text import (
     GraphicText,
     GraphicWrite,
@@ -51,7 +51,6 @@ from core.pptx_text import (
     ReviewItem,
     Translation,
     _Context,
-    _Deck,
     _parse,
     _protected,
     _r,
@@ -252,7 +251,7 @@ def _in_values(element) -> bool:
 class ChartText(GraphicText):
     """一个经典图表（``chartN.xml``）里要翻的文字。"""
 
-    def __init__(self, deck: _Deck, part: str, root, owner_context: str, *, app: str = "PowerPoint") -> None:
+    def __init__(self, deck: OpcParts, part: str, root, owner_context: str, *, app: str = "PowerPoint") -> None:
         self.deck = deck
         self.part = part
         self.root = root
@@ -456,7 +455,7 @@ class ChartText(GraphicText):
         return not missed
 
 
-def chart_text(deck: _Deck, slide: str, frame, owner_context: str, *, app: str = "PowerPoint") -> ChartText | None:
+def chart_text(deck: OpcParts, slide: str, frame, owner_context: str, *, app: str = "PowerPoint") -> ChartText | None:
     """幻灯片上图表框对应的图表；找不到图表部件时返回 None。
 
     ``deck`` 是任何 ``core.opc_package.OpcParts``；``slide`` 是 ``frame`` 所在、关系里有这个图表的部件。

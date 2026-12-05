@@ -30,6 +30,7 @@ from dataclasses import dataclass
 from lxml import etree
 
 from core.drawingml_marks import A_END_PARA_RPR, A_P, A_RPR, NS_A, ParagraphMarks, paragraph_marks, read_pieces
+from core.opc_package import OpcParts
 from core.pptx_text import (
     GraphicText,
     GraphicWrite,
@@ -37,7 +38,6 @@ from core.pptx_text import (
     ReviewItem,
     Translation,
     _Context,
-    _Deck,
     _parse,
     _protected,
     _r,
@@ -299,7 +299,7 @@ def _shrink_drawing(drawing, changed: list[tuple[object, list[ParagraphMetrics]]
     return too_long
 
 
-def diagram_text(deck: _Deck, slide: str, frame, owner_context: str, *, app: str = "PowerPoint") -> DiagramText | None:
+def diagram_text(deck: OpcParts, slide: str, frame, owner_context: str, *, app: str = "PowerPoint") -> DiagramText | None:
     """幻灯片上 SmartArt 框对应的内容和排版结果；找不到内容部件时返回 None。
 
     ``deck`` 是任何 ``core.opc_package.OpcParts``；``slide`` 是 ``frame`` 所在、关系里有这个 SmartArt 的部件。

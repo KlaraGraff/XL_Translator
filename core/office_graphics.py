@@ -19,7 +19,7 @@ from __future__ import annotations
 from collections.abc import Callable, Iterable, Mapping
 from dataclasses import dataclass, field
 
-from lxml import etree
+from lxml.etree import XMLSyntaxError
 from loguru import logger
 
 from core.opc_package import OpcPackage, OpcParts
@@ -178,13 +178,14 @@ def write_graphics(
                 translations[unit.id] = Translation(text)
         if not translations and cell_text is None:
             continue
+        written = GraphicWrite()
         try:
             if isinstance(found.graphic, ChartText):
-                written: GraphicWrite = found.graphic.write(translations, context, cell_text=cell_text)
+                written = found.graphic.write(translations, context, cell_text=cell_text)
             else:
                 written = found.graphic.write(translations, context)
             problem = _check(package, written)
-        except (etree.XMLSyntaxError, ValueError, KeyError) as exc:
+        except (XMLSyntaxError, ValueError, KeyError) as exc:
             problem = f"{found.label} 写回出错：{exc}"
         if problem:
             logger.warning(f"[图表] {found.label} 核对未通过，保持原文：{problem}")

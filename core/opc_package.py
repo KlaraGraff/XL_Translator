@@ -11,6 +11,7 @@ import os
 import zipfile
 from dataclasses import dataclass
 from pathlib import Path
+from typing import Any
 
 from lxml import etree
 
@@ -187,7 +188,7 @@ class OpcParts:
 
     def __init__(self, package: OpcPackage) -> None:
         self.package = package
-        self._roots: dict[str, object] = {}
+        self._roots: dict[str, Any] = {}
         self._rels: dict[str, list[PartRel]] = {}
 
     def broken(self, part: str, exc: Exception) -> Exception:
@@ -223,7 +224,7 @@ class OpcParts:
     def related(self, part: str, rel_type: str) -> list[str]:
         return [rel.target for rel in self.rels(part) if rel.type == rel_type and not rel.external]
 
-    def root(self, part: str):
+    def root(self, part: str) -> Any:
         if part not in self._roots:
             data = self.package.read(part)
             try:
