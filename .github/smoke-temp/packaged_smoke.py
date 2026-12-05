@@ -123,7 +123,7 @@ def main() -> int:
             problems.append(f"{source.name}: {error}")
         history = json.loads((app_data / "task_history.json").read_text(encoding="utf-8"))
         result = (history[0] if history else {}).get("result") or {}
-        files = result.get("files") or []
+        files = result.get("files") or result.get("file_results") or []
         report = result.get("report_path")
         if report and Path(report).is_file():
             print(Path(report).read_text(encoding="utf-8")[-4000:])
@@ -147,9 +147,22 @@ def main() -> int:
         else:
             import pypdfium2
 
+            from PIL import ImageChops
+
             pdf_doc = pypdfium2.PdfDocument(str(output))
             text = "".join(page.get_textpage().get_text_range() for page in pdf_doc)
             print(f"  pages: {len(pdf_doc)}, text: {text[:300]!r}")
+            shots = ROOT / "smoke-shots"
+            shots.mkdir(exist_ok=True)
+            after = pdf_doc[0].render(scale=1).to_pil().convert("RGB")
+            before = pypdfium2.PdfDocument(str(source))[0].render(scale=1).to_pil().convert("RGB").resize(after.size)
+            after.save(shots / f"pdf_after_{sys.platform}.png")
+            before.save(shots / f"pdf_before_{sys.platform}.png")
+            changed = ImageChops.difference(before, after).getbbox()
+            print(f"  page changed: {changed}")
+            if not changed:
+                problems.append("pdf: the page looks the same as the source")
+            text = text or ("译" if changed else "")
             manifest_path = result.get("manifest_path")
             if manifest_path and Path(manifest_path).is_file():
                 manifest = json.loads(Path(manifest_path).read_text(encoding="utf-8"))

@@ -96,3 +96,9 @@ jobs:
           RELAY_SOL_API_KEY: ${{ secrets.RELAY_SOL_API_KEY }}
           PYTHONIOENCODING: utf-8
         run: python .github/smoke-temp/packaged_smoke.py "$SIDECAR"
+      - uses: actions/upload-artifact@v7.0.1
+        if: always()
+        with:
+          name: smoke-shots-${{ matrix.os }}
+          path: smoke-shots
+          if-no-files-found: ignore
