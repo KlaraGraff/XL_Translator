@@ -117,9 +117,10 @@ from core.residual_repair import (
 from core.tm_hygiene import sanitize_tm_pairs, tm_hygiene_log_lines
 from engines.base_engine import engine_supports_chat
 from core.translation_protocol import should_store_translation_in_tm
-from core.internal_switches import ALIGN_POST_WRITE_CHECK, OFFICE_CHARTS, is_enabled
+from core.internal_switches import ALIGN_POST_WRITE_CHECK, OFFICE_CHARTS, RESUME_LEDGER, is_enabled
 from core.translation_core.rules_memory import final_text, store_pairs, write_memory_safely
 from core.translation_core.rules_task import ResidualRepairOutcome
+from core.translation_core import resume_ledger
 from core.translation_core.task_flow import TaskCoreFlow
 from core.review_edit import replay as review_replay
 from core.translation_core.task_job import TaskJob
@@ -613,6 +614,7 @@ class TaskRunner(TextRunnerSharedMixin, BaseTaskRunner):
 
         try:
             process_artifacts = ProcessArtifacts.create("excel", output_dir, self.task_id)
+            self._process_work_dir = process_artifacts.work_dir
         except Exception as exc:  # process evidence is best effort
             logger.warning("Excel 过程目录创建失败，继续输出成果文件：{}", exc)
 
@@ -1384,7 +1386,22 @@ class TaskRunner(TextRunnerSharedMixin, BaseTaskRunner):
         """阶段 2 交给统一核心（``core.translation_core.task_flow``）走一遍。"""
         shell = _ExcelCoreShell(self, job, **task)
         job.shell = shell
-        TaskCoreFlow(shell, mode=_excel_output_mode(self._settings.excel_output)).translate(job)
+        # 续译记账（内部开关 resume_ledger，默认关）：记进这次的过程目录，接着翻时读上次那份。
+        writer, replay = resume_ledger.open_for_task(
+            getattr(self, "_process_work_dir", None),
+            kind="excel",
+            surface="excel",
+            target_lang=shell.target_lang,
+            files=self._files,
+            resume_output_dir=self._resume_output_dir,
+            log=self._log,
+        )
+        TaskCoreFlow(
+            shell,
+            mode=_excel_output_mode(self._settings.excel_output),
+            resume_writer=writer,
+            resume_replay=replay,
+        ).translate(job)
 
     def _preflight_source_languages(
         self,
@@ -1691,6 +1708,10 @@ class TaskRunner(TextRunnerSharedMixin, BaseTaskRunner):
                 """
                 partial = getattr(exc, "partial_results", None) or {}
                 if not partial:
+                    return
+                if is_enabled(RESUME_LEDGER):
+                    # 续译记账开着时付过钱的回答已经记在续译记录里，接着翻时直接交回、照常过检查；
+                    # 不再把没过检查的译文先存进记忆库（maple 12-05 16:03 选「撤掉先存记忆库」）。
                     return
                 if auto_source_lang:
                     language_partial, plain_partial = dict(partial), {}
@@ -2947,7 +2968,7 @@ class TaskRunner(TextRunnerSharedMixin, BaseTaskRunner):
                 )
             self._log("OK", f"文件完成：{file_item.name}")
         except Exception as e:
-            logger.debug(f"文件写入失败 {file_item.name} 原始错误：{e!r}")
+            logger.opt(exception=e).debug(f"文件写入失败 {file_item.name} 原始错误：{e!r}")
             write_reason = user_facing_reason(
                 e,
                 fallback="译文文件未能写出，请检查输出目录的剩余空间和写入权限。",
@@ -4563,7 +4584,7 @@ class _ExcelCoreShell:
             auto_source_lang=self.auto_source,
             batch_size=self.batch_size,
             concurrency=self.concurrency,
-            engine=job.term_session.wrap(runner._mark_engine(self.engine)),
+            engine=job.term_session.wrap(job.engine_for_model(runner._mark_engine(self.engine))),
             excel_review_marks=job.marks,
             file_texts=self.file_texts,
             global_unique_texts=job.texts,

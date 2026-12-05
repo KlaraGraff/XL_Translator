@@ -168,6 +168,11 @@ class TaskJob:
     tm_hit_count: int = 0
     api_call_count: int = 0
 
+    #: 上次没做完、这次接着翻时直接用的定稿：原文 → 译文（续译，内部开关 resume_ledger）。
+    resumed: dict[str, str] = field(default_factory=dict)
+    #: 送模型前给引擎包的一层（续译时记下回答、交回上次的回答）；不续译时原样交回。
+    wrap_engine: Any = None
+
     # ── 模型 ──
     #: 模型给的全部译文（含夹杂多种语言的那一路）。
     api_translations: dict[str, str] = field(default_factory=dict)
@@ -183,6 +188,10 @@ class TaskJob:
     residual: Any = None
     #: 章节标题的多数派写法（存记忆库时按它统一）。
     heading_majority: str | None = None
+
+    def engine_for_model(self, engine: Any) -> Any:
+        """执行器送模型前调一下：续译时包上记录那一层，平时原样交回。"""
+        return self.wrap_engine(engine) if self.wrap_engine is not None else engine
 
     def term_pair_for_text(self, text: str) -> str | None:
         """这段原文存进记忆库时用哪个语言对（R9.6）：只有一个候选就用它，否则按模型报的原文语言。"""

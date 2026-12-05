@@ -11,9 +11,9 @@ on:
   workflow_dispatch:
     inputs:
       command:
-        description: "run = 跑一遍；e0 = 同一版本连跑三遍并量波动；e0-judge = 只重做已提交 e0 的盲评；compare = 对比两次已提交的结果；stress = 批大小压力测试（E1）；e1 = 批大小的质量对比（E1）；models = 列出中转站每把密钥能用的模型名；e4 = 全文审校的窗口和审校模型（E4）；q4 = 最后一轮重译换强模型的定向实验（Q4）；cache-probe = 中转站提示词缓存探针（命中怎么报、门槛）；gen-long = 让裁判模型写一次 Q3 长样本的正文；readme = 在 macOS 上真翻 README「翻译效果」的合成样本（tests/quality_bench/readme_samples），docs 可填样本文件名只跑这几份，switches 可填 TRANSLATOR_SWITCH_X=1 这类环境变量"
+        description: "run = 跑一遍；e0 = 同一版本连跑三遍并量波动；e0-judge = 只重做已提交 e0 的盲评；compare = 对比两次已提交的结果；stress = 批大小压力测试（E1）；e1 = 批大小的质量对比（E1）；models = 列出中转站每把密钥能用的模型名；e4 = 全文审校的窗口和审校模型（E4）；q4 = 最后一轮重译换强模型的定向实验（Q4）；cache-probe = 中转站提示词缓存探针（命中怎么报、门槛）；gen-long = 让裁判模型写一次 Q3 长样本的正文；gen-fuzzy = 让裁判模型造一次 Q8 相似句记忆库（docs 可填样本）；readme = 在 macOS 上真翻 README「翻译效果」的合成样本（tests/quality_bench/readme_samples），docs 可填样本文件名只跑这几份，switches 可填 TRANSLATOR_SWITCH_X=1 这类环境变量"
         type: choice
-        options: [run, e0, e0-judge, compare, stress, e1, models, e4, q4, cache-probe, gen-long, readme, pdf-routes]
+        options: [run, e0, e0-judge, compare, stress, e1, models, e4, q4, cache-probe, gen-long, gen-fuzzy, readme, pdf-routes]
         default: run
       label:
         description: "run / e0：这次结果的名字（例如 v10.5.5、2b-numbered）；批测用 batch-<批号>-off / batch-<批号>-on，各自单独排队"
@@ -36,7 +36,7 @@ on:
         description: "同时翻几份文件"
         default: "4"
       switches:
-        description: "run / e0 / stress：打开或关掉内部开关（core/internal_switches.py），空格分开，例如 ordered_batching=1；batch_tier=3 把批钉在第 3 档（E1）；temperature=0.2 指定采样温度（E5）；model=模型名 换翻译模型（默认 gpt-6-luna，用 RELAY_LUNA_API_KEY）；term_round_chars=5000 让统一用词每 5000 折算字一轮（Q3）"
+        description: "run / e0 / stress：打开或关掉内部开关（core/internal_switches.py），空格分开，例如 ordered_batching=1；batch_tier=3 把批钉在第 3 档（E1）；temperature=0.2 指定采样温度（E5）；model=模型名 换翻译模型（默认 gpt-6-luna，用 RELAY_LUNA_API_KEY）；term_round_chars=5000 让统一用词每 5000 折算字一轮（Q3）；fuzzy_tm=1 先往每份的记忆库里放 Q8 的合成相似句；fuzzy_min=0.7 相似度阈值（Q8）"
         required: false
       app_ref:
         description: "run / e0：翻译用哪个版本的程序（标签或提交，例如 v10.5.5；空 = 本分支）。尺子本身（样本、打分）总是用本分支的"
@@ -54,7 +54,7 @@ concurrency:
   # 只跑几份样本的小实验（switches 带 small=1）每次自己排队，也不占尺子排队位。
   # 批测（docs/VERIFICATION_BATCHES.md）：label 以 batch- 开头的每个名字自己排队，同一批「全关」「全开」两组同时跑，
   # 不占尺子排队位，也不会被后来的运行顶掉。
-  group: ${{ (inputs.command == 'e4' || inputs.command == 'q4' || inputs.command == 'cache-probe' || inputs.command == 'readme') && format('quality-bench-{0}', inputs.command) || (inputs.command == 'pdf-routes' && format('quality-bench-pdf-routes-{0}', inputs.label)) || (inputs.docs == 'zh-x2' && format('quality-bench-xlong-{0}', inputs.label)) || ((inputs.command == 'gen-long' || inputs.docs == 'zh-x1') && 'quality-bench-xlong') || (contains(inputs.switches, 'small=1') && format('quality-bench-small-{0}', github.run_id)) || (startsWith(inputs.label, 'batch-') && format('quality-bench-batch-{0}', inputs.label)) || 'quality-bench' }}
+  group: ${{ (inputs.command == 'e4' || inputs.command == 'q4' || inputs.command == 'cache-probe' || inputs.command == 'readme') && format('quality-bench-{0}', inputs.command) || (inputs.command == 'pdf-routes' && format('quality-bench-pdf-routes-{0}', inputs.label)) || (inputs.docs == 'zh-x2' && format('quality-bench-xlong-{0}', inputs.label)) || ((inputs.command == 'gen-long' || inputs.docs == 'zh-x1') && 'quality-bench-xlong') || (inputs.command == 'gen-fuzzy' && 'quality-bench-gen-fuzzy') || (contains(inputs.switches, 'small=1') && format('quality-bench-small-{0}', github.run_id)) || (startsWith(inputs.label, 'batch-') && format('quality-bench-batch-{0}', inputs.label)) || 'quality-bench' }}
   cancel-in-progress: false
 
 jobs:
@@ -137,6 +137,12 @@ jobs:
             if [[ "$name" == "term_round_chars" && "$value" =~ ^[1-9][0-9]*$ ]]; then
               export TRANSLATOR_TERM_ROUND_CHARS="$value"; echo "统一用词每 $value 折算字一轮（Q3）"; continue
             fi
+            if [[ "$name" == "fuzzy_tm" && "$value" == "1" ]]; then
+              export QUALITY_BENCH_FUZZY_TM=1; echo "每份样本先放进 Q8 合成相似句记忆库"; continue
+            fi
+            if [[ "$name" == "fuzzy_min" && "$value" =~ ^0\.[0-9]+$ ]]; then
+              export TRANSLATOR_TM_FUZZY_MIN="$value"; echo "相似句阈值 $value（Q8）"; continue
+            fi
             if [[ "$name" == "model" && "$value" =~ ^[A-Za-z0-9._:/-]+$ ]]; then
               export QUALITY_BENCH_MODEL="$value"; echo "翻译模型 $value"; continue
             fi
@@ -171,6 +177,10 @@ jobs:
               python -m tests.quality_bench e0-judge --label "$LABEL" ;;
             pdf-routes)
               python -m tests.quality_bench pdf-routes --label "$LABEL" "${extra[@]}" | tee -a "$GITHUB_STEP_SUMMARY" ;;
+            gen-fuzzy)
+              args=(--workers "$WORKERS")
+              if [ -n "$DOCS" ]; then read -ra picked <<< "$DOCS"; args+=(--docs "${picked[@]}"); fi
+              python -m tests.quality_bench gen-fuzzy "${args[@]}" | tee -a "$GITHUB_STEP_SUMMARY" ;;
             stress|e1|e4|q4|gen-long)
               python -m tests.quality_bench "$COMMAND" --label "$LABEL" "${extra[@]}" | tee -a "$GITHUB_STEP_SUMMARY" ;;
             compare)

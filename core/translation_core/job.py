@@ -100,7 +100,7 @@ class FileJob:
 
     #: → 译文（定稿，不带格式标记）。
     translations: dict[str, str] = field(default_factory=dict)
-    #: → 来源：memory / model。
+    #: → 来源：memory / model / task（前面文件的定稿）/ resume（上次的定稿）。
     origins: dict[str, str] = field(default_factory=dict)
     #: → 复核原因（有译文的保留译文，没有的保留原文）。
     reasons: dict[str, str] = field(default_factory=dict)
@@ -114,6 +114,8 @@ class FileJob:
     mark_engine: InlineMarkEngine | None = None
     #: 残留体检投出的序号写法（存记忆库时按它统一）。
     convention: str = ""
+    #: 续译记录用的设置指纹（``resume_ledger.fingerprint``），用到时才算。
+    resume_fp: str = ""
 
     # ── 写回前后（每处出现） ──
     written: list[Any] = field(default_factory=list)

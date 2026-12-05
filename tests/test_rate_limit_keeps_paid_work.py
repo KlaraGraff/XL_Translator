@@ -58,13 +58,15 @@ class _AlwaysRateLimited(TranslationEngine):
 def test_a_rate_limited_batch_is_not_split_into_more_requests():
     engine = _AlwaysRateLimited()
     stats = dispatcher.TranslationBatchRunStats()
+    # 限流按「等了多久」算（tests/test_rate_limit_grace_by_time.py）：宽限缩到 0，
+    # 第一次到最低速度就放弃，这里只看有没有拆批。
     with patch.object(dispatcher, "_backoff_sleep", lambda *a, **k: None), patch.object(
         concurrency_control, "_interruptible_sleep", lambda *a, **k: None
-    ):
+    ), patch.object(concurrency_control, "MINIMUM_CAPACITY_GRACE_SECONDS", 0.0):
         try:
             dispatcher.translate_texts([f"t{i}" for i in range(20)], engine, "en", "sp", 20, 1, stats=stats)
         except ApiKeyTemporarilyUnavailableError:
             pass
     # 拆小批次救不了限流：只按退避节奏重试同一批，不拆成更多请求。
     assert stats.retry_count == 0
-    assert engine.calls <= 1 + dispatcher._MAX_CONCURRENCY_RETRY_ROUNDS
+    assert engine.calls <= 1 + 8  # 从并发 1 起：至多降档几次再到最低档

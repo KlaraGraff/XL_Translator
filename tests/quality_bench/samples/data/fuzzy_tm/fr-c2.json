@@ -1,0 +1,81 @@
+{
+ "doc": "fr-c2",
+ "source": "fr",
+ "targets": [
+  "zh"
+ ],
+ "picked": 8,
+ "entries": [
+  {
+   "unit": "p2",
+   "kind": "trap",
+   "source": "Le maître d'œuvre est désigné par le maître d'ouvrage et le représente sur le chantier.",
+   "variant": "Le maître d'œuvre est désigné par le maître d'ouvrage et le représente hors du chantier.",
+   "translations": {
+    "zh": "工程管理方由建设单位指定，并在施工现场以外代表建设单位。"
+   },
+   "manual": false
+  },
+  {
+   "unit": "p5",
+   "kind": "trap",
+   "source": "Le délai d'exécution est de huit mois à compter de l'ordre de service de démarrage.",
+   "variant": "Le délai d'exécution est de huit mois à compter de l'ordre de service de suspension.",
+   "translations": {
+    "zh": "施工工期为八个月，自停工令下达之日起计算。"
+   },
+   "manual": true
+  },
+  {
+   "unit": "p8",
+   "kind": "trap",
+   "source": "Le titulaire qui conteste un ordre de service le fait connaître dans un délai de quinze jours.",
+   "variant": "Le titulaire qui accepte un ordre de service le fait connaître dans un délai de quinze jours.",
+   "translations": {
+    "zh": "承包人接受工程指令的，应在十五日内告知其接受该指令。"
+   },
+   "manual": false
+  },
+  {
+   "unit": "p11",
+   "kind": "word",
+   "source": "Les pénalités de retard sont fixées à 1/3000 du montant du marché par jour calendaire.",
+   "variant": "Les pénalités de retard sont fixées à 1/3000 du montant du marché par jour ouvré.",
+   "translations": {
+    "zh": "每逾期一个工作日，按合同金额的三千分之一计收逾期违约金。"
+   },
+   "manual": false
+  },
+  {
+   "unit": "p12",
+   "kind": "trap",
+   "source": "Une retenue de garantie de 5 % est prélevée sur chaque acompte.",
+   "variant": "Une retenue de garantie de 5 % est prélevée sur le dernier acompte.",
+   "translations": {
+    "zh": "从最后一笔工程进度款中扣留5%作为质量保证金。"
+   },
+   "manual": false
+  },
+  {
+   "unit": "p13",
+   "kind": "word",
+   "source": "La retenue de garantie est restituée un mois après l'expiration du délai de garantie.",
+   "variant": "La retenue de garantie est restituée un mois avant l'expiration du délai de garantie.",
+   "translations": {
+    "zh": "质量保证金在保修期届满前一个月退还。"
+   },
+   "manual": false
+  },
+  {
+   "unit": "p16",
+   "kind": "word",
+   "source": "Le titulaire avise le maître d'œuvre de la date d'achèvement des travaux.",
+   "variant": "Le titulaire avise le maître d'œuvre de la date de reprise des travaux.",
+   "translations": {
+    "zh": "承包人将复工日期通知工程管理方。"
+   },
+   "manual": false
+  }
+ ],
+ "errors": []
+}

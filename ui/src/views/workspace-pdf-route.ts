@@ -5,6 +5,7 @@ import { type PdfPageKindCounts, type PdfRouteCapabilities } from "../api-client
 import { createDropdown, createHintBadge, createSwitchRow, type SelectFieldOption } from "../components";
 import { openGuide } from "../guide";
 import { t } from "../i18n";
+import { goConnectModel, textModelMissing } from "../model-missing";
 import { navigate } from "../router";
 import { el } from "./workspace-util";
 import { type FileItem, type PdfRoute, type SurfaceState, client, handlePdfRouteChange, rerender } from "./workspace";
@@ -169,6 +170,12 @@ export function buildPdfRouteSection(st: SurfaceState, active: boolean): HTMLEle
 /** 「这批文件逐页怎么处理」：每类页一行（有几页、用什么），下面是本机条件不够时的后果。
  *  规则同 core/pdf_routes.py page_route；没选文件时只写规则。 */
 function buildPagePlan(st: SurfaceState, files: FileItem[]): HTMLElement {
+  // 没连文本翻译模型时按页自动选择开始不了（api/surfaces/pdf.py validate_preflight）：只说这一件事，
+  // 不列每类页、不叫人装组件，免得表里写「原样保留」、黄条又说「照常翻译」互相矛盾。
+  if (textModelMissing()) {
+    return note(t("还没有连接翻译模型：按页自动选择要用它才能开始。连上以后，这里会列出每类页面怎么翻。"), true,
+      { label: t("去连接 ↗"), onClick: goConnectModel });
+  }
   const caps = pdfRouteCaps;
   const complexTarget = !inplaceTargetSupported(st.targetLang);
   const imageReady = caps?.image_model_ready !== false;

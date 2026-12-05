@@ -233,6 +233,22 @@ class ReviewEditEndToEndTests(IsolatedAppDataTestCase):
         workbook = load_workbook(ledger["files"][0]["output_path"])
         self.assertIn(f"<c:v>{workbook.worksheets[0]['A2'].value}</c:v>", chart)
 
+    def test_word_chart_and_smartart_are_translated_and_replayed(self) -> None:
+        """图表开关开着：Word 里图表标题、SmartArt 走同一条翻译流程，改了以后写回也跟着改。"""
+        from core.internal_switches import OFFICE_CHARTS, env_name
+        from tests.office_chart_samples import chart_part, word_with_chart
+
+        with patch.dict("os.environ", {env_name(OFFICE_CHARTS): "1"}):
+            task_id = self._check_format(
+                "word", "c.docx", lambda path: word_with_chart(path), "需求调研", "Requirements"
+            )
+        ledger = store.load_ledger(task_id)
+        assert ledger is not None
+        output = Path(ledger["files"][0]["output_path"])
+        self.assertIn("Requirements", chart_part(output, "word/diagrams/data1.xml").decode())
+        # 图表标题也翻了（假模型的译文是「Text 数字」）。
+        self.assertIn("<a:t>Text ", chart_part(output, "word/charts/chart1.xml").decode())
+
     def test_subtitle_rewrite_writes_the_edit_without_the_model(self) -> None:
         path = self.root / "c.srt"
         _make_srt(path)

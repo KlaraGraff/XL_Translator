@@ -246,12 +246,12 @@ def rename_worksheets(source: str | Path, destination: str | Path, requested: di
     stage = Path(stage_name)
     try:
         try:
+            changed_parts: list[str] = []
             with ZipFile(source) as package:
                 workbook = etree.fromstring(package.read("xl/workbook.xml"))
                 names = [node.get("name", "") for node in workbook.iter(f"{{{_MAIN}}}sheet")]
                 plan = _plans(names, requested)
                 if plan:
-                    changed_parts = []
                     with ZipFile(stage, "w") as output:
                         for info in package.infolist():
                             original = package.read(info.filename)
@@ -259,13 +259,16 @@ def rename_worksheets(source: str | Path, destination: str | Path, requested: di
                             if changed != original:
                                 changed_parts.append(info.filename)
                             output.writestr(info, changed)
-                    with ZipFile(stage) as check:
-                        if check.testzip() is not None:
-                            raise UnsafeSheetRename("输出压缩包校验未通过")
-                    stage.replace(destination)
-                    return RenameResult("renamed", plan, tuple(changed_parts))
-                reason = "无可改名工作表"
-                status = "unchanged"
+            # 先关掉源文件再替换：调用方常把源和目标传成同一个文件，Windows 上开着的文件
+            # 不能被替换（拒绝访问），整份 Excel 就写不出来。
+            if plan:
+                with ZipFile(stage) as check:
+                    if check.testzip() is not None:
+                        raise UnsafeSheetRename("输出压缩包校验未通过")
+                stage.replace(destination)
+                return RenameResult("renamed", plan, tuple(changed_parts))
+            reason = "无可改名工作表"
+            status = "unchanged"
         except (UnsafeSheetRename, BadZipFile, KeyError, etree.XMLSyntaxError) as exc:
             reason = str(exc)
             status = "preserved"

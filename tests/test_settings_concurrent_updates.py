@@ -340,6 +340,7 @@ class WindowsFilePermissionTests(unittest.TestCase):
         self.path = Path(temporary.name) / "keys.json"
         self.path.write_text("{}", encoding="utf-8")
 
+    @unittest.skipIf(os.name == "nt", "只测 macOS / Linux 上什么也不做；Windows 上的做法由下面几个用例测")
     def test_no_op_on_posix(self) -> None:
         self.assertEqual(os.name, "posix")
         self.assertFalse(settings_module.restrict_windows_file_to_owner(self.path))

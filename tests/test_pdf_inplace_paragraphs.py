@@ -244,8 +244,8 @@ class BadgeAndRunInTests(unittest.TestCase):
                                          source_lang="en", target_lang="zh")
             self.assertTrue(res.ok, res.error)
             self.assertNotIn("3", seen)
-            out = fitz.open(res.output_pdf)[0]
-            words = {w[4]: fitz.Rect(w[:4]) for w in out.get_text("words")}
+            with fitz.open(res.output_pdf) as out_doc:  # 关掉再删临时目录（Windows 上开着的文件删不掉）
+                words = {w[4]: fitz.Rect(w[:4]) for w in out_doc[0].get_text("words")}
             self.assertIn("3", words)  # the white 「3」 on the disc is untouched
             disc = fitz.Rect(words["3"].x0 - 3, 72, words["3"].x1 + 3, 94)
             for w, box in words.items():

@@ -85,6 +85,7 @@ import { showResumeModal } from "./workspace-resume-modal";
 import { showRevisionModal } from "./workspace-revision-modal";
 import { showStartBlockedModal } from "./workspace-start-blocked";
 import { buildPdfRouteSection, markPdfRouteCapsStale } from "./workspace-pdf-route";
+import { buildConnectModelBanner, onModelRoles } from "../model-missing";
 import { buildOutputLocation } from "./workspace-output-location";
 import { buildSourceCountBar, cancelSourceInspection, countsPending, ensureCountedBeforeStart, inspectPendingAfterScan, pendingCountText } from "./workspace-source-stats";
 import { appearOnce } from "../motion";
@@ -182,12 +183,17 @@ type ResumeSummary = {
   last_time_label: string | null;
 };
 
+/** PPT、文本、字幕按续译记录接着翻（core/ledger_resume_detection.py）：已定稿几段、还差几段。 */
+type ResumeLedger = { done: number; left: number; interrupted: boolean };
+
 export interface PreviousOutput {
   target_lang: string;
   candidates: ResumeCandidate[];
   selected_dir: string | null;
   files: ResumeFileInfo[];
   summary: ResumeSummary;
+  /** 只有按续译记录检测时有；Excel、Word、PDF 认上次的产物，这里是 null。 */
+  ledger: ResumeLedger | null;
 }
 
 type TogglePathKind = "none" | "flat" | "output";
@@ -1119,6 +1125,7 @@ function nextToken(tokens: Map<Surface, number>, surface: Surface): number {
 }
 
 const userRulesWatch = new Map<Surface, () => void>();
+const modelRolesWatch = new Map<Surface, () => void>();
 
 export function mountWorkspace(container: HTMLElement, params: ViewParams, surface: Surface): void {
   const st = stateOf(surface);
@@ -1129,6 +1136,9 @@ export function mountWorkspace(container: HTMLElement, params: ViewParams, surfa
   // 规则库读到或改了之后，右栏「我的规则」和配方句跟着变。
   userRulesWatch.get(surface)?.();
   userRulesWatch.set(surface, onRulesChanged(() => rerender(surface)));
+  // 模型连上或断开后，顶部「还差一步」和 PDF 右栏的说明跟着变。
+  modelRolesWatch.get(surface)?.();
+  modelRolesWatch.set(surface, onModelRoles(() => rerender(surface)));
   if (surface === "pdf") markPdfRouteCapsStale();
   // 中途切走再回来时任务还在跑（st.task 是模块级状态），静默计时器得跟着这一屏重新起。
   if (st.task && !st.task.task.terminal) startSilenceTicker(surface);
@@ -1216,6 +1226,8 @@ export function unmountWorkspace(surface: Surface): void {
   nextToken(mountTokens, surface);
   userRulesWatch.get(surface)?.();
   userRulesWatch.delete(surface);
+  modelRolesWatch.get(surface)?.();
+  modelRolesWatch.delete(surface);
   // 「已扫描到 N 个文件」只说这一页：人切到别的页面后不再挂着（别的提示不动，
   // 有些是故意「做完再跳页」时弹给下一页看的）。
   const scanToast = scanToasts.get(surface);
@@ -1644,6 +1656,11 @@ function buildColLeft(surface: Surface, st: SurfaceState, active: boolean): HTML
     const note = el("p", "ws-note");
     note.textContent = t("此历史任务未保留来源路径。结果仍可查看；如需重新翻译，请先选择来源并读取。");
     col.append(note);
+  }
+  // 没连文本翻译模型：最上面先说还差一步（和首页同一句、同一个按钮）。PDF 全用图像翻译时用不到它。
+  if (!(surface === "pdf" && st.pdfRoute === "image")) {
+    const missing = buildConnectModelBanner();
+    if (missing) col.append(missing);
   }
   // 拖入的是混合文件夹时，读取中、读取后都在最上面说同一批的其他类型去了哪。
   const dispatchNote = buildDispatchNote(surface);
@@ -4009,8 +4026,12 @@ function parsePreviousOutput(raw: unknown): PreviousOutput | null {
       page_done: numOrNull(item.page_done),
       page_total: numOrNull(item.page_total),
     }));
+  const ledgerRaw = obj.ledger && typeof obj.ledger === "object" && !Array.isArray(obj.ledger) ? record(obj.ledger) : null;
   return {
     target_lang: text(obj.target_lang),
+    ledger: ledgerRaw
+      ? { done: num(ledgerRaw.done), left: num(ledgerRaw.left), interrupted: ledgerRaw.interrupted === true }
+      : null,
     candidates,
     selected_dir: text(obj.selected_dir) || null,
     files,
@@ -4142,7 +4163,12 @@ function buildResumeBanner(surface: Surface, st: SurfaceState): HTMLElement | nu
   const code = el("code");
   code.textContent = basename(dir);
   const done = info.summary.page_done;
-  if (surface === "pdf" && done !== null && done > 0) {
+  if (info.ledger) {
+    const when = info.summary.last_time_label ? tx(info.summary.last_time_label) : "";
+    sub.textContent = surface === "excel"
+      ? t("按 {0} 的翻译记录接着翻：已定稿的 {1} 格直接用，只翻剩下的；结果存入新的输出文件夹。", when, info.ledger.done)
+      : t("按 {0} 的翻译记录接着翻：已定稿的 {1} 段直接用，只翻剩下的；结果存入新的输出文件夹。", when, info.ledger.done);
+  } else if (surface === "pdf" && done !== null && done > 0) {
     sub.append(document.createTextNode(t("以 ")), code, document.createTextNode(t(" 里已完成的 {0} 页为底稿，只生成剩下的页；结果存入新的输出文件夹。", done)));
   } else {
     sub.append(document.createTextNode(t("以 ")), code, document.createTextNode(t(" 里的译文为底稿，只补缺失的部分；结果存入新的输出文件夹。")));

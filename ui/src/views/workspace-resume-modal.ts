@@ -36,7 +36,10 @@ function buildResumeFoundBox(surface: Surface, info: PreviousOutput, handle: () 
   const pathRow = el("div", "rf-path");
   pathRow.append(icon(surface === "pdf" ? "pdf" : "folder", { size: "sm" }));
   const code = el("code", FIT_CLIP);
-  code.textContent = info.selected_dir ? basename(info.selected_dir) : t("（未找到可用的历史目录）");
+  const when = info.summary.last_time_label ? tx(info.summary.last_time_label) : "";
+  code.textContent = info.ledger
+    ? (info.ledger.interrupted ? t("上次的翻译记录 · {0} · 中途退出", when) : t("上次的翻译记录 · {0}", when))
+    : info.selected_dir ? basename(info.selected_dir) : t("（未找到可用的历史目录）");
   pathRow.append(code);
   box.append(pathRow);
 
@@ -54,6 +57,16 @@ function buildResumeFoundBox(surface: Surface, info: PreviousOutput, handle: () 
       : t("已完成 {0} / {1} 页", done ?? 0, total);
     line.append(span);
     box.append(line);
+  } else if (info.ledger) {
+    // 按续译记录：数句子不数文件（一个文件里翻好了多少段才是省下来的）。
+    const row = el("div", "rf-stats");
+    // Excel 数格子，其余数段落。
+    const cells = surface === "excel";
+    const { done, left } = info.ledger;
+    if (done > 0) row.append(createChip({ label: cells ? t("已定稿 {0} 格", done) : t("已定稿 {0} 段", done), tone: "ok" }));
+    if (left > 0) row.append(createChip({ label: cells ? t("还差 {0} 格", left) : t("还差 {0} 段", left), tone: "warn" }));
+    if (info.summary.none > 0) row.append(createChip({ label: t("{0} 个尚无译文", info.summary.none), tone: "mute" }));
+    box.append(row);
   } else {
     box.append(resumeStatChips(info));
   }
@@ -131,7 +144,8 @@ export function showResumeModal(surface: Surface, st: SurfaceState, onDecided?: 
   // 「上次已全部翻完」只认 full：partial 显然还有活，found 是判定不出完整度的，
   // diverged 是源文件已经变了的——都不能拿来当「翻完了」，那会把唯一能补译的
   // 入口从界面上拿掉，或者拿旧版本的产物冒充新版本的成品。
-  const allDone = s.partial === 0 && s.none === 0 && s.found === 0 && s.diverged === 0;
+  // 按续译记录检测到的一定是没做完的任务（定稿记下了，文件可能还没写出），不算「已全部翻完」。
+  const allDone = !info.ledger && s.partial === 0 && s.none === 0 && s.found === 0 && s.diverged === 0;
   const pdfPages = surface === "pdf" && s.page_total !== null && s.page_total > 0;
   const remaining = pdfPages ? (s.page_total as number) - (s.page_done ?? 0) : 0;
   // pdfPages 为假说明整批 PDF 一份可用的页存档都没有——续译完全靠这份存档才能只补差额，
@@ -170,6 +184,20 @@ export function showResumeModal(surface: Surface, st: SurfaceState, onDecided?: 
     body.push(warnBox);
     body.push(resumeLead(t("全部重新翻译"), t("从头重新生成全部 {0} 页。", s.page_total) + joinNotes(pdfMissingNote, pdfDivergedNote)));
     body.push(resumeFootnote(t("无论选择哪种方式，结果都将保存到新的输出文件夹，上次的输出不会被覆盖或删除。")));
+  } else if (info.ledger) {
+    const { done, left } = info.ledger;
+    body.push(resumeLead(
+      t("继续上次翻译"),
+      surface === "excel"
+        ? t("已定稿的 {0} 格直接用，只翻剩下的内容，最后写出完整的表格。已付费的译文不会重复花钱，换了模型也能接着翻。", done)
+        : left === 0 && s.none === 0
+        ? t("已定稿的 {0} 段直接用，不再问模型，重新写出完整的文件。", done)
+        : s.none > 0
+        ? t("已定稿的 {0} 段直接用，只翻剩下的内容，最后写出完整的文件。已付费的译文不会重复花钱，换了模型也能接着翻。", done)
+        : t("已定稿的 {0} 段直接用，只翻剩下的 {1} 段，最后写出完整的文件。已付费的译文不会重复花钱，换了模型也能接着翻。", done, left),
+    ));
+    body.push(resumeLead(t("全部重新翻译"), t("忽略上次的结果，将 {0} 个文件从头重新翻译。", fileCount)));
+    body.push(resumeFootnote(t("无论选择哪种方式，结果都将保存到新的输出文件夹，上次的输出不会被覆盖或删除。")));
   } else if (pdfNoPageData) {
     // 整批都是「源文件已改动」时按真实原因说话，别拿「读不到页存档」搪塞。
     const allChanged = s.diverged > 0 && s.partial + s.found + s.full === 0;
@@ -194,6 +222,8 @@ export function showResumeModal(surface: Surface, st: SurfaceState, onDecided?: 
 
   const title = allDone
     ? (single ? t("此文件上次已翻译完成") : t("这批文件上次已全部翻译完成"))
+    : info.ledger
+      ? (single ? t("此文件上次未翻译完成") : t("这批文件上次未翻译完成"))
     : pdfNoPageData
       ? (single ? t("此 PDF 无可用的续译记录") : t("这些 PDF 无可用的续译记录"))
       : pdfPages

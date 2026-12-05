@@ -121,6 +121,48 @@ class OutputNameTranslationTests(unittest.TestCase):
                 finally:
                     workbook.close()
 
+    def test_renaming_in_place_closes_the_file_before_replacing_it(self):
+        # 任务里源和目标是同一个文件。Windows 上开着的文件不能被替换（拒绝访问），以前
+        # 每份要改工作表名的 Excel 在 Windows 上都写不出来。这里在任何平台上都查：
+        # 替换发生时，源文件不能还开着。
+        from core import excel_sheet_naming
+
+        open_sources: list[object] = []
+        real_zipfile = excel_sheet_naming.ZipFile
+
+        class _TrackedZipFile(real_zipfile):
+            def __init__(self, file, mode="r", *args, **kwargs):
+                super().__init__(file, mode, *args, **kwargs)
+                self._tracked = mode == "r" and Path(file) == output
+                if self._tracked:
+                    open_sources.append(self)
+
+            def close(self):
+                if getattr(self, "_tracked", False) and self in open_sources:
+                    open_sources.remove(self)
+                super().close()
+
+        real_replace = Path.replace
+
+        def _replace(path, target):
+            self.assertFalse(open_sources, "替换目标文件时源文件还开着")
+            return real_replace(path, target)
+
+        with tempfile.TemporaryDirectory() as temporary:
+            output = Path(temporary) / "output.xlsx"
+            workbook = Workbook()
+            workbook.active.title = "数据"
+            workbook.save(output)
+            workbook.close()
+            with patch.object(excel_sheet_naming, "ZipFile", _TrackedZipFile), patch.object(Path, "replace", _replace):
+                result = rename_worksheets(output, output, {"数据": "Data"})
+            self.assertEqual(result.status, "renamed")
+            saved = load_workbook(output)
+            try:
+                self.assertEqual(saved.sheetnames, ["Data"])
+            finally:
+                saved.close()
+
     def test_names_with_surrounding_spaces_keep_exact_workbook_keys(self):
         with tempfile.TemporaryDirectory() as temporary:
             root = Path(temporary)

@@ -373,3 +373,39 @@ def find_process_dirs(output_dir: Path, kind: str | None = None) -> list[Path]:
         ]
     except OSError:
         return []
+
+
+def runs(kind: str) -> list[tuple[Path, dict]]:
+    """``kind`` 这种任务的全部过程目录和记录，最新的在前（read only）。"""
+    try:
+        root = _process_root(create=False)
+        if not root.is_dir():
+            return []
+        return [(directory, metadata) for directory, metadata in _indexed_runs(root) if metadata["kind"] == kind]
+    except OSError:
+        return []
+
+
+def is_resumable(metadata: dict) -> bool:
+    """没正常做完：停止、暂停、出错还留着记录，或软件中途退出（状态还是 active）。"""
+    return bool(metadata.get("resumable")) or metadata.get("status") == "active"
+
+
+def latest_resumable(output_dir: Path, kind: str) -> Path | None:
+    """这个输出文件夹最近一次 ``kind`` 任务的过程目录，只在它没正常做完时返回（read only）。
+
+    被停止、暂停、出错还留着记录的（``resumable``），或软件中途退出、状态还是 active 的，都算没做完；
+    最近一次已经成功的，说明更早的记录也用不上了，返回 None。
+    """
+    try:
+        root = _process_root(create=False)
+        if not root.is_dir():
+            return None
+        key = _output_key(output_dir)
+        for directory, metadata in _indexed_runs(root):
+            if metadata["output_dir"] != key or metadata["kind"] != kind:
+                continue
+            return directory if is_resumable(metadata) else None
+    except OSError:
+        return None
+    return None

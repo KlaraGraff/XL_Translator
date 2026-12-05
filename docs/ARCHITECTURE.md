@@ -59,12 +59,12 @@
 | `core/task_runner_messages.py` | 执行器发给任务管理器的消息类型（进度、状态、日志、完成、出错、已停止……） |
 | `core/task_runner.py` | Excel 执行器 |
 | `core/word_task_runner.py` | Word 执行器 |
-| `core/pptx_charts.py`、`core/pptx_smartart.py`、`core/office_graphics.py`、`core/xlsx_charts.py` | 图表和 SmartArt 的取字、写回：PPT、Word、Excel 共用前两个（包的读法是 `core/opc_package.py` 的 `OpcParts`）；`core/office_graphics.py` 在 Word、Excel 里找到它们，`core/xlsx_charts.py` 是 Excel 那一段（缓存跟着格子的译文）。内部开关 `office_charts` |
+| `core/pptx_charts.py`、`core/pptx_smartart.py`、`core/office_graphics.py`、`core/xlsx_charts.py`、`core/word_charts.py` | 图表和 SmartArt 的取字、写回：PPT、Word、Excel 共用前两个（包的读法是 `core/opc_package.py` 的 `OpcParts`）；`core/office_graphics.py` 在 Word、Excel 里找到它们，`core/xlsx_charts.py` 是 Excel 那一段（缓存跟着格子的译文），`core/word_charts.py` 是 Word 那一段（正文保存后再改图表部件）。内部开关 `office_charts` |
 | `core/pdf_image_translation.py` | PDF 与图片执行器（按页出图、复核、单页重跑） |
 | `core/pdf_inplace_pages.py` / `pdf_image_generation.py` / `pdf_page_actions.py` | PDF 执行器的三块：原位替换逐页、生图与审图尝试、单页重译与换回 |
 | `core/pdf_reflow_core.py` | PDF 段落重排（BabelDOC）的页接统一核心（开关 `pdf_reflow_core`）：先取段、按文件走核心、再拿定稿排版；调用在 `core/pdf_babeldoc_pages.py` |
 | `core/cad_task_runner.py` + `core/cad_translation.py` + `api/cad_plugin.py` | CAD 执行器、DWG/DXF 处理、外部 CAD 插件探测 |
-| `core/tm_manager.py`、`tm_hygiene.py`、`tm_cleaner.py` | 翻译记忆库：查询、入库前清洗、AI 清洗 |
+| `core/tm_manager.py`、`tm_hygiene.py`、`tm_cleaner.py`、`tm_fuzzy.py` | 翻译记忆库：查询、入库前清洗、AI 清洗、相似句当参考（Q8 实验，开关 `tm_fuzzy_examples` 默认关） |
 | `core/residual_*.py` | 译文残留中文体检、确定性修复、修复阶梯 |
 | `core/language_preflight.py`、`mixed_language.py` | 自动识别源语言、混合语言段落 |
 | `core/model_*.py`、`engine_dispatcher.py`、`failover_engine.py`、`api_scheduler.py` | 模型配置、角色、吞吐量、失败切换、全局并发调度 |
@@ -392,6 +392,10 @@ status | stop`（源码里 `./.venv/bin/python3 -m cli …`）。`scripts/launch
   有些同编号的工序在几种走法里还是各写一份（清单里的 ◐，登记成编号相同的几行）；整个任务那份里残留修复、
   标题统一、关键信息核对、存记忆库等几道的实现还住在 Excel、Word 执行器里，经 job 的 `shell`（`_ExcelCoreShell`、
   `_WordCoreShell`）调到。把它们逐道合成一份、搬进 `rules_*.py` 是排着的后续工作。
+- **续译记账**在 `resume_ledger.py`（内部开关 `resume_ledger`，接了按文件和整个任务两种走法，Excel、Word 由
+  `open_for_task` 开记录）：模型每批的回答、每个文件的
+  定稿记进任务过程文件夹的 `translation_checkpoint.jsonl`；「继续上次翻译」时定稿直接用，回答由 `ReplayEngine` 交回、照常过检查。
+  扫描时读这份记录认出「上次没翻完」的在 `core/ledger_resume_detection.py`（弹窗和 Excel、Word 同一个）。
 - **新加一道工序**：写进对应的 `rules_*.py`，在 `registry.py` 按主流程先后登记一行，**不要写进执行器**。
   会改译文的放在 `core/internal_switches.py` 的开关后面、默认关，并登记到 `VERIFICATION_BATCHES.md` 等批测。
 
@@ -445,6 +449,8 @@ status | stop`（源码里 `./.venv/bin/python3 -m cli …`）。`scripts/launch
   然后 `./.venv/bin/python3 -m pytest tests`，界面 `cd ui && npm run check`。
 - 每个 PR 和推到 `main` 时，GitHub Actions（`.github/workflows/pr-checks.yml`）在 Python 3.11
   上跑 ruff、pytest，在 Node 24 上跑 TypeScript 检查。
+- Windows 完整 pytest（`.github/workflows/windows-tests.yml`）：每晚一次、打测试包和正式发布时各一次，
+  不进每个 PR；每晚失败自动开 issue「Windows 完整测试失败（每晚定时）」。
 - 打版本标签前另跑 `bash scripts/run_release_env_tests.sh`（见 `AGENTS.md` 第 8 条）。
 - 升级 tauri 或其插件时按 `TAURI_UPGRADE_CHECKLIST.md` 逐条复核。
 
@@ -473,6 +479,7 @@ status | stop`（源码里 `./.venv/bin/python3 -m cli …`）。`scripts/launch
 | `ui/src/guide.ts` | 各页「使用说明」（maple 2026-12-05 定的方案；前身是 2026-10-27 的 PDF / CAD 首次使用指引） |
 | `ui/src/icons.ts` | V9 图标库 —— 从 docs/archive/mockups/2026-08-06_v9_full_redesign.html 的 <symbol> 定义原样迁移 |
 | `ui/src/markdown.ts` | 更新说明的极简 Markdown 渲染器 |
+| `ui/src/model-missing.ts` | 还没连文本翻译模型时的「还差一步：连接翻译模型」：首页「已就绪」一栏和各翻译页顶部说同一句话、给同一个按钮 |
 | `ui/src/model-pill.ts` | 顶栏右侧「当前模型」药丸的数据来源 |
 | `ui/src/morph.ts` | 原地更新：把新建好的一棵 DOM 套到页面上已有的那棵上，能留的旧节点留着，只改属性和文字 |
 | `ui/src/motion.ts` | 动效开关与参数（V10.3「流光」） |

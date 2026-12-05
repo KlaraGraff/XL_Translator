@@ -59,6 +59,14 @@ def lang_base(code: str) -> str:
 # ── ① 翻不翻 ───────────────────────────────────────────────────────────────
 
 
+def document_terms_in_memory_session(job: FileJob) -> None:
+    """R7.1 按文件走的那一份：不在主流程里跑。
+
+    执行器开任务时按登记表里这一条的条件把定词工具交给记忆库会话（``adapter_runner._term_picker_option``），
+    会话在每个文件读完后定词、随批附上；主流程按文件走不访问 ``Position.PREPARE``。
+    """
+
+
 def skip_literal(job: FileJob, unit: TextUnit) -> bool:
     """R1.1：整段只是型号代码、标准号、网址路径的，原样写回，不送翻译。"""
     shell = job.shell
@@ -346,7 +354,7 @@ def full_review(job: FileJob) -> None:
         ):
             where[text] = unit_label(unit)
     # 记忆库套用的、沿用前面文件定稿的（整个任务去重）：改了就和别处对不上。
-    readonly = {text for text, origin in job.origins.items() if origin in ("memory", "task")}
+    readonly = {text for text, origin in job.origins.items() if origin in ("memory", "task", "resume")}
     readonly.update(job.mixed)
     readonly.update(text for text in job.translations if "⟦" in text)
     skip = {*job.reasons, *job.review_drafts, *job.echoed, *job.unfinished}

@@ -15,6 +15,7 @@ import { ApiClient } from "../api-client";
 import { dispatchPaths } from "../drop-dispatch";
 import { installDropGlow } from "../drop-glow";
 import { applyModelPillFromRoles, modelRoleSummary } from "../model-pill";
+import { buildConnectModelBanner, onModelRoles, textModelMissing } from "../model-missing";
 import { loadSurfaceDescriptors, visibleTypeKeys } from "../surface-descriptors";
 import { onWorkspaceChange, stateOf, surfaceFileExtensions, surfaceIcon, surfaceLabel, type Surface } from "./workspace";
 import { redactedText } from "./workspace-util";
@@ -227,7 +228,22 @@ export function mount(container: HTMLElement, _params: ViewParams): void {
     row.style.setProperty("--i", String(index + 4));
     readyRows.append(row);
   });
-  ready.append(sectionHead(t("已就绪"), t("设置"), () => navigate("settings")), readyRows);
+  const readyHead = sectionHead(t("已就绪"), t("设置"), () => navigate("settings"));
+  ready.append(readyHead, readyRows);
+  // 没连文本翻译模型时标题不说「已就绪」，先说还差哪一步，下面给「连接模型」（model-missing.ts）。
+  let missingBanner: HTMLElement | null = null;
+  const paintReadyHead = () => {
+    const missing = textModelMissing();
+    const label = readyHead.firstChild;
+    if (label?.nodeType === Node.TEXT_NODE) label.nodeValue = missing ? t("还差一步：连接翻译模型") : t("已就绪");
+    const next = buildConnectModelBanner(false);
+    if (missingBanner && next) return;
+    missingBanner?.remove();
+    missingBanner = next;
+    if (next) readyHead.after(next);
+  };
+  paintReadyHead();
+  const offRoles = onModelRoles(paintReadyHead);
   grid.append(recent, ready);
   page.append(grid);
   void fillRecent(rows, generation);
@@ -244,6 +260,7 @@ export function mount(container: HTMLElement, _params: ViewParams): void {
   disposeListeners = () => {
     disposeCard?.();
     offRecent();
+    offRoles();
   };
   void fillReady({ text: slots.text.val, image: slots.image.val, tm: slots.tm.val, domain: slots.domain.val, oda: slots.oda.val }, generation);
 

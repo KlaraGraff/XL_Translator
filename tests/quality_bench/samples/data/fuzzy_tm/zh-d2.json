@@ -1,0 +1,34 @@
+{
+ "doc": "zh-d2",
+ "source": "zh",
+ "targets": [
+  "en",
+  "fr"
+ ],
+ "picked": 2,
+ "entries": [
+  {
+   "unit": "s0!D1",
+   "kind": "word",
+   "source": "分部工程进度与质量评定",
+   "variant": "分部工程成本与质量评定",
+   "translations": {
+    "en": "Cost and Quality Assessment for the Works Division",
+    "fr": "Évaluation des coûts et de la qualité du lot de travaux"
+   },
+   "manual": true
+  },
+  {
+   "unit": "s1!A6",
+   "kind": "word",
+   "source": "注：导线颜色按 GB 50303 执行。",
+   "variant": "注：导线敷设按 GB 50303 执行。",
+   "translations": {
+    "en": "Note: Install conductors in accordance with GB 50303.",
+    "fr": "Note : Poser les conducteurs conformément à la norme GB 50303."
+   },
+   "manual": false
+  }
+ ],
+ "errors": []
+}

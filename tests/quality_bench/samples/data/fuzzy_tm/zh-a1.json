@@ -1,0 +1,133 @@
+{
+ "doc": "zh-a1",
+ "source": "zh",
+ "targets": [
+  "en",
+  "fr"
+ ],
+ "picked": 11,
+ "entries": [
+  {
+   "unit": "p1",
+   "kind": "num",
+   "source": "本工程为某市第二水厂取水泵站，设计规模为每日 10 万立方米。",
+   "variant": "本工程为某市第二水厂取水泵站，设计规模为每日 12 万立方米。",
+   "translations": {
+    "en": "This project is the raw water intake pumping station of the No. 2 Water Treatment Plant in a certain city, with a designed capacity of 120,000 cubic meters per day.",
+    "fr": "Le présent projet concerne la station de pompage d'eau brute de la deuxième usine de traitement de l'eau d'une certaine ville, avec une capacité nominale de 120 000 mètres cubes par jour."
+   },
+   "manual": false
+  },
+  {
+   "unit": "p3",
+   "kind": "word",
+   "source": "其出水管上均应设置液控止回阀和检修蝶阀。",
+   "variant": "其进水管上均应设置液控止回阀和检修蝶阀。",
+   "translations": {
+    "en": "Hydraulically controlled check valves and maintenance butterfly valves shall be installed on all of its inlet pipes.",
+    "fr": "Des clapets anti-retour à commande hydraulique et des vannes papillon de maintenance doivent être installés sur toutes ses conduites d'entrée."
+   },
+   "manual": false
+  },
+  {
+   "unit": "p6",
+   "kind": "trap",
+   "source": "每台水泵出口各设一块压力表，共三块。",
+   "variant": "每台水泵进口各设两块压力表，共六块。",
+   "translations": {
+    "en": "Two pressure gauges shall be installed at the inlet of each pump, for a total of six.",
+    "fr": "Deux manomètres doivent être installés à l'entrée de chaque pompe, soit six manomètres au total."
+   },
+   "manual": false
+  },
+  {
+   "unit": "p7",
+   "kind": "name",
+   "source": "应选用耐震型，精度不低于 1.6 级。",
+   "variant": "应选用防爆型，精度不低于 1.6 级。",
+   "translations": {
+    "en": "Explosion-proof types shall be selected, with an accuracy class of not less than 1.6.",
+    "fr": "Des modèles antidéflagrants doivent être sélectionnés, avec une classe de précision d'au moins 1,6."
+   },
+   "manual": true
+  },
+  {
+   "unit": "p11",
+   "kind": "name",
+   "source": "钢筋进场时应附出厂质量证明书，并按批抽样复验。",
+   "variant": "钢筋进场时应附合格证，并按批抽样复验。",
+   "translations": {
+    "en": "When the reinforcing steel arrives on site, a certificate of conformity shall be provided, and sampling and retesting shall be carried out by batch.",
+    "fr": "À l'arrivée des armatures en acier sur le chantier, un certificat de conformité doit être fourni et un contrôle par échantillonnage doit être effectué par lot."
+   },
+   "manual": false
+  },
+  {
+   "unit": "p13",
+   "kind": "name",
+   "source": "同一连接区段内，受力钢筋接头面积百分率不应大于 50%。",
+   "variant": "同一连接区段内，预应力钢筋接头面积百分率不应大于 50%。",
+   "translations": {
+    "en": "Within the same connection zone, the percentage of the cross-sectional area occupied by splices of prestressing steel bars shall not exceed 50%.",
+    "fr": "Dans une même zone de raccordement, le pourcentage de la section occupée par les jonctions des armatures en acier de précontrainte ne doit pas dépasser 50 %."
+   },
+   "manual": false
+  },
+  {
+   "unit": "p20",
+   "kind": "name",
+   "source": "养护时间不少于 14 天。",
+   "variant": "保温时间不少于 14 天。",
+   "translations": {
+    "en": "The insulation period shall be not less than 14 days.",
+    "fr": "La durée d'isolation doit être d'au moins 14 jours."
+   },
+   "manual": false
+  },
+  {
+   "unit": "p22",
+   "kind": "name",
+   "source": "先将老混凝土表面凿毛并冲洗干净，再铺一层同配比水泥砂浆。",
+   "variant": "先将老混凝土表面凿毛并冲洗干净，再铺一层环氧砂浆。",
+   "translations": {
+    "en": "First roughen the surface of the old concrete and wash it clean, then apply a layer of epoxy mortar.",
+    "fr": "Ruguer d'abord la surface de l'ancien béton et la laver soigneusement, puis appliquer une couche de mortier époxy."
+   },
+   "manual": false
+  },
+  {
+   "unit": "p23",
+   "kind": "word",
+   "source": "池壁与底板之间的水平施工缝设一道钢板止水带。",
+   "variant": "池壁与底板之间的垂直施工缝设一道钢板止水带。",
+   "translations": {
+    "en": "A steel waterstop shall be installed at the vertical construction joint between the tank wall and the bottom slab.",
+    "fr": "Une bande d'arrêt d'eau en acier doit être installée au niveau du joint de construction vertical entre la paroi de la cuve et la dalle de fond."
+   },
+   "manual": false
+  },
+  {
+   "unit": "p26",
+   "kind": "trap",
+   "source": "机组的轴线偏差不应大于 0.1 mm/m。",
+   "variant": "机组的轴线偏差应大于 0.1 mm/m。",
+   "translations": {
+    "en": "The shaft alignment deviation of the unit shall be greater than 0.1 mm/m.",
+    "fr": "L'écart d'alignement de l'axe du groupe doit être supérieur à 0,1 mm/m."
+   },
+   "manual": true
+  },
+  {
+   "unit": "p28",
+   "kind": "word",
+   "source": "其轨道应在设备进场前安装完毕，并经检测合格。",
+   "variant": "其轨道应在设备安装前安装完毕，并经检测合格。",
+   "translations": {
+    "en": "Its rails shall be fully installed before the equipment is installed and shall pass inspection.",
+    "fr": "Ses rails doivent être entièrement installés avant l'installation de l'équipement et être réceptionnés après contrôle."
+   },
+   "manual": false
+  }
+ ],
+ "errors": []
+}

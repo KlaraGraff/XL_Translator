@@ -79,8 +79,9 @@ class ReleaseDependencyVerifierTests(unittest.TestCase):
     def test_marker_that_does_not_apply_is_ignored(self) -> None:
         # 只锁 Windows 的包在 macOS 构建机上本来就不该装；按标记跳过，不报缺。
         with tempfile.TemporaryDirectory() as tmp:
+            other = "darwin" if sys.platform == "win32" else "win32"
             constraints = self._constraints(
-                Path(tmp), "translator-no-such-package==1.0; sys_platform == \"win32\"\n"
+                Path(tmp), f"translator-no-such-package==1.0; sys_platform == \"{other}\"\n"
             )
             self.assertEqual(verify_constraints(constraints), [])
 

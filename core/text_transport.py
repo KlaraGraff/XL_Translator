@@ -124,10 +124,13 @@ class RequestBudget:
             raise TextTransportError("请求已取消。", kind="cancelled")
         left = self.deadline - time.monotonic()
         if left <= 0:
-            raise TextTransportError(
-                f"模型服务在 {round(self.seconds)} 秒内未返回完整结果，服务端可能正在排队。", kind="total_timeout"
-            )
+            raise self.total_timeout_error()
         return left
+
+    def total_timeout_error(self) -> TextTransportError:
+        return TextTransportError(
+            f"模型服务在 {round(self.seconds)} 秒内未返回完整结果，服务端可能正在排队。", kind="total_timeout"
+        )
 
     def take(self) -> None:
         self.check()
@@ -814,6 +817,14 @@ def _error_summary(error: object) -> str:
     return " / ".join(str(error.get(k))[:160] for k in ("type", "code", "status", "message") if error.get(k) is not None)
 
 
+def _idle_timeout_error(limit: float, parser) -> TextTransportError:
+    return TextTransportError(
+        f"read_timeout：模型 {round(limit)} 秒没有返回新内容；已收到的完整条目先收下。",
+        kind="read_timeout",
+        partial_text=parser.partial,
+    )
+
+
 async def _read_stream_body(parser, lines, budget: RequestBudget, stats: dict, *, started: float,
                             last_line: float, last_progress: float, got_content: bool,
                             finished_at: float | None) -> str:
@@ -828,17 +839,21 @@ async def _read_stream_body(parser, lines, budget: RequestBudget, stats: dict, *
             if wait <= 0:
                 if finished_at is not None:
                     break
-                raise TextTransportError(
-                    f"read_timeout：模型 {round(limit)} 秒没有返回新内容；已收到的完整条目先收下。",
-                    kind="read_timeout",
-                    partial_text=parser.partial,
-                )
+                raise _idle_timeout_error(limit, parser)
             try:
                 line = await asyncio.wait_for(lines.__anext__(), timeout=min(wait, left))
             except StopAsyncIteration:
                 break
             except TimeoutError:
-                continue  # 回到开头：先看总时长，再看空闲时长
+                # 超时会取消正在读的那一行，这条流就读不下去了，不能回到开头接着读（接着读只会
+                # 读到「流已结束」，被当成中途断开）。Windows 的时钟粒度约 15 毫秒，回到开头时
+                # 可能还差一点没「到点」，所以在这里直接按先到的那个限额报。
+                if left <= wait:
+                    budget.check()
+                    raise budget.total_timeout_error() from None
+                if finished_at is not None:
+                    break
+                raise _idle_timeout_error(limit, parser) from None
             now = time.monotonic()
             stats["lines"] += 1
             stats["bytes"] += len(line.encode("utf-8")) + 1

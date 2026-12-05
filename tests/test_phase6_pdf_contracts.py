@@ -678,7 +678,7 @@ class PdfManifestPrivacyContractTests(unittest.TestCase):
 
             self.assertTrue(manifest_path.exists())
             self.assertTrue(report_path.exists())
-            self.assertIn(str(review_path), manifest_path.read_text(encoding="utf-8"))
+            self.assertIn(json.dumps(str(review_path))[1:-1], manifest_path.read_text(encoding="utf-8"))
             self.assertNotIn(secret, delivered)
             self.assertNotIn(raw_response, delivered)
             self.assertNotIn(PDF_PAGE_REVIEW_PROMPT, delivered)

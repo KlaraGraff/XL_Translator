@@ -1,0 +1,61 @@
+{
+ "doc": "en-r1",
+ "source": "en",
+ "targets": [
+  "zh"
+ ],
+ "picked": 5,
+ "entries": [
+  {
+   "unit": "p1",
+   "kind": "word",
+   "source": "The reservoir shall be tested for water-",
+   "variant": "The tank shall be tested for water-",
+   "translations": {
+    "zh": "水箱应进行水密性"
+   },
+   "manual": true
+  },
+  {
+   "unit": "p2",
+   "kind": "trap",
+   "source": "tightness before any backfill is placed against the walls.",
+   "variant": "tightness before each lift is placed against the walls.",
+   "translations": {
+    "zh": "试验，且应在每层回填料沿墙铺筑前完成。"
+   },
+   "manual": false
+  },
+  {
+   "unit": "p4",
+   "kind": "word",
+   "source": "ment shall be staggered so that no more than half the bars are lapped at one section.",
+   "variant": "ment shall be staggered so that no more than half the bars are lapped at one elevation.",
+   "translations": {
+    "zh": "应错开布置，使同一标高处搭接的钢筋不超过钢筋总数的一半。"
+   },
+   "manual": true
+  },
+  {
+   "unit": "p13",
+   "kind": "trap",
+   "source": "Before any work on the outgoing feeder, the circuit breaker shall be in the open",
+   "variant": "Before any work on the incoming feeder, the circuit breaker shall be in the open",
+   "translations": {
+    "zh": "在进线馈线上进行任何作业前，断路器应处于分闸位置"
+   },
+   "manual": true
+  },
+  {
+   "unit": "p15",
+   "kind": "name",
+   "source": "All cable entries into buildings shall be sealed against water and fire.",
+   "variant": "All cable entries into substations shall be sealed against water and fire.",
+   "translations": {
+    "zh": "所有进入变电站的电缆入口均应进行防水和防火封堵。"
+   },
+   "manual": false
+  }
+ ],
+ "errors": []
+}

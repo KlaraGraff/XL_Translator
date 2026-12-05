@@ -84,9 +84,12 @@ def register(app: FastAPI) -> None:
             "summary": result.summary,
             "risk": result.risk,
         }
-        # 续译检测只认内置页面的产物命名；运行时注册的类型没有续译。
+        # 续译检测：内置页面认上次的产物；按文件走的页面（PPT、文本、字幕、扩展）读续译记录
+        # （内部开关 resume_ledger，core/ledger_resume_detection.py）。
         payload["previous_output"] = (
-            _detect_previous_output_safe(request, result, roots) if surface.builtin else None
+            _detect_previous_output_safe(request, result, roots)
+            if surface.builtin
+            else _detect_ledger_output_safe(request, result)
         )
         # ``result`` is a stable grouped alias for callers that consume
         # one typed scan object; top-level fields keep the Phase 1 route
@@ -114,6 +117,18 @@ def register(app: FastAPI) -> None:
             return {"item": {**_json_safe(item), "file_id": file_progress_id(item.path)}, "skipped": None}
         skipped = result.skipped[0] if result.skipped else None
         return {"item": None, "skipped": _json_safe(skipped) if skipped is not None else None}
+
+    def _detect_ledger_output_safe(
+        request: ScanRequest, result: Any, kind: str = "adapter"
+    ) -> dict[str, Any] | None:
+        try:
+            from core.ledger_resume_detection import detect_ledger_previous_output
+
+            previous = detect_ledger_previous_output(request.surface, result.items, kind=kind)
+        except Exception:
+            logger.exception("ledger resume detection failed; scan continues without it")
+            return None
+        return _json_safe(previous) if previous else None
 
     def _detect_previous_output_safe(
         request: ScanRequest, result: Any, roots: list[Path]
@@ -161,6 +176,13 @@ def register(app: FastAPI) -> None:
         except Exception:
             logger.exception("previous-output detection failed; scan continues without it")
             return None
+        summary = (previous or {}).get("summary") or {}
+        hits = sum(int(summary.get(key) or 0) for key in ("full", "partial", "found", "diverged"))
+        if not hits and request.surface in ("excel", "word"):
+            # 上次的输出文件都没写出来（软件中途退出、额度用完），就看续译记录（内部开关 resume_ledger）。
+            ledger = _detect_ledger_output_safe(request, result, kind=request.surface)
+            if ledger:
+                return ledger
         return _json_safe(previous) if previous else None
 
     def _task_options(request: TaskStartRequest) -> TaskOptions:

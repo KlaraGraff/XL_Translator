@@ -270,6 +270,27 @@ class StreamingReceiveTests(unittest.TestCase):
         self.assertEqual(caught.exception.kind, "read_timeout")
         self.assertEqual(caught.exception.partial_text, '{"1": "甲", ')
 
+    def test_stall_is_a_read_timeout_on_a_coarse_clock(self) -> None:
+        # Windows 的时钟约 15.6 毫秒一格，asyncio 会把差这么一点就到点的定时提前触发：等待超时
+        # 回到开头时，算出来还差一点没到点。以前会回去接着读已被取消的流，把「卡住」报成
+        # 「中途断开」（Windows 完整测试里偶发）。这里让等待提前一点超时来重现。
+        class _EarlyTimers:
+            """asyncio，但 wait_for 提前超时（Windows 上会提前十几毫秒，这里放大）。"""
+
+            def __getattr__(self, name):
+                return getattr(asyncio, name)
+
+            @staticmethod
+            async def wait_for(awaitable, timeout):
+                return await asyncio.wait_for(awaitable, timeout / 2)
+
+        steps = [(0, _content('{"1": "甲", ')), (3, _content('"2": "乙"}')), (0, _finish())]
+        with patch.object(transport, "IDLE_TIMEOUT", 0.3), patch.object(transport, "asyncio", _EarlyTimers()):
+            with self.assertRaises(transport.TextTransportError) as caught:
+                self._call([_sse(steps)])
+        self.assertEqual(caught.exception.kind, "read_timeout")
+        self.assertEqual(caught.exception.partial_text, '{"1": "甲", ')
+
     def test_total_limit_still_applies_while_words_keep_coming(self) -> None:
         steps = [(0.1, _content("x")) for _ in range(40)] + [(0, _finish())]
         with self.assertRaises(transport.TextTransportError) as caught:

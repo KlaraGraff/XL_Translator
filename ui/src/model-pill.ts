@@ -13,6 +13,7 @@ import { ApiClient } from "./api-client";
 import { modelPillElement, setModelPill } from "./shell";
 import { currentView, navigate, onNavigate, type ViewId } from "./router";
 import { t } from "./i18n";
+import { noteModelRoles } from "./model-missing";
 import {
   type RunningTaskModels,
   refreshRunningModelsPanel,
@@ -123,6 +124,7 @@ onNavigate(() => renderModelPill());
 export function applyModelPillFromRoles(roles: Record<string, unknown> | null | undefined): void {
   lastRoles = roles;
   renderModelPill();
+  noteModelRoles(roles);
 }
 
 /** 主动拉一次角色表刷新药丸。启动时调用；拿不到就保持「未连接模型」，不弹错。 */

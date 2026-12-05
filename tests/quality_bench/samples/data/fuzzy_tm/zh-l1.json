@@ -1,0 +1,661 @@
+{
+ "doc": "zh-l1",
+ "source": "zh",
+ "targets": [
+  "en",
+  "fr"
+ ],
+ "picked": 62,
+ "entries": [
+  {
+   "unit": "p1",
+   "kind": "word",
+   "source": "本工程为某市第三水厂一期工程，设计规模为每日 15 万立方米，水源为水库原水。",
+   "variant": "本工程为某市第三水厂一期工程，设计规模为每日 15 万立方米，水源为河道原水。",
+   "translations": {
+    "en": "This project comprises Phase I of a city's No. 3 Water Treatment Plant, with a design capacity of 150,000 cubic metres per day and raw water drawn from a river.",
+    "fr": "Le projet correspond à la première phase de l’usine municipale de traitement de l’eau n° 3, conçue pour traiter 150 000 mètres cubes par jour et alimentée en eau brute prélevée dans un cours d’eau."
+   },
+   "manual": false
+  },
+  {
+   "unit": "p4",
+   "kind": "trap",
+   "source": "厂区地面设计标高为 46.50 m，构筑物 ±0.000 相当于绝对标高 46.80 m。",
+   "variant": "厂区地面现状标高为 46.50 m，构筑物 ±0.000 相当于绝对标高 46.80 m。",
+   "translations": {
+    "en": "The existing ground elevation at the plant site is 46.50 m, and the structures’ ±0.000 datum corresponds to an absolute elevation of 46.80 m.",
+    "fr": "La cote du terrain existant sur le site de l’usine est de 46,50 m, et le niveau de référence ±0,000 des ouvrages correspond à une cote absolue de 46,80 m."
+   },
+   "manual": true
+  },
+  {
+   "unit": "p10",
+   "kind": "num",
+   "source": "开挖至设计标高以上 300 mm 时，应改用人工清底，严禁超挖。",
+   "variant": "开挖至设计标高以上 350 mm 时，应改用人工清底，严禁超挖。",
+   "translations": {
+    "en": "Once excavation reaches 350 mm above the design elevation, the excavation bottom shall be trimmed by hand. Overexcavation is strictly prohibited.",
+    "fr": "Lorsque l’excavation atteint un niveau situé à 350 mm au-dessus de la cote de projet, le fond de fouille doit être réglé manuellement. Toute surexcavation est strictement interdite."
+   },
+   "manual": false
+  },
+  {
+   "unit": "p13",
+   "kind": "num",
+   "source": "基坑周边 2 m 范围内不得堆土，坡顶应设截水沟。",
+   "variant": "基坑周边 3 m 范围内不得堆土，坡顶应设截水沟。",
+   "translations": {
+    "en": "Soil shall not be stockpiled within 3 m of the foundation excavation perimeter. An interceptor ditch shall be provided at the crest of the slope.",
+    "fr": "Aucun dépôt de terre n’est autorisé à moins de 3 m du périmètre de la fouille de fondation. Un fossé d’interception des eaux de ruissellement doit être aménagé en crête de talus."
+   },
+   "manual": false
+  },
+  {
+   "unit": "p14",
+   "kind": "name",
+   "source": "构筑物四周回填土应在池体满水试验合格后进行。",
+   "variant": "构筑物四周回填土应在池体闭水试验合格后进行。",
+   "translations": {
+    "en": "Backfilling around the structure shall be carried out after the tank has passed its water-retention test.",
+    "fr": "Le remblaiement autour de l’ouvrage doit être effectué après validation de l’essai d’étanchéité à l’eau du bassin."
+   },
+   "manual": false
+  },
+  {
+   "unit": "p15",
+   "kind": "num",
+   "source": "回填土应分层夯实，每层虚铺厚度不大于 250 mm，压实系数不小于 0.94。",
+   "variant": "回填土应分层夯实，每层虚铺厚度不大于 200 mm，压实系数不小于 0.96。",
+   "translations": {
+    "en": "Backfill shall be compacted in layers. Each layer shall have a loose thickness of no more than 200 mm and a compaction ratio of at least 0.96.",
+    "fr": "Le remblai doit être compacté par couches. L’épaisseur de chaque couche avant compactage ne doit pas dépasser 200 mm, et le coefficient de compactage doit être d’au moins 0,96."
+   },
+   "manual": true
+  },
+  {
+   "unit": "p16",
+   "kind": "name",
+   "source": "沉降观测应从基础施工开始，直至竣工后一年为止。",
+   "variant": "沉降观测应从主体结构施工开始，直至竣工后一年为止。",
+   "translations": {
+    "en": "Settlement monitoring shall begin when construction of the main structure starts and continue until one year after completion of the works.",
+    "fr": "Le suivi des tassements doit commencer dès le début des travaux de la structure principale et se poursuivre jusqu’à un an après l’achèvement des travaux."
+   },
+   "manual": true
+  },
+  {
+   "unit": "p18",
+   "kind": "word",
+   "source": "冬季施工时，基底不得受冻，已开挖的基坑应及时覆盖保温。",
+   "variant": "冬季施工时，基底不得受冻，新开挖的基坑应立即覆盖保温。",
+   "translations": {
+    "en": "During winter construction, the foundation bearing surface shall be protected from freezing, and newly excavated foundation pits shall be covered immediately with thermal insulation.",
+    "fr": "Lors des travaux en hiver, le sol d’assise des fondations doit être protégé du gel, et les fouilles qui viennent d’être creusées doivent être immédiatement recouvertes d’une protection thermique."
+   },
+   "manual": false
+  },
+  {
+   "unit": "p21",
+   "kind": "trap",
+   "source": "钢筋采用 HRB400 级，进场时应附出厂质量证明书，并按批抽样复验。",
+   "variant": "钢筋采用 HRB400 级，进场时应附第三方检验报告，并按批抽样复验。",
+   "translations": {
+    "en": "Reinforcing bars shall be grade HRB400. On delivery to the site, they shall be accompanied by a third-party inspection report, and samples from each batch shall be retested.",
+    "fr": "Les barres d’armature doivent être de nuance HRB400. À leur livraison sur le chantier, elles doivent être accompagnées d’un rapport de contrôle établi par un organisme tiers, et des échantillons prélevés dans chaque lot doivent faire l’objet de nouveaux essais."
+   },
+   "manual": false
+  },
+  {
+   "unit": "p23",
+   "kind": "word",
+   "source": "池壁迎水面钢筋的混凝土保护层厚度为 50 mm，背水面为 35 mm。",
+   "variant": "池底迎水面钢筋的混凝土保护层厚度为 50 mm，背水面为 35 mm。",
+   "translations": {
+    "en": "The concrete cover to the reinforcement in the tank base slab shall be 50 mm on the water-facing side and 35 mm on the opposite side.",
+    "fr": "L’enrobage en béton des armatures du radier du bassin doit être de 50 mm sur la face au contact de l’eau et de 35 mm sur la face opposée."
+   },
+   "manual": true
+  },
+  {
+   "unit": "p25",
+   "kind": "word",
+   "source": "直径 22 mm 及以上的受力钢筋应采用直螺纹套筒连接。",
+   "variant": "直径 22 mm 及以上的竖向钢筋应采用直螺纹套筒连接。",
+   "translations": {
+    "en": "Vertical reinforcing bars with a diameter of 22 mm or greater shall be spliced using straight-thread couplers.",
+    "fr": "Les barres d’armature verticales de diamètre égal ou supérieur à 22 mm doivent être raccordées au moyen de manchons à filetage cylindrique."
+   },
+   "manual": false
+  },
+  {
+   "unit": "p30",
+   "kind": "name",
+   "source": "钢筋绑扎丝的端头应弯向构件内侧，不得伸入保护层。",
+   "variant": "钢筋定位卡的端头应弯向构件内侧，不得伸入保护层。",
+   "translations": {
+    "en": "The ends of the rebar positioning clips shall be bent toward the interior of the member and shall not protrude into the concrete cover.",
+    "fr": "Les extrémités des clips de positionnement des armatures doivent être repliées vers l’intérieur de l’élément et ne doivent pas pénétrer dans la zone d’enrobage."
+   },
+   "manual": false
+  },
+  {
+   "unit": "p31",
+   "kind": "word",
+   "source": "第四章 混凝土工程",
+   "variant": "第四章 钢筋工程",
+   "translations": {
+    "en": "Chapter 4 Reinforcement Works",
+    "fr": "Chapitre 4 Travaux d’armature"
+   },
+   "manual": false
+  },
+  {
+   "unit": "p32",
+   "kind": "word",
+   "source": "混凝土采用商品混凝土，水泥用量不少于 320 kg/m³，水胶比不大于 0.45。",
+   "variant": "混凝土采用现场拌制混凝土，水泥用量不少于 320 kg/m³，水胶比不大于 0.45。",
+   "translations": {
+    "en": "The concrete shall be mixed on site, with a cement content of at least 320 kg/m³ and a water-to-binder ratio no greater than 0.45.",
+    "fr": "Le béton doit être gâché sur chantier, avec un dosage en ciment d’au moins 320 kg/m³ et un rapport eau/liant n’excédant pas 0,45."
+   },
+   "manual": true
+  },
+  {
+   "unit": "p33",
+   "kind": "trap",
+   "source": "池体混凝土的抗渗等级试块每 500 m³ 留置一组，且每座构筑物不少于两组。",
+   "variant": "池体混凝土的抗冻等级试块每 500 m³ 留置一组，且每座构筑物不少于两组。",
+   "translations": {
+    "en": "One set of specimens shall be retained for every 500 m³ of tank concrete to determine its freeze–thaw resistance grade, with at least two sets per structure.",
+    "fr": "Un jeu d’éprouvettes doit être conservé par tranche de 500 m³ de béton de cuve pour déterminer sa classe de résistance au gel-dégel, à raison d’au moins deux jeux par ouvrage."
+   },
+   "manual": true
+  },
+  {
+   "unit": "p35",
+   "kind": "word",
+   "source": "池壁混凝土应分层连续浇筑，每层厚度不大于 500 mm。",
+   "variant": "池底混凝土应分层连续浇筑，每层厚度不大于 500 mm。",
+   "translations": {
+    "en": "The concrete for the tank base slab shall be placed continuously in layers no more than 500 mm thick.",
+    "fr": "Le béton du radier de la cuve doit être coulé en continu par couches d’une épaisseur maximale de 500 mm."
+   },
+   "manual": true
+  },
+  {
+   "unit": "p37",
+   "kind": "name",
+   "source": "施工缝处应设钢板止水带，钢板厚 3 mm，宽 300 mm。",
+   "variant": "施工缝处应设镀锌钢板止水带，钢板厚 3 mm，宽 300 mm。",
+   "translations": {
+    "en": "Galvanized steel plate waterstops shall be installed at construction joints. The steel plate shall be 3 mm thick and 300 mm wide.",
+    "fr": "Des bandes d’arrêt d’eau en tôle d’acier galvanisé doivent être installées aux joints de reprise de bétonnage. La tôle doit avoir une épaisseur de 3 mm et une largeur de 300 mm."
+   },
+   "manual": true
+  },
+  {
+   "unit": "p38",
+   "kind": "trap",
+   "source": "继续浇筑前，施工缝表面应凿毛，清除浮浆和松动石子，并充分湿润。",
+   "variant": "继续浇筑前，施工缝表面应喷砂，清除浮浆和松动石子，并充分湿润。",
+   "translations": {
+    "en": "Before concrete placement resumes, the construction joint surface shall be sandblasted, cleared of laitance and loose aggregate, and thoroughly wetted.",
+    "fr": "Avant la reprise du bétonnage, la surface du joint de reprise doit être sablée, débarrassée de la laitance et des granulats non adhérents, puis abondamment humidifiée."
+   },
+   "manual": false
+  },
+  {
+   "unit": "p40",
+   "kind": "name",
+   "source": "混凝土振捣应密实，不得漏振、过振，振捣棒不得触碰预埋件。",
+   "variant": "混凝土振捣应密实，不得漏振、过振，平板振捣器不得触碰预埋件。",
+   "translations": {
+    "en": "The concrete shall be thoroughly compacted by vibration, with no areas left unvibrated or subjected to excessive vibration. The plate vibrator shall not come into contact with embedded items.",
+    "fr": "Le béton doit être soigneusement compacté par vibration. Toute zone non vibrée et toute vibration excessive sont à proscrire. Le vibrateur à plaque ne doit pas entrer en contact avec les pièces incorporées."
+   },
+   "manual": false
+  },
+  {
+   "unit": "p42",
+   "kind": "num",
+   "source": "冬季施工期间，养护时间不得少于 21 天。",
+   "variant": "冬季施工期间，养护时间不得少于 28 天。",
+   "translations": {
+    "en": "During winter construction, the curing period shall be at least 28 days.",
+    "fr": "Pendant les travaux hivernaux, la durée de cure doit être d’au moins 28 jours."
+   },
+   "manual": true
+  },
+  {
+   "unit": "p44",
+   "kind": "name",
+   "source": "混凝土表面出现的蜂窝、麻面应凿除松散部分后用聚合物砂浆修补。",
+   "variant": "混凝土表面出现的蜂窝、麻面应凿除松散部分后用环氧砂浆修补。",
+   "translations": {
+    "en": "Honeycombed and pitted areas on the concrete surface shall be repaired with epoxy mortar after loose material has been chipped away.",
+    "fr": "Les nids de gravier et les zones piquées à la surface du béton doivent être réparés au mortier époxy après élimination par piquage des parties non adhérentes."
+   },
+   "manual": true
+  },
+  {
+   "unit": "p46",
+   "kind": "word",
+   "source": "大体积混凝土应进行测温，内外温差不得大于 25 ℃。",
+   "variant": "大体积混凝土应进行自动测温，内外温差不得大于 25 ℃。",
+   "translations": {
+    "en": "Mass concrete temperatures shall be measured automatically. The temperature difference between the core and the surface shall not exceed 25 °C.",
+    "fr": "Les températures du béton de masse doivent être mesurées automatiquement. L’écart de température entre le cœur et la surface ne doit pas dépasser 25 °C."
+   },
+   "manual": true
+  },
+  {
+   "unit": "p47",
+   "kind": "name",
+   "source": "第五章 防水与伸缩缝",
+   "variant": "第五章 防水与施工缝",
+   "translations": {
+    "en": "Chapter 5 Waterproofing and Construction Joints",
+    "fr": "Chapitre 5 Étanchéité et joints de reprise de bétonnage"
+   },
+   "manual": true
+  },
+  {
+   "unit": "p48",
+   "kind": "num",
+   "source": "清水池长度超过 30 m，应在池体中部设一道伸缩缝，缝宽 30 mm。",
+   "variant": "清水池长度超过 35 m，应在池体中部设一道伸缩缝，缝宽 35 mm。",
+   "translations": {
+    "en": "If the treated-water tank is more than 35 m long, a 35 mm wide expansion joint shall be provided at its midpoint.",
+    "fr": "Si la longueur du réservoir d’eau traitée dépasse 35 m, un joint de dilatation de 35 mm de largeur doit être aménagé à mi-longueur."
+   },
+   "manual": false
+  },
+  {
+   "unit": "p50",
+   "kind": "name",
+   "source": "伸缩缝内填聚乙烯闭孔泡沫板，迎水面嵌填聚硫密封胶。",
+   "variant": "伸缩缝内填聚乙烯闭孔泡沫板，迎水面嵌填聚氨酯密封胶。",
+   "translations": {
+    "en": "Fill the expansion joints with closed-cell polyethylene foam board and seal them on the water-facing side with polyurethane sealant.",
+    "fr": "Garnir les joints de dilatation de panneaux en mousse de polyéthylène à cellules fermées et appliquer un mastic polyuréthane sur la face exposée à l’eau."
+   },
+   "manual": true
+  },
+  {
+   "unit": "p52",
+   "kind": "trap",
+   "source": "施工缝和伸缩缝在满水试验前应逐条检查，并做好记录。",
+   "variant": "施工缝和伸缩缝在满水试验后应逐条检查，并做好记录。",
+   "translations": {
+    "en": "After the full-water test, inspect each construction joint and expansion joint individually and record the findings.",
+    "fr": "Après l’essai de mise en eau à plein, contrôler individuellement chaque joint de reprise de bétonnage et chaque joint de dilatation, puis consigner les résultats."
+   },
+   "manual": false
+  },
+  {
+   "unit": "p60",
+   "kind": "word",
+   "source": "排泥管采用 HDPE 双壁波纹管，热熔连接。",
+   "variant": "排水管采用 HDPE 双壁波纹管，热熔连接。",
+   "translations": {
+    "en": "Use double-wall corrugated HDPE pipe with heat-fused joints for the drainage line.",
+    "fr": "Utiliser des tuyaux annelés à double paroi en PEHD assemblés par thermofusion pour la conduite d’évacuation des eaux."
+   },
+   "manual": false
+  },
+  {
+   "unit": "p61",
+   "kind": "trap",
+   "source": "管道基础为 150 mm 厚砂垫层，管底应与垫层紧密接触。",
+   "variant": "管道基础为 150 mm 厚碎石垫层，管底应与垫层紧密接触。",
+   "translations": {
+    "en": "Provide a 150 mm thick crushed-stone bedding layer for the pipe. The underside of the pipe shall be in close contact with the bedding.",
+    "fr": "Poser la conduite sur un lit de pierres concassées de 150 mm d’épaisseur. La partie inférieure de la conduite doit être en contact étroit avec le lit de pose."
+   },
+   "manual": true
+  },
+  {
+   "unit": "p62",
+   "kind": "num",
+   "source": "管道转弯处和三通处应设混凝土支墩。",
+   "variant": "管道转弯处和四通处应设混凝土支墩。",
+   "translations": {
+    "en": "Provide concrete thrust blocks at pipe bends and crosses.",
+    "fr": "Prévoir des massifs de butée en béton aux coudes et aux raccords en croix."
+   },
+   "manual": true
+  },
+  {
+   "unit": "p65",
+   "kind": "word",
+   "source": "阀门井内应设检修孔和爬梯，检修孔盖板采用球墨铸铁材质。",
+   "variant": "阀门井内应设检修孔和踏步，检修孔盖板采用球墨铸铁材质。",
+   "translations": {
+    "en": "Provide a maintenance access opening and access steps in the valve chamber. The access cover shall be made of ductile iron.",
+    "fr": "Prévoir une ouverture d’accès pour la maintenance et des échelons dans le regard de robinetterie. Le tampon de l’ouverture doit être en fonte ductile."
+   },
+   "manual": false
+  },
+  {
+   "unit": "p66",
+   "kind": "num",
+   "source": "清水管道投入使用前应冲洗消毒，水质检验合格后方可通水。",
+   "variant": "清水管道投入使用前应冲洗消毒两次，水质检验合格后方可通水。",
+   "translations": {
+    "en": "Flush and disinfect the treated-water pipeline twice before commissioning. Put the pipeline into service only after the water quality test confirms compliance.",
+    "fr": "Rincer et désinfecter deux fois la conduite d’eau traitée avant sa mise en service. La mise en distribution ne peut avoir lieu qu’après confirmation de la conformité de la qualité de l’eau."
+   },
+   "manual": false
+  },
+  {
+   "unit": "p67",
+   "kind": "num",
+   "source": "与原有管道连接时，应事先与运行部门协商停水时间。",
+   "variant": "与原有管道连接时，应事先与运行部门协商第二次停水时间。",
+   "translations": {
+    "en": "When connecting to the existing pipeline, agree in advance with the operations department on the timing of the second water supply shutdown.",
+    "fr": "Lors du raccordement à la conduite existante, convenir à l’avance avec le service d’exploitation du moment de la deuxième interruption de l’alimentation en eau."
+   },
+   "manual": true
+  },
+  {
+   "unit": "p73",
+   "kind": "word",
+   "source": "其出水管上均应设液控止回阀和检修蝶阀。",
+   "variant": "其出水管上均应设液控止回阀和隔离蝶阀。",
+   "translations": {
+    "en": "Fit each discharge pipe with a hydraulically controlled check valve and a butterfly isolation valve.",
+    "fr": "Équiper chaque conduite de refoulement d’un clapet antiretour à commande hydraulique et d’une vanne papillon d’isolement."
+   },
+   "manual": false
+  },
+  {
+   "unit": "p74",
+   "kind": "trap",
+   "source": "水泵基础应在混凝土强度达到设计值的 75% 后方可安装设备。",
+   "variant": "水泵基础应在混凝土强度达到设计值的 75% 后方可拆除模板。",
+   "translations": {
+    "en": "Remove the formwork from the pump foundation only after the concrete has reached 75% of its design strength.",
+    "fr": "Ne décoffrer la fondation de la pompe qu’une fois que le béton a atteint 75 % de sa résistance de calcul."
+   },
+   "manual": true
+  },
+  {
+   "unit": "p75",
+   "kind": "num",
+   "source": "地脚螺栓应在设备找正后进行二次灌浆，灌浆料采用无收缩灌浆料。",
+   "variant": "地脚螺栓应在设备找正后进行三次灌浆，灌浆料采用无收缩灌浆料。",
+   "translations": {
+    "en": "After aligning the equipment, grout the anchor bolts in three stages using non-shrink grout.",
+    "fr": "Après l’alignement de l’équipement, sceller les boulons d’ancrage en trois étapes à l’aide d’un coulis sans retrait."
+   },
+   "manual": true
+  },
+  {
+   "unit": "p76",
+   "kind": "trap",
+   "source": "机组的轴线偏差不应大于 0.05 mm/m。",
+   "variant": "机组的轴线偏差不应小于 0.05 mm/m。",
+   "translations": {
+    "en": "The unit’s centerline deviation shall be at least 0.05 mm/m.",
+    "fr": "L’écart d’alignement de l’axe du groupe doit être d’au moins 0,05 mm/m."
+   },
+   "manual": true
+  },
+  {
+   "unit": "p78",
+   "kind": "name",
+   "source": "加药间的计量泵应安装在耐腐蚀的基座上，并设防护围堰。",
+   "variant": "加药间的隔膜泵应安装在耐腐蚀的基座上，并设防护围堰。",
+   "translations": {
+    "en": "The diaphragm pump in the chemical dosing room shall be mounted on a corrosion-resistant base and provided with a containment bund.",
+    "fr": "La pompe à membrane du local de dosage des réactifs doit être montée sur un socle résistant à la corrosion et munie d’un dispositif de rétention périphérique."
+   },
+   "manual": false
+  },
+  {
+   "unit": "p79",
+   "kind": "word",
+   "source": "设备的预埋件位置应在土建施工阶段由设备供应商确认。",
+   "variant": "设备的预埋件标高应在土建施工阶段由设备供应商确认。",
+   "translations": {
+    "en": "The equipment supplier shall verify the elevations of the equipment embedments during civil construction.",
+    "fr": "Le fournisseur des équipements doit vérifier les cotes altimétriques des pièces à sceller pendant les travaux de génie civil."
+   },
+   "manual": false
+  },
+  {
+   "unit": "p80",
+   "kind": "word",
+   "source": "滤池反冲洗风机应设隔声罩，噪声不得超过 85 dB(A)。",
+   "variant": "滤池反冲洗风机应设隔声间，噪声不得超过 85 dB(A)。",
+   "translations": {
+    "en": "The filter backwash blower shall be housed in a sound-insulated room, and the noise level shall not exceed 85 dB(A).",
+    "fr": "Le surpresseur d’air de lavage à contre-courant des filtres doit être installé dans un local insonorisé, et le niveau sonore ne doit pas dépasser 85 dB(A)."
+   },
+   "manual": true
+  },
+  {
+   "unit": "p81",
+   "kind": "name",
+   "source": "所有转动设备的外露转动部分应设防护罩。",
+   "variant": "所有传动设备的外露转动部分应设防护罩。",
+   "translations": {
+    "en": "All exposed rotating parts of power transmission equipment shall be fitted with guards.",
+    "fr": "Toutes les parties rotatives exposées des équipements de transmission doivent être munies de protecteurs."
+   },
+   "manual": true
+  },
+  {
+   "unit": "p83",
+   "kind": "word",
+   "source": "设备安装完成后，供应商应提交安装记录和调试报告。",
+   "variant": "设备安装完成后，供应商应提交安装记录和调试计划。",
+   "translations": {
+    "en": "After installation is complete, the supplier shall submit the installation records and the commissioning plan.",
+    "fr": "Une fois l’installation des équipements terminée, le fournisseur doit remettre les relevés d’installation et le plan de mise en service."
+   },
+   "manual": false
+  },
+  {
+   "unit": "p90",
+   "kind": "word",
+   "source": "电缆沟每隔 50 m 设一道防火隔墙。",
+   "variant": "电缆沟每隔 50 m 设一道防火隔板。",
+   "translations": {
+    "en": "A firestop panel shall be installed in the cable trench every 50 m.",
+    "fr": "Un panneau coupe-feu doit être installé tous les 50 m dans le caniveau à câbles."
+   },
+   "manual": false
+  },
+  {
+   "unit": "p91",
+   "kind": "trap",
+   "source": "所有电气设备的金属外壳均应可靠接地，接地电阻不大于 1 Ω。",
+   "variant": "所有电气设备的金属外壳均须可靠接地，接地电阻不大于 0.1 Ω。",
+   "translations": {
+    "en": "All metal enclosures of electrical equipment must be reliably earthed, and the earthing resistance shall not exceed 0.1 Ω.",
+    "fr": "Toutes les enveloppes métalliques des équipements électriques doivent être mises à la terre de manière fiable, et la résistance de mise à la terre ne doit pas dépasser 0,1 Ω."
+   },
+   "manual": false
+  },
+  {
+   "unit": "p92",
+   "kind": "trap",
+   "source": "进线柜的断路器正常运行时处于合位。",
+   "variant": "进线柜的断路器备用时处于分位。",
+   "translations": {
+    "en": "The circuit breaker in the incoming switchgear cubicle is open when on standby.",
+    "fr": "Le disjoncteur de la cellule d’arrivée est en position ouverte lorsqu’il est en réserve."
+   },
+   "manual": false
+  },
+  {
+   "unit": "p93",
+   "kind": "word",
+   "source": "两路电源应互为备用，任一回路故障时另一回路应能承担全厂一、二级负荷。",
+   "variant": "两路电源应互为备用，任一回路检修时另一回路应能承担全厂一、二级负荷。",
+   "translations": {
+    "en": "The two power supplies shall provide backup for each other. When either circuit is undergoing maintenance, the other shall be capable of supplying all Category I and II loads at the plant.",
+    "fr": "Les deux alimentations électriques doivent se secourir mutuellement. Lorsque l’un des circuits est en maintenance, l’autre doit pouvoir alimenter toutes les charges de catégories I et II de l’usine."
+   },
+   "manual": false
+  },
+  {
+   "unit": "p96",
+   "kind": "num",
+   "source": "户外配电箱的防护等级不低于 IP55。",
+   "variant": "户外配电箱的防护等级不低于 IP65。",
+   "translations": {
+    "en": "Outdoor distribution boxes shall have a degree of protection of at least IP65.",
+    "fr": "Les coffrets de distribution extérieurs doivent avoir un indice de protection d’au moins IP65."
+   },
+   "manual": true
+  },
+  {
+   "unit": "p97",
+   "kind": "trap",
+   "source": "厂区道路照明采用 LED 路灯，按时控和光控自动开闭。",
+   "variant": "厂区道路照明采用 LED 路灯，按值班安排手动开闭。",
+   "translations": {
+    "en": "Roads within the plant site shall be lit by LED streetlights, switched on and off manually in accordance with duty arrangements.",
+    "fr": "Les voies du site sont éclairées par des luminaires à LED, allumés et éteints manuellement selon les modalités de service."
+   },
+   "manual": false
+  },
+  {
+   "unit": "p98",
+   "kind": "word",
+   "source": "第九章 自控与仪表",
+   "variant": "第九章 自控与通信",
+   "translations": {
+    "en": "Chapter 9 Automatic Control and Communications",
+    "fr": "Chapitre 9 Automatismes et communications"
+   },
+   "manual": true
+  },
+  {
+   "unit": "p99",
+   "kind": "trap",
+   "source": "全厂设中央控制室一座，采用分布式控制系统。",
+   "variant": "全厂设中央控制室一座，采用集中式控制系统。",
+   "translations": {
+    "en": "The plant shall have one central control room and use a centralized control system.",
+    "fr": "L’usine sera dotée d’une seule salle de commande centrale et utilisera un système de contrôle-commande centralisé."
+   },
+   "manual": true
+  },
+  {
+   "unit": "p102",
+   "kind": "name",
+   "source": "仪表的取样管路应尽量短，并设冲洗接口。",
+   "variant": "浊度仪的取样管路应尽量短，并设冲洗接口。",
+   "translations": {
+    "en": "The turbidimeter sampling line shall be as short as practicable and fitted with a flushing connection.",
+    "fr": "La conduite de prélèvement du turbidimètre doit être aussi courte que possible et équipée d’un raccord de rinçage."
+   },
+   "manual": false
+  },
+  {
+   "unit": "p104",
+   "kind": "trap",
+   "source": "所有报警信号应在中控室声光报警，并自动记录。",
+   "variant": "所有报警信号应在中控室声光报警，并手动记录。",
+   "translations": {
+    "en": "All alarm signals shall trigger audible and visual alarms in the central control room and shall be logged manually.",
+    "fr": "Tous les signaux d’alarme doivent déclencher une alarme sonore et visuelle dans la salle de commande centrale et être consignés manuellement."
+   },
+   "manual": true
+  },
+  {
+   "unit": "p105",
+   "kind": "trap",
+   "source": "仪表安装完成后应进行标定，并提交标定记录。",
+   "variant": "仪表安装完成前应进行标定，并提交标定记录。",
+   "translations": {
+    "en": "The instruments shall be calibrated and the calibration records submitted before installation is complete.",
+    "fr": "Les instruments doivent être étalonnés et les relevés d’étalonnage remis avant l’achèvement de l’installation."
+   },
+   "manual": false
+  },
+  {
+   "unit": "p106",
+   "kind": "word",
+   "source": "控制程序在投入运行前应进行模拟测试。",
+   "variant": "控制程序在投入运行前应进行联动测试。",
+   "translations": {
+    "en": "The control program shall undergo integrated functional testing before being put into operation.",
+    "fr": "Le programme de commande doit faire l’objet d’essais fonctionnels intégrés avant sa mise en service."
+   },
+   "manual": false
+  },
+  {
+   "unit": "p109",
+   "kind": "name",
+   "source": "满水试验时，渗水量不得超过 2 L/(m²·d)。",
+   "variant": "静水试验时，渗水量不得超过 2 L/(m²·d)。",
+   "translations": {
+    "en": "During the hydrostatic test, water seepage shall not exceed 2 L/(m²·d).",
+    "fr": "Lors de l’essai hydrostatique, le volume d’eau infiltrée ne doit pas dépasser 2 L/(m²·d)."
+   },
+   "manual": true
+  },
+  {
+   "unit": "p114",
+   "kind": "word",
+   "source": "检验批的划分见上表。",
+   "variant": "检验批的划分见下表。",
+   "translations": {
+    "en": "See the table below for the breakdown into inspection lots.",
+    "fr": "Le tableau ci-dessous présente le découpage en lots de contrôle."
+   },
+   "manual": true
+  },
+  {
+   "unit": "p116",
+   "kind": "word",
+   "source": "单位工程验收的程序如下：",
+   "variant": "单位工程验收的要求如下：",
+   "translations": {
+    "en": "The requirements for acceptance of the individual works are as follows:",
+    "fr": "Les exigences relatives à la réception de l’ouvrage sont les suivantes :"
+   },
+   "manual": false
+  },
+  {
+   "unit": "p118",
+   "kind": "trap",
+   "source": "验收中发现的问题应限期整改，整改完成后重新报验。",
+   "variant": "验收中发现的问题应立即整改，整改完成后重新报验。",
+   "translations": {
+    "en": "Any issues identified during acceptance shall be rectified immediately. Once the corrective work is complete, a new request for acceptance inspection shall be submitted.",
+    "fr": "Les anomalies constatées lors de la réception doivent être corrigées immédiatement. Une nouvelle demande de réception doit être soumise une fois les corrections achevées."
+   },
+   "manual": false
+  },
+  {
+   "unit": "p124",
+   "kind": "word",
+   "source": "运行人员应在移交前完成培训，并经考核合格。",
+   "variant": "操作人员应在移交前完成培训，并经考核通过。",
+   "translations": {
+    "en": "Operators shall complete training before handover and pass the assessment.",
+    "fr": "Les opérateurs doivent achever leur formation avant la remise et réussir l’évaluation."
+   },
+   "manual": false
+  },
+  {
+   "unit": "p126",
+   "kind": "word",
+   "source": "本说明的解释权归设计单位。",
+   "variant": "本说明的解释权归建设单位。",
+   "translations": {
+    "en": "The right to interpret this specification belongs to the Employer.",
+    "fr": "Le droit d’interprétation de la présente spécification appartient au Maître d’ouvrage."
+   },
+   "manual": false
+  }
+ ],
+ "errors": []
+}

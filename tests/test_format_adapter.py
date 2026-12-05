@@ -229,7 +229,7 @@ def test_the_host_accepts_plain_dicts_and_counts_without_scan(tmp_path):
     units = host.extract(Path("anything"))
     assert units[0] == TextUnit(id="a", text="one", protected=["one"])
     assert host.scan(Path("anything")).unit_count == 1
-    assert host.write(Path("x"), [], "bilingual", Path("/tmp/o"), {}).path == "/tmp/o"
+    assert host.write(Path("x"), [], "bilingual", Path("/tmp/o"), {}).path == str(Path("/tmp/o"))
 
 
 def test_loading_an_adapter_never_writes_a_bytecode_cache(tmp_path):
