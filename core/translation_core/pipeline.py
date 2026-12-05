@@ -464,7 +464,10 @@ class CoreFlow:
         )
 
     def _record_finals(self, job: FileJob) -> None:
-        """这个文件定了稿、不需复核的句子记进续译记录（上次沿用的也再记一遍，最新一份记录自己就够用）。"""
+        """这个文件定了稿、不需复核的句子记进续译记录（上次沿用的也再记一遍，最新一份记录自己就够用）。
+
+        前面文件已经翻过、这里沿用的（``task``，开关 ``dedup_across_files``）也记：不然扫描时这个文件
+        算成「翻了一半」，接着翻时也要再去前面文件的定稿里找。"""
         if self.resume_writer is None:
             return
         excluded = {*job.reasons, *job.review_accepted, *job.review_drafts, *job.echoed, *job.unfinished, *job.mixed}
@@ -472,7 +475,7 @@ class CoreFlow:
             text: value
             for text in job.texts
             if (value := job.translations.get(text))
-            and job.origins.get(text) in ("model", "resume")
+            and job.origins.get(text) in ("model", "resume", "task")
             and text not in excluded
         }
         if not pairs:

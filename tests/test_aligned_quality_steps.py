@@ -33,6 +33,7 @@ from core.internal_switches import (
     ALIGN_REVIEW_CONTEXT,
     ALIGN_SKIP_LITERALS,
     ALIGN_STORE_SENTENCES,
+    SKIP_TARGET_LANGUAGE,
     env_name,
     is_enabled,
 )
@@ -108,7 +109,9 @@ class ExtensionStepTests(_AdapterHarness):
         return done
 
     # 同一文件跑两遍：第二遍不能命中第一遍存进记忆库的整句（R9.1）。
+    # 只看原样保留的代号；「Q&A」像目标语言，跳过已是目标语言的内容（R1.2）开着会把它也留下。
     @switches(ALIGN_STORE_SENTENCES, on=False)
+    @switches(SKIP_TARGET_LANGUAGE, on=False)
     def test_literals_are_kept_without_a_request(self) -> None:
         path = self._file("a.txt", "GB/T 700-2006\nA3B12\nQ&A\nHello world\n")
         engine = FakeEngine()
