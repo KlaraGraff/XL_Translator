@@ -260,6 +260,25 @@ def _dumping(call: Callable[[str, str], str]) -> Callable[[str, str], str]:
     return wrapped
 
 
+#: BabelDOC 整批翻译提示词里，段落表（JSON 数组，每项 id、input、layout_label）前面的那一行。
+_BATCH_MARKER = "## Here is the input:"
+
+
+def batch_items(prompt: str) -> list[tuple[Any, str]] | None:
+    """从 BabelDOC 的整批翻译提示词里取出段落表：[(id, 原文)]；不是整批翻译的提示词（比如提取术语）返回 None。"""
+    head, marker, tail = prompt.rpartition(_BATCH_MARKER)
+    if not marker:
+        return None
+    try:
+        rows = json.loads(tail.strip())
+    except ValueError:
+        return None
+    if not isinstance(rows, list) or not all(isinstance(row, dict) and "id" in row and isinstance(row.get("input"), str)
+                                             for row in rows):
+        return None
+    return [(row["id"], row["input"]) for row in rows]
+
+
 def _make_translators():
     from babeldoc.translator.translator import BaseTranslator  # pyright: ignore[reportMissingImports]  # only in the component
 
@@ -276,11 +295,15 @@ def _make_translators():
             self._plain_only = plain_only
 
         def do_llm_translate(self, text, rate_limit_params=None):
-            if self._plain_only:
-                # 段落交给统一翻译核心时：BabelDOC 一段一段要译文，每次给的就是这一段的原文。
-                raise NotImplementedError
             if text is None:
                 return None  # BabelDOC 用它探测「能不能整批翻」
+            if self._plain_only:
+                # 段落交给统一翻译核心时：整批提示词不发给模型，只取出末尾的段落表，一段一段要译文。
+                # 不改走 BabelDOC 的逐段翻译：那条路给的原文没有段内样式（上标、加粗的 <style> 标记）。
+                items = batch_items(str(text))
+                if items is not None:
+                    return json.dumps([{"id": key, "output": self._call("plain", source)} for key, source in items],
+                                      ensure_ascii=False)
             return self._call("llm", str(text))
 
         def do_translate(self, text, rate_limit_params=None):
@@ -581,8 +604,8 @@ def translate_pdf(
     """用 BabelDOC 翻译 ``source`` 的 ``pages``（从 1 数）。输出的 PDF 与原文页数相同，没选的页
     原样留着。``progress`` 收 0–100。
 
-    ``plain_only``：BabelDOC 一段一段要译文（``translate`` 收到的 kind 都是 "plain"，text 是这一段原文），
-    不拼整批提示词、不自己提取术语。``collect_only``：BabelDOC 走完翻译那一步就停，不排版、不写 PDF，
+    ``plain_only``：BabelDOC 一段一段要译文（``translate`` 收到的 kind 是 "plain"，text 是这一段原文，带
+    ``{v1}``、``<style id='1'>`` 占位符），不问模型整批翻、不自己提取术语；取不出段落表的提示词仍按 "llm" 交来。``collect_only``：BabelDOC 走完翻译那一步就停，不排版、不写 PDF，
     成功时 ``output_pdf`` 为空（只为拿到全部段落，见 core/pdf_reflow_core.py）。"""
     paths = paths or component_paths()
     if paths is None:

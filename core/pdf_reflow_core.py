@@ -4,8 +4,9 @@
 补充要求、「始终采用」词条和照抄规则；我的规则、记忆库整句复用、统一用词、前后文复查、残留修复、
 排印规则、关键信息核对、存记忆库都没有。现在分三步：
 
-1. **取段**：BabelDOC 跑到「翻译段落」这一步为止，一段一段要译文（``plain_only``），我们原样还回去、
-   记下每段原文，这一步走完它就停（``collect_only``），不排版、不写 PDF、不问模型。
+1. **取段**：BabelDOC 跑到「翻译段落」这一步为止，整批要译文时我们不问模型，只从提示词末尾取出段落表
+   一段一段交来（``plain_only``，core/babeldoc_component.py ``batch_items``；不改用 BabelDOC 的逐段翻译，
+   那条路给的原文丢了段内样式，上标编号会排成正文大小），我们原样还回去、记下每段原文，这一步走完它就停（``collect_only``），不排版、不写 PDF、不问模型。
 2. **翻译**：这些段落当成一个「文件」，走和 PPT、文本、字幕同一条「按文件」的统一核心
    （``core.translation_core.pipeline.CoreFlow``）。BabelDOC 的占位符：公式 ``{v1}`` 当受保护片段，
    段内样式 ``<style id='1'>…</style>`` 换成段内格式标记 ``<g1>…</g1>``，翻完再换回去。
@@ -324,6 +325,8 @@ class ParagraphCollector:
         self.paragraphs: list[str] = []
 
     def __call__(self, kind: str, text: str) -> str:
+        if kind != "plain":
+            return text  # 取不出段落表的整批提示词（core/babeldoc_component.py batch_items）：不是段落
         with self._lock:
             self.paragraphs.append(text)
         return text
@@ -339,6 +342,8 @@ class AnswerLookup:
         self.missed = 0
 
     def __call__(self, kind: str, text: str) -> str:
+        if kind != "plain":
+            return self._fallback(kind, text)  # 取不出段落表的整批提示词：照以前问模型
         answer = self._answers.get(text)
         if answer is not None:
             return answer

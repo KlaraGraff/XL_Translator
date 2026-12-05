@@ -8,6 +8,7 @@
 from __future__ import annotations
 
 import functools
+import json
 import re
 import threading
 from pathlib import Path
@@ -17,6 +18,7 @@ import pytest
 
 from core import babeldoc_component as component
 from core import tm_manager
+from core.babeldoc_component import batch_items
 from core.internal_switches import PDF_REFLOW_CORE, env_name
 from core.pdf_reflow_core import AnswerLookup, ParagraphCollector, babeldoc_answer, paragraph_unit, translate_paragraphs
 from core.text_translation_service import TextTranslationService
@@ -151,6 +153,22 @@ def test_lookup_answers_known_paragraphs_and_asks_the_model_for_the_rest():
     assert asked == ["Other"] and lookup.missed == 1
     collector = ParagraphCollector()
     assert collector("plain", "x") == "x" and collector.paragraphs == ["x"]
+    # 取不出段落表的整批提示词：不当段落记，第二遍照以前问模型、不算对不上
+    assert collector("llm", "prompt") == "prompt" and collector.paragraphs == ["x"]
+    assert lookup("llm", "prompt") == "模型" and lookup.missed == 1
+
+
+def test_the_paragraph_table_is_taken_from_babeldocs_batch_prompt():
+    """段落走统一核心时 BabelDOC 仍走整批翻译（逐段翻译给的原文没有段内样式）：从提示词末尾取段落表。"""
+    rows = [{"id": 0, "input": "Title", "layout_label": "title"},
+            {"id": 1, "input": "Sample Author{v1}Example Coauthor{v2}<style id='3'>1</style>",
+             "layout_label": "plain text"}]
+    prompt = ("## Do NOT Modify\n... Example: ## Here is the input: is not this one\n"
+              "## Here is the input:\n\n" + json.dumps(rows, indent=2))
+    assert batch_items(prompt) == [(0, "Title"), (1, rows[1]["input"])]
+    assert batch_items("Extract key terms\nInput Text:\n```x```") is None
+    assert batch_items("## Here is the input:\n\n[{\"id\": 0}]") is None
+    assert batch_items("## Here is the input:\n\nnot json") is None
 
 
 # ── 段落走统一核心 ────────────────────────────────────────────────────────────
