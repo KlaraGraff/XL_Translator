@@ -7,6 +7,7 @@ import { navigate } from "../router";
 import { setTopbar } from "../shell";
 import {
   clearElement,
+  createBusyButton,
   createButton,
   createDropdown,
   createSegmented,
@@ -197,7 +198,7 @@ function render(): void {
   top.append(
     createButton({ label: t("新建规则"), icon: "plus", variant: "primary", onClick: () => openEditor(null, null) }),
     createButton({ label: t("导入"), icon: "upload", onClick: () => pickImportFile() }),
-    createButton({ label: t("导出"), icon: "down", onClick: () => void exportPacks([]) }),
+    createBusyButton({ label: t("导出"), busyLabel: t("导出中…"), busyKey: "export:rules", icon: "down", onClick: () => exportPacks([]) }),
   );
   const more = createButton({ label: t("更多"), icon: "chev" });
   more.addEventListener("click", () => openMenu(more, [{ label: t("新建规则包"), onSelect: () => void createPack() }]));

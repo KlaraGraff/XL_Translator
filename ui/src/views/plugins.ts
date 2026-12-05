@@ -17,7 +17,8 @@ import { invoke } from "@tauri-apps/api/core";
 import type { ViewParams } from "../router";
 import { setTopbar } from "../shell";
 import { ApiClient, type BabeldocPluginStatus, type CadCapabilityStatus, type ComponentInstallProgress, type OcrPluginStatus, type Pdf2DocxPluginStatus, type PdfComponentsItem, type PdfComponentsStatus } from "../api-client";
-import { clearElement, createButton, createCard, createHintBadge, createProgressBar, createStatus, openModal, showToast } from "../components";
+import { clearElement, createBusyButton,
+  createButton, createCard, createHintBadge, createProgressBar, createStatus, openModal, showToast } from "../components";
 import { icon } from "../icons";
 import { motionAllowed } from "../motion";
 import { isChineseLocale, t, tx } from "../i18n";
@@ -573,7 +574,7 @@ function ocrActionButtons(): HTMLElement {
   if (!connected) {
     actions.append(createButton({ label: t("项目主页"), disabled: ocrBusy, onClick: () => void openOcrOfficialUrl() }));
   }
-  actions.append(createButton({ label: t("重新检测"), onClick: () => void refreshOcr() }));
+  actions.append(createBusyButton({ label: t("重新检测"), busyLabel: t("检测中…"), busyKey: "recheck:ocr", onClick: () => refreshOcr() }));
   // 系统里自动找到的不是我们装的，也没记过路径：没有可卸载或断开的。
   if (ocrCapability?.source === "managed" || ocrCapability?.source === "manual" || ocrCapability?.state === "invalid") {
     actions.append(createButton({
@@ -860,7 +861,7 @@ function wordActionButtons(): HTMLElement {
   if (!connected) {
     actions.append(createButton({ label: t("项目主页"), disabled: wordBusy, onClick: () => void openWordProjectPage() }));
   }
-  actions.append(createButton({ label: t("重新检测"), onClick: () => void refreshWord() }));
+  actions.append(createBusyButton({ label: t("重新检测"), busyLabel: t("检测中…"), busyKey: "recheck:word", onClick: () => refreshWord() }));
   if (connected || wordCapability?.state === "invalid") {
     actions.append(createButton({
       label: wordCapability?.source === "managed" ? t("卸载") : t("断开"),
@@ -1193,7 +1194,7 @@ function babeldocActionButtons(): HTMLElement {
     }));
   }
   if (!installed) actions.append(createButton({ label: t("项目主页"), onClick: () => void openBabeldocProjectPage() }));
-  actions.append(createButton({ label: t("重新检测"), onClick: () => void refreshBabeldoc() }));
+  actions.append(createBusyButton({ label: t("重新检测"), busyLabel: t("检测中…"), busyKey: "recheck:babeldoc", onClick: () => refreshBabeldoc() }));
   if (installed) {
     actions.append(createButton({ label: t("卸载"), disabled: babeldocBusy, onClick: () => void removeBabeldocComponent() }));
   }
@@ -1498,7 +1499,7 @@ function actionButtons(): HTMLElement {
       onClick: () => void openOfficialDownloadAndDetect(),
     }));
   }
-  actions.append(createButton({ label: t("重新检测"), onClick: () => void refresh() }));
+  actions.append(createBusyButton({ label: t("重新检测"), busyLabel: t("检测中…"), busyKey: "recheck:cad", onClick: () => refresh() }));
   // 只有一键安装的那一份能卸载；用户自己装的从不删除。
   if (capability?.source === "managed") {
     actions.append(createButton({ label: t("卸载"), disabled: busy, onClick: () => void removeCadConverter() }));
