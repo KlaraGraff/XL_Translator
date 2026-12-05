@@ -2694,6 +2694,9 @@ def _clone_original_sheets(
         new_part = _next_free_part(package, "xl/worksheets/sheet1.xml")
         sheet_xml = snapshot.sheet_xml
         has_tables = False
+        title = _unique_sheet_title(f"{snapshot.name}{ORIGINAL_SHEET_SUFFIX}", used_names)
+        # 这张原文表下面已经复制过的图表等部件（几个绘图共用同一个下级部件时只复制一次）。
+        cloned_nested: dict[str, str] = {}
 
         if snapshot.rels_xml is not None:
             rels_root = _parse(snapshot.rels_xml)
@@ -2729,7 +2732,8 @@ def _clone_original_sheets(
                     data,
                     snapshot.owned_rels.get(source_part),
                     nested=snapshot.nested_parts,
-                    clone_title=_unique_sheet_title(f"{snapshot.name}{ORIGINAL_SHEET_SUFFIX}", used_names),
+                    cloned=cloned_nested,
+                    clone_title=title,
                     sheet_name=snapshot.name,
                 )
                 rel.set("Target", _relative_part(new_part, cloned_part))
@@ -2749,9 +2753,6 @@ def _clone_original_sheets(
             _relative_part(workbook_part, new_part),
         )
 
-        title = _unique_sheet_title(
-            f"{snapshot.name}{ORIGINAL_SHEET_SUFFIX}", used_names
-        )
         used_names.add(title)
         sheet_el = etree.SubElement(sheets_el, _m("sheet"))
         sheet_el.set("name", title)
@@ -2858,7 +2859,7 @@ def _clone_owned_part(
         # （nested 里有的）各复制一份，关系指向复制件。
         if nested:
             rels_data = _clone_nested_rels(
-                package, content_types, source_part, new_part, rels_data, nested, cloned or {}, clone_title, sheet_name
+                package, content_types, source_part, new_part, rels_data, nested, cloned if cloned is not None else {}, clone_title, sheet_name
             )
         package.write(_rels_path(new_part), rels_data)
     content_type = content_types.content_type_of(source_part)
