@@ -37,7 +37,9 @@ _NOISE_PATTERNS = (
 QUOTA_EXHAUSTED_SENTENCE = "该账号的接口额度或余额不足，请充值或更换连接。"
 
 
-RATE_LIMITED_SENTENCE = "接口反馈请求过于频繁，程序已自动放慢并重试。"
+# 只说发生了什么。以前写「程序已自动放慢并重试」，可这句话多半出现在已经放弃之后
+# （重试用完、连接测试、本机地址不重试），等于说反了。
+RATE_LIMITED_SENTENCE = "接口反馈请求过于频繁（被限流）。"
 
 # 额度、余额、欠费的说法只此一份：humanize_error 的规则和 is_quota_problem 共用。
 # 以前两处各写一份，内容早就对不上（一处认 quota exceeded，一处不认）。
