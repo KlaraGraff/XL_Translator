@@ -1,0 +1,18 @@
+[
+  {
+    "sample": "floor_plan_en.dxf",
+    "from": "en",
+    "to": "zh",
+    "seconds": 86.2,
+    "exit": 0,
+    "outputs": [
+      "floor_plan_en_zh.dxf"
+    ],
+    "state": "completed_with_issues",
+    "detail": [
+      null
+    ],
+    "review": null,
+    "api_calls": 58
+  }
+]
