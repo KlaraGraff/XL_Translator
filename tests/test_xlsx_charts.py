@@ -196,3 +196,31 @@ def test_sheet_rename_follows_new_chart_references_with_the_switch(tmp_path: Pat
     assert rename_worksheets(path, tmp_path / "on.xlsx", {"销售": "Sales"}).status == "renamed"
     chart_ex = chart_part(tmp_path / "on.xlsx", "xl/charts/chartEx1.xml").decode()
     assert re.findall(r"<cx:f>([^<]*)</cx:f>", chart_ex) == ["'Sales'!$A$2:$A$4", "'Sales'!$B$2:$B$4", "'Sales'!$B$1"]
+
+
+def test_original_sheet_copy_gets_its_own_charts(tmp_path: Path) -> None:
+    """保留原文分表时，原文表的绘图要有自己的图表部件：两张绘图共用一个图表，真 Excel 会修复并删掉两张绘图。"""
+    path = excel_with_chart(tmp_path / "a.xlsx", new_chart=True)
+    write_bilingual_workbook(
+        path,
+        translations=dict(TRANSLATIONS),
+        target_lang="en",
+        output_translation_only=False,
+        keep_original_sheets=True,
+        embedded_text=EmbeddedTextOptions(shapes=True, translations=dict(TRANSLATIONS), charts=True, target_lang="en"),
+    )
+    with zipfile.ZipFile(path) as package:
+        targets: list[str] = []
+        for name in ("xl/drawings/_rels/drawing1.xml.rels", "xl/drawings/_rels/drawing2.xml.rels"):
+            root = etree.fromstring(package.read(name))
+            targets.extend(rel.get("Target").rsplit("/", 1)[-1] for rel in root)
+        types = package.read("[Content_Types].xml").decode()
+        copy = package.read("xl/charts/chart2.xml").decode()
+        copy_ex = package.read("xl/charts/chartEx2.xml").decode()
+    assert sorted(targets) == ["chart1.xml", "chart2.xml", "chartEx1.xml", "chartEx2.xml"]
+    assert '/xl/charts/chart2.xml"' in types and '/xl/charts/chartEx2.xml"' in types
+    # 原文表的图表是原文，画的是原文表自己的格子。
+    assert "各产品销售额" in copy and "Sales by product" not in copy
+    assert set(re.findall(r"<c:f>'([^']*)'!", copy)) == {"销售_原文"}
+    assert set(re.findall(r"<cx:f>'([^']*)'!", copy_ex)) == {"销售_原文"}
+    assert "Sales by product" in chart_part(path, CHART).decode()
