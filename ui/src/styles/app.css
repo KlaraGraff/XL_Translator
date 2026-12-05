@@ -275,14 +275,14 @@ table.review-tbl { table-layout: fixed; }
 /* 摘录旁的「复制」：文字链接样式，不抢摘录的视线。 */
 /* 复制原文：只放图标，浮在文字框右上角（maple 12-05）：不单独占一列，只有第一行字绕开它换行，
    第二行起照常铺满整宽；内容再长图标也在开头那一行，不会被挤到下面。平时浅一些，鼠标移到这一行或这个框时变清楚。 */
-.rv-copy { float: right; margin: 0 -4px 0 6px; display: inline-grid; place-items: center; width: 22px; height: 22px; padding: 0; border: 0; border-radius: 5px; background: none; color: var(--ink-3); opacity: .55; cursor: pointer; transition: opacity .12s, color .12s, background-color .12s; }
+.rv-copy { float: right; margin: 0 -4px 0 6px; display: inline-grid; place-items: center; width: 22px; height: 22px; padding: 0; border: 0; border-radius: 5px; background: none; color: var(--ink-3); opacity: .55; cursor: pointer; transition: opacity var(--t-fast) var(--ease-out), color var(--t-fast) var(--ease-out), background-color var(--t-fast) var(--ease-out); }
 .rv-copy > .ic { grid-area: 1 / 1; width: 14px; height: 14px; }
 .rv-copy:hover { color: var(--accent); background: var(--line-3); opacity: 1; }
 .rv-copy:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; opacity: 1; }
 .rv-copy > .rv-copy-ok { visibility: hidden; color: var(--ok); stroke-width: 2.4; }
 .rv-copy.is-copied { opacity: 1; }
 .rv-copy.is-copied > .ic:not(.rv-copy-ok) { visibility: hidden; }
-.rv-copy.is-copied > .rv-copy-ok { visibility: visible; animation: copied-pop 360ms var(--ease-spring) both; }
+.rv-copy.is-copied > .rv-copy-ok { visibility: visible; animation: copied-pop var(--t-slow) var(--ease-spring) both; }
 .review-tbl td.excerpt > .rv-copy { margin-top: -1px; }
 .review-tbl tr:hover .rv-copy, .review-tbl tr:focus-within .rv-copy { opacity: 1; }
 /* 多文件时的分组行：文件名单行截断（.fit-clip，悬停看全名）。 */
@@ -1003,7 +1003,7 @@ table.review-tbl { table-layout: fixed; }
    弹窗、弹出层、提示条、气泡、复制对勾只留 --t-fast 以内的淡入；
    表示「正在进行」的转圈和来回滑动照常动，停了看着像卡死。 */
 :root.motion-reduced *:not(.ut-spin, .btn-spin, .pdf-fixbar .spin, .bar.indet i, .ut-bar.indet i), :root.motion-reduced *::before, :root.motion-reduced *::after { animation-duration: 1ms !important; animation-iteration-count: 1 !important; animation-delay: 0ms !important; transition-duration: 1ms !important; transition-delay: 0ms !important; }
-:root.motion-reduced :is(.overlay, .modal, .menu, .lang-pop, .toast, .utoast, .tip, .is-copied .copied-mark .ic) { animation: motion-fade var(--t-fast) var(--ease-out) !important; }
+:root.motion-reduced :is(.overlay, .modal, .rve-backdrop, .rve, .menu, .lang-pop, .toast, .utoast, .tip, .is-copied .copied-mark .ic, .rv-copy.is-copied > .rv-copy-ok) { animation: motion-fade var(--t-fast) var(--ease-out) !important; }
 /* 画在 ::after 上的「正在进行」（任务步骤条当前这一步的扫光）上面一刀切停了，这里单独恢复。
    .btn-spin 是忙碌按钮里的转圈（components.ts createBusyButton）。 */
 :root.motion-reduced .seglink.is-now::after { animation-duration: 1.4s !important; animation-iteration-count: infinite !important; }
