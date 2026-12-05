@@ -68,6 +68,11 @@ SKIP_TARGET_LANGUAGE = "skip_target_language"
 # 文本、字幕里，前面文件定了稿的句子后面的文件直接沿用，不再问模型（以前每个文件各翻一遍，同一句可能两种译法）。
 # 整体审查 12-05 第 15 条②。会改译文：先默认关，等批测（docs/VERIFICATION_BATCHES.md）。
 DEDUP_ACROSS_FILES = "dedup_across_files"
+# 「按文件」的走法续译记账（core.translation_core.resume_ledger）：PPT、文本、字幕翻译时把模型每批的回答和每个文件的
+# 定稿记进任务过程文件夹；停止、出错、额度用完后「继续上次翻译」，定稿的直接用、付过钱的回答不再付一次。
+# 整体审查 12-05 第 15 条①（maple 12-05 15:49、16:03 定）。不开时不记不读、输出不变；开了接着翻的译文
+# 会和重新翻的不同，先默认关，等批测（docs/VERIFICATION_BATCHES.md）。
+RESUME_LEDGER = "resume_ledger"
 
 # 长文档的统一用词按规模加量（细则第十一节 Q3，core.document_terms.term_rounds）：每 3 万折算字多定一轮词，
 # 最多 6 轮，后一轮带上前几轮已定的词。不到 3 万折算字的文档不受影响。2026-12-03 用 7.2 万折算字的长样本 zh-x2
@@ -160,6 +165,7 @@ _DEFAULTS: dict[str, bool] = {
     FULL_REVIEW_BY_FILE: False,
     SKIP_TARGET_LANGUAGE: False,
     DEDUP_ACROSS_FILES: False,
+    RESUME_LEDGER: False,
     STRONG_LAST_RETRY: True,
     DOCUMENT_TERMS_ROUNDS: True,
     PDF_REFLOW_GLUED_WORDS: True,

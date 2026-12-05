@@ -346,7 +346,7 @@ def full_review(job: FileJob) -> None:
         ):
             where[text] = unit_label(unit)
     # 记忆库套用的、沿用前面文件定稿的（整个任务去重）：改了就和别处对不上。
-    readonly = {text for text, origin in job.origins.items() if origin in ("memory", "task")}
+    readonly = {text for text, origin in job.origins.items() if origin in ("memory", "task", "resume")}
     readonly.update(job.mixed)
     readonly.update(text for text in job.translations if "⟦" in text)
     skip = {*job.reasons, *job.review_drafts, *job.echoed, *job.unfinished}

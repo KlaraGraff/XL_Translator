@@ -35,6 +35,7 @@ from core.review_edit import replay as review_replay
 from core.translation_core.hooks import DedupScope, Position
 from core.translation_core.job import FileJob, TaskShell
 from core.translation_core.registry import StepSheet, TaskFacts, step_sheet
+from core.translation_core import resume_ledger
 from core.translation_core.rules_text import translate_mixed
 from core.translation_core.rules_units import unit_label
 from core.translation_core.wording import (
@@ -87,7 +88,14 @@ class FileOutcome:
 class CoreFlow:
     """一个任务的统一核心。执行器（``TaskShell``）管文件循环和结束消息，这里管一个文件。"""
 
-    def __init__(self, shell: TaskShell, *, dedup_scope: DedupScope = DedupScope.FILE) -> None:
+    def __init__(
+        self,
+        shell: TaskShell,
+        *,
+        dedup_scope: DedupScope = DedupScope.FILE,
+        resume_writer: resume_ledger.LedgerWriter | None = None,
+        resume_replay: resume_ledger.Replay | None = None,
+    ) -> None:
         """``dedup_scope``：FILE 每个文件各翻各的；TASK 一个任务里前面文件定了稿的同一句，后面的文件直接沿用
         （内部开关 ``dedup_across_files``，整体审查 12-05 第 15 条②）。两种都按文件走完全程、逐个写出，
         工序单都是登记表里「按文件」那一段；Excel、Word 那种先取全部文件再统一翻的走法在 ``task_flow.py``。"""
@@ -97,6 +105,9 @@ class CoreFlow:
         self.dedup_scope = dedup_scope
         #: 整个任务去重时：前面文件定了稿的原文 → (译文, 模型带回的段内格式版本或 None)。
         self.finals: dict[str, tuple[str, Any]] = {}
+        #: 续译（内部开关 resume_ledger，第 15 条①）：这次记到哪里、上次记了什么；都为空就不记不读。
+        self.resume_writer = resume_writer
+        self.resume_replay = resume_replay
 
     def sheet_for(self, job: FileJob) -> StepSheet:
         """本次工序单：看完这个文件的全部翻译单元，列出条件满足的规则。"""
@@ -242,6 +253,7 @@ class CoreFlow:
             shell.add_tm_hits(len(translations))
             shell.log("INFO", f"{path.name}：记忆库已有译文 {len(translations)} 段")
         reused = self._reuse_finals(job, normal_texts)
+        resumed = self._resume_finals(job, normal_texts)
 
         job.remaining = remaining = [text for text in normal_texts if text not in translations]
         already = len(translations)
@@ -264,6 +276,8 @@ class CoreFlow:
         self._run(sheet, Position.CONTEXT, job)
         self._run(sheet, Position.PROMPT, job)
         self._reuse_marks(job, reused)
+        self._restore_resumed_marks(job, resumed)
+        engine = self._resume_engine(job)
         request_log = BatchRequestLog(shell.log, unit="段", subject="内容", thread_name="adapter-translate-wait-log")
 
         def on_request(event: Any) -> None:
@@ -280,7 +294,7 @@ class CoreFlow:
                 should_stop=stop.is_set,
                 error_callback=on_error,
                 request_callback=on_request,
-                engine=job.mark_engine,
+                engine=engine,
                 fail_if_nothing_translated=fail_if_nothing_translated,
                 review_contexts=job.review_contexts,
             )
@@ -331,6 +345,9 @@ class CoreFlow:
         self._run(sheet, Position.FINAL_CHECK, job)
         self._run(sheet, Position.MEMORY, job)
         self._remember_finals(job)
+        self._record_finals(job)
+        if isinstance(engine, resume_ledger.ReplayEngine) and engine.replayed:
+            shell.log("INFO", f"{path.name}：{engine.replayed} 段用上次已付费的回答，没有再问模型")
 
     # ── 整个任务去重（DedupScope.TASK）：前面文件的定稿，后面文件直接沿用 ──
 
@@ -367,6 +384,105 @@ class CoreFlow:
             if value and job.origins.get(text) == "model" and text not in excluded:
                 self.finals.setdefault(text, (value, marked.get(text)))
 
+
+    # ── 续译（内部开关 resume_ledger）：上次记下的定稿直接用，记下的回答不再付费 ──
+
+    def _resume_on(self) -> bool:
+        return self.resume_writer is not None or self.resume_replay is not None
+
+    def _fingerprint(self, job: FileJob) -> str:
+        """决定这个文件译文对不对的设置（目标语言、源语言、提示词、我的规则）；模型不算。"""
+        from core.user_rules.active import ACTIVE_RULES
+
+        fp = getattr(job, "resume_fp", "")
+        if not fp:
+            shell = self.shell
+            fp = resume_ledger.fingerprint(
+                target_lang=str(shell.target_lang or ""),
+                source_lang=str(shell.source_lang or ""),
+                prompt=str(shell.service.system_prompt() or ""),
+                rules=ACTIVE_RULES.get(),
+            )
+            job.resume_fp = fp
+        return fp
+
+    @staticmethod
+    def _fixed_terms(job: FileJob) -> list[tuple[str, str]]:
+        """这个文件记忆库会话里必须遵守的词条（手动维护的、始终采用的）。"""
+        from core.tm_terms import USAGE_ALWAYS
+
+        index = getattr(job.session, "index", None)
+        entries = getattr(index, "entries", None) or ()
+        return [
+            (entry.source, entry.target)
+            for entry in entries
+            if entry.origin == "manual" or entry.usage == USAGE_ALWAYS
+        ]
+
+    def _resume_finals(self, job: FileJob, normal_texts: list[str]) -> list[str]:
+        """上次这个设置下已经定稿的句子：直接用（来源记成 ``resume``），不问模型。
+
+        原文改过的对不上、固定术语改过的签名对不上，都照常翻。"""
+        replay = self.resume_replay
+        if replay is None:
+            return []
+        fp = self._fingerprint(job)
+        terms = self._fixed_terms(job)
+        resumed: list[str] = []
+        for text in normal_texts:
+            if text in job.translations:
+                continue
+            final = replay.final(fp, text)
+            if final is None or final[2] != resume_ledger.term_signature(terms, text):
+                continue
+            job.translations[text] = final[0]
+            job.origins[text] = "resume"
+            resumed.append(text)
+        if resumed:
+            self.shell.log("INFO", f"{job.name}：{len(resumed)} 段上次已经翻好，接着用")
+        return resumed
+
+    def _restore_resumed_marks(self, job: FileJob, resumed: list[str]) -> None:
+        engine, replay = job.mark_engine, self.resume_replay
+        if engine is None or replay is None:
+            return
+        fp = self._fingerprint(job)
+        for text in resumed:
+            final = replay.final(fp, text)
+            if final is not None and final[1] is not None:
+                engine.marked_translations.setdefault(text, tuple(final[1]))
+
+    def _resume_engine(self, job: FileJob) -> Any:
+        """开着续译时，在送模型的引擎外面包一层：记过的回答交回，新的回答记下来。"""
+        if not self._resume_on():
+            return job.mark_engine
+        inner = job.mark_engine if job.mark_engine is not None else self.shell.service.engine()
+        return resume_ledger.ReplayEngine(
+            inner, fp=self._fingerprint(job), replay=self.resume_replay, writer=self.resume_writer
+        )
+
+    def _record_finals(self, job: FileJob) -> None:
+        """这个文件定了稿、不需复核的句子记进续译记录（上次沿用的也再记一遍，最新一份记录自己就够用）。"""
+        if self.resume_writer is None:
+            return
+        excluded = {*job.reasons, *job.review_accepted, *job.review_drafts, *job.echoed, *job.unfinished, *job.mixed}
+        pairs = {
+            text: value
+            for text in job.texts
+            if (value := job.translations.get(text))
+            and job.origins.get(text) in ("model", "resume")
+            and text not in excluded
+        }
+        if not pairs:
+            return
+        terms = self._fixed_terms(job)
+        marked = job.mark_engine.marked_translations if job.mark_engine is not None else {}
+        self.resume_writer.finals(
+            self._fingerprint(job),
+            pairs,
+            marked,
+            {text: resume_ledger.term_signature(terms, text) for text in pairs},
+        )
 
     def _lang_pairs(self, job: FileJob) -> list[str] | None:
         """S5 源语言为自动识别时：这个文件一次语言预检，返回记忆库要查的语言对。"""
