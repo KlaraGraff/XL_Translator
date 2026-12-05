@@ -32,14 +32,25 @@ class _FakeClock:
     def __init__(self) -> None:
         self.now = 1000.0
         self.lock = threading.Lock()
+        self._local = threading.local()
 
     def monotonic(self) -> float:
         with self.lock:
+            self._mark()
             return self.now
 
     def sleep(self, seconds: float) -> None:
+        # 多个线程同时等：时钟拨到最晚醒来的那个，而不是把各自的等待加起来
+        # （否则并发 30 时假时间跑得比真的快 30 倍）。
         with self.lock:
-            self.now += max(0.0, float(seconds))
+            self.now = max(self.now, self._started() + max(0.0, float(seconds)))
+            self._mark()
+
+    def _started(self) -> float:
+        return getattr(self._local, "at", self.now)
+
+    def _mark(self) -> None:
+        self._local.at = self.now
 
     def advance(self, seconds: float) -> None:
         self.sleep(seconds)
