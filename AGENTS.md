@@ -277,6 +277,11 @@ CI download caching (maple, 2026-11-28):
    lifetimes (typically using `id()` as an identity) can behave in exactly opposite ways under different versions'
    memory allocators, and any test that actually launches Excel will silently pass on a local machine with Office installed.
    V9.1.0 tripped on each of these once before this was discovered.
+   Also before tagging (maple, 2026-12-05): run `python scripts/pre_release_check.py` in a cloud container. It runs every
+   rule check in one go (ruff, documents, interface rules, word list, architecture rules, type check, text fit, popups)
+   and writes `界面总览.png`, one picture of every page and dialog. Every item must be green, and the picture goes to maple
+   with the release request so he can scan the whole interface for anything that looks out of place. `--quick` checks
+   the interface in Chinese only (about 4 minutes) and is enough for a look during development, not for a release.
 9. After tagging, the workflow produces a **draft Release**, not a published one. Only after the body has been hand-written
    to replace the 「整理中」 ("being prepared") placeholder is it formally published (draft cleared). The order must never be reversed: a draft isn't publicly visible, so if writing the notes is interrupted halfway,
    nobody sees a half-finished version; if you publish first and fill in the body afterward, then in the meantime what hangs on Latest is a single
