@@ -89,8 +89,6 @@ def _add_quality_issues(
             validation_result = (validation_results or {}).get(source)
             issue = {
                 **location,
-                # 复核表「复制」按钮复制完整原文，去 Word 里 ⌘F 粘贴就能找到；摘录是截断的，搜不到。
-                "source_text": _copy_text(source),
                 "problem": problem,
                 "status": status,
                 "severity": severity,
@@ -262,7 +260,6 @@ def _append_post_write_coverage_issues(
             "location_label": _format_output_location_label(unit.location),
             "section_path": unit.section_path or "正文",
             "snippet": _build_source_excerpt(unit.source_text),
-            "source_text": _copy_text(unit.source_text),
             "problem": "输出文档仍存在未译源文",
             "status": "该位置未识别到目标语言译文。",
             "severity": "needs_review",
@@ -474,15 +471,6 @@ def _build_source_excerpt(text: str, *, head: int = 18, tail: int = 16) -> str:
     if len(normalized) <= head + tail + 3:
         return normalized
     return f"{normalized[:head]}……{normalized[-tail:]}"
-
-
-_COPY_TEXT_LIMIT = 2000
-
-
-def _copy_text(text: str) -> str:
-    """复核表「复制」用的原文：整段、空白归一。太长的只留开头一截——Word 的查找框本来也
-    只认 255 个字，留开头足够找到。"""
-    return " ".join(str(text or "").split())[:_COPY_TEXT_LIMIT]
 
 
 def _merge_sentences(current: str, addition: str) -> str:

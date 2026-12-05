@@ -3980,7 +3980,6 @@ class WordTaskRunner(TextRunnerSharedMixin, BaseTaskRunner):
                 "section_path": str(issue.get("section_path") or "正文"),
                 "location": str(issue.get("location_label") or "未知位置"),
                 "snippet": str(issue.get("snippet") or ""),
-                **({"source_text": str(issue["source_text"])} if issue.get("source_text") else {}),
                 "problem": str(issue.get("problem") or ""),
                 "action": str(issue.get("status") or ""),
                 "severity": severity,

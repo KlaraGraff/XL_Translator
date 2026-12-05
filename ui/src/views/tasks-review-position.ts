@@ -103,10 +103,10 @@ export function reviewFindHint(): HTMLElement {
   return hint;
 }
 
-/** 摘录是「开头……结尾」截断的，复制它搜不到；没有完整原文（旧任务记录）时只复制开头那一截。 */
-export function copyableSource(full: string, excerpt: string): string {
-  const whole = full.trim();
-  if (whole) return whole;
+/** 「复制」复制什么：短段落的摘录就是整段原文；长段落的摘录是「开头……结尾」，整段复制
+ *  进 Word 查找框搜不到，只复制开头那一截（十几个字，足够在文档里找到）。任务记录按设计
+ *  不存整段原文（api/task_manager.py 的 _SENSITIVE_VALUE_KEYS），所以只能从摘录里取。 */
+export function copyableSource(excerpt: string): string {
   const head = excerpt.split(/…+|\.\.\.\.+/)[0]?.trim() ?? "";
   return head || excerpt.trim();
 }
@@ -116,7 +116,7 @@ export function createCopySourceButton(textToCopy: string): HTMLButtonElement {
   button.type = "button";
   button.className = "rv-copy";
   button.textContent = t("复制");
-  button.title = t("复制完整原文，去 Word 或 PDF 里查找");
+  button.title = t("复制这段原文（长段只复制开头），去 Word 或 PDF 里查找");
   reserveCopied(button);
   button.addEventListener("click", async (event) => {
     event.stopPropagation();

@@ -738,7 +738,7 @@ interface ReviewRow {
   /** 后端给了结构化位置（Word，core/word_positions.py）时的章节写法；旧记录为 null，照旧用上面两项。 */
   position: PositionLines | null;
   excerpt: string;
-  /** 「复制」按钮复制的原文：完整原文，旧记录只有摘录时取摘录开头那一截。 */
+  /** 「复制」按钮复制的原文：短段是整段，长段是摘录开头那一截（见 copyableSource）。 */
   copyText: string;
   issue: string;
   /** 给用户看的整句处理说明（Excel 已换成中文，Word 就是后端原句）。 */
@@ -890,7 +890,7 @@ function toReviewRow(entry: JsonObject): ReviewRow {
   const sectionDisplay = sectionLabel(container);
   const excerptRaw = firstText(entry, ["excerpt", "snippet", "source_excerpt", "text", "source_text"]);
   const excerpt = excerptRaw.length > 80 ? `${excerptRaw.slice(0, 77)}…` : excerptRaw;
-  const copyText = excerptRaw ? copyableSource(text(entry.source_text), excerptRaw) : "";
+  const copyText = excerptRaw ? copyableSource(excerptRaw) : "";
   const issueRaw = firstText(entry, ["category", "mark", "type", "issue", "problem"]);
   // 这张表定位的是内容问题，但 PDF 那一路会把整页失败的原因塞进 problem，历史记录里
   // 就是整段 503 英文原文加 MDN 链接。换成一句中文，原文留在运行日志和诊断包里。
