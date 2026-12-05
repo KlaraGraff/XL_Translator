@@ -249,6 +249,26 @@ class ReviewEditEndToEndTests(IsolatedAppDataTestCase):
         # 图表标题也翻了（假模型的译文是「Text 数字」）。
         self.assertIn("<a:t>Text ", chart_part(output, "word/charts/chart1.xml").decode())
 
+    def test_chart_text_left_untranslated_is_listed_for_review(self) -> None:
+        """模型没翻成（交回原文）的图表文字：Excel、Word 都要进需复核，位置写到图表那一处。"""
+        from core.internal_switches import OFFICE_CHARTS, env_name
+        from tests.office_chart_samples import excel_with_chart, word_with_chart
+
+        OVERRIDE["金额（万元）"] = "金额（万元）"
+        with patch.dict("os.environ", {env_name(OFFICE_CHARTS): "1"}):
+            for surface, path in (
+                ("excel", excel_with_chart(self.root / "r.xlsx")),
+                ("word", word_with_chart(self.root / "r.docx")),
+            ):
+                with self.subTest(surface=surface):
+                    status = self._run(surface, path)
+                    _key, row = self._row(self._page(status["task_id"]), "金额（万元）")
+                    self.assertTrue(row["review"])
+                    # 复核表（Excel 按工作表 + 位置列，Word 按段落问题）里能看到是图表哪一处。
+                    places = [item.get("cell") for item in status["result"]["review"]["items"]]
+                    places.append(row["location"])
+                    self.assertIn("图表「各产品销售额」 · 坐标轴标题", places)
+
     def test_subtitle_rewrite_writes_the_edit_without_the_model(self) -> None:
         path = self.root / "c.srt"
         _make_srt(path)

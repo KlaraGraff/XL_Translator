@@ -198,6 +198,8 @@ def apply_chart_translations(
     cells = _CellReader(package, parts, shared_strings)
     marks = review_marks or {}
     for sheet in found.sheets:
+        # 写之前记下每个图形的全部单元：没翻成（超时、交回原文）的那几处不算「写进去的」，也要进复核表。
+        units = {id(item): item.graphic.units() for item in sheet.graphics}
         for outcome in write_graphics(package, sheet.graphics, lookup, context, cell_text=cells):
             label = outcome.found.label
             if outcome.problem:
@@ -209,7 +211,7 @@ def apply_chart_translations(
                 else:
                     stats.smartarts += 1
             stats.texts += len(outcome.written)
-            for unit in outcome.written:
+            for unit in units[id(outcome.found)]:
                 _note_review(marks, unit_source(unit), sheet.sheet, unit.context, review_positions)
             for item in outcome.review:
                 stats.review.append(f"{sheet.sheet} · {item.context}：{item.reason}")
