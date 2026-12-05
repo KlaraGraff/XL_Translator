@@ -2,6 +2,31 @@
 
 This project enables "self-test after changes, before delivery" by default.
 
+## 0. Read this first: where to look for what you are changing
+
+Open only what your change needs. `docs/ARCHITECTURE.md` maps every folder and says which file to edit for each
+kind of change, so nobody has to read the whole repository first.
+
+| You are changing | Read first | Then |
+| --- | --- | --- |
+| Anything | §1 (self-test), §2 (what every PR needs) | the row below that matches |
+| Finding the code for a feature | `docs/ARCHITECTURE.md` 「目录速查」「改什么去哪里」 | the files it names |
+| A translation step (check, repair, whole-document pass, memory rule) | §3, `docs/ARCHITECTURE.md` 「统一翻译核心」 | `core/translation_core/registry.py` |
+| A file format, a new translation page, an extension | `docs/ADDING_A_TRANSLATION_PAGE.md`, `docs/EXTENSIONS.md` | `docs/ARCHITECTURE.md` 「类型描述符与通用路径」 |
+| Something that may change translations | §2, `docs/VERIFICATION_BATCHES.md` | `core/internal_switches.py` |
+| Speed | §4 | `docs/TRANSLATION_UPGRADE_DESIGN_2026-12-02.md` section 0.6 |
+| Saved data (`settings.json`, `keys.json`, `tm.db`, task history) | §5 | `settings_migrations.py` |
+| The interface | `docs/UI_TEXT_FIT.md`, `ui/src/i18n/GLOSSARY.md` | `ui/src/components.ts`, `ui/src/styles/tokens.css` |
+| Words shown to users about results | `CONTEXT.md` | |
+| Tests, CI, runners | §1, §6, §7, `agent/testing/README.md` | `.github/workflows/pr-checks.yml` |
+| A release | §8, `docs/TAURI_DISTRIBUTION_WORKFLOW.md` | `docs/release-notes/` |
+| Command line or MCP | `docs/MCP.md` | `docs/ARCHITECTURE.md` 「命令行与 MCP 入口」 |
+
+Files and folders named after a date (`2026-10-02_*.md`, `CODE_AUDIT_*`, `docs/validation/`, `docs/refactor/`,
+`docs/redesign/`) are records of the code at that time. Do not change code because of them; check the current code.
+
+## 1. Self-test before delivery
+
 Read the entry points first:
 - `agent/README.md`
 - `agent/SELF_TESTING_PLAYBOOK.md`
@@ -16,6 +41,222 @@ Hard rules:
 5. Dynamic test artifacts all go under `.runtime\self-tests\<task-slug>\`.
 6. For Tauri/vanilla TypeScript UI changes, prefer running the `ui/` TypeScript build and the `src-tauri/` Rust check, and verify by launching the dev shell with isolated app data; add screenshots or DOM state assertions when needed.
 7. If testing can't be completed, state explicitly before delivery what wasn't run, why it was blocked, and the scope of the risk.
+
+## 2. What every PR needs, and batched verification
+
+Per-PR checks and batched verification (maple, 2026-12-03):
+Expensive checks are no longer repeated for every PR. Each PR runs the cheap, fast checks and merges; the expensive ones
+run once per batch of 3–5 merged changes as "before this batch vs after". Procedure, the pending-switch list and the batch
+log are in `docs/VERIFICATION_BATCHES.md`.
+- Every PR: PR checks green, at least one dynamic test tied to the change (hard rule 2), a code review, and for changes
+  that should not touch translations, byte-identical output under the fake model. Then merge (merge rules unchanged:
+  product decisions still go to maple first).
+- A change that may alter translations merges behind an internal switch that is **off by default**, and the same PR adds
+  the switch to the pending list in `docs/VERIFICATION_BATCHES.md`. Main's default translations are always measured ones.
+  Author threads still run tuning experiments themselves on the dev half (`small=1` or their own queue group), but no
+  longer run the final holdout judgement; the batch does.
+- Batches: once 3–5 switches are pending, or 24 hours after the first one, the batch thread (one fixed thread, named by
+  the coordinator, because the quality bench has one main queue slot) runs `e0` for `batch-<n>-off` and `batch-<n>-on` at
+  the same time and compares on the holdout half. Not worse → one PR turns the whole batch on. Worse → rerun once at the
+  same time (the relay model is sometimes unstable for hours); if still worse, run one group per switch with only that
+  switch off to find the cause, keep that one off and hand it back, turn the rest on.
+- At most one change per batch that cannot sit behind a switch; the batch compares it by `app_ref` (main before vs after),
+  and a confirmed regression reverts its PR.
+- Speed numbers, the unsigned test package (`build-distributions.yml`) and the startup bench run once per batch. maple's
+  Mac handover list stays batched at five items, as below.
+- Verified on their own, never inside a batch (an error hits every format or user data, cannot be switched off, and
+  would be hard to tell apart in a batch):
+  - storage formats and old-data migration (`settings.json`, `keys.json`, `tm.db`, task history, `settings_migrations.py`);
+  - release, updater, signing, packaging and dependency lockfiles (an unsigned test build on the runners);
+  - the global request and scheduling layer: concurrency and rate limits, the batch-translate function, transport and
+    streaming, the unified core's main flow (its own quality-bench run, with a same-time control);
+  - the prompt-cache optimisation (quality bench plus ledger comparison of hit rate and tokens);
+  - changes to the quality bench itself (re-run the baseline on main before the next batch).
+- Not batched before a release: the full quality bench (E7, three passes against the previous release), all platform
+  builds, an empty handover list and an empty pending-switch list.
+- Real-machine timing (maple's experience): on mains power, lid open and screen unlocked, nothing else compiling;
+  discard and rerun an obviously abnormal pass (e.g. a first load far slower than usual); alternate before and after,
+  several passes, report the median.
+
+### Silent excepts
+
+Silent excepts (maple, 2026-11-02):
+- A caught error must leave at least one log line (`logger.debug` is enough). `except …: pass` and `except …: continue`
+  with nothing else are not allowed in new code. When ignoring is truly right, say why on that line: `# noqa: S110 <reason>`.
+- PR checks run `scripts/check_silent_excepts.py`: across the changed business-code files, the count may not go up.
+  Old ones in files you touch are worth fixing on the way, but not required.
+
+### Type errors
+
+Type errors (maple, 2026-11-02):
+- PR checks run `scripts/check_type_errors.py` (pyright): across the changed business-code files, the error count may not go up.
+  The project has about 700 old ones; fix them in files you touch when it is cheap. A real false positive gets
+  `# pyright: ignore[<rule>]` on that line. Run it locally with `python scripts/check_type_errors.py origin/main`.
+
+## 3. Where code goes
+
+### Translation steps
+
+Translation steps live in the unified core (2026-12-04):
+- Every format (Excel, Word, PDF in-place, CAD, PPT, text, subtitles, installed extensions) runs the middle of a
+  translation (memory, context, prompt, sending to the model, checks, repairs, whole-document passes, storing to memory)
+  through `core/translation_core/`. The executors and format adapters only extract text, make format-only decisions and
+  write back. See "统一翻译核心" in `docs/ARCHITECTURE.md`.
+- **A new translation step (a check, a repair, a whole-document pass, a memory rule) is registered in
+  `core/translation_core/registry.py`, with its code in `core/translation_core/rules_*.py`. Never add it to an executor**
+  (`core/task_runner.py`, `core/word_task_runner.py`, `core/cad_translation.py`, `core/pdf_vector/`, `core/adapter_runner.py`).
+- Conditions in the registry use labels, constraints, output mode, target language and internal switches, not file types;
+  a step that truly applies to one format only goes in `FORMAT_EXCEPTIONS` with the reason.
+- A step that may change translations sits behind a switch in `core/internal_switches.py` (off by default) and goes on
+  the pending list in `docs/VERIFICATION_BATCHES.md`.
+
+### Large files and new parts
+
+Where new code goes (maple, 2026-10-31):
+- Some files are large: `core/pdf_image_translation.py`, `core/word_task_runner.py`, `settings.py`, `core/task_runner.py`, `core/word_document.py`.
+  There is no separate "split the big files" task. Splitting is worth it only for two things: a thread reading a huge file misses related code, and parallel threads collide on the same file.
+- Split by independent parts, never by line count. A part is independent when changing it never touches the others: each PDF translation mode (in-place, to-Word, image), and in `settings.py` the old-data migration rules.
+  A step-by-step main flow (most of `WordTaskRunner._run`) stays in one place; cutting it into many files only makes it harder to follow.
+- When your change lands inside an independent part of a large file, first move that part into its own module with no behaviour change (tests green). Then make your change there. Keep the move and the change in separate commits.
+- A new independent part (a new mode, a new format, a new group of settings) gets its own module from the start. The large file only gets the call into it.
+- Known independent parts to move out when you touch them (maple, 2026-11-02):
+  - `core/pdf_image_translation.py`: done 2026-11-02 — in-place pages (`pdf_inplace_pages.py`), page generation / review attempts
+    (`pdf_image_generation.py`) and single-page rerun / restore (`pdf_page_actions.py`) are mixins next to it; to-Word was already
+    `pdf_word_segments.py`. Inside those mixins, module-level names of `pdf_image_translation` are read as `_pit.<name>`
+    so test patches on the host module still apply; keep that pattern when adding code there.
+  - `ui/src/views/workspace.ts`: done 2026-11-02 — the PDF route section, the resume / revision / start-blocked modals and the output-location section now live in `workspace-*.ts` next to it. New dialogs and sections of the workspace start in their own `workspace-*.ts` file.
+  - `settings.py`: done 2026-11-02 — the old-data migration rules are in `settings_migrations.py`.
+  - `core/word_task_runner.py`: done 2026-11-02 — the recovery / gap-fill pool is in `core/word_recovery_pool.py`. The main `_run` flow stays.
+- Excel and Word twins: done 2026-11-02 for the parts that were word-for-word the same. `core/text_runner_shared.py`
+  (`TextRunnerSharedMixin`) holds the document profile request, the source-language preflight, the ignored-coverage log and
+  the process-record finish; both runners use it. It reads helpers as `self._runner_module().<name>` so patches on
+  `core.task_runner.*` / `core.word_task_runner.*` still apply. What is left per runner is format-specific on purpose: the
+  coverage-review report entries (cell vs paragraph wording; the judgement itself is already shared in `core/coverage_review.py`),
+  Excel's post-preflight steps, text collection and file writing. When a fix touches one of those, check whether the other
+  runner needs the same fix.
+  The batch-translate function (`engines/base_engine.py` BatchTranslateMixin) and the concurrency-limit backoff
+  (`core/api_scheduler.py` decide_concurrency_limit_hit) are already shared.
+
+## 4. Performance changes
+
+Performance changes (maple, 2026-12-02):
+- A speed-up may be merged without a measured improvement when all four hold: there is a clear reason it is faster
+  (written in the PR: what work is skipped, what lookup or complexity changes), all tests pass, there is no confirmed
+  slowdown, and the code is not harder to maintain (extra cache invalidation points, branches and switches count as cost).
+- Translation quality is unchanged as the red line: a speed-up that does not touch translations proves it with
+  byte-identical output under the fake model; a change that may affect translations ships behind a switch that is off
+  by default and is proven not worse by the next batch (see "Per-PR checks and batched verification").
+- Measuring happens once per batch, not in each PR (maple, 2026-12-03): the PR states the reason it is faster and shows
+  byte-identical output; the batch measures before vs after. The measuring rules below apply to that batch run.
+- Measuring: run each scenario at least 5 times before and after (at least 3 when one run takes over a minute), on the same
+  machine, alternating; report the median, fastest and slowest, and the change in percent, not one absolute number.
+  When the data is too small to show a difference, scale the synthetic data up (10x, 100x) and check how time grows
+  when the data doubles.
+- A median slower than the slowest "before" run is only a suspected slowdown: measure another round; it is confirmed
+  only when both rounds are slower. A confirmed slowdown found by a batch is traced to its change, which is switched
+  off or reverted.
+- Be careful with large or risky changes (several modules, data or storage format, caches that need invalidation) whose
+  gain is only theoretical and does not show even on scaled-up data: do not merge, or merge behind a switch that is off
+  by default, and record the numbers.
+- The "stop after two attempts without a measured improvement" rule only decides whether to keep digging; finished changes
+  that meet the four conditions above are still merged.
+- Details in section 0.6 of `docs/TRANSLATION_UPGRADE_DESIGN_2026-12-02.md`.
+
+## 5. Old data compatibility
+
+Legacy data compatibility rules (in effect since V9.2.1):
+- Every schema bump must be able to read old data: additive changes are auto-filled and stamped with the version; breaking changes require an explicit migration + automatic backup before migrating.
+- "Refuse to write and offer no way out" is never allowed under any circumstances. If it can't be read, back up the old file, create a usable new one, and tell the user in the UI where the backup is — never stop at an error and freeze.
+- Before release, run an upgrade check against the previous version's real data directory.
+- Scope: `settings.json`, `keys.json`, `tm.db`, task history, and any persisted data later written into `APP_DATA_DIR`.
+- This rule supersedes the pre-V9.2.1 convention of "not distributed, so no legacy compatibility at all."
+
+## 6. Where tests run
+
+### Verification tiers
+
+Verification tiers (maple, 2026-11-28):
+Every check runs in the cheapest, fastest place that can prove it, and moves to a later tier only when the earlier one truly cannot.
+Cloud threads cannot reach maple's Mac, so there is no local-machine tier.
+1. The thread's own cloud container (default, no queue): `quality_gate.ps1` (or its ruff command), pytest with isolated app data,
+   the fake-model end-to-end CLI tests (`tests/fixtures/cli_engine.py`), the `ui/` type check and build, the Node tests,
+   the UI text fit check (Playwright), and `cargo test` / `cargo check` in `src-tauri/`. Word, Excel and PDF output can be
+   pre-checked by converting it with headless LibreOffice and reading the result.
+2. GitHub hosted runners, on demand, for the shipped platforms (macOS on Apple silicon, Windows x64): packaging and the frozen
+   smoke test (a manual run of `build-distributions.yml` builds an unsigned test package and never touches a Release),
+   the one-click component installs, the SOCKS proxy check and the Windows file-name tests. The real-model check
+   (`live-model` in `pr-checks.yml`) translates a tiny synthetic workbook and document with a real model; it reads the
+   `ANTHROPIC_API_KEY` Actions secret, never runs for pull requests from forks, and skips with a notice when the secret is missing.
+3. maple's handover list (only what no runner can do): real Microsoft Word and Excel behaviour (accepting or rejecting revisions,
+   updating a table of contents, column alignment and images as Word draws them), maple's own files and drawings, and the upgrade
+   check against the previous version's real data directory. Updating from the previous installed version through the app is not
+   checked on each release (maple, 2026-11-30): `release.yml` already confirms `releases/latest`, `latest.json` and the updater
+   signature key. It goes on the list only when a release changes the updater, signing or packaging code. Before an item goes on the list, try a substitute (synthetic data, a runner, LibreOffice);
+   it goes on the list only when none can prove it.
+- The handover list goes to maple through the coordinator in batches, once five items are waiting, not one at a time.
+  Each entry says what tiers 1 and 2 already verified, with a link to the run or PR as evidence; the check itself, written so maple
+  can mark it pass or fail; and where any file it needs is. A PR that leaves items for the list keeps the `needs-mac-check` label.
+- **A release build never starts while any handover item is pending:** when maple asks for a new release, send the whole pending
+  list first, however short, and build (`release.yml` `step=tag`) only after every item has passed.
+- Test data is public or synthetic. maple's own and client files never go to the runners, to a model API or into the repository;
+  samples such as `fb28_notes.pdf` stay in the thread's container and are never committed.
+- CI caches follow "CI download caching" below. A new cache is accepted after two runs where the second hits the cache, with
+  both times in the PR.
+
+### maple's Mac as a runner
+
+maple's Mac as a runner (maple, 2026-12-04, "two lanes"; shared with Moments and Lantern. The scripts on the Mac
+(`/usr/local/libexec/maple-mac-ci/`, `/tmp/maple-mac-ci.d`) are maintained only by Lantern's runner thread: never edit
+them or install another runner here; ask that thread for rule changes, which then apply to all three repositories):
+- This repository has two runners on the Mac. Build lane `xl-translator-mac-build`: builds, unit tests, checks that open
+  no window (up to 2 such jobs on the whole Mac). Window lane `xl-translator-mac-window` (the old label
+  `xl-translator-mac` is also this lane): real windows, UI tests, Finder (1 at a time, beside 1 build-lane job). The guard
+  on the Mac enforces this by label; jobs declare nothing else (`shared-` job ids no longer matter, existing ones stay).
+  Repositories take turns on each lane. Concurrency drops to 1 while maple uses the Mac or it is busy or hot.
+- The guard sets build parallelism to half the cores (`CARGO_BUILD_JOBS`, `MAKEFLAGS`, `CMAKE_BUILD_PARALLEL_LEVEL`,
+  `MAPLE_MAC_CORES`). `xcodebuild` does not read these: pass `-jobs "${MAPLE_MAC_CORES:-4}"` (on 12-04 two full-core jobs
+  overheated the Mac into forced sleep).
+- This repository is public, so GitHub's Macs are free for it. Where a macOS job runs is decided by our `mac-route` job
+  (`uses: ./.github/workflows/mac-route.yml`, `permissions: actions: read`, `want: ${{ vars.MAC_RUNNER }}`, `label:` the
+  lane) and `runs-on` taken from its `runs-on` output: the Mac when `MAC_RUNNER` is `self` and this repository's health
+  probe (`mac-health.yml`, every 15 minutes on the build lane) passed within the hour, otherwise GitHub's Mac.
+  `MAC_RUNNER=hosted` forces GitHub; fork PRs always use GitHub. Where we pin a hosted version (macos-15 like the release
+  build, macos-26 for actool), the job keeps the pin when the route says GitHub. The route and probe were copied from
+  Lantern (PR #245, commit 572916c); copy Lantern's changes only when it announces them.
+- Every workflow a PR triggers has `concurrency` with `cancel-in-progress: true` on the branch, so pushes do not pile up
+  in the Mac's queue.
+- `timeout-minutes` counts the wait in the Mac's queue too: at least 60 for any job that can land on the Mac. Keep
+  window-lane jobs under 30 minutes (another repository's window job waits for them); split longer ones.
+- Formal releases (tag pushes, `release.yml`) always build on GitHub's Mac. A manual test package (`build-distributions.yml`) follows the route on the build lane; its `mac-route` job runs on every run (a skipped job would skip the formal release with it), and releases ignore its answer.
+- Anything heavy run by hand on that Mac (a local verification, a script, a simulator) takes a place with
+  `mac-ci-turn <command>` (ahead of queued CI jobs, released when done; `--wait 600` gives up after 10 minutes with exit
+  code 75); a timing that needs the whole Mac uses `mac-ci-turn --alone <command>`. Do not wait for "no Runner.Worker
+  process" instead: a queued job keeps that process alive, so the wait never ends.
+- While maple uses the Mac: no pop-ups, nothing that takes the foreground, none of maple's real data.
+  `/Users/Shared/MomentsLab` and the `momentsowner` / `momentspartner` accounts belong to Moments; leave them alone.
+  Retina screenshots are 4–7 MB each: shrink them before uploading.
+
+### Local Tauri UI testing on maple's Mac
+
+Wrap-up for local Tauri UI testing (only for a session the owner starts on their own Mac; cloud threads verify by the tiers below):
+- Whenever you've locally modified `ui/`, `src-tauri/`, the Tauri startup path, or code that affects UI state, after self-testing you must proactively shut down old `Translator` / `tauri dev` / `api.launcher` processes, then start a fresh process from the current source.
+- On macOS, from the repo root run `cd src-tauri && ../ui/node_modules/.bin/tauri dev` with an isolated `TRANSLATOR_APP_DATA_DIR` set.
+- After launch you must confirm the new process's PID, start time, launch path, and sidecar health check, to make sure it isn't the old `/Applications/Translator.app` install or a stale in-memory process.
+- This step belongs only to the local test-delivery flow. Unless the user explicitly asks, don't commit, push, or upload to the cloud just because of recording or performing this local testing rule.
+
+## 7. CI download caching
+
+CI download caching (maple, 2026-11-28):
+- Anything a workflow downloads again on every run is cached: pip / npm (setup-python / setup-node `cache:`), cargo
+  (`Swatinem/rust-cache`), the Playwright browser (`actions/cache`, key = OS + Playwright version), test assets and datasets.
+- Key = OS + lockfile hash (assets: version number or URL hash), with `restore-keys` as a fallback. Fixed large assets go
+  in our own Release or `actions/cache`, not fetched from the internet each run.
+- When you add a commonly used asset or tool download to a workflow, add its cache in the same PR.
+- Not cached on purpose: the one-click install checks (`oda-install`, `component-install`), whose job is to test the real
+  download; and formal release builds (tag), which always compile from scratch.
+
+## 8. Releases
+
 8. Before tagging a release, you must run `bash scripts/run_release_env_tests.sh` (about 8 seconds when warm).
    Not required for everyday changes. The build machine runs Python 3.11 without Microsoft Office, and dev machines
    usually differ on both — an all-green `.venv` doesn't mean the build machine will pass: code that depends on object
@@ -56,194 +297,7 @@ Hard rules:
      maple's confirmation.
    - Step details are in the 「发版步骤」 ("Release steps") section of `docs/TAURI_DISTRIBUTION_WORKFLOW.md`.
 
-Verification tiers (maple, 2026-11-28):
-Every check runs in the cheapest, fastest place that can prove it, and moves to a later tier only when the earlier one truly cannot.
-Cloud threads cannot reach maple's Mac, so there is no local-machine tier.
-1. The thread's own cloud container (default, no queue): `quality_gate.ps1` (or its ruff command), pytest with isolated app data,
-   the fake-model end-to-end CLI tests (`tests/fixtures/cli_engine.py`), the `ui/` type check and build, the Node tests,
-   the UI text fit check (Playwright), and `cargo test` / `cargo check` in `src-tauri/`. Word, Excel and PDF output can be
-   pre-checked by converting it with headless LibreOffice and reading the result.
-2. GitHub hosted runners, on demand, for the shipped platforms (macOS on Apple silicon, Windows x64): packaging and the frozen
-   smoke test (a manual run of `build-distributions.yml` builds an unsigned test package and never touches a Release),
-   the one-click component installs, the SOCKS proxy check and the Windows file-name tests. The real-model check
-   (`live-model` in `pr-checks.yml`) translates a tiny synthetic workbook and document with a real model; it reads the
-   `ANTHROPIC_API_KEY` Actions secret, never runs for pull requests from forks, and skips with a notice when the secret is missing.
-3. maple's handover list (only what no runner can do): real Microsoft Word and Excel behaviour (accepting or rejecting revisions,
-   updating a table of contents, column alignment and images as Word draws them), maple's own files and drawings, and the upgrade
-   check against the previous version's real data directory. Updating from the previous installed version through the app is not
-   checked on each release (maple, 2026-11-30): `release.yml` already confirms `releases/latest`, `latest.json` and the updater
-   signature key. It goes on the list only when a release changes the updater, signing or packaging code. Before an item goes on the list, try a substitute (synthetic data, a runner, LibreOffice);
-   it goes on the list only when none can prove it.
-- The handover list goes to maple through the coordinator in batches, once five items are waiting, not one at a time.
-  Each entry says what tiers 1 and 2 already verified, with a link to the run or PR as evidence; the check itself, written so maple
-  can mark it pass or fail; and where any file it needs is. A PR that leaves items for the list keeps the `needs-mac-check` label.
-- **A release build never starts while any handover item is pending:** when maple asks for a new release, send the whole pending
-  list first, however short, and build (`release.yml` `step=tag`) only after every item has passed.
-- Test data is public or synthetic. maple's own and client files never go to the runners, to a model API or into the repository;
-  samples such as `fb28_notes.pdf` stay in the thread's container and are never committed.
-- CI caches follow "CI download caching" below. A new cache is accepted after two runs where the second hits the cache, with
-  both times in the PR.
-
-maple's Mac as a runner (maple, 2026-12-04, "two lanes"; shared with Moments and Lantern. The scripts on the Mac
-(`/usr/local/libexec/maple-mac-ci/`, `/tmp/maple-mac-ci.d`) are maintained only by Lantern's runner thread: never edit
-them or install another runner here; ask that thread for rule changes, which then apply to all three repositories):
-- This repository has two runners on the Mac. Build lane `xl-translator-mac-build`: builds, unit tests, checks that open
-  no window (up to 2 such jobs on the whole Mac). Window lane `xl-translator-mac-window` (the old label
-  `xl-translator-mac` is also this lane): real windows, UI tests, Finder (1 at a time, beside 1 build-lane job). The guard
-  on the Mac enforces this by label; jobs declare nothing else (`shared-` job ids no longer matter, existing ones stay).
-  Repositories take turns on each lane. Concurrency drops to 1 while maple uses the Mac or it is busy or hot.
-- The guard sets build parallelism to half the cores (`CARGO_BUILD_JOBS`, `MAKEFLAGS`, `CMAKE_BUILD_PARALLEL_LEVEL`,
-  `MAPLE_MAC_CORES`). `xcodebuild` does not read these: pass `-jobs "${MAPLE_MAC_CORES:-4}"` (on 12-04 two full-core jobs
-  overheated the Mac into forced sleep).
-- This repository is public, so GitHub's Macs are free for it. Where a macOS job runs is decided by our `mac-route` job
-  (`uses: ./.github/workflows/mac-route.yml`, `permissions: actions: read`, `want: ${{ vars.MAC_RUNNER }}`, `label:` the
-  lane) and `runs-on` taken from its `runs-on` output: the Mac when `MAC_RUNNER` is `self` and this repository's health
-  probe (`mac-health.yml`, every 15 minutes on the build lane) passed within the hour, otherwise GitHub's Mac.
-  `MAC_RUNNER=hosted` forces GitHub; fork PRs always use GitHub. Where we pin a hosted version (macos-15 like the release
-  build, macos-26 for actool), the job keeps the pin when the route says GitHub. The route and probe were copied from
-  Lantern (PR #245, commit 572916c); copy Lantern's changes only when it announces them.
-- Every workflow a PR triggers has `concurrency` with `cancel-in-progress: true` on the branch, so pushes do not pile up
-  in the Mac's queue.
-- `timeout-minutes` counts the wait in the Mac's queue too: at least 60 for any job that can land on the Mac. Keep
-  window-lane jobs under 30 minutes (another repository's window job waits for them); split longer ones.
-- Formal releases (tag pushes, `release.yml`) always build on GitHub's Mac. A manual test package (`build-distributions.yml`) follows the route on the build lane; its `mac-route` job runs on every run (a skipped job would skip the formal release with it), and releases ignore its answer.
-- Anything heavy run by hand on that Mac (a local verification, a script, a simulator) takes a place with
-  `mac-ci-turn <command>` (ahead of queued CI jobs, released when done; `--wait 600` gives up after 10 minutes with exit
-  code 75); a timing that needs the whole Mac uses `mac-ci-turn --alone <command>`. Do not wait for "no Runner.Worker
-  process" instead: a queued job keeps that process alive, so the wait never ends.
-- While maple uses the Mac: no pop-ups, nothing that takes the foreground, none of maple's real data.
-  `/Users/Shared/MomentsLab` and the `momentsowner` / `momentspartner` accounts belong to Moments; leave them alone.
-  Retina screenshots are 4–7 MB each: shrink them before uploading.
-
-Wrap-up for local Tauri UI testing (only for a session the owner starts on their own Mac; cloud threads verify by the tiers below):
-- Whenever you've locally modified `ui/`, `src-tauri/`, the Tauri startup path, or code that affects UI state, after self-testing you must proactively shut down old `Translator` / `tauri dev` / `api.launcher` processes, then start a fresh process from the current source.
-- On macOS, from the repo root run `cd src-tauri && ../ui/node_modules/.bin/tauri dev` with an isolated `TRANSLATOR_APP_DATA_DIR` set.
-- After launch you must confirm the new process's PID, start time, launch path, and sidecar health check, to make sure it isn't the old `/Applications/Translator.app` install or a stale in-memory process.
-- This step belongs only to the local test-delivery flow. Unless the user explicitly asks, don't commit, push, or upload to the cloud just because of recording or performing this local testing rule.
-
-Legacy data compatibility rules (in effect since V9.2.1):
-- Every schema bump must be able to read old data: additive changes are auto-filled and stamped with the version; breaking changes require an explicit migration + automatic backup before migrating.
-- "Refuse to write and offer no way out" is never allowed under any circumstances. If it can't be read, back up the old file, create a usable new one, and tell the user in the UI where the backup is — never stop at an error and freeze.
-- Before release, run an upgrade check against the previous version's real data directory.
-- Scope: `settings.json`, `keys.json`, `tm.db`, task history, and any persisted data later written into `APP_DATA_DIR`.
-- This rule supersedes the pre-V9.2.1 convention of "not distributed, so no legacy compatibility at all."
-
-CI download caching (maple, 2026-11-28):
-- Anything a workflow downloads again on every run is cached: pip / npm (setup-python / setup-node `cache:`), cargo
-  (`Swatinem/rust-cache`), the Playwright browser (`actions/cache`, key = OS + Playwright version), test assets and datasets.
-- Key = OS + lockfile hash (assets: version number or URL hash), with `restore-keys` as a fallback. Fixed large assets go
-  in our own Release or `actions/cache`, not fetched from the internet each run.
-- When you add a commonly used asset or tool download to a workflow, add its cache in the same PR.
-- Not cached on purpose: the one-click install checks (`oda-install`, `component-install`), whose job is to test the real
-  download; and formal release builds (tag), which always compile from scratch.
-
-Where new code goes (maple, 2026-10-31):
-- Some files are large: `core/pdf_image_translation.py`, `core/word_task_runner.py`, `settings.py`, `core/task_runner.py`, `core/word_document.py`.
-  There is no separate "split the big files" task. Splitting is worth it only for two things: a thread reading a huge file misses related code, and parallel threads collide on the same file.
-- Split by independent parts, never by line count. A part is independent when changing it never touches the others: each PDF translation mode (in-place, to-Word, image), and in `settings.py` the old-data migration rules.
-  A step-by-step main flow (most of `WordTaskRunner._run`) stays in one place; cutting it into many files only makes it harder to follow.
-- When your change lands inside an independent part of a large file, first move that part into its own module with no behaviour change (tests green). Then make your change there. Keep the move and the change in separate commits.
-- A new independent part (a new mode, a new format, a new group of settings) gets its own module from the start. The large file only gets the call into it.
-- Known independent parts to move out when you touch them (maple, 2026-11-02):
-  - `core/pdf_image_translation.py`: done 2026-11-02 — in-place pages (`pdf_inplace_pages.py`), page generation / review attempts
-    (`pdf_image_generation.py`) and single-page rerun / restore (`pdf_page_actions.py`) are mixins next to it; to-Word was already
-    `pdf_word_segments.py`. Inside those mixins, module-level names of `pdf_image_translation` are read as `_pit.<name>`
-    so test patches on the host module still apply; keep that pattern when adding code there.
-  - `ui/src/views/workspace.ts`: done 2026-11-02 — the PDF route section, the resume / revision / start-blocked modals and the output-location section now live in `workspace-*.ts` next to it. New dialogs and sections of the workspace start in their own `workspace-*.ts` file.
-  - `settings.py`: done 2026-11-02 — the old-data migration rules are in `settings_migrations.py`.
-  - `core/word_task_runner.py`: done 2026-11-02 — the recovery / gap-fill pool is in `core/word_recovery_pool.py`. The main `_run` flow stays.
-- Excel and Word twins: done 2026-11-02 for the parts that were word-for-word the same. `core/text_runner_shared.py`
-  (`TextRunnerSharedMixin`) holds the document profile request, the source-language preflight, the ignored-coverage log and
-  the process-record finish; both runners use it. It reads helpers as `self._runner_module().<name>` so patches on
-  `core.task_runner.*` / `core.word_task_runner.*` still apply. What is left per runner is format-specific on purpose: the
-  coverage-review report entries (cell vs paragraph wording; the judgement itself is already shared in `core/coverage_review.py`),
-  Excel's post-preflight steps, text collection and file writing. When a fix touches one of those, check whether the other
-  runner needs the same fix.
-  The batch-translate function (`engines/base_engine.py` BatchTranslateMixin) and the concurrency-limit backoff
-  (`core/api_scheduler.py` decide_concurrency_limit_hit) are already shared.
-
-Translation steps live in the unified core (2026-12-04):
-- Every format (Excel, Word, PDF in-place, CAD, PPT, text, subtitles, installed extensions) runs the middle of a
-  translation (memory, context, prompt, sending to the model, checks, repairs, whole-document passes, storing to memory)
-  through `core/translation_core/`. The executors and format adapters only extract text, make format-only decisions and
-  write back. See "统一翻译核心" in `docs/ARCHITECTURE.md`.
-- **A new translation step (a check, a repair, a whole-document pass, a memory rule) is registered in
-  `core/translation_core/registry.py`, with its code in `core/translation_core/rules_*.py`. Never add it to an executor**
-  (`core/task_runner.py`, `core/word_task_runner.py`, `core/cad_translation.py`, `core/pdf_vector/`, `core/adapter_runner.py`).
-- Conditions in the registry use labels, constraints, output mode, target language and internal switches, not file types;
-  a step that truly applies to one format only goes in `FORMAT_EXCEPTIONS` with the reason.
-- A step that may change translations sits behind a switch in `core/internal_switches.py` (off by default) and goes on
-  the pending list in `docs/VERIFICATION_BATCHES.md`.
-
-Performance changes (maple, 2026-12-02):
-- A speed-up may be merged without a measured improvement when all four hold: there is a clear reason it is faster
-  (written in the PR: what work is skipped, what lookup or complexity changes), all tests pass, there is no confirmed
-  slowdown, and the code is not harder to maintain (extra cache invalidation points, branches and switches count as cost).
-- Translation quality is unchanged as the red line: a speed-up that does not touch translations proves it with
-  byte-identical output under the fake model; a change that may affect translations ships behind a switch that is off
-  by default and is proven not worse by the next batch (see "Per-PR checks and batched verification").
-- Measuring happens once per batch, not in each PR (maple, 2026-12-03): the PR states the reason it is faster and shows
-  byte-identical output; the batch measures before vs after. The measuring rules below apply to that batch run.
-- Measuring: run each scenario at least 5 times before and after (at least 3 when one run takes over a minute), on the same
-  machine, alternating; report the median, fastest and slowest, and the change in percent, not one absolute number.
-  When the data is too small to show a difference, scale the synthetic data up (10x, 100x) and check how time grows
-  when the data doubles.
-- A median slower than the slowest "before" run is only a suspected slowdown: measure another round; it is confirmed
-  only when both rounds are slower. A confirmed slowdown found by a batch is traced to its change, which is switched
-  off or reverted.
-- Be careful with large or risky changes (several modules, data or storage format, caches that need invalidation) whose
-  gain is only theoretical and does not show even on scaled-up data: do not merge, or merge behind a switch that is off
-  by default, and record the numbers.
-- The "stop after two attempts without a measured improvement" rule only decides whether to keep digging; finished changes
-  that meet the four conditions above are still merged.
-- Details in section 0.6 of `docs/TRANSLATION_UPGRADE_DESIGN_2026-12-02.md`.
-
-Per-PR checks and batched verification (maple, 2026-12-03):
-Expensive checks are no longer repeated for every PR. Each PR runs the cheap, fast checks and merges; the expensive ones
-run once per batch of 3–5 merged changes as "before this batch vs after". Procedure, the pending-switch list and the batch
-log are in `docs/VERIFICATION_BATCHES.md`.
-- Every PR: PR checks green, at least one dynamic test tied to the change (hard rule 2), a code review, and for changes
-  that should not touch translations, byte-identical output under the fake model. Then merge (merge rules unchanged:
-  product decisions still go to maple first).
-- A change that may alter translations merges behind an internal switch that is **off by default**, and the same PR adds
-  the switch to the pending list in `docs/VERIFICATION_BATCHES.md`. Main's default translations are always measured ones.
-  Author threads still run tuning experiments themselves on the dev half (`small=1` or their own queue group), but no
-  longer run the final holdout judgement; the batch does.
-- Batches: once 3–5 switches are pending, or 24 hours after the first one, the batch thread (one fixed thread, named by
-  the coordinator, because the quality bench has one main queue slot) runs `e0` for `batch-<n>-off` and `batch-<n>-on` at
-  the same time and compares on the holdout half. Not worse → one PR turns the whole batch on. Worse → rerun once at the
-  same time (the relay model is sometimes unstable for hours); if still worse, run one group per switch with only that
-  switch off to find the cause, keep that one off and hand it back, turn the rest on.
-- At most one change per batch that cannot sit behind a switch; the batch compares it by `app_ref` (main before vs after),
-  and a confirmed regression reverts its PR.
-- Speed numbers, the unsigned test package (`build-distributions.yml`) and the startup bench run once per batch. maple's
-  Mac handover list stays batched at five items, as below.
-- Verified on their own, never inside a batch (an error hits every format or user data, cannot be switched off, and
-  would be hard to tell apart in a batch):
-  - storage formats and old-data migration (`settings.json`, `keys.json`, `tm.db`, task history, `settings_migrations.py`);
-  - release, updater, signing, packaging and dependency lockfiles (an unsigned test build on the runners);
-  - the global request and scheduling layer: concurrency and rate limits, the batch-translate function, transport and
-    streaming, the unified core's main flow (its own quality-bench run, with a same-time control);
-  - the prompt-cache optimisation (quality bench plus ledger comparison of hit rate and tokens);
-  - changes to the quality bench itself (re-run the baseline on main before the next batch).
-- Not batched before a release: the full quality bench (E7, three passes against the previous release), all platform
-  builds, an empty handover list and an empty pending-switch list.
-- Real-machine timing (maple's experience): on mains power, lid open and screen unlocked, nothing else compiling;
-  discard and rerun an obviously abnormal pass (e.g. a first load far slower than usual); alternate before and after,
-  several passes, report the median.
-
-Silent excepts (maple, 2026-11-02):
-- A caught error must leave at least one log line (`logger.debug` is enough). `except …: pass` and `except …: continue`
-  with nothing else are not allowed in new code. When ignoring is truly right, say why on that line: `# noqa: S110 <reason>`.
-- PR checks run `scripts/check_silent_excepts.py`: across the changed business-code files, the count may not go up.
-  Old ones in files you touch are worth fixing on the way, but not required.
-
-Type errors (maple, 2026-11-02):
-- PR checks run `scripts/check_type_errors.py` (pyright): across the changed business-code files, the error count may not go up.
-  The project has about 700 old ones; fix them in files you touch when it is cheap. A real false positive gets
-  `# pyright: ignore[<rule>]` on that line. Run it locally with `python scripts/check_type_errors.py origin/main`.
-
-When reusing this rule set in a new project, prefer copying the root `AGENTS.md` and the entire `agent/` directory, then adapt `quality_gate.ps1` and the dynamic test scripts to the new project's actual structure.
+## 9. GitHub sync and reusing these rules
 
 GitHub sync rules:
 - This project's remote repository: `https://github.com/KlaraGraff/XL_Translator`
@@ -252,3 +306,62 @@ GitHub sync rules:
 - If the current directory isn't a Git repository, remind the user to confirm the working directory first; don't initialize one somewhere else on your own.
 - After finishing changes and passing self-tests, run in order: `git status`, `git add ...`, `git commit -m "<message>"`, `git push origin main`.
 - Before pushing, confirm `git remote -v` points to `https://github.com/KlaraGraff/XL_Translator.git`.
+
+When reusing this rule set in a new project, prefer copying the root `AGENTS.md` and the entire `agent/` directory, then adapt `quality_gate.ps1` and the dynamic test scripts to the new project's actual structure.
+
+## 10. General collaboration habits (moved from `agent.md`)
+
+适用于所有项目的 agent 协作规则；项目级文件可覆盖其中任意条目。
+
+#### 兼容策略
+
+旧数据兼容按 `AGENTS.md` 的「Legacy data compatibility rules」（V9.2.1 起生效）：本项目已经对外发布，
+`settings.json`、`keys.json`、`tm.db`、任务历史改结构时必须能读旧数据，破坏性改动要迁移加自动备份。
+
+#### 方案判断
+
+**以功能目标为准，不机械执行指定实现路径。**
+
+- 存在备选方案时，列出各方案与关键取舍——**即使优劣差异不明显也要展开**，用户希望从方案讨论中学习，不要为省篇幅跳过。
+- 在复杂度、可靠性、维护成本或体验上明显更优的方案，默认采用；用户明确指定实现路径时按指定执行。
+- 每个方案给出定位与关键得失即可，讨论要有信息量，但不堆砌背景。
+
+#### 克制开发
+
+**写最少的能工作的代码。动手前自问：资深工程师会不会说这是过度设计？**（本节改编自 [ponytail-lite](https://github.com/ilindaniel/ponytail-lite)）
+
+先读任务和涉及的代码、端到端理解真实流程，然后按顺序过决策阶梯，**停在第一个成立的档位**：
+
+| # | 自问 | 成立则 |
+| --- | --- | --- |
+| 1 | 这东西真的需要存在吗？ | 不做（YAGNI） |
+| 2 | 代码库里已有吗？ | 复用现有 helper 或模式 |
+| 3 | 标准库能做吗？ | 用标准库 |
+| 4 | 平台原生特性覆盖吗？ | 用原生特性 |
+| 5 | 已装的依赖能解决吗？ | 用现有依赖 |
+| 6 | 一行能搞定吗？ | 就写一行 |
+| 7 | 都不行 | 写最小可工作实现 |
+
+硬规则：
+
+- 不做没人要求的抽象；不加可避免的依赖；不搭"以后可能用"的脚手架。
+- 优先删除而非新增；直白优于炫技；文件越少越好；理解问题后，最短可工作 diff 获胜。
+- 修 bug 修根因不修症状：改共享函数前先 grep 所有调用方，在公共路径上一次修对。
+- 复杂需求先交付精简版，并在同一回复中说明砍掉了什么；用户坚持要完整版就直接做，不再争论。
+
+**不可偷懒的部分：** 校验、错误处理、安全、无障碍、数据丢失防护和真实边界情况不得削减；不理解的代码不许提交——小 diff 不等于免于理解。
+
+#### 回复风格
+
+**结论优先、最少充分信息；多项内容优先用 Markdown 表格组织。**
+
+| 场景 | 要求 |
+| --- | --- |
+| 设计对齐 | 只保留结论、关键规则、例外和下一步 |
+| 多项规则或对比 | 用表格；表头简短，每格只写一个要点 |
+| 简单问题 | 直接回答，不强行使用表格 |
+| 方案取舍讨论 | 允许充分展开备选与取舍，不受篇幅默认值限制 |
+| 重点信息 | 用粗体标出结论、条件和阈值 |
+| 篇幅 | 默认一段结论加一张表；需保留边界条件、风险或待决问题时再补充 |
+
+不复述背景、不重复观点、不展开显而易见的推理。
