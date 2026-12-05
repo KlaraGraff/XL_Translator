@@ -233,7 +233,8 @@ const COMPONENTS_FOLD_SOURCE = [
 ].join("\n");
 
 // createFold 只需要一个 chevron 图标节点；icon() 的真实实现是 SVG sprite，与这里无关。
-const ICON_STUB = `function icon(name, opts = {}) { const node = document.createElement("span"); node.className = "icon"; node.setAttribute("data-icon", String(name)); return node; }`;
+const ICON_STUB = `function icon(name, opts = {}) { const node = document.createElement("span"); node.className = "icon"; node.setAttribute("data-icon", String(name)); return node; }
+function fadeIn() {}`;  // 展开时的淡入（motion.ts）只是动画，这里不管
 
 const checks = [];
 // 先登记、最后按顺序执行：有几个用例是 async（要 await syncAppearanceFromBackend），

@@ -328,6 +328,60 @@ async function checkSharedMotion(page) {
     out.push(await check("问号提示气泡", () => badge.dispatchEvent(new MouseEvent("click", { bubbles: true })),
       () => document.querySelector(".tip:not([data-leaving])"), () => components.hideHint(), { enter: 120, leave: 80 }));
     badge.remove();
+
+    // 复制：原内容缩小淡出、对勾出现，都要有过渡（不是一帧换掉）。
+    const copyBtn = components.reserveCopied(components.createButton({ label: "复制" }));
+    document.body.append(copyBtn);
+    await wait(32);
+    components.flashCopied(copyBtn);
+    await wait(16);
+    const copyNow = copyBtn.querySelector(".copy-now");
+    const copyAnims = copyNow ? copyNow.getAnimations() : [];
+    const copyLongest = Math.max(0, ...copyAnims.map((a) => Number(a.effect?.getTiming().duration) || 0));
+    out.push(["复制换成对勾", !copyAnims.length ? "原内容一帧消失" : copyLongest > 160 ? `换字 ${copyLongest}ms 超过 160ms` : null]);
+    copyBtn.remove();
+
+    // 折叠块：点开时内容淡入（不做高度动画）。
+    const fold = components.createFold({ title: "高级", content: document.createElement("div") });
+    document.body.append(fold.root);
+    fold.root.querySelector(".fold-h").click();
+    const foldBody = fold.root.querySelector(".fold-b");
+    const foldAnim = foldBody.getAnimations();
+    out.push(["折叠块展开", !foldAnim.length ? "内容一帧出现" : Math.max(...foldAnim.map((a) => a.effect.getTiming().duration)) > 120 ? "淡入超过 120ms" : null]);
+    fold.root.remove();
+
+    // 横幅：第一次出现淡入；同一条跟着重画时不重播。
+    const host = document.createElement("div");
+    document.body.append(host);
+    const makeBanner = (title) => { const b = components.createBanner({ title, subtitle: "x" }); host.replaceChildren(b); return b; };
+    const first = makeBanner(`动画检查 ${Date.now()}`);
+    const firstDurations = first.getAnimations().map((a) => Number(a.effect?.getTiming().duration) || 0);
+    const firstAnimated = firstDurations.length > 0 && Math.max(...firstDurations) <= 200;
+    const title = first.querySelector("b").textContent;
+    await wait(60);
+    const again = makeBanner(title);
+    const againAnimated = again.getAnimations().length > 0;
+    await wait(260);
+    const third = makeBanner(title);
+    out.push(["横幅出现淡入", firstAnimated ? null : firstDurations.length ? "淡入超过 200ms" : "一帧出现"]);
+    out.push(["横幅重画不重播", third.getAnimations().length ? "重画又淡入一次" : againAnimated ? null : "重画时没有接着播完"]);
+    host.remove();
+
+    // 使用说明翻页：下一屏从右边淡入。
+    const guide = await import("/src/guide.ts");
+    guide.openGuide("excel");
+    await wait(260);
+    const modalEl = document.querySelector(".modal.guide");
+    const nextBtn = modalEl?.querySelector(".g-btns .btn.pri");
+    if (!nextBtn || modalEl.querySelectorAll(".g-pane").length < 2) out.push(["使用说明翻页", "打不开或只有一屏"]);
+    else {
+      nextBtn.click();
+      const pane = modalEl.querySelector(".g-pane.on");
+      const frames = pane.getAnimations().flatMap((a) => a.effect.getKeyframes());
+      out.push(["使用说明翻页", frames.some((f) => String(f.transform).includes("translateX(12px)")) ? null : "换屏没有从右侧滑入"]);
+      document.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true }));
+      await wait(200);
+    }
     return out;
   });
   for (const [name, problem] of outcome) record("共用件动画", name, problem);

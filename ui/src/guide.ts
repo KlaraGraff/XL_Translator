@@ -23,7 +23,7 @@ import { isQuickStartOpen, onQuickStartClosed, readPreferences, updatePreference
 import { el, type Go } from "./guide-methods";
 import { guideContent, guideVersion, hasGuide, isTranslatePage, type GuideId, type GuideScreen } from "./guide-pages";
 import "./guide.css";
-import { leaveAndRemove } from "./motion";
+import { flipPanes, leaveAndRemove } from "./motion";
 
 export type { GuideId } from "./guide-pages";
 
@@ -207,8 +207,13 @@ export function openGuide(id: GuideId, screenKey?: string): void {
   buttons.append(prev, next);
   foot.append(reopen, buttons);
 
+  let painted = false;
   function show(i: number): void {
+    const from = index;
     index = Math.min(screens.length - 1, Math.max(0, i));
+    // 翻页有过渡（第一次打开那一屏跟着弹窗一起进场，不另外播）。
+    if (painted && from !== index) flipPanes(panes[from], panes[index], index > from ? 1 : -1);
+    painted = true;
     const screen: GuideScreen = screens[index];
     title.textContent = screen.title;
     lead.textContent = screen.lead ?? "";

@@ -71,6 +71,8 @@
 .guide .g-head h3 { margin: 0; padding-right: 0; }
 .guide .g-head + .g-lead { margin-top: -4px; }
 .guide .g-tabs { display: flex; gap: 6px; flex-wrap: wrap; margin-left: auto; }
+/* 翻页时标签的高亮跟着走（颜色过渡），和下面换屏同一节奏。 */
+.guide .g-tab, .guide .g-tab-n { transition: background-color var(--t-base) var(--ease-out), border-color var(--t-base) var(--ease-out), color var(--t-base) var(--ease-out); }
 .guide .g-tab { display: inline-flex; align-items: center; gap: 7px; height: 28px; padding: 0 12px 0 5px; border-radius: 99px; border: 1px solid var(--line); background: var(--surface); color: var(--ink-2); font: inherit; font-size: 12.5px; cursor: pointer; white-space: nowrap; }
 .guide .g-tab:hover { border-color: var(--line-3); color: var(--ink); }
 .guide .g-tab-n { width: 19px; height: 19px; border-radius: 99px; background: var(--surface-3); color: var(--ink-2); font-size: 11px; font-weight: var(--fw-650); display: inline-flex; align-items: center; justify-content: center; }

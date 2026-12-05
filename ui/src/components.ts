@@ -5,7 +5,7 @@
 
 import { fmtNum, localeTag, t, tx } from "./i18n";
 import { icon, type IconName } from "./icons";
-import { EASE_SNAP, NOT_LEAVING, T_BASE, leaveAndRemove, motionAllowed } from "./motion";
+import { EASE_SNAP, NOT_LEAVING, T_BASE, appearOnce, fadeIn, leaveAndRemove, motionAllowed } from "./motion";
 import { morphChildren, setReusableClick, syncAttributes } from "./morph";
 
 /** 清空一个元素的子节点；不用 replaceChildren（Safari 15.1 不支持）。 */
@@ -1792,6 +1792,8 @@ export function createFold(options: FoldOptions): FoldHandle {
   const toggle = () => {
     open = !open;
     applyState();
+    // 只在用户点开时淡入；整块重画（setOpen、重建）不播。
+    if (open) fadeIn(body);
     options.onToggle?.(open);
   };
   header.addEventListener("click", toggle);
@@ -1955,6 +1957,8 @@ export function createBanner(options: BannerOptions): HTMLDivElement {
     acts.append(closeBtn);
   }
   banner.append(acts);
+  // 第一次出现时淡入；同一条横幅跟着页面重画时不重播。
+  appearOnce(banner, `banner:${options.title}`, `${options.tone ?? "ok"}|${options.subtitle ?? ""}`);
   return banner;
 }
 
