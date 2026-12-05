@@ -1,0 +1,74 @@
+[32m2026-12-05 19:14:12.767[0m | [1mINFO    [0m | [36mapi.surfaces.adapter[0m:[36mregister_bundled_adapters[0m:[36m465[0m - [1m[扩展] 已注册随应用提供的翻译类型：ext:pptx, ext:subtitle, ext:text[0m
+[32m2026-12-05 19:14:13.553[0m | [1mINFO    [0m | [36mcore.pdf_image_translation[0m:[36mscan_pdf_sources[0m:[36m458[0m - [1mPDF/图片扫描完成：/private/var/folders/q2/p1t6rgxj5fj32g1dc7dmd49r0000gn/T/readme-samples-7xvtswk7/paper_pdf/paper.pdf，可选 1，跳过 0，图片输入 开启[0m
+[32m2026-12-05 19:14:14.124[0m | [1mINFO    [0m | [36mcore.pdf_component[0m:[36m_try_site_dir[0m:[36m573[0m - [1m[PDF 处理组件] 已从 /var/folders/q2/p1t6rgxj5fj32g1dc7dmd49r0000gn/T/readme-samples-7xvtswk7/app-data/plugins/pdf-component/1-911e6b16/site-packages 加载 PyMuPDF 1.28.2[0m
+[32m2026-12-05 19:14:14.175[0m | [1mINFO    [0m | [36mcore.pdf_image_translation[0m:[36mscan_pdf_sources[0m:[36m458[0m - [1mPDF/图片扫描完成：/private/var/folders/q2/p1t6rgxj5fj32g1dc7dmd49r0000gn/T/readme-samples-7xvtswk7/paper_pdf/paper.pdf，可选 1，跳过 0，图片输入 开启[0m
+[32m2026-12-05 19:14:14.255[0m | [1mINFO    [0m | [36mcore.pdf_image_translation[0m:[36m_log[0m:[36m2331[0m - [1m[PDF][INFO] 扫描到 1 个 PDF 文件、0 个图片文件[0m
+[32m2026-12-05 19:14:14.255[0m | [1mINFO    [0m | [36mcore.pdf_image_translation[0m:[36m_log[0m:[36m2331[0m - [1m[PDF][INFO] 输出目录：paper_pdf_翻译输出_20261205_191414[0m
+[32m2026-12-05 19:14:14.255[0m | [1mINFO    [0m | [36mcore.pdf_image_translation[0m:[36m_run[0m:[36m2526[0m - [1m[PDF] 页面以 300 DPI 渲染为 PNG，图片按模型返回格式输出[0m
+[32m2026-12-05 19:14:14.256[0m | [1mINFO    [0m | [36mcore.pdf_image_translation[0m:[36m_log[0m:[36m2331[0m - [1m[PDF][WARN] 没有可用的图像翻译模型（图像翻译模型的名称不能为空）：需要图像翻译的页将保留原样。[0m
+[32m2026-12-05 19:14:14.257[0m | [1mINFO    [0m | [36mcore.pdf_image_translation[0m:[36m_log[0m:[36m2331[0m - [1m[PDF][INFO] 将同时生成高清 PDF 和压缩 PDF[0m
+[32m2026-12-05 19:14:14.259[0m | [34m[1mDEBUG   [0m | [36mcore.pdf_image_translation[0m:[36m_prepare_pdf_file_records[0m:[36m2943[0m - [34m[1m[PDF] [paper.pdf] 已复制源文件到过程目录[0m
+[32m2026-12-05 19:14:14.304[0m | [1mINFO    [0m | [36mcore.pdf_image_translation[0m:[36m_log[0m:[36m2331[0m - [1m[PDF][INFO] [paper.pdf] 判断为文字文档，按页处理。[0m
+[32m2026-12-05 19:14:15.047[0m | [33m[1mWARNING [0m | [36mcore.startup_imports[0m:[36m_import_all[0m:[36m60[0m - [33m[1m[启动] 预先加载 numpy 失败，用到时再试：ModuleNotFoundError("No module named 'numpy'")[0m
+[32m2026-12-05 19:14:15.047[0m | [34m[1mDEBUG   [0m | [36mcore.startup_imports[0m:[36mwarm_up[0m:[36m77[0m - [34m[1m[启动] 后台预先加载完成，用时 0.12 秒[0m
+[32m2026-12-05 19:14:18.821[0m | [1mINFO    [0m | [36mcore.pdf_image_translation[0m:[36m_log[0m:[36m2331[0m - [1m[PDF][INFO] 自动识别场景：已读过 145 条文字，文档说明：本文为大体积混凝土基础早龄期温度与开裂风险的土木工程论文，介绍温度场、约束应力及裂缝指标的半解析模型。歧义项：t 为时间；H 为板厚；R 在气体常数处指通用气体常数；X∞应为绝热温升上限；heq 为等效表面换热系数；Kr 为外部约束系数；Icr 为开裂指标；Bi 为毕奥数。[0m
+[32m2026-12-05 19:14:18.827[0m | [1mINFO    [0m | [36mcore.pdf_image_translation[0m:[36m_log[0m:[36m2331[0m - [1m[PDF][INFO] [paper.pdf] 2 页可提取文字，用段落重排组件在原 PDF 上重新排版。[0m
+[32m2026-12-05 19:14:40.783[0m | [34m[1mDEBUG   [0m | [36mcore.babeldoc_component[0m:[36mtranslate_pdf[0m:[36m730[0m - [34m[1m[段落重排组件] BabelDOC 的输出：. Input:/model.23/Unsqueeze_12_output_0, shape: {1,2,21504}[m
+[0;93m2026-12-05 19:14:20.836564 [W:onnxruntime:, helper.cc:82 IsInputSupported] CoreML does not support input dim > 16384. Input:/model.23/Sub_output_0, shape: {1,2,21504}[m
+[0;93m2026-12-05 19:14:20.836567 [W:onnxruntime:, helper.cc:82 IsInputSupported] CoreML does not support input dim > 16384. Input:/model.23/Concat_24_output_0, shape: {1,4,21504}[m
+[0;93m2026-12-05 19:14:20.836570 [W:onnxruntime:, helper.cc:82 IsInputSupported] CoreML does not support input dim > 16384. Input:/model.23/Split_1_output_1, shape: {1,10,21504}[m
+[0;93m2026-12-05 19:14:20.836573 [W:onnxruntime:, helper.cc:82 IsInputSupported] CoreML does not support input dim > 16384. Input:/model.23/Mul_3_output_0, shape: {1,4,21504}[m
+[0;93m2026-12-05 19:14:20.836576 [W:onnxruntime:, helper.cc:82 IsInputSupported] CoreML does not support input dim > 16384. Input:/model.23/Concat_25_output_0, shape: {1,14,21504}[m
+[0;93m2026-12-05 19:14:20.836579 [W:onnxruntime:, helper.cc:82 IsInputSupported] CoreML does not support input dim > 16384. Input:/model.23/Transpose_2_output_0, shape: {1,21504,14}[m
+[0;93m2026-12-05 19:14:20.836943 [W:onnxruntime:, coreml_execution_provider.cc:107 GetCapability] CoreMLExecutionProvider::GetCapability, number of partitions supported by CoreML: 11 number of nodes in the graph: 681 number of nodes supported by CoreML: 639[m
+WARNING:lopdf::reader:Size entry of trailer dictionary is 111, correct value is 110.[0m
+[32m2026-12-05 19:14:40.791[0m | [1mINFO    [0m | [36mcore.pdf_image_translation[0m:[36m_log[0m:[36m2331[0m - [1m[PDF][INFO] [paper.pdf] 段落重排取出 60 段，按统一翻译流程翻译。[0m
+[32m2026-12-05 19:14:40.835[0m | [1mINFO    [0m | [36mcore.translation_core.pipeline[0m:[36msheet_for[0m:[36m124[0m - [1m[PDF 段落重排] paper.pdf 本次工序单（20 道）：R1.14、R1.1、R2.3、R2.1、R1.4、R3.2、R4.5、R4.4、R7.1、R5.8、R6.2、Q7、R5.11、R5.12、R9.3、R9.1、R2.3/R5.10、R2.2、R5.16、R5.15[0m
+[32m2026-12-05 19:14:40.840[0m | [1mINFO    [0m | [36mcore.pdf_image_translation[0m:[36m_log[0m:[36m2331[0m - [1m[PDF][INFO] paper.pdf：共 60 段，需要翻译 59 段[0m
+[32m2026-12-05 19:14:40.841[0m | [1mINFO    [0m | [36mcore.pdf_image_translation[0m:[36m_log[0m:[36m2331[0m - [1m[PDF][INFO] paper.pdf：1 段只是型号代码、标准号或网址路径，原样保留[0m
+[32m2026-12-05 19:14:40.862[0m | [1mINFO    [0m | [36mcore.tm_manager[0m:[36m_init_db_locked[0m:[36m328[0m - [1mTM 数据库就绪：/var/folders/q2/p1t6rgxj5fj32g1dc7dmd49r0000gn/T/readme-samples-7xvtswk7/app-data/tm.db[0m
+[32m2026-12-05 19:14:49.605[0m | [1mINFO    [0m | [36mcore.pdf_image_translation[0m:[36m_log[0m:[36m2331[0m - [1m[PDF][INFO] 统一用词：记忆库清洗模型为文中反复出现的 6 个词确定了统一译法，将随批附上[0m
+[32m2026-12-05 19:14:49.607[0m | [1mINFO    [0m | [36mcore.pdf_image_translation[0m:[36m_log[0m:[36m2331[0m - [1m[PDF][INFO] 开始翻译 59 段内容（相同内容只翻译一次）：分 7 批发送，每次同时发送 7 批[0m
+[32m2026-12-05 19:14:56.619[0m | [1mINFO    [0m | [36mcore.pdf_image_translation[0m:[36m_log[0m:[36m2331[0m - [1m[PDF][INFO] 第 4/7 批已返回：5 段，用时 7.0 秒[0m
+[32m2026-12-05 19:14:56.952[0m | [1mINFO    [0m | [36mcore.pdf_image_translation[0m:[36m_log[0m:[36m2331[0m - [1m[PDF][INFO] 第 3/7 批已返回：4 段，用时 7.3 秒[0m
+[32m2026-12-05 19:14:58.386[0m | [1mINFO    [0m | [36mcore.pdf_image_translation[0m:[36m_log[0m:[36m2331[0m - [1m[PDF][INFO] 第 7/7 批已返回：19 段，用时 8.8 秒[0m
+[32m2026-12-05 19:14:59.477[0m | [1mINFO    [0m | [36mcore.pdf_image_translation[0m:[36m_log[0m:[36m2331[0m - [1m[PDF][INFO] 第 5/7 批已返回：12 段，用时 9.9 秒[0m
+[32m2026-12-05 19:14:59.797[0m | [1mINFO    [0m | [36mcore.pdf_image_translation[0m:[36m_log[0m:[36m2331[0m - [1m[PDF][INFO] 第 2/7 批已返回：1 段，用时 10.2 秒[0m
+[32m2026-12-05 19:15:06.768[0m | [1mINFO    [0m | [36mcore.pdf_image_translation[0m:[36m_log[0m:[36m2331[0m - [1m[PDF][INFO] 第 6/7 批已返回：12 段，用时 17.2 秒[0m
+[32m2026-12-05 19:15:07.026[0m | [1mINFO    [0m | [36mcore.pdf_image_translation[0m:[36m_log[0m:[36m2331[0m - [1m[PDF][INFO] 第 1/7 批已返回：6 段，用时 17.4 秒[0m
+[32m2026-12-05 19:15:07.037[0m | [1mINFO    [0m | [36mcore.engine_dispatcher[0m:[36m_apply_quality_filter[0m:[36m2121[0m - [1mPDF：1 条译文未通过自动检查，正在请模型复查[0m
+[32m2026-12-05 19:15:20.594[0m | [1mINFO    [0m | [36mcore.engine_dispatcher[0m:[36m_apply_quality_filter[0m:[36m2180[0m - [1mPDF 复查：1 条，意思一致已采用 0 条，重译后通过 1 条，仍未通过 0 条（其中 0 条写入最后一版、需复核）[0m
+[32m2026-12-05 19:15:20.599[0m | [1mINFO    [0m | [36mcore.pdf_image_translation[0m:[36m_log[0m:[36m2331[0m - [1m[PDF][INFO] 模型输入共 45,492 tokens，其中缓存命中 29,952（66%）[0m
+[32m2026-12-05 19:15:25.760[0m | [1mINFO    [0m | [36mcore.translation_core.rules_units[0m:[36mattach_marks[0m:[36m182[0m - [1m[PDF 段落重排] 段内格式：补标记 1/1 处[0m
+[32m2026-12-05 19:15:47.871[0m | [34m[1mDEBUG   [0m | [36mcore.babeldoc_component[0m:[36mtranslate_pdf[0m:[36m730[0m - [34m[1m[段落重排组件] BabelDOC 的输出：5:29.847581 [W:onnxruntime:, helper.cc:82 IsInputSupported] CoreML does not support input dim > 16384. Input:/model.23/Sub_output_0, shape: {1,2,21504}[m
+[0;93m2026-12-05 19:15:29.847588 [W:onnxruntime:, helper.cc:82 IsInputSupported] CoreML does not support input dim > 16384. Input:/model.23/Concat_24_output_0, shape: {1,4,21504}[m
+[0;93m2026-12-05 19:15:29.847598 [W:onnxruntime:, helper.cc:82 IsInputSupported] CoreML does not support input dim > 16384. Input:/model.23/Split_1_output_1, shape: {1,10,21504}[m
+[0;93m2026-12-05 19:15:29.847635 [W:onnxruntime:, helper.cc:82 IsInputSupported] CoreML does not support input dim > 16384. Input:/model.23/Mul_3_output_0, shape: {1,4,21504}[m
+[0;93m2026-12-05 19:15:29.847644 [W:onnxruntime:, helper.cc:82 IsInputSupported] CoreML does not support input dim > 16384. Input:/model.23/Concat_25_output_0, shape: {1,14,21504}[m
+[0;93m2026-12-05 19:15:29.847653 [W:onnxruntime:, helper.cc:82 IsInputSupported] CoreML does not support input dim > 16384. Input:/model.23/Transpose_2_output_0, shape: {1,21504,14}[m
+[0;93m2026-12-05 19:15:29.848074 [W:onnxruntime:, coreml_execution_provider.cc:107 GetCapability] CoreMLExecutionProvider::GetCapability, number of partitions supported by CoreML: 11 number of nodes in the graph: 681 number of nodes supported by CoreML: 639[m
+WARNING:lopdf::reader:Size entry of trailer dictionary is 111, correct value is 110.
+WARNING:lopdf::reader:Size entry of trailer dictionary is 111, correct value is 110.[0m
+[32m2026-12-05 19:15:48.823[0m | [1mINFO    [0m | [36mcore.pdf_babeldoc_pages[0m:[36m_keep_checked_pages[0m:[36m407[0m - [1m[PDF] [paper.pdf] 第 2 页段落重排没通过检查：list markers 7 -> 4; list items on one line: ['2.', '3.', '[2]', '[3]'][0m
+[32m2026-12-05 19:15:48.824[0m | [1mINFO    [0m | [36mcore.pdf_image_translation[0m:[36m_log[0m:[36m2331[0m - [1m[PDF][OK] [paper.pdf] 1 页已在原 PDF 上重新排版，装配时按原页序放入。[0m
+[32m2026-12-05 19:15:48.825[0m | [1mINFO    [0m | [36mcore.pdf_image_translation[0m:[36m_log[0m:[36m2331[0m - [1m[PDF][WARN] [paper.pdf] 第 2 页段落重排没通过检查（列表被并成了一段），改经 Word 重新排版。[0m
+[32m2026-12-05 19:15:49.000[0m | [1mINFO    [0m | [36mcore.pdf_image_translation[0m:[36m_log[0m:[36m2331[0m - [1m[PDF][WARN] [paper.pdf] 第 2 页：段落重排没通过检查（列表被并成了一段）；电脑上没有 Microsoft Word 或 LibreOffice，译好的正文转不回 PDF，改用原位替换。[0m
+[32m2026-12-05 19:15:49.000[0m | [1mINFO    [0m | [36mcore.pdf_image_translation[0m:[36m_log[0m:[36m2331[0m - [1m[PDF][INFO] [paper.pdf] 第 2 页（216×279 mm）将原位替换，在整份文件翻译完后处理。[0m
+[32m2026-12-05 19:15:49.001[0m | [1mINFO    [0m | [36mcore.pdf_image_translation[0m:[36m_log[0m:[36m2331[0m - [1m[PDF][INFO] [paper.pdf] 第 2 页：原位替换开始。[0m
+[32m2026-12-05 19:15:49.676[0m | [1mINFO    [0m | [36mcore.pdf_image_translation[0m:[36m_log[0m:[36m2331[0m - [1m[PDF][INFO] [paper.pdf] 第 2 页：读出 81 处文字，用时 1 秒。[0m
+[32m2026-12-05 19:15:49.686[0m | [34m[1mDEBUG   [0m | [36mcore.translation_core.page_flow[0m:[36msheet[0m:[36m40[0m - [34m[1m[PDF 原位替换] 本次工序单（7 道）：P4.1、P3.1、R5.8、R5.9、R5.11、Q7、R9.5[0m
+[32m2026-12-05 19:15:57.738[0m | [1mINFO    [0m | [36mcore.pdf_image_translation[0m:[36m_log[0m:[36m2331[0m - [1m[PDF][INFO] [paper.pdf 第 2 页] 开始翻译 35 处内容（相同内容只翻译一次）：分 3 批发送，每次同时发送 3 批[0m
+[32m2026-12-05 19:16:15.843[0m | [1mINFO    [0m | [36mcore.pdf_image_translation[0m:[36m_log[0m:[36m2331[0m - [1m[PDF][INFO] [paper.pdf 第 2 页] 第 2/3 批已返回：11 处，用时 18.1 秒[0m
+[32m2026-12-05 19:16:16.893[0m | [1mINFO    [0m | [36mcore.pdf_image_translation[0m:[36m_log[0m:[36m2331[0m - [1m[PDF][INFO] [paper.pdf 第 2 页] 第 1/3 批已返回：19 处，用时 19.2 秒[0m
+[32m2026-12-05 19:16:17.350[0m | [1mINFO    [0m | [36mcore.pdf_image_translation[0m:[36m_log[0m:[36m2331[0m - [1m[PDF][INFO] [paper.pdf 第 2 页] 第 3/3 批已返回：5 处，用时 19.6 秒[0m
+[32m2026-12-05 19:16:17.390[0m | [1mINFO    [0m | [36mcore.pdf_image_translation[0m:[36m_log[0m:[36m2331[0m - [1m[PDF][INFO] [paper.pdf 第 2 页] 模型输入共 16,057 tokens，其中缓存命中 9,984（62%）[0m
+[32m2026-12-05 19:16:17.403[0m | [1mINFO    [0m | [36mcore.pdf_image_translation[0m:[36m_log[0m:[36m2331[0m - [1m[PDF][INFO] [paper.pdf] 第 2 页：译文已返回，正在写回原位置并自检。[0m
+[32m2026-12-05 19:16:22.609[0m | [1mINFO    [0m | [36mcore.pdf_image_translation[0m:[36m_log[0m:[36m2331[0m - [1m[PDF][OK] [paper.pdf] 第 2 页：已替换 35 处，数字和编号等 46 处不需要翻译，0 处认不准保留原文[0m
+[32m2026-12-05 19:16:23.458[0m | [1mINFO    [0m | [36mcore.pdf_shared_objects[0m:[36mmerge_identical_objects[0m:[36m42[0m - [1m[PDF] 合并相同的字体、图片：1.3 MB → 1.2 MB[0m
+[32m2026-12-05 19:16:23.557[0m | [1mINFO    [0m | [36mcore.pdf_shared_objects[0m:[36mmerge_identical_objects[0m:[36m42[0m - [1m[PDF] 合并相同的字体、图片：1.3 MB → 1.2 MB[0m
+[32m2026-12-05 19:16:23.567[0m | [1mINFO    [0m | [36mcore.pdf_image_translation[0m:[36m_log[0m:[36m2331[0m - [1m[PDF][OK] [paper.pdf] 已生成压缩 PDF：paper_简体中文_压缩.pdf[0m
+[32m2026-12-05 19:16:23.567[0m | [1mINFO    [0m | [36mcore.pdf_image_translation[0m:[36m_log[0m:[36m2331[0m - [1m[PDF][OK] [paper.pdf] 已生成高清 PDF：paper_简体中文.pdf[0m
+[32m2026-12-05 19:16:23.571[0m | [1mINFO    [0m | [36mcore.pdf_image_translation[0m:[36m_run[0m:[36m2791[0m - [1m[PDF] 已写入进度记录：pdf_translation_manifest.json[0m
+[32m2026-12-05 19:16:23.572[0m | [1mINFO    [0m | [36mcore.pdf_image_translation[0m:[36m_log[0m:[36m2331[0m - [1m[PDF][INFO] 已写入翻译报告：pdf_translation_report.md[0m
+[32m2026-12-05 19:16:23.580[0m | [1mINFO    [0m | [36mcore.runner_base[0m:[36m_observe_for_ledger[0m:[36m179[0m - [1m[账本] 本次 16 次模型调用，其中 2 次作废，作废部分约占 8%（限流 1、规则不过 1）。[0m
+[32m2026-12-05 19:16:23.580[0m | [1mINFO    [0m | [36mcore.runner_base[0m:[36m_observe_for_ledger[0m:[36m179[0m - [1m[账本] 各阶段用时：读取文件 26.6 秒，翻译 103 秒，生成文件 0.2 秒；其中等模型 76.9 秒（翻译 37.0、文档说明 12.5、复查 10.6、统一用词 8.7、格式标记 5.1、改稿 2.9）。[0m
