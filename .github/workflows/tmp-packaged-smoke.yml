@@ -1,0 +1,95 @@
+name: Packaged app smoke (temporary, PR 537)
+
+# 临时：PR #537 合并前删掉。装上 build-distributions 打的不签名测试包，启动一次，
+# 再用包里的翻译引擎翻一个带图片的 Word 和一个图片 PDF（真模型，RELAY_*）。
+on:
+  pull_request:
+    paths:
+      - .github/tmp-smoke/**
+      - .github/workflows/tmp-packaged-smoke.yml
+
+permissions:
+  contents: read
+  actions: read
+
+env:
+  BUILD_RUN_ID: "47546877908"
+
+jobs:
+  smoke:
+    name: Install, launch, translate (${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [macos-15, windows-latest]
+    steps:
+      - uses: actions/checkout@v6.0.3
+      - uses: actions/setup-python@v6.2.0
+        with:
+          python-version: "3.11"
+          cache: pip
+          cache-dependency-path: |
+            requirements.txt
+            constraints-release-py311.txt
+      - name: Install dependencies (preparation only)
+        run: python -m pip install --constraint constraints-release-py311.txt --requirement requirements.txt
+      - uses: actions/download-artifact@v8.0.0
+        with:
+          pattern: ${{ runner.os == 'Windows' && 'Translator_Windows_x64_*' || 'Translator_macOS_arm64_*' }}
+          run-id: ${{ env.BUILD_RUN_ID }}
+          github-token: ${{ github.token }}
+          path: pkg
+          merge-multiple: true
+      - name: Install and launch (Windows)
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          Get-ChildItem pkg | Format-Table Name, Length
+          $installer = Get-ChildItem pkg -Filter *.exe | Select-Object -First 1
+          Start-Process -FilePath $installer.FullName -ArgumentList '/S' -Wait
+          $dir = Join-Path $env:LOCALAPPDATA 'Translator'
+          Get-ChildItem $dir | Format-Table Name, Length
+          $app = Get-ChildItem $dir -Filter *.exe | Where-Object { $_.Name -notmatch 'uninstall' } | Select-Object -First 1
+          $sidecar = Join-Path $dir 'sidecar\translator-sidecar.exe'
+          if (-not (Test-Path $sidecar)) { throw "sidecar missing: $sidecar" }
+          "SIDECAR=$sidecar" | Out-File -Append -Encoding utf8 $env:GITHUB_ENV
+          $proc = Start-Process -FilePath $app.FullName -PassThru
+          $engine = Join-Path $dir 'run\engine.json'
+          for ($i = 0; $i -lt 60 -and -not (Test-Path $engine); $i++) { Start-Sleep 2 }
+          Start-Sleep 5
+          Get-Process | Where-Object { $_.Name -match 'translator' } | Format-Table Name, Id, WorkingSet
+          if ($proc.HasExited) { throw "app exited with $($proc.ExitCode)" }
+          if (-not (Test-Path $engine)) { throw "engine never started (no $engine)" }
+          Get-Content $engine | Select-String -NotMatch 'token'
+          Get-Process | Where-Object { $_.Name -match 'translator' } | Stop-Process -Force
+      - name: Install and launch (macOS)
+        if: runner.os == 'macOS'
+        shell: bash
+        run: |
+          set -euo pipefail
+          ls -la pkg
+          dmg=$(ls pkg/*.dmg | head -1)
+          hdiutil attach -nobrowse -mountpoint /tmp/translator-dmg "$dmg"
+          cp -R /tmp/translator-dmg/*.app /Applications/
+          hdiutil detach /tmp/translator-dmg
+          app=$(ls -d /Applications/Translator*.app | head -1)
+          sidecar="$app/Contents/Resources/sidecar/translator-sidecar"
+          test -x "$sidecar"
+          echo "SIDECAR=$sidecar" >> "$GITHUB_ENV"
+          open "$app"
+          engine="$HOME/Library/Application Support/Translator/run/engine.json"
+          for i in $(seq 60); do [ -f "$engine" ] && break; sleep 2; done
+          sleep 5
+          pgrep -fl -i translator || true
+          pgrep -f "$app/Contents/MacOS" >/dev/null || { echo "app is not running"; exit 1; }
+          test -f "$engine" || { echo "engine never started"; exit 1; }
+          pkill -f "$app/Contents" || true
+      - name: Translate a Word with a picture and an image PDF with the packaged engine
+        shell: bash
+        env:
+          RELAY_BASE_URL: ${{ secrets.RELAY_BASE_URL }}
+          RELAY_LUNA_API_KEY: ${{ secrets.RELAY_LUNA_API_KEY }}
+          PYTHONIOENCODING: utf-8
+        run: python .github/tmp-smoke/packaged_smoke.py "$SIDECAR"
