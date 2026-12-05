@@ -12,8 +12,11 @@ from collections import Counter
 from collections.abc import Callable
 from typing import Any
 
+from loguru import logger
+
 from core.aligned_quality_steps import ServiceQualitySteps, residual_reason
 from core.document_profile import is_context_sensitive
+from core.internal_switches import TYPOGRAPHY_RULES, is_enabled
 from core.key_info_check import review_detail
 from core.language_preflight import AUTO_SOURCE_LANG
 from core.mixed_language import (
@@ -32,7 +35,7 @@ from core.residual_pipeline import run_residual_pass
 from core.review_context import contexts_by_block, sent_blocks
 from core.translation_core.job import FileJob
 from core.translation_core.rules_memory import final_for_session
-from core.translation_core.rules_units import same_text
+from core.translation_core.rules_units import same_text, unit_label
 from core.translation_core.wording import (
     REASON_KEY_INFO,
     REASON_MIXED_KEPT,
@@ -271,6 +274,91 @@ def typography(job: FileJob) -> None:
     )
     if changed:
         shell.log("INFO", f"{job.name}：{typography_step.log_line(len(changed))}")
+
+
+# ── ⑦ 全文级 ───────────────────────────────────────────────────────────────
+
+
+def full_review(job: FileJob) -> None:
+    """R7.7 全文审校（按文件走）：和 Excel、Word 同一个审校（``core.full_review_step``），按文件里的先后、
+    按格式给的块（一张幻灯片、一节）切窗口，只改窗口里看得出的问题，改动过了把关才采用。
+
+    - 记忆库整段套用的、夹杂多种语言另走一路翻的、带受保护片段标记 ⟦n⟧ 的：只给模型看，不许改；
+    - 已标需复核的、复查几轮仍没通过写最后一版的、模型原样还回的、停止时没翻的：不进窗口；
+    - 改过的段落带段内格式的，补标记那一步（R2.2）发现对不上会请模型重补，不用这里管。
+    审校出错、被停止：译文保持原样，任务照常往下走（细则 9.9）。
+    """
+    from core import full_review_step
+    from core.unit_order import UnitOrder
+    from core.api_concurrency_control import ApiKeyTemporarilyUnavailableError
+    from translator_adapter.labels import normalize_label
+
+    shell = job.shell
+    if shell.stop_event.is_set() or not job.translations:
+        return
+    order = UnitOrder()
+    counts: Counter[str] = Counter()
+    where: dict[str, str] = {}
+    for unit in job.units:
+        text = job.sent.get(unit.id)
+        if text is None:
+            continue
+        counts[text] += 1
+        if order.add(
+            text,
+            file=0,
+            block=(str(getattr(unit, "block", "") or ""),),
+            parent=(str(getattr(unit, "parent", "") or ""),),
+            kind=normalize_label(unit.kind),
+        ):
+            where[text] = unit_label(unit)
+    readonly = {text for text, origin in job.origins.items() if origin == "memory"}
+    readonly.update(job.mixed)
+    readonly.update(text for text in job.translations if "⟦" in text)
+    skip = {*job.reasons, *job.review_drafts, *job.echoed, *job.unfinished}
+    service = shell.service
+    rate = getattr(service, "rate", None)
+    settings = getattr(service, "settings", None)
+    try:
+        result = full_review_step.run_step(
+            engine=service.engine(),
+            translations=job.translations,
+            unit_order=order,
+            occurrences=lambda text: counts.get(text, 1),
+            readonly=readonly,
+            skip=skip,
+            term_session=job.session,
+            source_lang=shell.source_lang,
+            target_lang=shell.target_lang,
+            document_note=job.profile,
+            retry_prompt=job.prompt,
+            api_scheduler=getattr(service, "api_scheduler", None),
+            should_stop=shell.stop_event.is_set,
+            # 和补译同一个并发：按翻译的并发设置，本地模型一次一个。
+            concurrency=1 if getattr(rate, "mode", "") == "local" else int(getattr(rate, "concurrency", 1) or 1),
+            reason_lang=str(getattr(settings, "ui_language", "zh") or "zh"),
+            log=lambda level, message: shell.log(level, f"{job.name}：{message}"),
+        )
+    except ApiKeyTemporarilyUnavailableError:
+        raise
+    except Exception as exc:  # noqa: BLE001 - review is optional; the translations stay as they are
+        logger.warning(f"[{shell.label or '扩展'}] {job.name} 全文审校出错（保持原译文）：{exc!r}")
+        shell.log("WARN", f"{job.name}：全文审校没有完成，保持原译文。")
+        return
+    report = full_review_step.report(result, location=lambda source: where.get(source, ""))
+    if report is None:
+        return
+    adopted = list(result.adopted_by_source()) if result is not None else []
+    if adopted and is_enabled(TYPOGRAPHY_RULES):
+        # 排印规则（Q7）在修复那一步已经做过；审校改过的这几条再归一一次，和其余译文一样。
+        reviewed = {source: job.translations[source] for source in adopted if source in job.translations}
+        typography_step.apply(reviewed, shell.target_lang)
+        job.translations.update(reviewed)
+    keep = getattr(shell, "add_full_review", None)
+    if callable(keep):
+        keep(job.path, report)
+    if result is not None and result.too_many_changes:
+        shell.log("WARN", f"{job.name}：全文审校改动偏多，建议抽查任务详情里列出的改动。")
 
 
 # ── ⑤ 定稿后的检查 ─────────────────────────────────────────────────────────

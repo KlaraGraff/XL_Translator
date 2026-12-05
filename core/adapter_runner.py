@@ -162,6 +162,8 @@ class AdapterTaskRunner(BaseTaskRunner):
         # 规则没过、复查判意思一致而采用的：不算需复核，结果报告里单列一行。
         self._review_accepted: list[_ReviewEntry] = []
         self._languages: dict[str, list[str]] = {}
+        # 全文审校（R7.7，按文件走）每个文件的改动：相对路径 → core.full_review_step.report 的结果。
+        self._full_review_reports: dict[str, dict[str, Any]] = {}
         self._core: Any = None
 
     # ── 暂停 ─────────────────────────────────────────────────────────────
@@ -252,6 +254,7 @@ class AdapterTaskRunner(BaseTaskRunner):
                     files=results,
                     review=self._review_summary(),
                     terms=self._finish_terms(),
+                full_review=self._full_review_summary(),
                 )
             )
             return
@@ -264,6 +267,7 @@ class AdapterTaskRunner(BaseTaskRunner):
                     files=results,
                     review=review,
                     terms=self._finish_terms(),
+                full_review=self._full_review_summary(),
                 )
             )
             return
@@ -277,6 +281,7 @@ class AdapterTaskRunner(BaseTaskRunner):
                 files=results,
                 review=review,
                 terms=self._finish_terms(),
+                full_review=self._full_review_summary(),
                 language={"detected": dict(self._languages)} if self._languages else {},
             )
         )
@@ -293,6 +298,7 @@ class AdapterTaskRunner(BaseTaskRunner):
                 files=results,
                 review=self._review_summary(),
                 terms=self._finish_terms(),
+                full_review=self._full_review_summary(),
             )
         )
 
@@ -390,6 +396,7 @@ class AdapterTaskRunner(BaseTaskRunner):
 
     def _forget_review(self, path: Path) -> None:
         relative = str(self._relative(path))
+        self._full_review_reports.pop(relative, None)
         self._review = [entry for entry in self._review if entry.file != relative]
         self._review_accepted = [entry for entry in self._review_accepted if entry.file != relative]
 
@@ -402,6 +409,33 @@ class AdapterTaskRunner(BaseTaskRunner):
         result = self._file_result(item, status="failed", success=False, error=message)
         self._file_progress.emit(path, "failed", "done", result=result, force=True)
         return result
+
+    # ── 全文审校改动 ─────────────────────────────────────────────────────
+
+    def _full_review_summary(self) -> dict[str, Any]:
+        """各文件的审校改动并成任务详情里的一节（和 Excel、Word 同一个样子，``ui/src/views/tasks-full-review.ts``）。
+
+        一个任务里有几个文件时，位置前面写上文件名。一处都没审（全被小测验没跑完挡住）时才说「这次没做」。
+        """
+        reports = self._full_review_reports
+        if not reports:
+            return {}
+        several = len(reports) > 1
+        changes = [
+            {**change, "location": " · ".join(part for part in (name if several else "", change.get("location") or "") if part)}
+            for name, report in reports.items()
+            for change in report.get("changes") or ()
+        ]
+        windows = sum(int(report.get("windows") or 0) for report in reports.values())
+        reasons = {str(report.get("skipped_reason") or "") for report in reports.values()}
+        return {
+            "changes": changes,
+            "windows": windows,
+            "failed_windows": sum(int(report.get("failed_windows") or 0) for report in reports.values()),
+            "rejected": sum(int(report.get("rejected") or 0) for report in reports.values()),
+            "skipped_reason": "quiz_unfinished" if not windows and "quiz_unfinished" in reasons else "",
+            "too_many_changes": any(report.get("too_many_changes") for report in reports.values()),
+        }
 
     # ── 需复核清单 ───────────────────────────────────────────────────────
 
@@ -542,6 +576,10 @@ class _RunnerShell:
 
     def forget_review(self, path: Path) -> None:
         self._runner._forget_review(path)
+
+    def add_full_review(self, path: Path, report: dict[str, Any]) -> None:
+        runner = self._runner
+        runner._full_review_reports[str(runner._relative(path))] = report
 
     def translation_metadata(self, path: Path) -> dict[str, Any]:
         return self._runner._translation_metadata(path)
