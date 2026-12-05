@@ -1,0 +1,206 @@
+"""写回时：核心不再翻译，从记录里取定稿状态，改过的那几段换成改后的译文。
+
+写回线程里 :func:`current` 是这次的 :class:`Plan`。核心（``TaskCoreFlow.translate``、
+``CoreFlow._translate``）看到它就不走翻译那一段，执行器建模型时换成 :class:`ReplayEngine`：
+核心以外的请求（语言识别、文件名……）照记录原样交回；记录里没有的请求（多半是改过的文字
+牵动的）记一笔，写回算失败、不覆盖输出文件。
+"""
+
+from __future__ import annotations
+
+import pickle
+import re
+import threading
+from collections.abc import Iterator, Mapping
+from contextlib import contextmanager
+from typing import Any
+
+from loguru import logger
+
+from core.review_edit import core_state
+from core.review_edit.record import call_key, shell_runner
+from core.review_edit.store import KEEP_SOURCE
+
+_local = threading.local()
+
+
+def current() -> Plan | None:
+    return getattr(_local, "plan", None)
+
+
+@contextmanager
+def activated(plan: Plan | None) -> Iterator[None]:
+    previous = current()
+    _local.plan = plan
+    try:
+        yield
+    finally:
+        _local.plan = previous
+
+
+class ReplayMiss(RuntimeError):
+    """写回时要问模型的请求，记录里没有。"""
+
+
+class _Chat:
+    engine_name = ""
+
+    def chat(self, system: str, user: str) -> str:  # pragma: no cover - 只为让 engine_supports_chat 认出来
+        raise ReplayMiss("chat")
+
+
+class _NoChat:
+    engine_name = ""
+
+
+class ReplayEngine:
+    """写回时的「模型」：只按记录交回，不发任何请求。"""
+
+    _delegates_capabilities = True
+
+    def __init__(self, plan: Plan) -> None:
+        self._plan = plan
+        self.inner = _Chat() if plan.chat_capable else _NoChat()
+        self.engine_name = plan.engine_name or "review-rewrite"
+
+    def __getattr__(self, name: str) -> Any:
+        if name.startswith("_"):
+            raise AttributeError(name)
+        plan = self._plan
+
+        def call(*args: Any, **kwargs: Any) -> Any:
+            return plan.answer(name, args, kwargs)
+
+        return call
+
+
+def remask(text: str, found: list[str]) -> str:
+    """改后的译文里，受保护的片段（行内代码、链接）换回 ``⟦i⟧``；编号按原文那次的顺序。"""
+    if not found:
+        return text
+    used: set[int] = set()
+
+    def index_for(fragment: str) -> int | None:
+        for position, value in enumerate(found, start=1):
+            if value == fragment and position not in used:
+                used.add(position)
+                return position
+        return None
+
+    pattern = re.compile("|".join(re.escape(item) for item in sorted(set(found), key=len, reverse=True)))
+
+    def replace(match: re.Match[str]) -> str:
+        position = index_for(match.group(0))
+        return f"⟦{position}⟧" if position is not None else match.group(0)
+
+    return pattern.sub(replace, text)
+
+
+class Plan:
+    """一次写回：记录 + 用户的修改。``edits`` 按核心的原文键：整个任务去重时是原文，按文件时是
+    ``{文件路径: {送去翻译的文字: 改后}}``。"""
+
+    def __init__(self, replay: Mapping[str, Any], edits: Mapping[str, Any]) -> None:
+        self.replay = replay
+        self.edits = edits
+        self.chat_capable = bool(replay.get("chat_capable"))
+        self.engine_name = str(replay.get("engine_name") or "")
+        self.misses: list[str] = []
+        self._lock = threading.Lock()
+
+    def engine(self) -> ReplayEngine:
+        return ReplayEngine(self)
+
+    def answer(self, method: str, args: tuple, kwargs: dict) -> Any:
+        key = call_key(method, args, kwargs)
+        entry = (self.replay.get("calls") or {}).get(key)
+        if entry is None:
+            with self._lock:
+                self.misses.append(method)
+            logger.info(f"[复核译文] 写回时记录里没有这次请求（{method}）")
+            raise ReplayMiss(method)
+        kind, data = entry
+        value = pickle.loads(data)
+        if kind == "error":
+            raise value if isinstance(value, BaseException) else RuntimeError(str(value))
+        return value
+
+    # ── 整个任务去重（Excel、Word） ──
+
+    def task_edits(self) -> dict[str, str]:
+        return {str(key): str(value) for key, value in (self.edits.get("task") or {}).items()}
+
+    def apply_task(self, job: Any) -> None:
+        core = self.replay.get("task_core") or {}
+        shell = job.shell
+        runner = shell_runner(shell)
+        core_state.restore(job, core.get("job") or {})
+        core_state.restore(shell, core.get("shell") or {})
+        if runner is not None:
+            core_state.restore(runner, core.get("runner") or {})
+        edits = {key: value for key, value in self.task_edits().items() if key in job.translations or key in job.texts}
+        for key, value in edits.items():
+            job.translations[key] = key if value == KEEP_SOURCE else value
+            job.marks.pop(key, None)
+        if edits:
+            sources = set(edits)
+            job.issues[:] = [
+                issue for issue in job.issues if not any(core_state.issue_is_about(issue, source) for source in sources)
+            ]
+            core_state.drop_from_collections(shell, sources)
+            if runner is not None:
+                core_state.drop_from_collections(runner, sources)
+        if runner is not None and core.get("marks") is not None:
+            self._restore_marks(runner, core.get("marks"), edits)
+
+    def restore_after_marks(self, runner: Any) -> None:
+        """Word：补段内格式标记那一步不再做，用记录里补好的那份。"""
+        snapshot = self.replay.get("after_marks")
+        if snapshot is not None:
+            self._restore_marks(runner, snapshot, self.task_edits())
+
+    def _restore_marks(self, runner: Any, snapshot: Any, edits: Mapping[str, str]) -> None:
+        from core.word_inline_marks import InlineMarkEngine
+
+        engine = getattr(runner, "_inline_mark_engine", None)
+        if engine is None:
+            engine = InlineMarkEngine(self.engine(), dict(snapshot.get("_marked_sources") or {}))
+            runner._inline_mark_engine = engine
+        core_state.restore_mark_engine(engine, snapshot, edits)
+
+    # ── 按文件（PPT、字幕、文本和其他扩展） ──
+
+    def apply_file(self, job: Any) -> None:
+        path = str(job.path)
+        core = (self.replay.get("file_cores") or {}).get(path) or {}
+        core_state.restore(job, core.get("job") or {})
+        runner = shell_runner(job.shell)
+        if runner is not None:
+            core_state.restore(runner, core.get("runner") or {})
+        masks_by_sent: dict[str, list[str]] = {}
+        for unit_id, sent in job.sent.items():
+            masks_by_sent.setdefault(sent, list(job.masks.get(unit_id) or ()))
+        for key, value in (self.edits.get("files") or {}).get(path, {}).items():
+            if key not in job.texts:
+                continue
+            if value == KEEP_SOURCE:
+                job.translations[key] = key
+            else:
+                job.translations[key] = remask(str(value), masks_by_sent.get(key) or [])
+            job.origins[key] = "manual"
+            for table in (job.reasons, job.review_drafts, job.review_accepted):
+                table.pop(key, None)
+            job.unfinished.discard(key)
+            job.echoed.discard(key)
+
+    def file_marks(self, job: Any) -> None:
+        """补段内格式标记那一步不再做：译文没改的单元用记录里补好的，改了的按整段写。"""
+        core = (self.replay.get("file_cores") or {}).get(str(job.path)) or {}
+        marked = core.get("marked") or {}
+        for unit in job.written:
+            entry = marked.get(unit.id)
+            if entry is not None and entry[0] == unit.translation:
+                unit.marked_translation = entry[1]
+            elif unit.translation == unit.text and job.marked.get(unit.id) is not None:
+                source = next((item for item in job.units if item.id == unit.id), None)
+                unit.marked_translation = getattr(source, "marked", None)

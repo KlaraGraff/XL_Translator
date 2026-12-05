@@ -25,6 +25,8 @@ from core.connection_switch_report import connection_switch_reporting
 from core import call_ledger
 from core.call_ledger import format_timing_summary, format_usage_summary, task_ledger
 from core.prompt_cache import usage_metering
+from core.review_edit import record as review_record
+from core.review_edit import replay as review_replay
 from core.task_runner_messages import ConnectionSwitchMsg, DoneMsg, ErrorMsg, LogMsg, ProgressMsg, StoppedMsg
 from settings import provider_key_overrides
 
@@ -80,11 +82,25 @@ class BaseTaskRunner:
             work_dir = getattr(existing, "work_dir", None)
             if work_dir is not None and self._call_ledger is not None:
                 ledger.attach(work_dir)
-            if self._uses_key_overrides:
-                with provider_key_overrides(getattr(self, "_key_overrides", None) or {}):
+            # 「复核译文」：正常翻译时记下定稿状态，写回时按记录重走（core.review_edit）。
+            with (
+                review_record.activated(getattr(self, "review_recorder", None)),
+                review_replay.activated(getattr(self, "review_replay_plan", None)),
+            ):
+                if self._uses_key_overrides:
+                    with provider_key_overrides(getattr(self, "_key_overrides", None) or {}):
+                        self._run()
+                else:
                     self._run()
-            else:
-                self._run()
+
+    def _review_engine(self, build: Any) -> Any:
+        """建翻译模型。「复核译文」写回时不建，换成按记录交回的；正常翻译时外面包一层记录。"""
+        plan = review_replay.current()
+        if plan is not None:
+            return plan.engine()
+        engine = build()
+        recorder = review_record.current()
+        return recorder.wrap(engine) if recorder is not None else engine
 
     def _report_live_connection(self, role: str, connection_id: str, label: str, model: str) -> None:
         self._queue.put(

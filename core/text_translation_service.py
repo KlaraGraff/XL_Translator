@@ -24,6 +24,8 @@ from collections.abc import Callable, Iterable, Mapping
 from typing import Any
 
 from core import engine_dispatcher, tm_manager
+from core.review_edit import record as review_record
+from core.review_edit import replay as review_replay
 from core.document_profile import append_profile, is_context_sensitive, request_document_profile
 from core.language_registry import get_target_lang_display
 from core.nothing_translated import raise_if_nothing_translated
@@ -114,11 +116,19 @@ class TextTranslationService:
         """
         with self._engine_lock:
             if not self._engine_built:
-                self._engine = engine_dispatcher.build_role_engine(
-                    engine_settings_for_rate(self.settings, self.rate),
-                    "translation",
-                    connection_ids=self.connection_ids,
-                )
+                # 「复核译文」写回时不建模型，换成按记录交回的；正常翻译时外面包一层记录（core.review_edit）。
+                plan = review_replay.current()
+                if plan is not None:
+                    self._engine = plan.engine()
+                else:
+                    self._engine = engine_dispatcher.build_role_engine(
+                        engine_settings_for_rate(self.settings, self.rate),
+                        "translation",
+                        connection_ids=self.connection_ids,
+                    )
+                    recorder = review_record.current()
+                    if recorder is not None:
+                        self._engine = recorder.wrap(self._engine)
                 self._engine_built = True
             return self._engine
 

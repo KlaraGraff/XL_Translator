@@ -30,6 +30,8 @@ from loguru import logger
 from core.nothing_translated import NothingTranslatedError
 from core.output_metadata import write_translation_metadata
 from core.request_log import BatchRequestLog
+from core.review_edit import record as review_record
+from core.review_edit import replay as review_replay
 from core.translation_core.hooks import DedupScope, Position
 from core.translation_core.job import FileJob, TaskShell
 from core.translation_core.registry import StepSheet, TaskFacts, step_sheet
@@ -146,7 +148,15 @@ class CoreFlow:
             raise Failure(exc, str(exc)) from exc
 
         ledger = self._assemble(job, sheet)
-        self._run(sheet, Position.UNIT_MARKS, job)
+        plan = review_replay.current()
+        if plan is not None:
+            # 「复核译文」写回：段内格式标记不再请模型补，用记录里补好的（改过的按整段写）。
+            plan.file_marks(job)
+        else:
+            self._run(sheet, Position.UNIT_MARKS, job)
+            recorder = review_record.current()
+            if recorder is not None:
+                recorder.file_written(job)
 
         if shell.stop_event.is_set() and not any(unit.changed for unit in job.written):
             shell.forget_review(path)
@@ -167,7 +177,27 @@ class CoreFlow:
         return FileOutcome(job, ledger, job.extra_review_count)
 
     def _translate(self, job: FileJob, sheet: StepSheet) -> None:
-        """记忆库 + 模型翻译 + 修复 + 检查，结果按送去翻译的文字记在 ``job`` 上。"""
+        """记忆库 + 模型翻译 + 修复 + 检查，结果按送去翻译的文字记在 ``job`` 上。
+
+        「复核译文」写回时不翻译，定稿状态从记录里取（``core.review_edit.replay``）；正常翻译时记下来。
+        """
+        plan = review_replay.current()
+        if plan is not None:
+            plan.apply_file(job)
+            return
+        recorder = review_record.current()
+        if recorder is not None:
+            recorder.file_core_begin(job)
+        try:
+            self._translate_file(job, sheet)
+        except BaseException:
+            if recorder is not None:
+                recorder.file_core_failed(job)
+            raise
+        if recorder is not None:
+            recorder.file_core_end(job)
+
+    def _translate_file(self, job: FileJob, sheet: StepSheet) -> None:
         shell = self.shell
         service = shell.service
         stop = shell.stop_event

@@ -7,7 +7,6 @@
 
 from __future__ import annotations
 
-import re
 import threading
 from pathlib import Path
 from typing import Any
@@ -16,9 +15,7 @@ from loguru import logger
 
 from api.cad_plugin import probe_status
 from api.task_contracts import TaskConflictError, TaskInputError
-from core import tm_manager
 from core.cad_cache import default_cad_cache
-from core.cad_language import latin_language_scores
 from core.cad_review import (
     CadReviewError,
     clear_applied_edits,
@@ -29,27 +26,10 @@ from core.cad_review import (
     save_edits,
 )
 from core.cad_translation import SubprocessCadConverter
+from core.review_edit import memory as review_memory
 
-_CJK_RE = re.compile(r"[㐀-䶿一-鿿]")
-
-
-def memory_pair(source_text: str, source_lang: str, target_lang: str) -> str | None:
-    """这条修改存进记忆库时用的语言对；原文语种判断不出来时不存（返回 None）。"""
-    target = str(target_lang or "").strip()
-    source = str(source_lang or "").strip()
-    if not target:
-        return None
-    if not source or source == "auto":
-        if _CJK_RE.search(source_text):
-            source = "zh"
-        else:
-            scores = {lang: score for lang, score in latin_language_scores(source_text).items() if score > 0}
-            if not scores:
-                return None
-            source = max(scores, key=scores.get)
-    if source.split("-", 1)[0].lower() == target.split("-", 1)[0].lower():
-        return None
-    return f"{source}-{target}"
+# 语言对判断和长短句规则和「复核译文」共用一份（core.review_edit.memory）。
+memory_pair = review_memory.memory_pair
 
 
 class CadReviewService:
@@ -111,19 +91,16 @@ class CadReviewService:
             return 0
         target = str(options.get("target_lang") or review.get("target_lang") or "")
         source_lang = str(options.get("source_lang") or "auto")
-        count = 0
+        # 短的存成始终采用，长句只整段复用（maple 2026-12-05）。以前长句也存成始终采用，会被当成
+        # 词条塞进别的句子的提示里。
         try:
-            tm_manager.init_db()
-            for source, target_text in saved.items():
-                pair = memory_pair(source, source_lang, target)
-                if pair is None:
-                    continue
-                result = tm_manager.insert_manual_entry_detailed(source, target_text, pair)
-                if result.status in {"written", "unchanged"}:
-                    count += 1
-        except Exception as exc:  # 记忆库出错不能让「保存修改」失败
-            logger.warning(f"[CAD 对照表] 修改未能存进记忆库：{exc!r}")
-        return count
+            from settings import load_settings
+
+            max_len = int(load_settings().tm.max_len)
+        except Exception as exc:  # noqa: BLE001 - 读不到设置按默认值
+            logger.debug(f"[CAD 对照表] 读不到记忆库设置，按默认：{exc!r}")
+            from config import DEFAULT_MAX_LEN as max_len
+        return review_memory.remember(saved.items(), source_lang=source_lang, target_lang=target, max_len=max_len)
 
     @staticmethod
     def _options_of(manifest: Path) -> dict[str, Any]:
