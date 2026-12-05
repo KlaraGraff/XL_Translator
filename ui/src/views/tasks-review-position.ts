@@ -3,7 +3,8 @@
 // 太长时从前面截（保留最有用的尾部），悬停看全文。旧任务记录没有 position，返回 null，
 // 调用方照旧显示原来的「正文段落 N」。复核行的合并键不受影响（只用于显示）。
 
-import { flashCopied, reserveCopied, showToast } from "../components";
+import { COPIED_HOLD_MS, showToast } from "../components";
+import { icon } from "../icons";
 import { t } from "../i18n";
 
 type JsonObject = Record<string, unknown>;
@@ -132,7 +133,7 @@ export function positionLines(raw: unknown, fallbackMain = ""): PositionLines | 
 export function reviewFindHint(): HTMLElement {
   const hint = document.createElement("p");
   hint.className = "tk-note review-find-hint";
-  hint.textContent = t("找原文：点「复制」，在 Word 或 PDF 里按 ⌘F / Ctrl+F 粘贴即可找到；Word 也可以打开「导航窗格」按章节跳过去。");
+  hint.textContent = t("找原文：点原文旁的复制图标，在 Word 或 PDF 里按 ⌘F / Ctrl+F 粘贴即可找到；Word 也可以打开「导航窗格」按章节跳过去。");
   return hint;
 }
 
@@ -148,18 +149,42 @@ export function createCopySourceButton(textToCopy: string): HTMLButtonElement {
   const button = document.createElement("button");
   button.type = "button";
   button.className = "rv-copy";
-  button.textContent = t("复制");
-  button.title = t("复制这段原文（长段只复制开头），去 Word 或 PDF 里查找");
-  reserveCopied(button);
+  // 只放常用的复制图标（两张叠着的纸），不放字；复制成功时图标原地换成对勾。
+  const label = t("复制这段原文（长段只复制开头），去 Word 或 PDF 里查找");
+  button.title = label;
+  button.setAttribute("aria-label", label);
+  button.append(icon("copy", { size: "sm" }));
+  reserveCopiedIcon(button);
   button.addEventListener("click", async (event) => {
     event.stopPropagation();
     try {
       if (!navigator.clipboard?.writeText) throw new Error(t("当前环境不支持写入剪贴板"));
       await navigator.clipboard.writeText(textToCopy);
-      flashCopied(button);
+      flashCopiedIcon(button);
     } catch {
       showToast({ message: t("复制失败，请手动复制：{0}", textToCopy), error: true });
     }
   });
   return button;
+}
+
+/** 只有图标的复制按钮：复制成功时图标原地换成绿色对勾，2.5 秒后换回；按钮尺寸不变。 */
+function reserveCopiedIcon(button: HTMLButtonElement): void {
+  const mark = icon("check", { size: "sm", className: "rv-copy-ok" });
+  mark.setAttribute("aria-hidden", "true");
+  button.append(mark);
+}
+
+const copiedIconTimers = new WeakMap<HTMLElement, number>();
+
+function flashCopiedIcon(button: HTMLButtonElement): void {
+  const timer = copiedIconTimers.get(button);
+  if (timer !== undefined) window.clearTimeout(timer);
+  button.classList.add("is-copied");
+  button.title = t("已复制");
+  copiedIconTimers.set(button, window.setTimeout(() => {
+    copiedIconTimers.delete(button);
+    button.classList.remove("is-copied");
+    button.title = button.getAttribute("aria-label") ?? "";
+  }, COPIED_HOLD_MS));
 }

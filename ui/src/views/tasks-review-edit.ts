@@ -552,6 +552,8 @@ export function openReviewEditor(options: ReviewEditOptions): ReviewEditHandle {
     });
     next.append(el("kbd", { text: shortcutLabel("↵") }));
     // 「没问题」：这条复核是误报，译文不用改（maple 12-05）。CAD 图纸的对照表还没有这一项。
+    // 排第二个（maple 12-05）：保留原文、没问题、撤销这条、确定下一条。
+    actions.append(keep);
     if (page?.kind !== "cad" && row.flagged) {
       const fine = createButton({
         label: t("没问题"),
@@ -563,7 +565,7 @@ export function openReviewEditor(options: ReviewEditOptions): ReviewEditHandle {
       });
       actions.append(fine);
     }
-    actions.append(keep, undo, next);
+    actions.append(undo, next);
     editPane.append(actions);
     requestAnimationFrame(() => {
       autosize(input);
