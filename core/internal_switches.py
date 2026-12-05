@@ -64,6 +64,10 @@ FULL_REVIEW_BY_FILE = "full_review_by_file"
 # （core.translation_coverage、core.text_language），拿不准的照常翻。整体审查 12-05 第 15 条③。
 # 会改译文：先默认关，等批测（docs/VERIFICATION_BATCHES.md）。
 SKIP_TARGET_LANGUAGE = "skip_target_language"
+# 「按文件」的走法一个任务里同一句只翻一次（core.translation_core.pipeline.CoreFlow 的 DedupScope.TASK）：一批 PPT、
+# 文本、字幕里，前面文件定了稿的句子后面的文件直接沿用，不再问模型（以前每个文件各翻一遍，同一句可能两种译法）。
+# 整体审查 12-05 第 15 条②。会改译文：先默认关，等批测（docs/VERIFICATION_BATCHES.md）。
+DEDUP_ACROSS_FILES = "dedup_across_files"
 
 # 长文档的统一用词按规模加量（细则第十一节 Q3，core.document_terms.term_rounds）：每 3 万折算字多定一轮词，
 # 最多 6 轮，后一轮带上前几轮已定的词。不到 3 万折算字的文档不受影响。2026-12-03 用 7.2 万折算字的长样本 zh-x2
@@ -155,6 +159,7 @@ _DEFAULTS: dict[str, bool] = {
     FULL_REVIEW_RETRY: True,
     FULL_REVIEW_BY_FILE: False,
     SKIP_TARGET_LANGUAGE: False,
+    DEDUP_ACROSS_FILES: False,
     STRONG_LAST_RETRY: True,
     DOCUMENT_TERMS_ROUNDS: True,
     PDF_REFLOW_GLUED_WORDS: True,
