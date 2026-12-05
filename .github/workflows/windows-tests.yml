@@ -32,6 +32,9 @@ jobs:
     runs-on: windows-latest
     timeout-minutes: 60
     steps:
+      # Windows 上 git 默认把换行改成 CRLF；仓库里的文件是 LF，比对文件内容、读测试样本的用例
+      # 会因此失败。用户拿到的是我们打好的包，不经过 git，这里照仓库原样检出。
+      - run: git config --global core.autocrlf false
       - uses: actions/checkout@v6.0.3
       # 扩展模板仓库须与 cli/adapter_template/ 逐字节相同（tests/test_cli_adapter.py 比对）。
       - uses: actions/checkout@v6.0.3

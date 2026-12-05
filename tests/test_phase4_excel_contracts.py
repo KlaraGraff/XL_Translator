@@ -155,7 +155,7 @@ class ExcelScanningContractTests(unittest.TestCase):
             result = scan_excel_sources(root)
 
             self.assertEqual([item.path for item in result.items], [good])
-            self.assertEqual(result.items[0].relative_path, "nested/source.xlsx")
+            self.assertEqual(result.items[0].relative_path, str(Path("nested/source.xlsx")))
             self.assertEqual(result.items[0].format, "xlsx")
             self.assertEqual(len(result.items[0].sheets), 2)
             self.assertEqual(result.summary["scanned_count"], 1)

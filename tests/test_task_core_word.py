@@ -205,7 +205,7 @@ def _drop_timing_fields(value: Any) -> Any:
 def _scrub(value: Any, root: Path) -> Any:
     """两遍放在不同的临时目录里，比较前把目录、时间换成同一个占位。"""
     text = json.dumps(value, ensure_ascii=False, default=str)
-    text = _RUN_STAMP.sub("_<stamp>", text.replace(str(root), "<root>"))
+    text = _RUN_STAMP.sub("_<stamp>", text.replace(json.dumps(str(root))[1:-1], "<root>"))
     text = _SECONDS.sub("用时 <t> 秒", text)
     return _drop_timing_fields(json.loads(text))
 

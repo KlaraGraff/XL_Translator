@@ -19,7 +19,7 @@ import { registerHooks, stripTypeScriptTypes } from "node:module";
 import { dirname, resolve as resolvePath } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 
-const UI = new URL("../ui/src/", import.meta.url).pathname;
+const UI = fileURLToPath(new URL("../ui/src/", import.meta.url));
 
 // ---------------------------------------------------------------------------
 // 加载钩子：把 ui/src 的 .ts 当成 ES 模块加载

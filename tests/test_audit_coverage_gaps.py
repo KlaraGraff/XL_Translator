@@ -80,7 +80,7 @@ def _module_gap_report(
             )
             rows.append(
                 {
-                    "module": str(path.relative_to(REPO_ROOT)),
+                    "module": path.relative_to(REPO_ROOT).as_posix(),
                     "statements": statements,
                     "functions": len(functions),
                     "unreferenced": len(unreferenced),

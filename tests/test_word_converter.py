@@ -4,6 +4,8 @@ import tempfile
 import unittest
 from pathlib import Path
 from unittest.mock import patch
+from urllib.parse import urlparse
+from urllib.request import url2pathname
 
 from docx import Document
 
@@ -115,7 +117,7 @@ class WordConverterTests(unittest.TestCase):
                 ]
                 # 没有配置隔离时也照常「转换成功」，好让断言报出真正的原因。
                 if profile_args:
-                    profile = Path(profile_args[0].split("=", 1)[1][len("file://"):])
+                    profile = Path(url2pathname(urlparse(profile_args[0].split("=", 1)[1]).path))
                     profiles.append(profile)
                     # 隔离出来的配置目录必须先被建出来，soffice 才肯用它。
                     self.assertTrue(profile.is_dir(), f"临时配置目录不存在：{profile}")
