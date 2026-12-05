@@ -363,6 +363,8 @@ class TaskRunner(TextRunnerSharedMixin, BaseTaskRunner):
         # 一格里有几种格式时：整格纯文本 → 带 <g1>…</g1> 标记的原文（core/xlsx_rich_text.py）；
         # 翻译时由 InlineMarkEngine 换上，写回时按标记分片段
         self._marked_sources: dict[str, str] = {}
+        # 每个文件（读取用的路径）里没翻的图表和 SmartArt，任务详情提示用（_collect_chart_texts 填）。
+        self._graphics_left: dict[str, list[dict[str, object]]] = {}
         # 规则没过、模型复查判意思一致而采用的原文：不存进记忆库（core/translation_review）。
         self._review_accepted_sources: set[str] = set()
         #: 复查几轮仍没通过、写入最后一版译文的原文 → 复查意见（标需复核，不存记忆库）
@@ -2880,6 +2882,10 @@ class TaskRunner(TextRunnerSharedMixin, BaseTaskRunner):
                 api_calls=this_api,
             )
 
+            graphics_left = [
+                *self._graphics_left.get(str(process_path), []),
+                *list(write_stats.get("charts_failed") or []),
+            ]
             file_results.append({
                 "name":    file_item.name,
                 "source_path": str(file_item.path),
@@ -2906,6 +2912,8 @@ class TaskRunner(TextRunnerSharedMixin, BaseTaskRunner):
                     write_stats.get("truncated_positions") or []
                 ),
                 "success": True,
+                # 没翻的图表和 SmartArt（core/office_graphics.left_untranslated），界面在这份文件下面提醒。
+                **({"graphics_left": graphics_left} if graphics_left else {}),
                 # 这份文件读到的待译文字条数；0 条（空表、只有数字）时界面写「没有需要翻译的文字」，
                 # 不只写「已生成」。补译时这里只剩没译的部分，0 条不代表本来没字，不带。
                 **({} if self._untranslated_only else {"source_text_count": len(this_file_texts)}),
@@ -4276,9 +4284,15 @@ class TaskRunner(TextRunnerSharedMixin, BaseTaskRunner):
         coverage: tuple[str, str] | None,
     ) -> set[str]:
         """图表和 SmartArt 里的字（内部开关 office_charts，core/xlsx_charts.py），同样过「值不值得翻」。"""
+        from core.xlsx_charts import collect_chart_units, graphics_left_untranslated
+
+        try:
+            # 任务详情里「这几个图表没翻」：开关关着时是全部带字的图表，开着时只剩新式图表。
+            self._graphics_left[str(path)] = graphics_left_untranslated(path, translating=is_enabled(OFFICE_CHARTS))
+        except Exception as exc:  # noqa: BLE001 - 只是提示，读不出来就不提示
+            logger.debug(f"清点没翻的图表失败 {item_name}：{exc!r}")
         if not is_enabled(OFFICE_CHARTS):
             return set()
-        from core.xlsx_charts import collect_chart_units
 
         try:
             units, new_charts = collect_chart_units(path, coverage=coverage)

@@ -974,6 +974,9 @@ interface FileRow {
   /** 保留自动编号的提醒（core/word_numbering.py）：双语里出现第 5 级及以下时才有，
    *  空串不显示。 */
   numberingNotice: string;
+  /** 没翻的图表和 SmartArt（core/office_graphics.left_untranslated）：Excel、Word 里有
+   *  图表文字留着原文时才有，空串不显示。 */
+  graphicsNotice: string;
 }
 
 /** 后端逐文件状态枚举 → 用户读得懂的中文。文件级只说「已生成 / 未生成」（CONTEXT.md
@@ -1005,6 +1008,7 @@ function fileRows(task: TaskStatus): FileRow[] {
       const error = plainFailureText(firstText(fileResult, ["error", "error_message", "message", "detail"]));
       const revisions = revisionSummary(fileResult);
       const numberingNotice = numberingNoticeText(fileResult);
+      const graphicsNotice = graphicsNoticeText(fileResult);
       const displayProgress: FileProgress = {
         ...progress,
         result: fileResult,
@@ -1020,6 +1024,7 @@ function fileRows(task: TaskStatus): FileRow[] {
         error,
         revisions,
         numberingNotice,
+        graphicsNotice,
       };
     });
   }
@@ -1050,6 +1055,7 @@ function fileRows(task: TaskStatus): FileRow[] {
       error: plainFailureText(firstText(entry, ["error", "error_message", "message", "detail"])),
       revisions: revisionSummary(entry),
       numberingNotice: numberingNoticeText(entry),
+      graphicsNotice: graphicsNoticeText(entry),
     };
   });
 }
@@ -1072,6 +1078,42 @@ function numberingNoticeText(entry: JsonObject): string {
   return text(record(entry.numbering).notice)
     ? t("本文档有超过 4 级的编号，第 5 级及以下的译文编号已写成文字，原文增删条款后不会自动更新，需要手动改。")
     : "";
+}
+
+/** 任务详情里一次最多点几个图表的名字，再多写「等 N 个」。 */
+const GRAPHICS_NOTICE_NAMES = 4;
+
+/** 逐文件结果里没翻的图表和 SmartArt（后端 graphics_left，每项 kind/title/number/sheet）。
+ *  后端只存结构，界面按当前语言拼名字：「销售 · 图表「销售额」」「SmartArt 1」。 */
+function graphicsNoticeText(entry: JsonObject): string {
+  const items = Array.isArray(entry.graphics_left) ? entry.graphics_left.map(record) : [];
+  if (!items.length) return "";
+  const names = items.slice(0, GRAPHICS_NOTICE_NAMES).map(graphicName);
+  const list =
+    items.length > GRAPHICS_NOTICE_NAMES
+      ? t("{0} 等 {1} 个", names.join(t("、")), fmtNum(items.length))
+      : names.join(t("、"));
+  return items.every((item) => text(item.kind) === "new_chart")
+    ? t("这些新式图表（瀑布图、旭日图等）暂不支持翻译，图里的字保持原文：{0}", list)
+    : t("这些图表和 SmartArt 里的字没有翻译，保持原文：{0}", list);
+}
+
+function graphicName(item: JsonObject): string {
+  const title = text(item.title);
+  const number = fmtNum(num(item.number));
+  const kind = text(item.kind);
+  const name =
+    kind === "smartart"
+      ? t("SmartArt {0}", number)
+      : kind === "new_chart"
+        ? title
+          ? t("新式图表「{0}」", title)
+          : t("新式图表 {0}", number)
+        : title
+          ? t("图表「{0}」", title)
+          : t("图表 {0}", number);
+  const sheet = text(item.sheet);
+  return sheet ? t("{0} · {1}", sheet, name) : name;
 }
 
 // ---------------------------------------------------------------------------
@@ -2729,6 +2771,13 @@ function renderDetail(): void {
         numberingLine.style.margin = "2px 0 0";
         numberingLine.textContent = file.numberingNotice;
         nameTd.append(numberingLine);
+      }
+      if (file.graphicsNotice) {
+        const graphicsLine = document.createElement("div");
+        graphicsLine.className = "tk-note warn";
+        graphicsLine.style.margin = "2px 0 0";
+        graphicsLine.textContent = file.graphicsNotice;
+        nameTd.append(graphicsLine);
       }
       tr.append(nameTd);
       // 状态是枚举，用徽章上色；纯文字的「未生成」和「已生成」在窄表里几乎分不出轻重。

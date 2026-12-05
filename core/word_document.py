@@ -1416,6 +1416,7 @@ def write_bilingual_docx(
     keep_numbering: bool = False,
     numbering_templates: dict[str, str] | None = None,
     numbering_callback=None,
+    chart_callback=None,
 ) -> Path:
     """Write a bilingual Word document to the output directory.
 
@@ -1796,7 +1797,7 @@ def write_bilingual_docx(
     doc.save(str(out_path))
     from core.word_charts import write_charts_after_save
 
-    write_charts_after_save(
+    chart_stats = write_charts_after_save(
         out_path,
         translations,
         target_lang=target_lang,
@@ -1804,6 +1805,8 @@ def write_bilingual_docx(
         translation_only=output_translation_only,
         log_callback=log_callback,
     )
+    if chart_callback is not None and chart_stats is not None:
+        chart_callback(chart_stats)
     if marked_write_count:
         logger.info(f"Word 写回：{out_path.name} 有 {marked_write_count} 处按标记保留了段内格式")
     if flagged_count:

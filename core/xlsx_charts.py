@@ -22,6 +22,8 @@ from loguru import logger
 from core import xlsx_patcher as xp
 from core.office_graphics import (
     KIND_CHART,
+    left_item,
+    left_untranslated,
     FoundGraphic,
     GraphicScan,
     find_graphics,
@@ -66,6 +68,8 @@ class ChartWriteStats:
     texts: int = 0
     new_charts: int = 0
     failed: list[str] = field(default_factory=list)
+    #: 同上，写成任务记录里的一项（core/office_graphics.left_item），任务详情用。
+    failed_items: list[dict[str, object]] = field(default_factory=list)
     review: list[str] = field(default_factory=list)
 
 
@@ -135,6 +139,22 @@ def collect_chart_units(
     return units, found.new_charts
 
 
+def graphics_left_untranslated(xlsx_path: str | Path, *, translating: bool) -> list[dict[str, object]]:
+    """这本工作簿里不会翻的图表和 SmartArt（任务详情「这几个图表没翻」），只读不改。"""
+    items: list[dict[str, object]] = []
+    with OpcPackage(Path(xlsx_path)) as package:
+        parts = OpcParts(package)
+        seen: set[str] = set()
+        for sheet, drawing in _workbook_hosts(parts):
+            root = parts.root(drawing)
+            if root is None:
+                continue
+            scan = GraphicScan()
+            find_graphics(parts, drawing, root, app="Excel", seen=seen, scan=scan)
+            items.extend(left_untranslated(scan, translating=translating, sheet=sheet))
+    return items
+
+
 def _clean(source: str, value: str) -> str:
     return xp._ILLEGAL_XML_CHAR_RE.sub("", extract_replace_translation(value)).strip()
 
@@ -202,6 +222,7 @@ def apply_chart_translations(
             label = outcome.found.label
             if outcome.problem:
                 stats.failed.append(f"{sheet.sheet} · {label}")
+                stats.failed_items.append(left_item(outcome.found, sheet=sheet.sheet))
                 continue
             if outcome.written or outcome.review:
                 if outcome.found.kind == KIND_CHART:
@@ -239,6 +260,7 @@ __all__ = [
     "ChartWriteStats",
     "apply_chart_translations",
     "collect_chart_units",
+    "graphics_left_untranslated",
     "log_chart_summary",
     "scan_workbook",
 ]

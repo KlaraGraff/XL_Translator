@@ -20,6 +20,8 @@ from loguru import logger
 from core.internal_switches import OFFICE_CHARTS, is_enabled
 from core.office_graphics import (
     KIND_CHART,
+    left_item,
+    left_untranslated,
     GraphicScan,
     find_graphics,
     looks_translated,
@@ -55,6 +57,8 @@ class ChartWriteStats:
     texts: int = 0
     new_charts: int = 0
     failed: list[str] = field(default_factory=list)
+    #: 同上，写成任务记录里的一项（core/office_graphics.left_item），任务详情用。
+    failed_items: list[dict[str, object]] = field(default_factory=list)
     review: list[str] = field(default_factory=list)
 
 
@@ -98,6 +102,18 @@ def collect_chart_segments(
     return segments, scan.new_charts
 
 
+def graphics_left_untranslated(path: str | Path, *, failed: list[dict[str, object]] | None = None) -> list[dict[str, object]]:
+    """这份文档里不会翻的图表和 SmartArt（任务详情「这几个图表没翻」），只读不改。
+
+    开关关着时是所有带字的，开着时只剩新式图表；``failed`` 是写完核对没通过、保持原文的那几个。
+    """
+    with _Package(Path(path)) as package:
+        scan = _scan(OpcParts(package), coverage=None)
+    items = left_untranslated(scan, translating=enabled())
+    items.extend(failed or [])
+    return items
+
+
 def _clean(source: str, value: str) -> str:
     return extract_replace_translation(value).strip()
 
@@ -123,6 +139,7 @@ def apply_chart_translations(
         for outcome in write_graphics(package, scan.graphics, lookup, context):
             if outcome.problem:
                 stats.failed.append(outcome.found.label)
+                stats.failed_items.append(left_item(outcome.found))
                 continue
             if not outcome.written:
                 continue
@@ -147,10 +164,10 @@ def write_charts_after_save(
     translation_only: bool,
     untranslated_only: bool = False,
     log_callback: Callable[[str], None] | None = None,
-) -> None:
+) -> ChartWriteStats | None:
     """``write_bilingual_docx`` / 补译写完 ``doc.save`` 之后调：开关关着什么都不做。出错只告警，不连累正文。"""
     if not enabled():
-        return
+        return None
     from core.translation_coverage import resolve_coverage_source_lang
 
     coverage = (resolve_coverage_source_lang(source_lang), target_lang) if untranslated_only else None
@@ -163,9 +180,9 @@ def write_charts_after_save(
         logger.warning(f"写入 Word 图表和 SmartArt 失败：{exc!r}")
         if log_callback is not None:
             log_callback("[WARN] 图表和 SmartArt 写入失败，保持原文")
-        return
+        return None
     if log_callback is None:
-        return
+        return stats
     if stats.charts:
         log_callback(f"  → {name}：已翻译图表 {stats.charts} 个")
     if stats.smartarts:
@@ -176,6 +193,7 @@ def write_charts_after_save(
         log_callback(f"[WARN] {len(stats.failed)} 个图表写入后核对未通过，已保持原文")
     for line in stats.review:
         logger.info(f"[图表] 需复核：{line}")
+    return stats
 
 
 __all__ = [
@@ -185,5 +203,6 @@ __all__ = [
     "apply_chart_translations",
     "collect_chart_segments",
     "enabled",
+    "graphics_left_untranslated",
     "write_charts_after_save",
 ]

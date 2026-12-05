@@ -3196,7 +3196,7 @@ def write_bilingual_workbook(
             from core.xlsx_charts import apply_chart_translations
 
             try:
-                apply_chart_translations(
+                chart_stats = apply_chart_translations(
                     package,
                     translations=embedded_text.translations,
                     translation_only=output_translation_only,
@@ -3207,6 +3207,8 @@ def write_bilingual_workbook(
                     review_positions=review_positions,
                     log_callback=log_callback,
                 )
+                if stats is not None and chart_stats.failed:
+                    stats["charts_failed"] = list(chart_stats.failed_items)
             except Exception as exc:  # noqa: BLE001 - 图表写不了不该连累单元格的译文
                 logger.warning(f"写入图表和 SmartArt 失败：{exc!r}")
                 if log_callback:

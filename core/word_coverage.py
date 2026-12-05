@@ -328,6 +328,7 @@ def write_untranslated_docx(
     issue_callback=None,
     revision_mode: str = "skip",
     revision_callback=None,
+    chart_callback=None,
 ) -> Path:
     """Copy a Word document and insert translations only at source-only positions.
 
@@ -513,7 +514,7 @@ def write_untranslated_docx(
     doc.save(str(out_path))
     from core.word_charts import write_charts_after_save
 
-    write_charts_after_save(
+    chart_stats = write_charts_after_save(
         out_path,
         translations,
         target_lang=target_lang,
@@ -522,6 +523,8 @@ def write_untranslated_docx(
         untranslated_only=True,
         log_callback=log_callback,
     )
+    if chart_callback is not None and chart_stats is not None:
+        chart_callback(chart_stats)
     if log_callback:
         highlight_summary = ""
         if review_mark_map:

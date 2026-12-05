@@ -249,6 +249,32 @@ class ReviewEditEndToEndTests(IsolatedAppDataTestCase):
         # 图表标题也翻了（假模型的译文是「Text 数字」）。
         self.assertIn("<a:t>Text ", chart_part(output, "word/charts/chart1.xml").decode())
 
+    def _graphics_left(self, status: dict) -> list:
+        files = (status.get("result") or {}).get("files") or []
+        return [item for entry in files for item in entry.get("graphics_left") or []]
+
+    def test_task_lists_graphics_left_untranslated(self) -> None:
+        """任务详情「这几个图表没翻」：开关关着列出全部带字的图表和 SmartArt，开着只剩新式图表。"""
+        from core.internal_switches import OFFICE_CHARTS, env_name
+        from tests.office_chart_samples import excel_with_chart, word_with_chart
+
+        excel = excel_with_chart(self.root / "left.xlsx", new_chart=True)
+        word = word_with_chart(self.root / "left.docx")
+        with patch.dict("os.environ", {env_name(OFFICE_CHARTS): "0"}):
+            self.assertEqual(
+                self._graphics_left(self._run("excel", excel)),
+                [
+                    {"kind": "chart", "title": "各产品销售额", "number": 1, "sheet": "销售"},
+                    {"kind": "new_chart", "title": "Waterfall", "number": 1, "sheet": "销售"},
+                ],
+            )
+            self.assertEqual(
+                [item["kind"] for item in self._graphics_left(self._run("word", word))], ["chart", "smartart"]
+            )
+        with patch.dict("os.environ", {env_name(OFFICE_CHARTS): "1"}):
+            self.assertEqual([item["kind"] for item in self._graphics_left(self._run("excel", excel))], ["new_chart"])
+            self.assertEqual(self._graphics_left(self._run("word", word)), [])
+
     def test_subtitle_rewrite_writes_the_edit_without_the_model(self) -> None:
         path = self.root / "c.srt"
         _make_srt(path)

@@ -3590,6 +3590,7 @@ class WordTaskRunner(TextRunnerSharedMixin, BaseTaskRunner):
             # 这份是真正要写出去的那一份，数对不上就按实际的报。
             revision_stats_box: list[RevisionWriteStats] = []
             numbering_stats: NumberingWriteStats | None = None
+            chart_stats_box: list = []
             if self._untranslated_only:
                 coverage_plan = coverage_plans[index] if index < len(coverage_plans) else None
                 if coverage_plan is None:
@@ -3622,6 +3623,7 @@ class WordTaskRunner(TextRunnerSharedMixin, BaseTaskRunner):
                     ),
                     revision_mode=self._revision_mode,
                     revision_callback=revision_stats_box.append,
+                    chart_callback=chart_stats_box.append,
                 )
             else:
                 numbering_box: list[NumberingWriteStats] = []
@@ -3658,6 +3660,7 @@ class WordTaskRunner(TextRunnerSharedMixin, BaseTaskRunner):
                     layout_only_cells=self._layout_only_cells or None,
                     revision_mode=self._revision_mode,
                     revision_callback=revision_stats_box.append,
+                    chart_callback=chart_stats_box.append,
                     keep_numbering=True,
                     numbering_templates=self._numbering_templates(
                         engine, source_path, target_lang, file_source_lang, file_item.name
@@ -3723,6 +3726,8 @@ class WordTaskRunner(TextRunnerSharedMixin, BaseTaskRunner):
                     if revision_stats is not None
                     else {}
                 ),
+                # 没翻的图表和 SmartArt（core/word_charts.py），界面在这份文件下面提醒。
+                **_graphics_left_record(source_path, chart_stats_box),
                 # 保留自动编号的结果；双语出现第 5 级及以下时带 notice，界面在这份文件下面提醒。
                 "numbering": _numbering_record(
                     numbering_stats,
@@ -3964,6 +3969,8 @@ class WordTaskRunner(TextRunnerSharedMixin, BaseTaskRunner):
                         "heading_text": str(front_matter.get("heading_text") or ""),
                     },
                     "review_items": list(raw.get("issues") or []),
+                    # 没翻的图表和 SmartArt：任务历史里的这份文件下面也要提醒。
+                    **({"graphics_left": list(raw["graphics_left"])} if raw.get("graphics_left") else {}),
                     "error": readable_error,
                     # 停止后才有：产物里还是原文的段落数（与续译检测同一口径），
                     # 界面据此把这一行标成「部分翻译」。没有就不带这个键。
@@ -4222,6 +4229,19 @@ def _build_prepared_word_source(
         numbering_kept=normalized.stats.numbering_kept,
         numbering_fallback_messages=tuple(numbering_fallback_messages),
     )
+
+
+def _graphics_left_record(source_path, chart_stats_box: list) -> dict:
+    """逐文件结果里「这几个图表没翻」的那一项；没有就不带这个键。只是提示，读不出来就不提示。"""
+    from core.word_charts import graphics_left_untranslated
+
+    failed = [name for stats in chart_stats_box for name in stats.failed_items]
+    try:
+        items = graphics_left_untranslated(source_path, failed=failed)
+    except Exception as exc:  # noqa: BLE001 - 只是提示
+        logger.debug(f"清点没翻的图表失败 {source_path}：{exc!r}")
+        return {}
+    return {"graphics_left": items} if items else {}
 
 
 def _numbering_record(stats: NumberingWriteStats | None, *, translation_only: bool) -> dict:

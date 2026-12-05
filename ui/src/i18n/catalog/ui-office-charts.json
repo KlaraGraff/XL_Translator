@@ -1,0 +1,10 @@
+{
+  "这些图表和 SmartArt 里的字没有翻译，保持原文：{0}": {"en": "Text in these charts and SmartArt graphics was not translated and stays in the original language: {0}", "fr": "Le texte de ces graphiques et SmartArt n'a pas été traduit et reste dans la langue d'origine : {0}"},
+  "这些新式图表（瀑布图、旭日图等）暂不支持翻译，图里的字保持原文：{0}": {"en": "These newer charts (waterfall, sunburst, etc.) cannot be translated yet; their text stays in the original language: {0}", "fr": "Ces graphiques récents (cascade, rayons de soleil, etc.) ne peuvent pas encore être traduits ; leur texte reste dans la langue d'origine : {0}"},
+  "{0} 等 {1} 个": {"en": "{0} and others ({1} in total)", "fr": "{0} et autres ({1} au total)"},
+  "SmartArt {0}": {"en": "SmartArt {0}", "fr": "SmartArt {0}"},
+  "图表「{0}」": {"en": "chart “{0}”", "fr": "graphique « {0} »"},
+  "图表 {0}": {"en": "chart {0}", "fr": "graphique {0}"},
+  "新式图表「{0}」": {"en": "newer chart “{0}”", "fr": "graphique récent « {0} »"},
+  "新式图表 {0}": {"en": "newer chart {0}", "fr": "graphique récent {0}"}
+}

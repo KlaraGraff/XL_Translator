@@ -46,6 +46,9 @@ class FoundGraphic:
     #: 「图表「销售额」」「SmartArt 1」：单元位置的开头。
     label: str
     graphic: GraphicText
+    #: 同类里的第几个（从 1 数）和图表标题（没有为空串）：任务详情按界面语言重拼名字用。
+    number: int = 0
+    title: str = ""
 
 
 @dataclass
@@ -53,6 +56,43 @@ class GraphicScan:
     graphics: list[FoundGraphic] = field(default_factory=list)
     #: 认不出、不翻的新式图表个数。
     new_charts: int = 0
+    #: 新式图表在文件里的名字（「图表 3」；没有名字的为空串），和个数一一对应。
+    new_chart_names: list[str] = field(default_factory=list)
+
+
+#: 任务详情里「这几个图表没翻」的每一项（界面按界面语言拼成「图表「销售额」」「SmartArt 1」「新式图表「图表 3」」）。
+LEFT_CHART = "chart"
+LEFT_SMARTART = "smartart"
+LEFT_NEW_CHART = "new_chart"
+
+
+def left_item(found: FoundGraphic, *, sheet: str = "") -> dict[str, object]:
+    """一个没翻的图表或 SmartArt，写成任务记录里的一项。"""
+    kind = LEFT_CHART if found.kind == KIND_CHART else LEFT_SMARTART
+    return {"kind": kind, "title": found.title, "number": found.number, "sheet": sheet}
+
+
+def left_untranslated(scan: GraphicScan, *, translating: bool, sheet: str = "") -> list[dict[str, object]]:
+    """这个文件里没翻的图表和 SmartArt：开关关着时是所有带字的，开着时只剩新式图表。"""
+    items: list[dict[str, object]] = []
+    if not translating:
+        items.extend(left_item(found, sheet=sheet) for found in scan.graphics if found.graphic.units())
+    for number, name in enumerate(scan.new_chart_names, start=1):
+        items.append({"kind": LEFT_NEW_CHART, "title": name, "number": number, "sheet": sheet})
+    return items
+
+
+def _frame_name(element) -> str:
+    """图形框在文件里的名字：Excel 的 ``xdr:cNvPr``、Word 的 ``wp:docPr``，往上找几层。"""
+    node = element.getparent()
+    for _level in range(8):
+        if node is None:
+            break
+        for item in node.iter():
+            if isinstance(item.tag, str) and item.tag.rsplit("}", 1)[-1] in ("cNvPr", "docPr") and item.get("name"):
+                return str(item.get("name"))
+        node = node.getparent()
+    return ""
 
 
 def _in_fallback(element) -> bool:
@@ -92,6 +132,7 @@ def find_graphics(
             continue
         if element.tag == CX_CHART:
             scan.new_charts += 1
+            scan.new_chart_names.append(_clip(_frame_name(element)))
             continue
         if element.tag == C_CHART:
             number = sum(1 for item in scan.graphics if item.kind == KIND_CHART) + 1
@@ -104,7 +145,7 @@ def find_graphics(
                 label = f"{prefix}图表「{title}」"
                 found = ChartText(parts, found.part, found.root, label, app=app)
             seen.add(found.part)
-            scan.graphics.append(FoundGraphic(KIND_CHART, label, found))
+            scan.graphics.append(FoundGraphic(KIND_CHART, label, found, number, title))
             continue
         number = sum(1 for item in scan.graphics if item.kind == KIND_SMARTART) + 1
         label = f"{prefix}SmartArt {number}"
@@ -112,7 +153,7 @@ def find_graphics(
         if diagram is None or diagram.part in seen:
             continue
         seen.add(diagram.part)
-        scan.graphics.append(FoundGraphic(KIND_SMARTART, label, diagram))
+        scan.graphics.append(FoundGraphic(KIND_SMARTART, label, diagram, number))
 
 
 def unit_source(unit: PptxUnit) -> str:
@@ -227,6 +268,11 @@ def translations_lookup(translations: Mapping[str, str], clean: Callable[[str, s
 
 
 __all__ = [
+    "LEFT_CHART",
+    "LEFT_NEW_CHART",
+    "LEFT_SMARTART",
+    "left_item",
+    "left_untranslated",
     "KIND_CHART",
     "KIND_SMARTART",
     "FoundGraphic",
