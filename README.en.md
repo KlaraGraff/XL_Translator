@@ -4,7 +4,7 @@
 
 # Translator
 
-**Translate Excel, Word, PowerPoint, PDF and CAD drawings with large language models, written back into the original format**
+**Free, open-source document translation: Excel, Word, PowerPoint, PDF, CAD drawings, subtitles and text files, with translations written straight back into the original file. Need another format? Write an extension.**
 
 [![Latest release](https://img.shields.io/github/v/release/KlaraGraff/XL_Translator?label=release&color=C8582F)](https://github.com/KlaraGraff/XL_Translator/releases/latest)
 [![Platforms](https://img.shields.io/badge/platform-macOS%20%7C%20Windows-4A4A4A)](https://github.com/KlaraGraff/XL_Translator/releases/latest)
@@ -17,19 +17,27 @@
 
 </div>
 
-![Drop a folder: files are listed by type and started together](docs/images/readme/app-batch.png)
+![Drop a folder: files are listed by type and started together](docs/images/readme/en/app-batch.png)
+
+- **Your file format stays intact**: translations are written back into the original file, keeping layout, equations and numbering as far as possible; bilingual or translation only.
+- **Formats are extensible**: Excel, Word, PowerPoint, PDF, CAD, subtitles and text are built in; for anything else, write an extension and it gets the same full translation pipeline.
+- **Your choice of model**: cloud or local (OpenAI, Claude, DeepSeek, Ollama and more); files are processed on your machine.
+- **Your own rules**: custom translation rules, glossary and translation memory, getting more accurate with use.
+- **Free and open source**: MIT license.
 
 ## Supported files
+
+Excel, Word, PowerPoint, PDF, CAD, subtitles and text are built in; other formats are added with extensions (last row of the table).
 
 | File | Formats | After translation |
 |---|---|---|
 | Excel | `.xlsx` `.xls` | Bilingual or translation only; cell formatting kept; sheet names and formula values can be translated |
 | Word | `.docx` `.doc` | Bilingual or translation only; equations, automatic numbering, tables, headers and footers kept |
-| PowerPoint | `.pptx` `.ppt` and more | Translation only or bilingual; text boxes grow or the font shrinks when text does not fit |
+| PowerPoint | `.pptx` `.ppt` `.pptm` `.ppsx` `.potx` `.pps` | Translation only or bilingual; text boxes grow or the font shrinks when text does not fit |
 | PDF and images | `.pdf` `.png` `.jpg` and more | Method chosen per page: text pages reflowed or replaced in place, scanned pages redrawn by an image model, then merged into one PDF |
 | CAD drawings | `.dxf` `.dwg` | Translation only or bilingual; long text shrinks to stay inside frames and clear of nearby text |
-| Subtitles, text | `.srt` `.vtt` `.ass` `.txt` `.md` | Extensions included with the app; subtitle timecodes unchanged |
-| Any other format | Write an extension | Only reading and writing back; same translation quality as the built-in formats (see below) |
+| Subtitles, text | `.srt` `.vtt` `.ass` `.ssa` `.txt` `.md` | Extensions included with the app; subtitle timecodes unchanged |
+| Any other format | Write an extension, or install one someone else wrote | Only reading and writing back; same translation quality as the built-in formats (see below) |
 
 ### Adding a format with an extension
 
@@ -49,13 +57,13 @@ All of these are output files translated by a real model, with no manual edits. 
 
 ![PDF paper, original and translation](docs/images/readme/result-paper-pdf.png)
 
-**Bill of quantities (Excel, Chinese to French, bilingual)**: merged cells, partly bold cells and number formats unchanged.
+**Bill of quantities (Excel, English to Chinese, bilingual)**: merged cells, partly bold cells and number formats unchanged.
 
-![Excel bill of quantities, bilingual](docs/images/readme/result-boq.png)
+![Excel bill of quantities, bilingual](docs/images/readme/en/result-boq.png)
 
-**Floor plan (CAD, Chinese to French)**: door and window schedule, notes and labels written back in place; long translations shrink to fit.
+**Floor plan (CAD, English to Chinese)**: door and window schedule, notes and labels written back in place; long translations shrink to fit.
 
-![CAD floor plan, original and translation](docs/images/readme/result-cad.png)
+![CAD floor plan, original and translation](docs/images/readme/en/result-cad.png)
 
 ## How translation quality is kept
 
@@ -82,7 +90,7 @@ Each rule can be limited to language pairs and file types, and before saving it 
 
 | | |
 |---|---|
-| ![My rules](docs/images/readme/app-rules.png) | ![New rule](docs/images/readme/app-rules-edit.png) |
+| ![My rules](docs/images/readme/en/app-rules.png) | ![New rule](docs/images/readme/en/app-rules-edit.png) |
 | Rule list: status, scope and hits in the last task | New rule: try it on a sample sentence before saving |
 
 ## Models
@@ -101,9 +109,9 @@ Files are read and written on your computer. Only the text to translate (page im
 
 | | |
 |---|---|
-| ![Excel](docs/images/readme/app-excel.png) | ![PDF and images](docs/images/readme/app-pdf.png) |
+| ![Excel](docs/images/readme/en/app-excel.png) | ![PDF and images](docs/images/readme/en/app-pdf.png) |
 | Excel: pick files, choose languages and output on the right | PDF: results per page; any page can be regenerated |
-| ![CAD drawings](docs/images/readme/app-cad.png) | ![Tasks](docs/images/readme/app-tasks.png) |
+| ![CAD drawings](docs/images/readme/en/app-cad.png) | ![Tasks](docs/images/readme/en/app-tasks.png) |
 | CAD: write-back options on the right | Tasks: run several at once; a stopped task can finish only what is left |
 
 ## Download and install

@@ -27,6 +27,9 @@ JOBS = [
     ("paper.pdf", "en", "zh", ()),
     ("boq.xlsx", "zh", "fr", ()),
     ("floor_plan.dxf", "zh", "fr", ("cad_display_mode=translation",)),
+    # 英文版 README 的对照图：英文样本译成中文（make_boq_en.py、make_floor_plan_en.py 生成）
+    ("boq_en.xlsx", "en", "zh", ()),
+    ("floor_plan_en.dxf", "en", "zh", ("cad_display_mode=translation",)),
 ]
 
 

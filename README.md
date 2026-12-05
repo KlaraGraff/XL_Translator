@@ -4,7 +4,7 @@
 
 # Translator
 
-**用大模型翻译 Excel、Word、PPT、PDF 和 CAD 图纸，译文写回原文件格式**
+**开源免费的文档翻译软件：Excel、Word、PPT、PDF、CAD 图纸、字幕、文本都能翻，译文直接写回原文件。你要的格式不在其中？写个扩展就能加。**
 
 [![最新版本](https://img.shields.io/github/v/release/KlaraGraff/XL_Translator?label=%E6%9C%80%E6%96%B0%E7%89%88%E6%9C%AC&color=C8582F)](https://github.com/KlaraGraff/XL_Translator/releases/latest)
 [![平台](https://img.shields.io/badge/%E5%B9%B3%E5%8F%B0-macOS%20%7C%20Windows-4A4A4A)](https://github.com/KlaraGraff/XL_Translator/releases/latest)
@@ -19,17 +19,25 @@
 
 ![拖入一个文件夹，各类文件按类型列出，一次全部开始](docs/images/readme/app-batch.png)
 
+- **文件格式不变**：译文写回原文件，格式、版式、公式、编号尽量原样保留；可选双语对照或仅译文。
+- **格式可以扩展**：内置 Excel、Word、PPT、PDF、CAD、字幕和文本；其他格式写个扩展接入，同样用上全套翻译质量。
+- **模型自己选**：云端或本地模型都行（OpenAI、Claude、DeepSeek、Ollama 等），文件在本机处理。
+- **按你的规则翻**：自定义翻译规则、术语和记忆库，越用越准。
+- **开源免费**：MIT 许可证。
+
 ## 支持的文件
+
+内置 Excel、Word、PPT、PDF、CAD、字幕和文本；其他格式用扩展接入（见下表最后一行）。
 
 | 文件 | 格式 | 翻译后 |
 |---|---|---|
 | Excel | `.xlsx` `.xls` | 双语对照或仅译文；保留单元格格式，可翻译工作表名和公式显示值 |
 | Word | `.docx` `.doc` | 双语对照或仅译文；公式、自动编号、表格、页眉页脚原样保留 |
-| PPT | `.pptx` `.ppt` 等 | 仅译文或双语对照；译文放不下时加高文本框或缩小字号 |
+| PPT | `.pptx` `.ppt` `.pptm` `.ppsx` `.potx` `.pps` | 仅译文或双语对照；译文放不下时加高文本框或缩小字号 |
 | PDF 与图片 | `.pdf` `.png` `.jpg` 等 | 逐页选择方式：文字页重排或原位替换，扫描页由图像模型重绘，最后合成一份 PDF |
 | CAD 图纸 | `.dxf` `.dwg` | 仅译文或双语对照；译文过长时自动缩小，不压图框和相邻文字 |
-| 字幕、文本 | `.srt` `.vtt` `.ass` `.txt` `.md` | 随应用提供的扩展；字幕时间码不变 |
-| 其他格式 | 自己写一个扩展 | 只写读取和写回，翻译效果与内置格式相同（见下） |
+| 字幕、文本 | `.srt` `.vtt` `.ass` `.ssa` `.txt` `.md` | 随应用提供的扩展；字幕时间码不变 |
+| 其他格式 | 写一个扩展，或装别人写好的 | 只写读取和写回，翻译效果与内置格式相同（见下） |
 
 ### 用扩展接入新格式
 
