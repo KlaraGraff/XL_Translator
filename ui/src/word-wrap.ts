@@ -28,8 +28,8 @@ const SKIP = "script, style, textarea, pre, code, svg, [contenteditable], .no-wo
  * 新加界面用词被切开时（ui_text_fit_check 的「中文词中间断行」看不出来，词典认为那是词界），往这里加。
  */
 export const KEEP_WORDS = [
-  "单元格", "工作表", "工作簿", "工作区", "记忆库", "术语表", "文本框", "文件夹", "页眉", "页脚",
-  "审校", "进行中", "排队中", "翻译中", "读取中", "处理中", "导入中", "导出中",
+  "单元格", "工作表", "工作簿", "工作区", "记忆库", "术语表", "文本框", "文件夹", "页眉", "页脚", // i18n-ignore
+  "审校", "进行中", "排队中", "翻译中", "读取中", "处理中", "导入中", "导出中", // i18n-ignore
 ];
 const KEEP_RE = new RegExp(KEEP_WORDS.join("|"), "gu");
 
