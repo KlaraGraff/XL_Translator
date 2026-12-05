@@ -1,0 +1,10 @@
+[
+  {
+    "sample": "paper.pdf",
+    "from": "en",
+    "to": "zh",
+    "seconds": 0.9,
+    "exit": 3,
+    "outputs": []
+  }
+]
