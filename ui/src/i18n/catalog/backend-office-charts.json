@@ -5,5 +5,7 @@
   "图表和 SmartArt 写入失败，保持原文": {"en": "Charts and SmartArt could not be written and were left in the original language", "fr": "Impossible d'écrire les graphiques et SmartArt : ils restent dans la langue d'origine"},
   "  → {0}：另有图表文字 {1} 处待翻译": {"en": "  → {0}: {1} more chart text(s) to translate", "fr": "  → {0} : {1} texte(s) de graphique de plus à traduire"},
   "  → {0}：{1} 个新式图表（瀑布图、旭日图等）暂不支持翻译，保持原文": {"en": "  → {0}: {1} newer chart(s) (waterfall, sunburst, etc.) cannot be translated yet and were left as is", "fr": "  → {0} : {1} graphique(s) récent(s) (cascade, rayons de soleil, etc.) ne peuvent pas encore être traduits et restent tels quels"},
-  "{0}：图表读取失败，图表里的文字保持原文。": {"en": "{0}: the charts could not be read; their text was left in the original language.", "fr": "{0} : impossible de lire les graphiques ; leur texte reste dans la langue d'origine."}
+  "{0}：图表读取失败，图表里的文字保持原文。": {"en": "{0}: the charts could not be read; their text was left in the original language.", "fr": "{0} : impossible de lire les graphiques ; leur texte reste dans la langue d'origine."},
+  "  → {0}：已翻译图表 {1} 个": {"en": "  → {0}: translated {1} chart(s)", "fr": "  → {0} : {1} graphique(s) traduit(s)"},
+  "  → {0}：已翻译 SmartArt 图形 {1} 个": {"en": "  → {0}: translated {1} SmartArt graphic(s)", "fr": "  → {0} : {1} graphique(s) SmartArt traduit(s)"}
 }

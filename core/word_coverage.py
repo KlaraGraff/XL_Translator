@@ -511,6 +511,17 @@ def write_untranslated_docx(
     apply_east_asian_language(doc, target_lang)
     renumber_duplicate_revision_ids(doc)
     doc.save(str(out_path))
+    from core.word_charts import write_charts_after_save
+
+    write_charts_after_save(
+        out_path,
+        translations,
+        target_lang=target_lang,
+        source_lang=source_lang,
+        translation_only=output_translation_only,
+        untranslated_only=True,
+        log_callback=log_callback,
+    )
     if log_callback:
         highlight_summary = ""
         if review_mark_map:

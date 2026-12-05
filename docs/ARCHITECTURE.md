@@ -59,7 +59,7 @@
 | `core/task_runner_messages.py` | 执行器发给任务管理器的消息类型（进度、状态、日志、完成、出错、已停止……） |
 | `core/task_runner.py` | Excel 执行器 |
 | `core/word_task_runner.py` | Word 执行器 |
-| `core/pptx_charts.py`、`core/pptx_smartart.py`、`core/office_graphics.py`、`core/xlsx_charts.py` | 图表和 SmartArt 的取字、写回：PPT、Word、Excel 共用前两个（包的读法是 `core/opc_package.py` 的 `OpcParts`）；`core/office_graphics.py` 在 Word、Excel 里找到它们，`core/xlsx_charts.py` 是 Excel 那一段（缓存跟着格子的译文）。内部开关 `office_charts` |
+| `core/pptx_charts.py`、`core/pptx_smartart.py`、`core/office_graphics.py`、`core/xlsx_charts.py`、`core/word_charts.py` | 图表和 SmartArt 的取字、写回：PPT、Word、Excel 共用前两个（包的读法是 `core/opc_package.py` 的 `OpcParts`）；`core/office_graphics.py` 在 Word、Excel 里找到它们，`core/xlsx_charts.py` 是 Excel 那一段（缓存跟着格子的译文），`core/word_charts.py` 是 Word 那一段（正文保存后再改图表部件）。内部开关 `office_charts` |
 | `core/pdf_image_translation.py` | PDF 与图片执行器（按页出图、复核、单页重跑） |
 | `core/pdf_inplace_pages.py` / `pdf_image_generation.py` / `pdf_page_actions.py` | PDF 执行器的三块：原位替换逐页、生图与审图尝试、单页重译与换回 |
 | `core/cad_task_runner.py` + `core/cad_translation.py` + `api/cad_plugin.py` | CAD 执行器、DWG/DXF 处理、外部 CAD 插件探测 |
