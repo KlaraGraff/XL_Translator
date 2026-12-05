@@ -5,7 +5,6 @@ import { createButton, createField, createHintBadge, createSegmented, createText
 import { t } from "../i18n";
 import { showPathWithMiddleEllipsis } from "../path-input";
 import { isExtSurface } from "../surface-descriptors";
-import { fitPlaceholder } from "../text-fit";
 import { el, nestedPatch, redactedText, text, type JsonObject } from "./workspace-util";
 import { open } from "@tauri-apps/plugin-dialog";
 import { type Surface, type SurfaceState, extSettingsPatch, outputRecord, outputSettingPathPrefix, persistSettingsOrRevert, rerender } from "./workspace";
@@ -16,7 +15,7 @@ function outputSettingPatch(surface: Surface, name: string, value: unknown): Jso
 }
 
 /** 输出位置：先选译文放在单独任务文件夹还是源文件夹，再选单独任务文件夹的首选根目录。
- * 首选位置失效时，备用根目录和桌面由后端自动接管；备用位置对两种译文存放方式都生效。 */
+ * 首选位置写不进时后端自动改存到桌面，结果横幅和任务详情会提示（「备用输出文件夹」12-04 删除）。 */
 export function buildOutputLocation(surface: Surface, st: SurfaceState, active: boolean): HTMLElement {
   const container = el("div");
   const outputMode = createSegmented({
@@ -47,7 +46,7 @@ export function buildOutputLocation(surface: Surface, st: SurfaceState, active: 
           title: t("确认直接放回源文件夹？"),
           body: [
             t("译文会和源文件放在一起，源文件不会被覆盖。"),
-            t("源文件夹无法写入时，仍会使用备用输出文件夹，最后退回桌面。"),
+            t("源文件夹无法写入时，会改存到桌面，并在结果里提示。"),
           ],
           actions: [
             { label: t("取消") },
@@ -90,7 +89,7 @@ export function buildOutputLocation(surface: Surface, st: SurfaceState, active: 
 
   if (st.outputMode === "source_folder") {
     const note = el("p", "rp-note");
-    note.textContent = t("当前会直接放回源文件夹；写入失败时使用下面的备用输出文件夹，最后退回桌面。");
+    note.textContent = t("当前会直接放回源文件夹；写入失败时改存到桌面。");
     container.append(note);
   } else if (st.useCustomOutputDir) {
     const { root, input } = createTextField({
@@ -143,56 +142,6 @@ export function buildOutputLocation(surface: Surface, st: SurfaceState, active: 
     line.append(root, browseBtn);
     container.append(line);
   }
-
-  const fallbackInput = createTextField({
-    label: "",
-    value: st.fallbackOutputDir,
-    placeholder: t("未设置，失败时使用桌面"),
-    disabled: active,
-    onInput: (value) => { st.fallbackOutputDir = value; },
-  });
-  fitPlaceholder(fallbackInput.input, t("未设置，失败时使用桌面"), t("未设置"));
-  const saveFallbackDir = (): void => {
-    const prevDir = text(outputRecord(surface).fallback_output_dir);
-    void persistSettingsOrRevert(
-      surface,
-      outputSettingPatch(surface, "fallback_output_dir", st.fallbackOutputDir),
-      () => { st.fallbackOutputDir = prevDir; },
-      t("备用输出文件夹"),
-    );
-  };
-  fallbackInput.input.addEventListener("change", saveFallbackDir);
-  const relayoutFallback = showPathWithMiddleEllipsis(fallbackInput.input, () => st.fallbackOutputDir);
-  const browseFallback = createButton({
-    label: t("选择"),
-    icon: "folder",
-    size: "mini",
-    disabled: active,
-    onClick: () => void (async () => {
-      let picked: unknown;
-      try {
-        picked = await open({ title: t("选择备用输出文件夹"), directory: true, multiple: false, defaultPath: st.fallbackOutputDir.trim() || undefined });
-      } catch (error) {
-        showToast({ message: redactedText((error as Error)?.message, t("选择备用输出文件夹失败。")), error: true });
-        return;
-      }
-      if (typeof picked !== "string" || !picked.trim()) return;
-      st.fallbackOutputDir = picked;
-      fallbackInput.input.value = picked;
-      relayoutFallback();
-      saveFallbackDir();
-    })(),
-  });
-  // 「.hint」是「?」角标的类名（15px 圆圈），不能拿来装整句文字，否则会被挤成一字一行。
-  // 备用文件夹和上面两项一样走 .field（名称 + 角标），说明小字用右栏统一的 .rp-note。
-  fallbackInput.root.classList.add("out-dir-input");
-  fallbackInput.input.setAttribute("aria-label", t("备用输出文件夹"));
-  const fallbackLine = el("div", "out-dir");
-  fallbackLine.append(fallbackInput.root, browseFallback);
-  const fallback = createField(t("备用输出文件夹"), fallbackLine);
-  fallback.classList.add("out-dir-fallback");
-  fallback.querySelector("label")?.append(createHintBadge(t("首选位置无法创建或写入时使用；如果这里也不可用，程序会自动退回桌面。")));
-  container.append(fallback);
 
   const metadataHint = el("p", "rp-note");
   metadataHint.textContent = t("翻译参数会自动写入输出文件属性，方便以后直接识别和继续翻译。");

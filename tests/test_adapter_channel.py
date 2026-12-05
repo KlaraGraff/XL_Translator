@@ -7,6 +7,7 @@ review entries ``write`` reports back.
 from __future__ import annotations
 
 from pathlib import Path
+
 from unittest.mock import patch
 
 import pytest
@@ -15,7 +16,7 @@ from api.surfaces.adapter import AdapterSurface
 from api.surfaces.base import RunnerRequest
 from api.task_contracts import TaskOptions
 from core.document_config import build_document_config_export_payload
-from core import tm_manager
+from core import bilingual_writer, tm_manager
 from core.adapter_subprocess_host import SubprocessAdapterHost
 from core.format_adapter import AdapterManifestError, InProcessAdapterHost, load_manifest, parse_manifest
 from core.task_runner_messages import DoneMsg
@@ -101,18 +102,30 @@ def test_the_page_writes_to_its_own_output_location(tmp_path: Path):
     assert surface.build_runner(_runner_request(settings, source))._output_dir.parent == source
 
 
-def test_an_unusable_output_location_uses_the_configured_fallback(tmp_path: Path):
+def test_an_unusable_output_location_falls_back_to_the_desktop(tmp_path: Path, monkeypatch):
+    # 「备用输出文件夹」已删除（12-04）：首选位置写不进时直接改存桌面，旧设置里存的备用文件夹不再生效。
     blocker = tmp_path / "a-file"
     blocker.write_text("x", encoding="utf-8")
-    fallback = tmp_path / "fallback"
-    settings = AppSettings(target_lang="fr")
-    settings.extensions["echo"] = ExtensionSettings(
-        use_custom_output_dir=True,
-        custom_output_dir=str(blocker),
-        fallback_output_dir=str(fallback),
+    desktop = tmp_path / "Desktop"
+    desktop.mkdir()
+    monkeypatch.setattr(bilingual_writer, "desktop_output_root", lambda: desktop)
+    settings = AppSettings.model_validate(
+        {
+            "target_lang": "fr",
+            "extensions": {
+                "echo": {
+                    "use_custom_output_dir": True,
+                    "custom_output_dir": str(blocker),
+                    "fallback_output_dir": str(tmp_path / "old-fallback"),
+                }
+            },
+        }
     )
+    assert "fallback_output_dir" not in settings.model_dump()["extensions"]["echo"]
     runner = _surface().build_runner(_runner_request(settings, tmp_path / "docs"))
-    assert runner._output_dir.parent == fallback
+    assert runner._output_dir.parent == desktop
+    assert runner._fallback_used == "desktop"
+    assert not (tmp_path / "old-fallback").exists()
 
 
 def test_old_settings_files_read_without_the_new_fields():

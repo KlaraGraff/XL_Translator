@@ -76,18 +76,19 @@ def resolve_output_directory(
     source_root: str | Path,
     *,
     custom_output_dir: str | Path | None = None,
-    fallback_output_dir: str | Path | None = None,
     output_mode: str = OUTPUT_MODE_TASK_FOLDER,
     batch_output_dir: str | Path | None = None,
     primary_output_dir: str | Path | None = None,
 ) -> OutputDirectoryResolution:
     """Choose a writable output root without turning a bad path into task failure.
 
-    The primary location is tried first.  A configured fallback root is tried
-    next, and a task folder on the Desktop is always the final candidate.  In
+    The primary location is tried first; a task folder on the Desktop is the
+    only fallback (the user-chosen 「备用输出文件夹」 was removed 2026-12-04 to
+    simplify the output settings, old saved values are ignored).  In
     ``source_folder`` mode the source root itself is the primary location;
-    fallback candidates are task folders so a failed source folder does not
-    scatter files across the Desktop.
+    the Desktop candidate is a task folder so a failed source folder does not
+    scatter files across the Desktop.  When the Desktop is used,
+    ``fallback_used`` is ``"desktop"`` and the result says so to the user.
     """
     source = Path(source_root).expanduser()
     mode = output_mode if output_mode in {OUTPUT_MODE_TASK_FOLDER, OUTPUT_MODE_SOURCE_FOLDER} else OUTPUT_MODE_TASK_FOLDER
@@ -108,8 +109,6 @@ def resolve_output_directory(
             )
         )
 
-    if fallback_output_dir:
-        candidates.append(("fallback", build_output_dir(source, fallback_output_dir)))
     desktop_root = desktop_output_root()
     candidates.append(("desktop", build_output_dir(source, desktop_root)))
 
@@ -133,7 +132,7 @@ def resolve_output_directory(
         except (OSError, ValueError) as exc:
             attempts.append(f"{label}: {exc}")
 
-    raise OSError("首选位置、备用输出文件夹和桌面均无法写入")
+    raise OSError("首选位置和桌面均无法写入")
 
 
 def _ensure_owner_writable(path: Path) -> None:

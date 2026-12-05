@@ -531,8 +531,6 @@ export interface SurfaceState {
   outputMode: "task_folder" | "source_folder";
   useCustomOutputDir: boolean;
   customOutputDir: string;
-  /** 首选位置不可用时尝试的备用输出根目录；最终再退回桌面。 */
-  fallbackOutputDir: string;
   task: LocalTask | null;
   /** Older persisted tasks omit source paths; their results remain viewable but cannot start a new run. */
   historyOnly: boolean;
@@ -625,7 +623,6 @@ function freshState(surface: Surface): SurfaceState {
     outputMode: "task_folder",
     useCustomOutputDir: false,
     customOutputDir: "",
-    fallbackOutputDir: "",
     task: null,
     historyOnly: false,
     hasEverCompleted: false,
@@ -967,7 +964,6 @@ function applySettingsToStates(): void {
     st.outputMode = oneOf(text(outputSettings.output_mode), ["task_folder", "source_folder"] as const, "task_folder");
     st.useCustomOutputDir = Boolean(outputSettings.use_custom_output_dir);
     st.customOutputDir = text(outputSettings.custom_output_dir);
-    st.fallbackOutputDir = text(outputSettings.fallback_output_dir);
   }
   for (const [surface, st] of states) {
     if (isExtSurface(surface)) applyExtSettings(surface, st);
@@ -993,7 +989,6 @@ function applyExtSettings(surface: ExtSurface, st: SurfaceState): void {
   st.useCustomOutputDir = Boolean(saved.use_custom_output_dir);
   st.customOutputDir = text(saved.custom_output_dir);
   st.outputMode = oneOf(text(saved.output_mode), ["task_folder", "source_folder"] as const, "task_folder");
-  st.fallbackOutputDir = text(saved.fallback_output_dir);
 }
 
 /** 运行时注册的类型的目标语言、源语言和补充要求也能在「设置 · 翻译参数」里该类型的页签改，
@@ -1055,7 +1050,7 @@ let settingsDefaults: { app: JsonObject; extension: JsonObject } | null = null;
 /** 内置页右栏里能改的设置，按 `<页面>_<后缀>` 存；PDF 页的设置在 settings.pdf 一处。 */
 const PAGE_SETTING_SUFFIXES = ["source_lang", "target_lang", "domain_preset", "smart_context", "output", "review", "conversion"];
 /** 运行时注册类型的设置里，右栏能改的几项。 */
-const EXT_PAGE_SETTING_KEYS = ["source_lang", "target_lang", "domain_preset", "smart_context", "options", "use_custom_output_dir", "custom_output_dir", "output_mode", "fallback_output_dir"];
+const EXT_PAGE_SETTING_KEYS = ["source_lang", "target_lang", "domain_preset", "smart_context", "options", "use_custom_output_dir", "custom_output_dir", "output_mode"];
 /** settings.pdf 里不在 PDF 页右栏、而在「设置 · 翻译参数」里改的几项（重试、并发）。 */
 const PDF_NON_PAGE_KEY = /retry|concurrency/;
 
@@ -5275,14 +5270,20 @@ function finishTask(surface: Surface, task: TaskStatus): void {
           : task.state === "stopped" ? t("已生成的全部通过") : t("全部通过"),
     );
   }
-  if (generated > 0) clauses.push(t("输出至 {0}", outputPath));
-  const tone = resultTone(
+  // 首选位置写不进、改存到了桌面（core/runner_base.py 的 output_fallback）：放在最前面说，
+  // 不然用户去源文件旁边找不到译文。「打开输出目录」按钮照样指向实际写出的位置。
+  const savedToDesktop = text(result.output_fallback) === "desktop" && text(result.output_dir) !== "";
+  if (savedToDesktop) clauses.unshift(t("首选位置无法写入，已改存到桌面：{0}", outputPath));
+  else if (generated > 0) clauses.push(t("输出至 {0}", outputPath));
+  const baseTone = resultTone(
     task.state,
     generated,
     failed,
     review + pageProblems + untranslatedFiles + openIssues + unfinishedTexts,
     severityBucketed,
   );
+  // 改存到桌面不是译文问题，但用户得知道文件不在原来的位置：绿色横幅改黄色，状态词后面点明。
+  const tone: ResultTone = savedToDesktop && baseTone === "ok" ? "warn" : baseTone;
   // 完成汇总要用扫描期的图片/文本框计数。任务失败时不出这张卡：那种情况下
   // 「哪些没翻」根本说不准，横幅已经说了任务未完成。
   st.excelDoneNotice = surface === "excel" && tone !== "fail" ? buildExcelDoneNotice(st, result) : null;
@@ -5335,7 +5336,9 @@ function finishTask(surface: Surface, task: TaskStatus): void {
         ? t("需复核")
         : hints > 0
           ? t("有提示")
-          : "";
+          : savedToDesktop
+            ? t("已改存到桌面")
+            : "";
     st.bannerInfo = {
       title: stateWord === t("已完成")
         ? t("已生成 {0} 个文件", generated)

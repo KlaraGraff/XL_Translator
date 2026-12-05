@@ -118,7 +118,25 @@ class BaseTaskRunner:
         except queue.Empty:
             return None
         self._observe_for_ledger(message)
+        self._note_output_fallback(message)
         return message
+
+    def _note_output_fallback(self, message: Any) -> None:
+        """收尾消息带上「首选输出位置写不进、改存到了哪里」（``output_fallback``）。
+
+        各类 runner 记这件事的地方不一样（Excel/Word/PDF 的 ``_output_resolution``、扩展
+        格式的 ``_fallback_used``、CAD 的 ``_translation_identity``），在取消息这一侧统一读，
+        结果横幅和任务详情就能提示「已改存到桌面」并给出打开按钮。
+        """
+        if not isinstance(message, (DoneMsg, ErrorMsg, StoppedMsg)) or getattr(message, "output_fallback", "x"):
+            return
+        resolution = getattr(self, "_output_resolution", None)
+        used = str(getattr(resolution, "fallback_used", "") or "") if resolution is not None else ""
+        used = used or str(getattr(self, "_fallback_used", "") or "")
+        identity = getattr(self, "_translation_identity", None)
+        if not used and isinstance(identity, dict):
+            used = str(identity.get("fallback_used") or "")
+        message.output_fallback = used
 
     def _observe_for_ledger(self, message: Any) -> None:
         """阶段切换记进账本；任务收尾时把调用汇总和各阶段用时放进结果（``ledger``）。

@@ -407,7 +407,6 @@ class AdapterSurface(Surface):
         output_resolution = bilingual_writer.resolve_output_directory(
             request.source_root,
             custom_output_dir=custom_output_dir or None,
-            fallback_output_dir=saved.fallback_output_dir.strip() or None,
             output_mode=saved.output_mode,
             batch_output_dir=request.options.batch_output_dir,
         )

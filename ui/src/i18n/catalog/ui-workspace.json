@@ -1927,10 +1927,6 @@
     "en": "Translations will be beside the source files; the source files will not be overwritten.",
     "fr": "Les traductions seront placées avec les fichiers source, qui ne seront pas écrasés."
   },
-  "源文件夹无法写入时，仍会使用备用输出文件夹，最后退回桌面。": {
-    "en": "If the source folder cannot be written, the backup output folder is used, then the Desktop.",
-    "fr": "Si le dossier source ne peut pas être écrit, le dossier de sortie de secours sera utilisé, puis le Bureau."
-  },
   "继续使用": {
     "en": "Continue",
     "fr": "Continuer"
@@ -1950,30 +1946,6 @@
   "单独的翻译文件夹会建在源文件旁，或建在你指定的位置。直接放回源文件夹时，这项不参与选择。": {
     "en": "A separate translation folder is created beside the source files or at the location you choose. It does not apply when translations are placed beside the source files.",
     "fr": "Un dossier de traduction séparé est créé près des fichiers source ou à l’emplacement choisi. Cette option ne s’applique pas lorsque les traductions sont placées avec les fichiers source."
-  },
-  "备用输出文件夹": {
-    "en": "Backup output folder",
-    "fr": "Dossier de sortie de secours"
-  },
-  "首选位置无法创建或写入时使用；如果这里也不可用，程序会自动退回桌面。": {
-    "en": "Used when the preferred location cannot be created or written; if this also fails, the app automatically uses the Desktop.",
-    "fr": "Utilisé si l’emplacement préféré ne peut pas être créé ou écrit ; en cas d’échec également, l’application utilise automatiquement le Bureau."
-  },
-  "未设置，失败时使用桌面": {
-    "en": "Not set; use the Desktop if needed",
-    "fr": "Non défini ; utiliser le Bureau en cas de besoin"
-  },
-  "选择备用输出文件夹": {
-    "en": "Choose backup output folder",
-    "fr": "Choisir le dossier de sortie de secours"
-  },
-  "选择备用输出文件夹失败。": {
-    "en": "Could not choose the backup output folder.",
-    "fr": "Impossible de choisir le dossier de sortie de secours."
-  },
-  "当前会直接放回源文件夹；写入失败时使用下面的备用输出文件夹，最后退回桌面。": {
-    "en": "Translations will be placed beside the source files. If writing fails, the backup output folder below is used, then the Desktop. ",
-    "fr": "Les traductions seront placées avec les fichiers source. En cas d’échec, le dossier de sortie de secours ci-dessous sera utilisé, puis le Bureau. "
   },
   "翻译参数会自动写入输出文件属性，方便以后直接识别和继续翻译。": {
     "en": "Translation parameters are written to the output file attributes so future runs can identify and resume them. ",
@@ -2106,5 +2078,21 @@
   "原文和译文上下排的双语里，行距太密、译文缩到原文的 60% 仍放不下时，把这一列原文也缩小：按 90%、80%、70%、60% 逐档试，停在第一档放得下的；同一列用同一个比例，原文顶边不动，以冒号结尾的标题不缩。到 60% 仍放不下时照旧按最小字号写入并列入报告。分栏的设计说明在原文缩到 60% 仍放不下时，才挪到图框外。只在双语模式下起作用；再次翻译同一张图时原文恢复原字号。": {
     "en": "In bilingual drawings with source and translation stacked, when the lines are too tight and the translation still won't fit at 60% of the source size, the source text in that column is shrunk too: 90%, 80%, 70%, then 60%, stopping at the first size that fits. The whole column uses the same size, the top edge of the source stays put, and headings ending in a colon are left alone. If it still won't fit at 60%, the translation is written at the minimum size and listed in the report as before. Multi-column design notes move outside the frame only when shrinking the source to 60% is not enough. Bilingual mode only; translating the same drawing again restores the original size.",
     "fr": "Dans les plans bilingues où source et traduction sont superposées, si les lignes sont trop serrées et que la traduction ne tient toujours pas à 60 % de la taille du texte source, le texte source de cette colonne est réduit aussi : 90 %, 80 %, 70 %, puis 60 %, en s'arrêtant à la première taille qui convient. Toute la colonne prend la même taille, le bord supérieur du texte source ne bouge pas et les titres finissant par deux-points restent intacts. Si cela ne tient toujours pas à 60 %, la traduction est écrite à la taille minimale et signalée dans le rapport, comme avant. Les notes de conception en colonnes ne sont déplacées hors du cadre que si la réduction à 60 % ne suffit pas. Mode bilingue uniquement ; retraduire le même plan rétablit la taille d'origine."
+  },
+  "源文件夹无法写入时，会改存到桌面，并在结果里提示。": {
+    "en": "If the source folder cannot be written, files are saved to the Desktop and the result tells you.",
+    "fr": "Si le dossier source ne peut pas être écrit, les fichiers sont enregistrés sur le Bureau et le résultat l’indique."
+  },
+  "当前会直接放回源文件夹；写入失败时改存到桌面。": {
+    "en": "Translations will be placed beside the source files. If writing fails, they are saved to the Desktop.",
+    "fr": "Les traductions seront placées avec les fichiers source. En cas d’échec, elles sont enregistrées sur le Bureau."
+  },
+  "首选位置无法写入，已改存到桌面：{0}": {
+    "en": "The preferred location could not be written; saved to the Desktop: {0}",
+    "fr": "L’emplacement préféré n’est pas accessible en écriture ; enregistré sur le Bureau : {0}"
+  },
+  "已改存到桌面": {
+    "en": "Saved to the Desktop",
+    "fr": "Enregistré sur le Bureau"
   }
 }

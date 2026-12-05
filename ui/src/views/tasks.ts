@@ -2222,6 +2222,28 @@ function renderDetail(): void {
     detailRootEl.append(banner);
   }
 
+  // 首选位置写不进、改存到了桌面（结果里的 output_fallback，core/runner_base.py）：
+  // 黄色提示条放在摘要上面，带「打开」按钮，免得用户去源文件旁边找不到译文。
+  const fallbackDir = text(record(task.result).output_dir);
+  const savedToDesktop = text(record(task.result).output_fallback) === "desktop" && fallbackDir !== "";
+  if (savedToDesktop) {
+    const banner = document.createElement("div");
+    banner.className = "banner res-warn";
+    const copy = document.createElement("div");
+    copy.className = "copy";
+    const head = document.createElement("b");
+    head.textContent = t("首选位置无法写入，已改存到桌面");
+    const sub = document.createElement("div");
+    sub.className = "sub";
+    sub.textContent = fallbackDir;
+    copy.append(head, sub);
+    const acts = document.createElement("div");
+    acts.className = "acts";
+    acts.append(buildActionButton({ label: t("打开"), path: fallbackDir, reveal: false }));
+    banner.append(copy, acts);
+    detailRootEl.append(banner);
+  }
+
   // 先一句摘要：类型 · 语言 · 提示词。后两段按标签从快照行里取，取不到就省略；
   // 只剩类型时整句不出现（类型已经写在列表行和图标上了）。
   const allSnapshots = taskSnapshotRows(task);
@@ -2242,7 +2264,9 @@ function renderDetail(): void {
   if (snapshots.length) {
     const kv = document.createElement("dl");
     kv.className = "kv";
-    for (const [label, value] of snapshots) {
+    for (const [label, snapshotValue] of snapshots) {
+      // 快照里的「输出位置」是开始时设的首选位置；改存到桌面后要写实际位置，不然用户照着它找不到文件。
+      const value = savedToDesktop && label === t("输出位置") ? fallbackDir : snapshotValue;
       const dt = document.createElement("dt");
       dt.textContent = label;
       const dd = document.createElement("dd");

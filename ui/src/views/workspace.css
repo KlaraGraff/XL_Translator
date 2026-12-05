@@ -698,7 +698,7 @@
   gap: 8px;
   align-items: center;
   margin-top: 8px;
-  /* 「指定位置」的路径行后面紧跟着「备用输出文件夹」，和上下各项一样隔开 11px（.field）。 */
+  /* 「指定位置」的路径行和下面的说明小字隔开 11px，同右栏各项（.field）。 */
   margin-bottom: 11px;
 }
 .out-dir .out-dir-input {
@@ -707,12 +707,9 @@
   margin: 0;
 }
 /* 路径框是 createTextField 生成的，名称为空时那个空 label 还占着 4px 下边距，会把输入框
-   顶得比旁边的按钮低一点。备用文件夹这一行就在自己的名称下面，上下间距交给外面的 .field。 */
+   顶得比旁边的按钮低一点。 */
 .out-dir .out-dir-input > label:empty {
   display: none;
-}
-.out-dir-fallback .out-dir {
-  margin: 0;
 }
 /* 右栏的分段按钮名称写全（英文、法文放不下就折成两行）：规则在 app.css 的 .seg button，全软件通用。 */
 /* 任务进行中右栏锁定：控件半透明不可点，配方句照常（它说明了为什么锁着），「?」说明照样能看。 */

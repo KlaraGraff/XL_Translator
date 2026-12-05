@@ -2470,13 +2470,11 @@ class PdfImageTranslationRunner(
             if pdf_output.use_custom_output_dir
             else None
         )
-        fallback_output_dir = pdf_output.fallback_output_dir.strip() or None
 
         try:
             output_resolution = bilingual_writer.resolve_output_directory(
                 root_for_output,
                 custom_output_dir=custom_output_dir,
-                fallback_output_dir=fallback_output_dir,
                 output_mode=pdf_output.output_mode,
                 batch_output_dir=self._batch_output_dir,
                 primary_output_dir=(
@@ -2514,8 +2512,7 @@ class PdfImageTranslationRunner(
             if output_resolution.fallback_used:
                 self._log(
                     "WARN",
-                    "首选输出位置不可用，已改用"
-                    + ("备用输出文件夹。" if output_resolution.fallback_used == "fallback" else "桌面。"),
+                    f"首选输出位置无法写入，已改存到桌面：{output_dir}",
                 )
             image_file_count = sum(1 for item in self._files if item.source_type == SOURCE_TYPE_IMAGE)
             pdf_file_count = len(self._files) - image_file_count
