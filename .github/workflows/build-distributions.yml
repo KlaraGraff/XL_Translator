@@ -12,13 +12,6 @@ on:
         required: false
         default: false
         type: boolean
-      self_hosted_mac:
-        # 测试包默认在 GitHub 的 Mac 上打。勾上且仓库变量 MAC_RUNNER=self 时才去 maple 的 Mac：
-        # 12-04 实测那边网络慢，下载 PowerShell 7 分钟、上传安装包卡住，反而更慢，所以只留作试验。
-        description: "Build the test package on maple's Mac (needs MAC_RUNNER=self)"
-        required: false
-        default: false
-        type: boolean
   push:
     tags:
       - "v*"
@@ -122,14 +115,25 @@ jobs:
             python scripts/verify_release_metadata.py
           fi
 
+  # 测试包在 maple 的 Mac 还是 GitHub 的 Mac 上打：用本仓库的 mac-route.yml（从 Lantern 复制，
+  # 见 AGENTS.md「maple's Mac as a runner」）。每次都跑（不能跳过：被跳过的上游作业会连带跳过正式发布），
+  # 但正式发布不看它的结果。
+  mac-route:
+    permissions:
+      actions: read
+    uses: ./.github/workflows/mac-route.yml
+    with:
+      want: ${{ vars.MAC_RUNNER }}
+      label: xl-translator-mac-build
+
   macos:
     name: macOS ${{ matrix.architecture }} native DMG
-    needs: validate-release
-    # 只有手动跑的测试包（没勾 release、勾了 self_hosted_mac）在 MAC_RUNNER=self 时走 maple 的 Mac；
-    # tag 推送和 release.yml 触发的正式发布一律用 GitHub 的 Mac，产物不依赖那台机器。
-    # 整台 Mac 一次只跑一个任务，排队时间算进超时，所以走自建运行器时给 120 分钟。
-    runs-on: ${{ fromJSON(vars.MAC_RUNNER == 'self' && github.event_name == 'workflow_dispatch' && !inputs.release && inputs.self_hosted_mac && needs.validate-release.outputs.formal_release != '1' && needs.validate-release.outputs.temporary_signing != '1' && '["self-hosted","macOS","ARM64","xl-translator-mac"]' || format('"{0}"', matrix.runner)) }}
-    timeout-minutes: ${{ vars.MAC_RUNNER == 'self' && github.event_name == 'workflow_dispatch' && !inputs.release && inputs.self_hosted_mac && needs.validate-release.outputs.formal_release != '1' && needs.validate-release.outputs.temporary_signing != '1' && 120 || 60 }}
+    needs: [validate-release, mac-route]
+    # 只有手动跑的测试包按选路走；tag 推送和 release.yml 触发的正式发布一律用 GitHub 的 Mac，
+    # 产物不依赖那台机器。打包不开窗口，在那台 Mac 上走并行道 xl-translator-mac-build。
+    # 排队时间算进超时，走 maple 的 Mac 时给 120 分钟。
+    runs-on: ${{ needs.validate-release.outputs.formal_release != '1' && needs.validate-release.outputs.temporary_signing != '1' && contains(needs.mac-route.outputs.runs-on, 'self-hosted') && fromJSON(needs.mac-route.outputs.runs-on) || matrix.runner }}
+    timeout-minutes: ${{ needs.validate-release.outputs.formal_release != '1' && needs.validate-release.outputs.temporary_signing != '1' && contains(needs.mac-route.outputs.runs-on, 'self-hosted') && 120 || 60 }}
     strategy:
       fail-fast: false
       matrix:
