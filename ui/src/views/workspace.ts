@@ -85,6 +85,7 @@ import { showResumeModal } from "./workspace-resume-modal";
 import { showRevisionModal } from "./workspace-revision-modal";
 import { showStartBlockedModal } from "./workspace-start-blocked";
 import { buildPdfRouteSection, markPdfRouteCapsStale } from "./workspace-pdf-route";
+import { buildConnectModelBanner, onModelRoles } from "../model-missing";
 import { buildOutputLocation } from "./workspace-output-location";
 import { buildSourceCountBar, cancelSourceInspection, countsPending, ensureCountedBeforeStart, inspectPendingAfterScan, pendingCountText } from "./workspace-source-stats";
 import { appearOnce } from "../motion";
@@ -1119,6 +1120,7 @@ function nextToken(tokens: Map<Surface, number>, surface: Surface): number {
 }
 
 const userRulesWatch = new Map<Surface, () => void>();
+const modelRolesWatch = new Map<Surface, () => void>();
 
 export function mountWorkspace(container: HTMLElement, params: ViewParams, surface: Surface): void {
   const st = stateOf(surface);
@@ -1129,6 +1131,9 @@ export function mountWorkspace(container: HTMLElement, params: ViewParams, surfa
   // 规则库读到或改了之后，右栏「我的规则」和配方句跟着变。
   userRulesWatch.get(surface)?.();
   userRulesWatch.set(surface, onRulesChanged(() => rerender(surface)));
+  // 模型连上或断开后，顶部「还差一步」和 PDF 右栏的说明跟着变。
+  modelRolesWatch.get(surface)?.();
+  modelRolesWatch.set(surface, onModelRoles(() => rerender(surface)));
   if (surface === "pdf") markPdfRouteCapsStale();
   // 中途切走再回来时任务还在跑（st.task 是模块级状态），静默计时器得跟着这一屏重新起。
   if (st.task && !st.task.task.terminal) startSilenceTicker(surface);
@@ -1216,6 +1221,8 @@ export function unmountWorkspace(surface: Surface): void {
   nextToken(mountTokens, surface);
   userRulesWatch.get(surface)?.();
   userRulesWatch.delete(surface);
+  modelRolesWatch.get(surface)?.();
+  modelRolesWatch.delete(surface);
   // 「已扫描到 N 个文件」只说这一页：人切到别的页面后不再挂着（别的提示不动，
   // 有些是故意「做完再跳页」时弹给下一页看的）。
   const scanToast = scanToasts.get(surface);
@@ -1644,6 +1651,11 @@ function buildColLeft(surface: Surface, st: SurfaceState, active: boolean): HTML
     const note = el("p", "ws-note");
     note.textContent = t("此历史任务未保留来源路径。结果仍可查看；如需重新翻译，请先选择来源并读取。");
     col.append(note);
+  }
+  // 没连文本翻译模型：最上面先说还差一步（和首页同一句、同一个按钮）。PDF 全用图像翻译时用不到它。
+  if (!(surface === "pdf" && st.pdfRoute === "image")) {
+    const missing = buildConnectModelBanner();
+    if (missing) col.append(missing);
   }
   // 拖入的是混合文件夹时，读取中、读取后都在最上面说同一批的其他类型去了哪。
   const dispatchNote = buildDispatchNote(surface);
