@@ -450,6 +450,8 @@ class UpdatePreferencesRequest(BaseModel):
     quick_start_completed: bool | None = None
     pdf_guide_seen: bool | None = None
     cad_guide_seen: bool | None = None
+    # 只合并传来的几页，不清掉别的页；版本号只增不减。
+    guides_seen: dict[str, int] | None = None
 
 
 class MaintenanceClearRequest(BaseModel):

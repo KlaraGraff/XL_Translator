@@ -1382,6 +1382,11 @@ class OnboardingSettings(BaseModel):
     # 升级上来的老用户进这两页时也会自动弹一次（maple 2026-10-27 定的）。
     pdf_guide_seen: bool = False
     cad_guide_seen: bool = False
+    # 各页「使用说明」看过的版本号（页面 id → 版本，maple 2026-12-05）。页面 id 是 excel、word、
+    # pdf、cad、rules、library、extensions，或扩展翻译类型的 ext:<id>。介绍内容大改时界面那边
+    # 把版本号加一，看过旧版的人只在「使用说明」按钮上看到小圆点。旧设置文件没有这一项，读进来为空；
+    # 上面两个旧标志仍保留，界面把它们当作 PDF / CAD 看过第 1 版。
+    guides_seen: dict[str, int] = Field(default_factory=dict)
 
 
 UI_LANGUAGES = ("zh", "zh-Hant", "en", "fr")

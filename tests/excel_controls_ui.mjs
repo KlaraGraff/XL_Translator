@@ -237,6 +237,8 @@ function createWorkspace() {
     rulesUsedThisRun: () => true,
     setRulesUsedThisRun: () => {},
     onRulesChanged: () => () => {},
+    // 使用说明（guide-pages.ts）：workspace.ts 加载时登记右栏设置的提供者，这里不画说明。
+    setGuideFactsProvider: () => {},
   });
 
   vm.runInContext(loadModule("ui/src/components.ts"), context);

@@ -534,7 +534,7 @@ export function modelPillElement(): HTMLElement | null {
 
 /**
  * 顶栏右侧、药丸左边的蓝色「使用说明」（PDF / CAD 页的图文指引入口，见 guide.ts）。
- * 进页面时挂上、离开时传 null 拿掉；label 由调用方按当前语言给。
+ * 换页时由 guide.ts 挂上或拿掉；label 由调用方按当前语言给。
  */
 export function setGuideEntry(entry: { label: string; onClick: () => void } | null): void {
   if (!guideHost) return;
