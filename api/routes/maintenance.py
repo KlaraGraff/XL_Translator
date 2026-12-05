@@ -102,6 +102,13 @@ def register(app: FastAPI) -> None:
             settings.onboarding.pdf_guide_seen = bool(payload.pdf_guide_seen)
         if "cad_guide_seen" in changed:
             settings.onboarding.cad_guide_seen = bool(payload.cad_guide_seen)
+        if payload.guides_seen:
+            seen = dict(settings.onboarding.guides_seen)
+            for page, version in payload.guides_seen.items():
+                key = str(page).strip()[:64]
+                if key and isinstance(version, int) and version > seen.get(key, 0):
+                    seen[key] = version
+            settings.onboarding.guides_seen = seen
         save_settings(settings)
         return _update_state_payload(settings)
 
@@ -276,6 +283,7 @@ def _update_state_payload(settings: AppSettings) -> dict[str, Any]:
             "quick_start_completed": settings.onboarding.quick_start_completed,
             "pdf_guide_seen": settings.onboarding.pdf_guide_seen,
             "cad_guide_seen": settings.onboarding.cad_guide_seen,
+            "guides_seen": dict(settings.onboarding.guides_seen),
         },
         "background_due": _background_update_deferred(settings) is None,
     }

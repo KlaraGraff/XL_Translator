@@ -292,6 +292,22 @@ class Phase8MaintenanceContractsTests(unittest.TestCase):
         self.assertTrue(reloaded.onboarding.pdf_guide_seen)
         self.assertTrue(reloaded.onboarding.cad_guide_seen)
 
+    def test_page_guide_versions_merge_and_only_go_up(self) -> None:
+        """Each page's guide stores the version seen; a patch merges pages and never lowers one."""
+        settings = settings_module.load_settings()
+        settings_module.save_settings(settings)
+        raw = json.loads(settings_module.SETTINGS_PATH.read_text(encoding="utf-8"))
+        raw["onboarding"].pop("guides_seen", None)
+        settings_module.SETTINGS_PATH.write_text(json.dumps(raw), encoding="utf-8")
+
+        client = TestClient(create_app(task_manager=_TaskManager(active_count=0)))
+        self.assertEqual(client.get("/api/updates/state").json()["preferences"]["guides_seen"], {})
+
+        client.put("/api/updates/preferences", json={"guides_seen": {"excel": 1, "ext:pptx": 2}})
+        updated = client.put("/api/updates/preferences", json={"guides_seen": {"excel": 0, "rules": 1}}).json()
+        self.assertEqual(updated["preferences"]["guides_seen"], {"excel": 1, "ext:pptx": 2, "rules": 1})
+        self.assertEqual(settings_module.load_settings().onboarding.guides_seen, {"excel": 1, "ext:pptx": 2, "rules": 1})
+
 
 if __name__ == "__main__":
     unittest.main(verbosity=2)

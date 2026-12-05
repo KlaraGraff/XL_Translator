@@ -520,6 +520,35 @@ async function workedStates(browser, info, root, locale, size, pseudo) {
     await closeOverlays(page);
   });
 
+  await step(run, "19b_各页使用说明", async () => {
+    // 顶栏「使用说明」（guide.ts）：各页的说明逐屏看一遍，常用窗口里每屏都要一屏看全。
+    const total = await sideCount(page);
+    for (let index = 1; index < total; index += 1) {
+      if (index === pages.tasks || index >= pages.settings) continue;
+      await openPage(page, index);
+      const entry = page.locator(".tb-guide").first();
+      if (!await entry.count()) continue;
+      const label = await sideLabel(page, index);
+      await entry.click({ timeout: 3000 });
+      await page.locator(".modal.guide").first().waitFor({ state: "visible", timeout: 5000 });
+      const tabs = Math.max(1, await page.locator(".modal.guide .g-tab").count());
+      for (let i = 0; i < tabs; i += 1) {
+        if (i) await page.locator(".modal.guide .g-tab").nth(i).click({ timeout: 2000 });
+        await settle(page, 400);
+        const name = `19b_使用说明_${label}_${i + 1}`;
+        await scan(page, run, name);
+        const fit = await page.locator(".modal.guide > .g-body").first()
+          .evaluate((el) => ({ need: el.scrollHeight, have: el.clientHeight }));
+        // PDF「翻译方式」一屏最满，第 19 步已经量过；这里量其余各屏。
+        if (size.tag === "std" && fit.need > fit.have + 2) {
+          run.states[name].issues.push({ kind: "使用说明一屏放不下（要滚动）", text: "", path: ".modal.guide > .g-body", need: fit.need, have: fit.have });
+          console.log(`${run.blocking ? "✗" : "△"} ${run.locale}/${run.size} ${name} 一屏放不下`);
+        }
+      }
+      await closeOverlays(page);
+    }
+  });
+
   await step(run, "20_顶栏_正在用的模型", async () => {
     // 有任务在跑时顶栏模型药丸写「主模型 +N」，点开按用途分行（ui/src/running-models.ts）。
     // 假样例故意取长：本地长模型名、换到备用连接的审核模型，药丸和面板都要放得下。

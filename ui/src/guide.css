@@ -1,5 +1,5 @@
-/* PDF / CAD 首次使用图文指引（guide.ts）。外壳沿用 .overlay > .modal，只把宽度放到 1280，
-   正文（三张卡片 + 下方条带）单独滚动，标题和「知道了」始终留在视口内。
+/* 各页「使用说明」（guide.ts、guide-pages.ts；前身是 PDF / CAD 首次使用图文指引）。外壳沿用
+   .overlay > .modal，宽度放到 1280，正文单独滚动，标题、分屏标签和底部按钮始终留在视口内。
    插图配色全部走主题变量，深色模式自动跟随。 */
 
 .modal.guide { width: min(1280px, calc(100vw - 48px)); max-height: calc(100vh - 40px); padding: 22px 26px 18px; }
@@ -63,6 +63,61 @@
 .guide .g-tip { display: flex; gap: 8px; align-items: flex-start; font-size: 12.5px; line-height: 1.6; color: var(--ink-2); background: var(--ok-t); border: 1px solid var(--ok-l); border-radius: var(--r-md); padding: 8px 12px; }
 .guide .g-tip .ic { color: var(--ok); flex: none; margin-top: 2px; }
 .guide .g-foot { display: flex; align-items: center; justify-content: space-between; gap: 16px; margin-top: 14px; }
+.guide .g-btns { display: flex; gap: 8px; flex: none; }
+.guide .g-btns .btn[hidden] { display: none; }
+
+/* 分屏标签：① 怎么用 ② 默认设置 ③ 方式区别。各屏叠在同一格里，弹窗高度取最高的一屏，翻页不跳。 */
+.guide .g-head { display: flex; align-items: center; flex-wrap: wrap; gap: 6px 18px; padding-right: 32px; margin-bottom: 12px; }
+.guide .g-head h3 { margin: 0; padding-right: 0; }
+.guide .g-head + .g-lead { margin-top: -4px; }
+.guide .g-tabs { display: flex; gap: 6px; flex-wrap: wrap; margin-left: auto; }
+.guide .g-tab { display: inline-flex; align-items: center; gap: 7px; height: 28px; padding: 0 12px 0 5px; border-radius: 99px; border: 1px solid var(--line); background: var(--surface); color: var(--ink-2); font: inherit; font-size: 12.5px; cursor: pointer; white-space: nowrap; }
+.guide .g-tab:hover { border-color: var(--line-3); color: var(--ink); }
+.guide .g-tab-n { width: 19px; height: 19px; border-radius: 99px; background: var(--surface-3); color: var(--ink-2); font-size: 11px; font-weight: var(--fw-650); display: inline-flex; align-items: center; justify-content: center; }
+.guide .g-tab.done .g-tab-n { background: var(--ok-t); color: var(--ok); }
+.guide .g-tab.on { border-color: var(--tint-line); background: var(--tint); color: var(--tint-ink); font-weight: var(--fw-600); }
+.guide .g-tab.on .g-tab-n { background: var(--accent); color: #fff; }
+.guide .g-stack { display: grid; }
+.guide .g-pane { grid-area: 1 / 1; min-width: 0; display: flex; flex-direction: column; gap: 12px; visibility: hidden; }
+.guide .g-pane.on { visibility: visible; }
+.guide .g-pane > * { flex-shrink: 0; }
+
+/* 第一屏：带编号的步骤卡。 */
+.guide .g-steprow { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; }
+.guide .g-steprow.n4 { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+.guide .g-stepcard { border: 1px solid var(--line); border-radius: var(--r-md); background: var(--surface); padding: 10px; display: flex; flex-direction: column; gap: 9px; min-width: 0; }
+.guide .g-ill.g-step-ill { height: auto; aspect-ratio: 240 / 136; background: var(--surface-2); }
+.guide .g-stepcap { display: flex; gap: 8px; align-items: flex-start; font-size: 13px; line-height: 1.55; color: var(--ink); }
+.guide .g-num { flex: none; width: 20px; height: 20px; border-radius: 99px; background: var(--accent); color: #fff; font-size: 11.5px; font-weight: var(--fw-650); display: inline-flex; align-items: center; justify-content: center; margin-top: 1px; }
+.guide .g-tips { display: flex; flex-direction: column; gap: 6px; background: var(--surface-2); border-radius: var(--r-md); padding: 10px 14px; }
+.guide .g-tipline { display: flex; gap: 8px; align-items: flex-start; font-size: 12.5px; line-height: 1.6; color: var(--ink-2); }
+.guide .g-tipline .ic { color: var(--accent-ink); flex: none; margin-top: 2px; }
+
+/* 第二屏：会翻 / 不会翻 / 输出。 */
+.guide .g-cols { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+.guide .g-cols.three { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.guide .g-col { border: 1px solid var(--line); border-radius: var(--r-md); background: var(--surface); padding: 12px 14px; min-width: 0; display: flex; flex-direction: column; gap: 8px; }
+.guide .g-col.yes { border-color: var(--ok-l); }
+.guide .g-col h4 { margin: 0; font-size: 13.5px; font-weight: var(--fw-650); color: var(--ink); }
+.guide .g-items { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 7px; }
+.guide .g-items li { display: flex; gap: 8px; align-items: flex-start; font-size: 13px; line-height: 1.5; color: var(--ink); }
+.guide .g-items li > div { display: flex; flex-direction: column; min-width: 0; }
+.guide .g-where { font-size: 11.5px; color: var(--ink-3); line-height: 1.45; }
+.guide .g-col.out .g-items { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 7px 16px; }
+.guide .g-foot-note { margin: 0; font-size: 12px; color: var(--ink-3); line-height: 1.55; }
+.guide .g-desc { margin: 0; font-size: 12.5px; line-height: 1.6; color: var(--ink-2); background: var(--surface-2); border-radius: var(--r-md); padding: 9px 13px; }
+.guide .g-col .g-link { align-self: flex-start; }
+.guide .g-tip .g-link { margin-left: auto; }
+
+/* 我的规则：五种类型。 */
+.guide .g-kinds { display: grid; grid-template-columns: auto minmax(0, 1fr) minmax(0, 1fr); border: 1px solid var(--line); border-radius: var(--r-md); overflow: hidden; }
+.guide .g-kind { display: contents; }
+.guide .g-kind > span { padding: 11px 14px; border-top: 1px solid var(--line); font-size: 13px; line-height: 1.55; align-self: stretch; display: flex; align-items: center; }
+.guide .g-kind:first-child > span { border-top: 0; }
+.guide .g-kind > .g-kchip { justify-self: start; align-self: center; height: 24px; padding: 3px 10px; margin: 0 14px; border-top: 0; }
+.guide .g-kind:not(:first-child) { border-top: 1px solid var(--line); }
+.guide .g-kwhen { color: var(--ink); }
+.guide .g-kex { color: var(--ink-3); }
 .guide .g-foot small { font-size: 12px; color: var(--ink-3); }
 /* 一屏放不下时逐级收紧（guide.ts fitToScreen）：先压低插图，再把小标题并到正文第一行。 */
 .modal.guide.g-measuring, .modal.guide.g-measuring * { transition-property: none !important; }
@@ -72,6 +127,8 @@
 .modal.guide.g-fit1 .g-foot { margin-top: 8px; }
 .modal.guide.g-fit1 .g-lead { margin-bottom: 8px; }
 .modal.guide.g-fit1 > .g-body { gap: 8px; }
+.modal.guide.g-fit1 .g-pane { gap: 8px; }
+.modal.guide.g-fit1 .g-head { margin-bottom: 8px; }
 .modal.guide.g-fit2 dl { display: block; }
 .modal.guide.g-fit2 dt { display: inline; margin-right: 6px; }
 .modal.guide.g-fit2 dd { display: inline; }
@@ -85,11 +142,16 @@
   .guide .g-foot { margin-top: 8px; }
   .guide .g-lead { margin-bottom: 8px; }
   .modal.guide > .g-body { gap: 8px; }
+  .guide .g-pane { gap: 8px; }
+  .guide .g-head { margin-bottom: 8px; }
 }
 
 /* 顶栏「使用说明」：模型药丸左边的蓝色文字按钮。 */
 .tb-guide { display: inline-flex; align-items: center; gap: 6px; height: 30px; padding: 0 8px; border: 0; border-radius: 8px; background: none; color: var(--accent-ink); font: inherit; font-size: 13px; cursor: pointer; white-space: nowrap; }
 .tb-guide:hover { background: var(--tint); }
+.tb-guide { position: relative; }
+/* 有没看过的新版说明：右上角一个小圆点。 */
+.tb-guide-dot { position: absolute; top: 4px; right: 3px; width: 7px; height: 7px; border-radius: 99px; background: var(--danger); box-shadow: 0 0 0 2px var(--bg, var(--surface)); }
 
 /* 插图 */
 .gi-paper { fill: var(--surface); stroke: var(--line-3); stroke-width: 1; }
@@ -111,3 +173,45 @@
 .gi-chip { fill: var(--surface); stroke: var(--line-2); }
 .gi-cap { fill: var(--ink-3); font-size: 9.5px; }
 .gi-lock { fill: var(--surface); stroke: var(--ink-2); stroke-width: 1.3; }
+
+/* 第一屏示意图：小窗口、规则编辑、记忆库、扩展。 */
+.gi-win { fill: var(--surface); stroke: var(--line-3); stroke-width: 1; }
+.gi-side { fill: var(--surface-2); }
+.gi-hlbar { fill: var(--accent); }
+.gi-ring { fill: none; stroke: var(--accent); stroke-width: 1.6; }
+.gi-ringf { fill: var(--tint); stroke: var(--accent); stroke-width: 1.3; }
+.gi-field { fill: var(--surface); stroke: var(--line-2); stroke-width: 1; }
+.gi-seg { fill: var(--tint); stroke: var(--tint-line); stroke-width: .8; }
+.gi-go { fill: var(--accent); }
+.gi-gof { fill: #fff; }
+.gi-gotext { fill: #fff; font-weight: 600; }
+.gi-plus { stroke: #fff; stroke-width: 1.6; stroke-linecap: round; fill: none; }
+.gi-idlebtn { fill: var(--surface-3); }
+.gi-idlef { fill: var(--ink-3); }
+.gi-chk { fill: var(--accent); }
+.gi-tick { stroke: #fff; stroke-width: 1.3; fill: none; stroke-linecap: round; stroke-linejoin: round; }
+.gi-prog { fill: var(--accent); }
+.gi-drop { fill: var(--tint); stroke: var(--accent); stroke-width: 1.2; stroke-dasharray: 4 3; }
+.gi-cursor { fill: var(--ink); stroke: var(--surface); stroke-width: 1; }
+.gi-extbg { fill: var(--accent); }
+.gi-ext { fill: #fff; font-weight: 700; }
+.gi-row { fill: var(--surface-2); }
+.gi-sw { fill: var(--ok); }
+.gi-sw.off { fill: var(--line-3); }
+.gi-knob { fill: #fff; }
+.gi-radio { fill: var(--surface); stroke: var(--line-3); }
+.gi-radioon { fill: var(--accent); }
+.gi-cap2 { fill: var(--ink-2); font-weight: 600; }
+.gi-code { fill: var(--ink); font-family: var(--mono); font-weight: 600; }
+.gi-hit { fill: var(--ok-t); stroke: var(--ok); stroke-width: .8; }
+.gi-miss { fill: var(--surface-2); stroke: var(--line-3); stroke-width: .8; stroke-dasharray: 2 2; }
+.gi-mark { fill: var(--ok); font-family: var(--mono); }
+.gi-ok { fill: var(--ok-t); }
+.gi-db { fill: var(--surface); stroke: var(--ink-3); stroke-width: 1.2; }
+.gi-db-on .gi-db { stroke: var(--accent); fill: var(--tint); }
+.gi-pill { fill: var(--surface); stroke: var(--line-3); }
+.gi-pillok { fill: var(--tint); stroke: var(--tint-line); }
+.gi-okc { fill: var(--ok); }
+.gi-tick2 { stroke: #fff; stroke-width: 1.8; fill: none; stroke-linecap: round; stroke-linejoin: round; }
+.gi-pin { fill: var(--accent); }
+.gi-tabline { stroke: var(--accent); stroke-width: 2; }
