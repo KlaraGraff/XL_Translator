@@ -303,7 +303,7 @@
   "按修改写回": {"en": "Write back edits", "fr": "Réécrire"},
   "搜索原文或译文": {"en": "Search source or translation", "fr": "Rechercher source ou traduction"},
   "撤销全部": {"en": "Undo all", "fr": "Tout annuler"},
-  "撤销全部 {0} 处修改？": {"en": "Undo all {0} edits?", "fr": "Annuler les {0} modifications ?"},
+  "撤销全部 {0} 处修改？": {"en": "Undo {0} {0|edit|edits}?", "fr": "Annuler {0} {0|modification|modifications} ?"},
   "撤销失败。": {"en": "Undo failed.", "fr": "Échec de l’annulation."},
   "撤销这条": {"en": "Undo this", "fr": "Annuler celle-ci"},
   "收起（Esc）": {"en": "Collapse (Esc)", "fr": "Réduire (Échap)"},
