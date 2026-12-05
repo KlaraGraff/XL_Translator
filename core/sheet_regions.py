@@ -1455,8 +1455,9 @@ def _print_titles(text: str) -> tuple[tuple[int, int] | None, tuple[int, int] | 
     return rows, cols
 
 
-def read_sheet_meta(path: str | Path) -> dict[str, SheetGrid]:
+def read_sheet_meta(path: str | Path, *, sheets_wanted: set[str] | None = None) -> dict[str, SheetGrid]:
     """只读合并范围、冻结线、筛选范围、定义过的表格、打印标题行（只读方式读不到的那几项）。
+    ``sheets_wanted``：只读这几个工作表，不给就全读。
 
     读不到（文件坏了一部分）就当没有，返回空的或部分结果，切表走推断。"""
     out: dict[str, SheetGrid] = {}
@@ -1486,6 +1487,8 @@ def read_sheet_meta(path: str | Path) -> dict[str, SheetGrid]:
                 except ValueError as exc:
                     logger.debug(f"切表：打印标题的工作表序号认不出 {exc!r}")
         for idx, (name, part) in enumerate(sheets):
+            if sheets_wanted is not None and name not in sheets_wanted:
+                continue
             grid = SheetGrid()
             out[name] = grid
             if idx in titles:
@@ -1602,15 +1605,19 @@ def cell_info_from_openpyxl(cell) -> CellInfo | None:
     )
 
 
-def read_workbook_grids(path: str | Path) -> list[tuple[str, SheetGrid]]:
-    """读一个 xlsx 的全部工作表：格子用只读方式，结构信息从工作表 XML 里只读那几个节点。"""
+def read_workbook_grids(path: str | Path, *, sheets: set[str] | None = None) -> list[tuple[str, SheetGrid]]:
+    """读一个 xlsx 的全部工作表：格子用只读方式，结构信息从工作表 XML 里只读那几个节点。
+
+    ``sheets``：只读这几个工作表（复核表位置只看有复核项的表）；不给就全读。"""
     from core.openpyxl_compat import load_workbook
 
-    meta = read_sheet_meta(path)
+    meta = read_sheet_meta(path, sheets_wanted=sheets)
     out: list[tuple[str, SheetGrid]] = []
     wb = load_workbook(str(path), read_only=True, data_only=True)
     try:
         for ws in wb.worksheets:
+            if sheets is not None and ws.title not in sheets:
+                continue
             grid = meta.get(ws.title) or SheetGrid()
             cells: dict[Coord, CellInfo] = {}
             for row in ws.iter_rows():

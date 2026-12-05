@@ -913,7 +913,7 @@ function toReviewRow(entry: JsonObject): ReviewRow {
     : actionCode
       ? true
       : /复核|未通过|待/.test(action) || /复核|未通过|待/.test(issue); // i18n-ignore 对后端原文判断
-  return { file, location, locationDisplay, positionDisplay, sectionDisplay, position: positionLines(entry.position), excerpt, copyText, issue: issue || "—", action: action || "—", actionCode, severity, needsReview };
+  return { file, location, locationDisplay, positionDisplay, sectionDisplay, position: positionLines(entry.position, locationDisplay), excerpt, copyText, issue: issue || "—", action: action || "—", actionCode, severity, needsReview };
 }
 
 /** 「处理」列的短结论标签 + 配色。

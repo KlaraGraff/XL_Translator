@@ -47,11 +47,44 @@ function joinDot(...parts: string[]): string {
   return parts.filter(Boolean).join(" · ");
 }
 
-export function positionLines(raw: unknown): PositionLines | null {
+/** ``fallbackMain``：原来那一行位置（「报价单 · B12」「第 12 页」），Excel / PDF 第一行照旧用它。 */
+export function positionLines(raw: unknown, fallbackMain = ""): PositionLines | null {
   if (!raw || typeof raw !== "object" || Array.isArray(raw)) return null;
   const position = raw as JsonObject;
   const kind = str(position.kind);
   if (!kind) return null;
+
+  // Excel：第一行照旧「工作表 · 单元格」，第二行是切表认出的列名、行名（core/excel_review_positions.py）。
+  if (kind === "cell") {
+    const column = str(position.column_header);
+    const row = str(position.row_header);
+    const label = str(position.label);
+    const sub = joinDot(
+      column ? t("列「{0}」", column) : "",
+      row ? t("行「{0}」", row) : "",
+      label ? t("字段「{0}」", label) : "",
+    );
+    return fallbackMain && sub ? { main: fallbackMain, sub, subFromStart: false } : null;
+  }
+  // PDF：第一行照旧「第 12 页」，第二行是书签里这一页所在的章节（core/pdf_review_positions.py）。
+  if (kind === "page") {
+    const path = sectionPath(position);
+    return fallbackMain && path ? { main: fallbackMain, sub: path, subFromStart: true } : null;
+  }
+  // PPT：「第 5 张幻灯片」（备注里的写「第 5 张幻灯片 · 备注」），第二行是这张的标题。
+  if (kind === "slide") {
+    const slide = num(position.slide);
+    if (!slide) return null;
+    const paragraph = num(position.paragraph);
+    const row = num(position.row);
+    const column = num(position.column);
+    // 同一张上有几条时靠「第 3 段」「第 2 行第 1 列」区分。
+    const detail = paragraph ? t("第 {0} 段", paragraph) : row && column ? t("第 {0} 行第 {1} 列", row, column) : "";
+    const main = joinDot(t("第 {0} 张幻灯片", slide), position.notes ? t("演讲者备注") : "", detail);
+    const title = str(position.title);
+    return { main, sub: title ? t("标题「{0}」", clip(title, 40)) : "", subFromStart: false };
+  }
+
   const path = sectionPath(position);
   const coverMain = Boolean(position.before_first_heading);
   const section = coverMain ? t("封面") : sectionShort(position);
