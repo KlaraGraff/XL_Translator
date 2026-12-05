@@ -59,6 +59,33 @@ class TitleTermGroupTests(unittest.TestCase):
         groups = _title_term_groups(translations, dict.fromkeys(translations, PARAGRAPH))
         self.assertEqual(groups, {"基坑支护": list(translations)})
 
+    def test_group_order_does_not_depend_on_the_hash_seed(self) -> None:
+        """中文共有词从集合里取；顺序要按标题在文档里的先后，不能每次运行都不一样。"""
+        import os
+        import subprocess
+        import sys
+        from pathlib import Path
+
+        script = (
+            "from core.word_task_runner import _title_term_groups\n"
+            "t = {s: 'x' for s in ['第一部分 合同专用条款', '第一章 工程概况', '第二章 钢筋工程', "
+            "'第三章 混凝土工程', '第二部分 电气工程', '第三部分 室外与绿化工程']}\n"
+            "print(list(_title_term_groups(t, dict.fromkeys(t, [{'kind': 'paragraph'}]))))\n"
+        )
+        root = Path(__file__).resolve().parents[1]
+        outputs = {
+            subprocess.run(
+                [sys.executable, "-c", script],
+                cwd=root,
+                env={**os.environ, "PYTHONHASHSEED": str(seed), "PYTHONPATH": str(root)},
+                capture_output=True,
+                text=True,
+                check=True,
+            ).stdout
+            for seed in (1, 2, 3, 4)
+        }
+        self.assertEqual(len(outputs), 1, outputs)
+
     def test_a_single_title_has_nothing_to_compare(self) -> None:
         translations = {TITLE: "施工方法", OTHER: "3. 实验室试验"}
         self.assertEqual(_title_term_groups(translations, dict.fromkeys(translations, PARAGRAPH)), {})
