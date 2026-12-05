@@ -1714,6 +1714,10 @@ class _SheetSnapshot:
     rels_xml: bytes | None
     owned_parts: dict[str, bytes] = field(default_factory=dict)
     owned_rels: dict[str, bytes] = field(default_factory=dict)
+    #: 绘图再往下挂的部件（图表、新式图表、SmartArt、图表内嵌的工作簿和样式……）的原始字节和关系：
+    #: 原文分表要各拿一份。两张绘图共用同一个图表部件，真 Excel 打开会「修复」、把两张绘图都删掉。
+    #: 图片（媒体）可以共用，不在这里。
+    nested_parts: dict[str, tuple[bytes, bytes | None]] = field(default_factory=dict)
 
 
 @dataclass
@@ -2573,7 +2577,35 @@ def _snapshot_sheet(package: _Package, entry: _SheetEntry) -> _SheetSnapshot:
         owned_rels = package.read(_rels_path(part))
         if owned_rels is not None:
             snapshot.owned_rels[part] = owned_rels
+            if rel.get("Type") == REL_TYPE_DRAWING:
+                _snapshot_nested(package, part, owned_rels, snapshot.nested_parts)
     return snapshot
+
+
+def _shared_target(rel) -> bool:
+    """绘图下面可以几张表共用的：外部链接、图片和其他媒体。"""
+    if str(rel.get("TargetMode") or "") == "External":
+        return True
+    rel_type = str(rel.get("Type") or "")
+    return rel_type.endswith(("/image", "/hdphoto", "/media", "/video", "/audio"))
+
+
+def _snapshot_nested(
+    package: _Package, part: str, rels_xml: bytes, nested: dict[str, tuple[bytes, bytes | None]]
+) -> None:
+    for rel in _parse(rels_xml):
+        if _shared_target(rel):
+            continue
+        target = _resolve_part(part, rel.get("Target") or "")
+        if target in nested:
+            continue
+        data = package.read(target)
+        if data is None:
+            continue
+        target_rels = package.read(_rels_path(target))
+        nested[target] = (data, target_rels)
+        if target_rels is not None:
+            _snapshot_nested(package, target, target_rels, nested)
 
 
 def _strip_table_parts(sheet_xml: bytes) -> bytes:
@@ -2696,6 +2728,9 @@ def _clone_original_sheets(
                     source_part,
                     data,
                     snapshot.owned_rels.get(source_part),
+                    nested=snapshot.nested_parts,
+                    clone_title=_unique_sheet_title(f"{snapshot.name}{ORIGINAL_SHEET_SUFFIX}", used_names),
+                    sheet_name=snapshot.name,
                 )
                 rel.set("Target", _relative_part(new_part, cloned_part))
             package.write(_rels_path(new_part), _serialize(rels_root))
@@ -2810,11 +2845,21 @@ def _clone_owned_part(
     source_part: str,
     data: bytes,
     rels_data: bytes | None,
+    *,
+    nested: dict[str, tuple[bytes, bytes | None]] | None = None,
+    cloned: dict[str, str] | None = None,
+    clone_title: str = "",
+    sheet_name: str = "",
 ) -> str:
     new_part = _next_free_part(package, source_part)
     package.write(new_part, data)
     if rels_data is not None:
-        # drawing 的 rels 用 ../media/... 之类的相对路径，克隆件同目录，可直接照抄。
+        # 图片之类用 ../media/... 相对路径，克隆件同目录，照抄就行；图表这类不能共用的
+        # （nested 里有的）各复制一份，关系指向复制件。
+        if nested:
+            rels_data = _clone_nested_rels(
+                package, content_types, source_part, new_part, rels_data, nested, cloned or {}, clone_title, sheet_name
+            )
         package.write(_rels_path(new_part), rels_data)
     content_type = content_types.content_type_of(source_part)
     if content_type:
@@ -2822,6 +2867,57 @@ def _clone_owned_part(
     elif not content_types.has_default(new_part):
         logger.warning(f"克隆部件缺少内容类型声明：{new_part}")
     return new_part
+
+
+def _clone_nested_rels(
+    package: _Package,
+    content_types: _ContentTypes,
+    source_part: str,
+    new_part: str,
+    rels_data: bytes,
+    nested: dict[str, tuple[bytes, bytes | None]],
+    cloned: dict[str, str],
+    clone_title: str,
+    sheet_name: str,
+) -> bytes:
+    rels_root = _parse(rels_data)
+    for rel in rels_root:
+        if _shared_target(rel):
+            continue
+        target = _resolve_part(source_part, rel.get("Target") or "")
+        entry = nested.get(target)
+        if entry is None:
+            continue
+        copy_part = cloned.get(target)
+        if copy_part is None:
+            target_data, target_rels = entry
+            if sheet_name and clone_title and target.startswith("xl/charts/"):
+                target_data = _point_chart_at(target, target_data, sheet_name, clone_title)
+            copy_part = _clone_owned_part(
+                package,
+                content_types,
+                target,
+                target_data,
+                target_rels,
+                nested=nested,
+                cloned=cloned,
+                clone_title=clone_title,
+                sheet_name=sheet_name,
+            )
+            cloned[target] = copy_part
+        rel.set("Target", _relative_part(new_part, copy_part))
+    return _serialize(rels_root)
+
+
+def _point_chart_at(part: str, data: bytes, sheet_name: str, clone_title: str) -> bytes:
+    """原文分表里的图表引用原文分表自己的格子（否则改表名后它画的是译文表的数）。"""
+    from core.excel_sheet_naming import UnsafeSheetRename, _rewrite_part
+
+    try:
+        return _rewrite_part(part, data, {sheet_name: clone_title}, chart_ex=True)
+    except UnsafeSheetRename as exc:
+        logger.info(f"原文分表的图表引用没改（{part}）：{exc}")
+        return data
 
 
 # ══════════════════════════════════════════════════════════════════════════════
