@@ -1096,6 +1096,8 @@ let detailRootEl: HTMLDivElement | null = null;
 /** 详情顶部统计格。详情每几秒整块重建一次，观察器只盯当前这一份，旧的及时放掉。 */
 let kpiGridEl: HTMLDivElement | null = null;
 let kpiResizeObserver: ResizeObserver | null = null;
+/** 盯左边筛选条的高度，写进 --tk-head，让右边详情的空状态和左边列表的空状态对齐。 */
+let headResizeObserver: ResizeObserver | null = null;
 let fastPollTimer: number | null = null;
 /** 下一次 renderList 要不要让任务行错落浮现：只在进页、切筛选、输入搜索时置上，
  *  用一次就清掉。4 秒轮询和 SSE 事件触发的重绘不带它，否则列表每 4 秒闪一次。 */
@@ -2607,6 +2609,14 @@ export function mount(container: HTMLElement, params: ViewParams): void {
   detailRootEl.className = "tk-detail";
 
   container.append(listRootEl, detailRootEl);
+  // 左右两块空状态对齐在同一高度：右边详情的空状态顶上让出左边筛选条那一截（筛选条折行时跟着变）。
+  headResizeObserver?.disconnect();
+  headResizeObserver = new ResizeObserver(() => {
+    if (!rowsEl || !detailRootEl) return;
+    const head = Math.max(0, rowsEl.getBoundingClientRect().top - detailRootEl.getBoundingClientRect().top);
+    container.style.setProperty("--tk-head", `${Math.round(head)}px`);
+  });
+  headResizeObserver.observe(filtersEl);
 
   listStagger = true;
   renderList();
@@ -2675,4 +2685,6 @@ export function unmount(): void {
   kpiResizeObserver?.disconnect();
   kpiResizeObserver = null;
   kpiGridEl = null;
+  headResizeObserver?.disconnect();
+  headResizeObserver = null;
 }
