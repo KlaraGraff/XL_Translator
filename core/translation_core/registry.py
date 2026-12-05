@@ -20,6 +20,7 @@ from typing import Any
 
 from core.internal_switches import (
     ALIGN_CAD_KEY_INFO,
+    ALIGN_DOCUMENT_TERMS,
     ALIGN_POST_WRITE_CHECK,
     ALIGN_RESIDUAL_REPAIR,
     ALIGN_REVIEW_CONTEXT,
@@ -93,6 +94,8 @@ class When:
     target: Callable[[str], bool] | None = None
     #: 只对这几种格式用。只许登记在 FORMAT_EXCEPTIONS 里的规则写。
     formats: frozenset[str] = frozenset()
+    #: 只在「自动识别场景」开着（True）或关着（False）时用；None 不限制。
+    smart: bool | None = None
 
     def holds(self, facts: TaskFacts) -> bool:
         if self.switch and not is_enabled(self.switch):
@@ -108,6 +111,8 @@ class When:
         if self.target is not None and not self.target(facts.target_lang):
             return False
         if self.formats and facts.fmt not in self.formats:
+            return False
+        if self.smart is not None and facts.smart is not self.smart:
             return False
         return True
 
@@ -195,6 +200,15 @@ REGISTRY: tuple[Rule, ...] = (
         "R4.4", "protect_hint", "受保护标记 ⟦n⟧ 要原样保留的说明",
         Position.PROMPT, U.protect_hint, When(constraints=frozenset({CONSTRAINT_PROTECTED})),
         origin="2026-10-14 #115", tests=("test_adapter_runner",),
+    ),
+    # ── ⑦ 翻译前看全文 ──
+    Rule(
+        # 按文件走的主流程不访问「翻译前看全文」这个位置：定统一译法的工具由执行器在开记忆库会话时交给它
+        # （adapter_runner._term_picker_option 按这一条的条件决定给不给），每个文件读完就在会话里定词。
+        # 登记在这里是为了让设置「翻译流程」表、工序清单看得见它（2026-12-05，第 12 条）。
+        "R7.1", "document_terms", "「自动识别场景」时，每个文件里反复出现的词先请模型定统一译法，随批附上",
+        Position.PREPARE, T.document_terms_in_memory_session, When(switch=ALIGN_DOCUMENT_TERMS, smart=True),
+        origin="扩展格式 2026-12-02 拉齐（PR #423）", tests=("test_aligned_quality_steps",),
     ),
     # ── ⑤ 收下模型译文前 ──
     Rule(
@@ -532,6 +546,14 @@ def step_sheet(
     facts: TaskFacts, registry: Iterable[Rule] = REGISTRY, *, scope: DedupScope = DedupScope.FILE
 ) -> StepSheet:
     return StepSheet(tuple(rule for rule in registry if rule.scope is scope and rule.when.holds(facts)))
+
+
+def registered_rule(rule_id: str, scope: DedupScope) -> Rule:
+    """登记表里某种走法的那一条（执行器自己调的工序按它的条件决定做不做）。"""
+    for rule in REGISTRY:
+        if rule.id == rule_id and rule.scope is scope:
+            return rule
+    raise KeyError(f"{rule_id}（{scope.value}）没有登记")
 
 
 def check_registry(registry: Iterable[Rule] = REGISTRY) -> list[str]:

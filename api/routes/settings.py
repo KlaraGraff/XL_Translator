@@ -59,6 +59,13 @@ def register(app: FastAPI) -> None:
     def health() -> dict[str, Any]:
         return {"ok": True, "service": "translator-sidecar"}
 
+    @app.get("/api/translation-flow")
+    def get_translation_flow() -> dict[str, Any]:
+        """设置「翻译流程」表：按统一核心的登记表和内部开关当前的值生成（core/translation_core/user_flow.py）。"""
+        from core.translation_core.user_flow import flow_table
+
+        return flow_table()
+
     @app.get("/api/languages")
     def get_languages() -> dict[str, Any]:
         """Return the single language directory used by every selector."""

@@ -1,4 +1,4 @@
-/* 设置 · 翻译流程：每个阶段一张小表，四列格式。 */
+/* 设置 · 翻译流程：每个阶段一张小表，六列格式（Excel、Word、PPT 等、CAD、PDF 两种页）。 */
 .flow-table {
   width: 100%;
   border-collapse: collapse;
@@ -11,7 +11,7 @@
   text-align: center;
   padding: 6px 8px;
   border-bottom: 1px solid var(--line-2);
-  width: 15%;
+  width: 10.5%;
 }
 .flow-table th:first-child { text-align: left; width: auto; }
 .flow-table td {

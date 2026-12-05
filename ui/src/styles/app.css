@@ -736,6 +736,9 @@ table.review-tbl { table-layout: fixed; }
 .banner.warn .tt { font-weight: var(--fw-700); font-size: 13px; margin-bottom: 2px; }
 .banner.warn .bd { font-size: 12.5px; line-height: 1.6; color: var(--ink-2); }
 .banner.warn .btn { height: 28px; font-size: 12px; background: var(--surface); flex: none; }
+/* 没连模型的提示条（model-missing.ts）：栏窄时按钮换到正文下面，不把正文挤成一列一个词。 */
+.banner.warn.model-missing { flex-wrap: wrap; }
+.banner.warn.model-missing .tx { flex-basis: 220px; }
 
 /* B2 · 中性提示横幅（.banner.warn 的蓝色版），配置导出/导入弹窗里的说明条用。
    结构比 .banner.warn 简单：只有图标 + 一段正文，没有独立标题/操作按钮。 */

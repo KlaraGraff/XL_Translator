@@ -53,12 +53,7 @@ from core.source_layout import SourceLayout
 from core.bilingual_writer import bilingual_output_name
 from core.output_metadata import build_translation_metadata
 from core.document_terms import make_term_picker
-from core.internal_switches import (
-    ALIGN_DOCUMENT_TERMS,
-    DEDUP_ACROSS_FILES,
-    RESUME_LEDGER,
-    is_enabled,
-)
+from core.internal_switches import DEDUP_ACROSS_FILES, RESUME_LEDGER, is_enabled
 from core.file_progress import FileProgressReporter, file_progress_id
 from core.format_adapter import TARGET_LANG_OPTION_KEY, AdapterHost
 from core.language_preflight import AUTO_SOURCE_LANG
@@ -94,6 +89,8 @@ from core.translation_core.wording import (  # noqa: E402 - 和统一核心同�
     STAGE_WRITE as _STAGE_WRITE,
 )
 from core.translation_core.rules_units import mask_protected, unmask_protected  # noqa: E402
+from core.translation_core.hooks import DedupScope  # noqa: E402
+from core.translation_core.registry import TaskFacts, registered_rule  # noqa: E402
 
 # ── 执行器 ──────────────────────────────────────────────────────────────────
 
@@ -222,7 +219,10 @@ class AdapterTaskRunner(BaseTaskRunner):
         """「自动识别场景」：每个文件里反复出现的词先定统一译法，随批附上（R7.1，与 Excel、Word、CAD 相同）。"""
         service = self._service
         settings = getattr(service, "settings", None)
-        if not is_enabled(ALIGN_DOCUMENT_TERMS) or not getattr(service, "smart_mode", False) or settings is None:
+        # 条件以登记表 R7.1（按文件走那一行）为准：设置「翻译流程」表也照它显示。
+        smart = bool(getattr(service, "smart_mode", False))
+        facts = TaskFacts(target_lang=self._target_lang, source_lang="", mode="", smart=smart)
+        if not registered_rule("R7.1", DedupScope.FILE).when.holds(facts) or settings is None:
             return {}
         engine = service.engine()
         if not engine_supports_chat(engine):
