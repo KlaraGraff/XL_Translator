@@ -10,7 +10,7 @@ review          source stays and a human should look (bad OCR, model issue)
 
 The target language is any language whose text is written letter after letter
 (core/pdf_vector/fonts.py); whether a line is already in the target language
-follows CAD (core.cad_language.classify_text_language).  The source may be any
+follows CAD (core.text_language.classify_text_language).  The source may be any
 language the PDF text layer holds, Chinese included.  Outline lettering is read
 by Tesseract (Latin script, checked against word lists) or by the PP-OCR models
 of the text recognition component (Chinese, Japanese and Latin script, with language
@@ -36,7 +36,7 @@ import unicodedata
 from collections.abc import Callable
 from pathlib import Path
 
-from core.cad_language import (
+from core.text_language import (
     NON_LATIN_SCRIPT_RE,
     TARGET,
     classify_text_language,

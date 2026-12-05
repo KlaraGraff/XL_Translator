@@ -27,6 +27,7 @@ from core.internal_switches import (
     ALIGN_STORE_SENTENCES,
     FULL_REVIEW,
     FULL_REVIEW_BY_FILE,
+    SKIP_TARGET_LANGUAGE,
     TYPOGRAPHY_RULES,  # 「排印规则」（细则 13.1，Q7）：各格式共用这一个开关
     is_enabled,
 )
@@ -154,6 +155,12 @@ REGISTRY: tuple[Rule, ...] = (
         Position.UNIT_SELECT, T.skip_literal, When(switch=ALIGN_SKIP_LITERALS),
         origin="反馈 #28、FB-20261013-UVW95F；扩展格式 2026-12-02 拉齐（PR #423）",
         tests=("test_aligned_quality_steps",),
+    ),
+    Rule(
+        "R1.2", "skip_target_language", "已经是目标语言的段落原样写回，不送翻译（拿不准的照常翻）",
+        Position.UNIT_SELECT, T.skip_target_language, When(switch=SKIP_TARGET_LANGUAGE),
+        origin="Excel、Word、CAD 早就有各自的一份；按文件的走法 2026-12-05 整体审查第 15 条③",
+        tests=("test_skip_target_language",),
     ),
     # ── ② 每条单元：送出前 ──
     Rule(
@@ -454,7 +461,7 @@ REGISTRY: tuple[Rule, ...] = (
     Rule(
         "R5.6", "confirm_language", "程序拿不准语种的请模型翻并回报语种：已是目标语言的保留原文、不标复核",
         Position.RECEIVE, D.confirm_language,
-        origin="2026-10-12 #28", tests=("test_cad_language", "test_drawing_core_cad"), scope=DedupScope.DRAWING,
+        origin="2026-10-12 #28", tests=("test_text_language", "test_drawing_core_cad"), scope=DedupScope.DRAWING,
     ),
     # ── ⑥ 修复 ──
     Rule(
