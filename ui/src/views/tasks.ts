@@ -2637,8 +2637,9 @@ function renderDetail(): void {
         const exTd = document.createElement("td");
         exTd.className = "excerpt";
         exTd.textContent = row.excerpt || "—";
+        // 图标放在文字前面并右浮动：只有第一行绕开它，下面的行照常铺满。
         if (row.copyText) {
-          exTd.append(createCopySourceButton(row.copyText));
+          exTd.prepend(createCopySourceButton(row.copyText));
         }
         tr.append(exTd);
       }

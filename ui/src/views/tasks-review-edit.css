@@ -88,7 +88,7 @@
 .rve-field.model.muted .rve-text { color: var(--ink-3); }
 .rve-source { font-size: 13px; line-height: 1.6; white-space: pre-wrap; overflow-wrap: break-word; color: var(--ink); background: var(--surface-2); border-left: 3px solid var(--line-2); border-radius: 0 var(--r-sm) var(--r-sm) 0; padding: 8px 12px; }
 .rve-source.flagged { border-left-color: var(--warn); }
-.rve-source.has-copy { position: relative; padding-right: 36px; }
+.rve-source.has-copy > .rv-copy { margin-top: -1px; }
 .rve-source:hover .rv-copy { opacity: 1; }
 .rve-input { display: block; width: 100%; min-height: 64px; resize: none; overflow: hidden; border: 1.5px solid var(--accent); border-radius: var(--r-sm); padding: 8px 10px; font: inherit; font-size: 13px; line-height: 1.6; background: var(--surface); color: var(--ink); margin: 0; }
 .rve-input:focus { outline: none; box-shadow: 0 0 0 3px var(--tint); }

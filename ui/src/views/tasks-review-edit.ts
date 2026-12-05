@@ -543,7 +543,7 @@ export function openReviewEditor(options: ReviewEditOptions): ReviewEditHandle {
     if (row.before.length) scroll.append(field(t("前文"), row.before.join("  |  "), "ctx"));
     const source = el("div", { className: row.flagged ? "rve-source flagged has-copy" : "rve-source has-copy", text: row.source });
     // 原文框右上角的复制图标：复制整句原文（maple 12-05）。
-    source.append(createCopySourceButton(row.source, t("复制原文")));
+    source.prepend(createCopySourceButton(row.source, t("复制原文")));
     scroll.append(field(t("原文"), source));
     // 模型没给出译文（空，或原样返回、需复核）时写清楚输出里是原文，不把原文再抄一遍。
     const noTranslation = !row.model.trim() || (row.review && row.model.trim() === row.source.trim());
