@@ -19,7 +19,7 @@ from __future__ import annotations
 from dataclasses import dataclass, field
 from typing import Any, Literal
 
-from core.internal_switches import is_enabled
+from core.internal_switches import DEDUP_ACROSS_FILES, is_enabled
 from core.translation_core.hooks import DedupScope
 from core.translation_core.registry import REGISTRY, Rule
 from translator_adapter import MODE_TRANSLATION_ONLY
@@ -76,6 +76,8 @@ class Step:
     ids: tuple[str, ...] = ()
     #: 登记表对那一列一条都没有时用的格子（骨架步骤、格式在执行器里自己做的）。没写的列算「没有」。
     static: dict[str, Cell] = field(default_factory=dict)
+    #: 某一列随内部开关变的格子：列 → (开关名, 开着时的格子)。关着时用 static。
+    switched: dict[str, tuple[str, Cell]] = field(default_factory=dict)
 
 
 @dataclass(frozen=True)
@@ -122,7 +124,8 @@ STAGES: tuple[Stage, ...] = (
                  static=_all(T("整批文件", "Whole batch", "Tout le lot"),
                              file=T("单个文件内", "Within a file", "Dans un fichier"),
                              cad=T("单张图纸内", "Within a drawing", "Dans un plan"),
-                             pdf_page=T("单页内", "Within a page", "Dans une page"), pdf_text=NO)),  # S4
+                             pdf_page=T("单页内", "Within a page", "Dans une page"), pdf_text=NO),
+                 switched={"file": (DEDUP_ACROSS_FILES, T("整批文件", "Whole batch", "Tout le lot"))}),  # S4
             Step(T("记忆库中已有的整句直接采用", "Reuse whole sentences already in the translation memory",
                    "Reprendre les phrases déjà présentes dans la mémoire de traduction"),
                  static=_all(YES, pdf_text=NO)),  # S7
@@ -325,6 +328,10 @@ def _applies(rule: Rule, column: Column) -> bool:
 def cell(step: Step, column: Column) -> Cell:
     rules = [rule for rule in REGISTRY if rule.id in step.ids and _applies(rule, column)]
     if not rules:
+        if column.key in step.switched:
+            switch, value = step.switched[column.key]
+            if is_enabled(switch):
+                return value
         return step.static.get(column.key, NO)
     active = [rule for rule in rules if _switches_hold(rule)]
     if not active:

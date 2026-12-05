@@ -15,7 +15,7 @@ from unittest.mock import patch
 from fastapi.testclient import TestClient
 
 from api.app import create_app
-from core.internal_switches import ALIGN_DOCUMENT_TERMS, FULL_REVIEW, env_name
+from core.internal_switches import ALIGN_DOCUMENT_TERMS, DEDUP_ACROSS_FILES, FULL_REVIEW, env_name
 from core.translation_core.hooks import DedupScope
 from core.translation_core.registry import REGISTRY, TaskFacts, registered_rule
 from core.translation_core.user_flow import COLUMN_KEYS, COLUMNS, HIDDEN, STAGES, cell, flow_table, unlisted_rules
@@ -47,6 +47,7 @@ def test_every_registered_step_has_a_user_facing_line() -> None:
             for text in (step.name.zh, step.name.en, step.name.fr):
                 assert text.strip()
             assert set(step.static) <= set(COLUMN_KEYS)
+            assert set(step.switched) <= set(COLUMN_KEYS)
 
 
 def test_full_review_row_follows_its_switch() -> None:
@@ -57,8 +58,15 @@ def test_full_review_row_follows_its_switch() -> None:
     with switches(**{FULL_REVIEW: False}):
         assert cell(step, _column("excel")) is False
         assert cell(step, _column("word")) is False
-    # 按文件走的格式（PPT、文本、字幕）还没有登记全文审校。
-    assert cell(step, _column("file")) is False
+
+
+def test_dedup_cell_for_file_formats_follows_its_switch() -> None:
+    step = next(step for stage in STAGES for step in stage.steps if step.name.zh.startswith("相同的句子"))
+    with switches(**{DEDUP_ACROSS_FILES: True}):
+        assert cell(step, _column("file")).zh == "整批文件"
+    with switches(**{DEDUP_ACROSS_FILES: False}):
+        assert cell(step, _column("file")).zh == "单个文件内"
+    assert cell(step, _column("excel")).zh == "整批文件"
 
 
 def test_format_exceptions_and_labels_stay_in_their_column() -> None:
