@@ -48,6 +48,7 @@ from typing import Any
 
 from loguru import logger
 
+from core.slide_review_positions import SlideTitles
 from core.source_layout import SourceLayout
 from core.bilingual_writer import bilingual_output_name
 from core.output_metadata import build_translation_metadata
@@ -404,10 +405,24 @@ class AdapterTaskRunner(BaseTaskRunner):
 
     # ── 需复核清单 ───────────────────────────────────────────────────────
 
+    def _review_position(self, entry: _ReviewEntry) -> dict[str, object]:
+        """复核表「位置」：PPT 写「第 5 张幻灯片」+ 标题（core/slide_review_positions.py），只是显示。"""
+        # 出错收尾时也会走到这里（_run 的 except 里算复核清单），这里绝不能再抛。
+        try:
+            if not hasattr(self, "_slide_titles"):
+                self._slide_titles = SlideTitles()
+                self._source_by_relative = {str(self._relative(item.path)): item.path for item in self._files}
+            position = self._slide_titles.position(self._source_by_relative.get(entry.file), entry.unit)
+        except Exception as exc:  # noqa: BLE001 - 位置只是显示
+            logger.debug(f"[复核位置] PPT 位置补充失败：{exc!r}")
+            return {}
+        return {"position": position} if position else {}
+
     def _review_summary(self) -> dict[str, object]:
         accepted = [
             {
                 "file": entry.file,
+                **self._review_position(entry),
                 "location": entry.unit,
                 "excerpt": entry.source,
                 "issue": REVIEW_ACCEPTED_TYPE,
@@ -430,6 +445,7 @@ class AdapterTaskRunner(BaseTaskRunner):
             "items": [
                 {
                     "file": entry.file,
+                    **self._review_position(entry),
                     "location": entry.unit,
                     "excerpt": entry.source,
                     "issue": entry.reason,

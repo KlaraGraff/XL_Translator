@@ -48,6 +48,7 @@ from pathlib import Path
 from typing import Any
 
 from lxml import etree
+from loguru import logger
 
 from core.zh_hant import is_traditional_chinese
 from translator_adapter import labels
@@ -781,6 +782,33 @@ def extract_units(path: str | Path, *, translate_notes: bool = True) -> list[Ppt
                     )
                 )
         return units
+
+
+def slide_titles(path: str | Path) -> dict[int, str]:
+    """每张幻灯片标题占位符里的文字（第几张 → 标题），复核表「位置」第二行用；没有标题的不在里面。"""
+    titles: dict[int, str] = {}
+    with _open(Path(path)) as package:
+        deck = _Deck(package)
+        walker = _Walker(deck, include_notes=False)
+        # 只看幻灯片本身，不碰图表、SmartArt、母版：一张坏图表不该让所有标题都取不到。
+        for number, slide in enumerate(deck.slides, start=1):
+            try:
+                layout_part = next(iter(deck.related(slide, REL_SLIDE_LAYOUT)), "")
+                master_part = next(iter(deck.related(layout_part, REL_SLIDE_MASTER)), "") if layout_part else ""
+                scope = _Scope(
+                    slide,
+                    f"第 {number} 页",
+                    "slide",
+                    layout=deck.root(layout_part) if layout_part else None,
+                    master=deck.root(master_part) if master_part else None,
+                )
+                heading = next((slot for slot in walker._slots(scope) if slot.kind == labels.HEADING), None)
+            except Exception as exc:  # noqa: BLE001 - 这一张取不到标题，别的照取
+                logger.debug(f"[复核位置] 第 {number} 张幻灯片取标题失败：{exc!r}")
+                continue
+            if heading is not None:
+                titles[number] = " ".join(heading.marks.plain.split())[:80]
+    return titles
 
 
 @dataclass

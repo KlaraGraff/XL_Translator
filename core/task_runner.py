@@ -167,6 +167,7 @@ from core.task_runner_messages import (  # noqa: F401 - re-exported, imported fr
     StoppedMsg,
     TaskStopped,
 )
+from core.excel_review_positions import attach_excel_positions
 from settings import AppSettings
 
 @with_purpose("language")
@@ -4048,6 +4049,15 @@ class TaskRunner(TextRunnerSharedMixin, BaseTaskRunner):
         review_counts: dict[str, int] = {}
         review_items: list[dict[str, object]] = []
         for file_item in files:
+            # 复核表「位置」第二行：这一格的列名、行名（core/excel_review_positions.py），只是显示。
+            if file_item.get("review_items"):
+                try:
+                    attach_excel_positions(
+                        file_item["review_items"],
+                        [Path(str(file_item[key])) for key in ("source_path", "output_path") if file_item.get(key)],
+                    )
+                except Exception as exc:  # noqa: BLE001 - 位置只是显示，不影响结果
+                    logger.debug(f"Excel 复核位置补充失败：{exc!r}")
             for item in file_item.get("review_items", []) or []:
                 if not isinstance(item, dict):
                     continue
@@ -4059,6 +4069,7 @@ class TaskRunner(TextRunnerSharedMixin, BaseTaskRunner):
                         "file": file_item.get("source_relative_path", ""),
                         "worksheet": item.get("worksheet", ""),
                         "cell": item.get("cell", ""),
+                        **({"position": item["position"]} if item.get("position") else {}),
                         "category": category,
                         "action": item.get("action", ""),
                     }
