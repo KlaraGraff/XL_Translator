@@ -450,6 +450,8 @@ status | stop`（源码里 `./.venv/bin/python3 -m cli …`）。`scripts/launch
   上跑 ruff、pytest，在 Node 24 上跑 TypeScript 检查。
 - Windows 完整 pytest（`.github/workflows/windows-tests.yml`）：每晚一次、打测试包和正式发布时各一次，
   不进每个 PR；每晚失败自动开 issue「Windows 完整测试失败（每晚定时）」。
+- 依赖漏洞检查（`.github/workflows/dependency-audit.yml`）：每周一次，对发布用的 Python 依赖跑 pip-audit、
+  对界面依赖跑 npm audit；改这些依赖的 PR 也跑；每周失败自动开 issue「依赖有已公开漏洞（每周检查）」。
 - 打版本标签前另跑 `bash scripts/run_release_env_tests.sh`（见 `AGENTS.md` 第 8 条）。
 - 升级 tauri 或其插件时按 `TAURI_UPGRADE_CHECKLIST.md` 逐条复核。
 

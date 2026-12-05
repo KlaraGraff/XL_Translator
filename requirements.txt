@@ -23,7 +23,7 @@ uvicorn>=0.30,<1
 # 智能体接入：`translator-sidecar mcp`（stdio，cli/mcp_server.py）
 mcp>=2.3,<3
 # 导出文件里的密钥加密（X25519 + AES-GCM）
-cryptography>=43,<50
+cryptography>=43,<51
 # 数据校验 & 工具
 pydantic>=2.7.0
 loguru>=0.7.0

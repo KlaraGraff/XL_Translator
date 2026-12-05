@@ -2719,9 +2719,6 @@ class TaskRunner(TextRunnerSharedMixin, BaseTaskRunner):
             # 写入器要知道后面还会不会跑 Excel 整表 AutoFit：会跑就得把整张表的
             # 悬浮图片锚点全部固定，否则 Excel 重排行高会把没冻结的图片拉变形。
             write_stats: dict[str, object] = {}
-            # KNOWN-ISSUE-VAL-006:
-            # The current write path intentionally stays text-only.
-            # See docs/KNOWN_ISSUES.md before reintroducing image flow.
             if self._untranslated_only:
                 coverage_plan = coverage_plans[fi] if fi < len(coverage_plans) else None
                 if coverage_plan is None:

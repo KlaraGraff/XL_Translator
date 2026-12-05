@@ -202,7 +202,9 @@ Cloud threads cannot reach maple's Mac, so there is no local-machine tier.
    The full pytest suite also runs on Windows (`.github/workflows/windows-tests.yml`): nightly, and with every test package and formal
    release (a formal release waits for it). Not on each PR. A failed nightly run opens or comments on the issue
    「Windows 完整测试失败（每晚定时）」; whoever sees it open fixes it first. A test that truly only applies to macOS or
-   Linux is skipped on Windows with the reason in the skip message, never to make the run green. The real-model check
+   Linux is skipped on Windows with the reason in the skip message, never to make the run green. A weekly dependency audit
+   (`.github/workflows/dependency-audit.yml`) runs pip-audit on `constraints-release-py311.txt` and `npm audit` in `ui/`;
+   it also runs on PRs that change those files, and a failed weekly run opens 「依赖有已公开漏洞（每周检查）」. The real-model check
    (`live-model` in `pr-checks.yml`) translates a tiny synthetic workbook and document with a real model; it reads the
    `ANTHROPIC_API_KEY` Actions secret, never runs for pull requests from forks, and skips with a notice when the secret is missing.
 3. maple's handover list (only what no runner can do): real Microsoft Word and Excel behaviour (accepting or rejecting revisions,
