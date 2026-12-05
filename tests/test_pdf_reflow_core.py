@@ -18,7 +18,7 @@ import pytest
 
 from core import babeldoc_component as component
 from core import tm_manager
-from core.babeldoc_component import batch_items
+from core.babeldoc_component import batch_items, single_item
 from core.internal_switches import PDF_REFLOW_CORE, env_name
 from core.pdf_reflow_core import AnswerLookup, ParagraphCollector, babeldoc_answer, paragraph_unit, translate_paragraphs
 from core.text_translation_service import TextTranslationService
@@ -169,6 +169,10 @@ def test_the_paragraph_table_is_taken_from_babeldocs_batch_prompt():
     assert batch_items("Extract key terms\nInput Text:\n```x```") is None
     assert batch_items("## Here is the input:\n\n[{\"id\": 0}]") is None
     assert batch_items("## Here is the input:\n\nnot json") is None
+    # 整批里译文和原文一样的段（取段那一遍全是这样），BabelDOC 会再单独问一次
+    single = "## Output\n\nOutput ONLY the translated zh-CN text.\n\nNow translate the following text:\n\n3.8 W/(m{v1}K)"
+    assert single_item(single) == "3.8 W/(m{v1}K)"
+    assert single_item("Extract key terms") is None
 
 
 # ── 段落走统一核心 ────────────────────────────────────────────────────────────

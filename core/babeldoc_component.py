@@ -279,6 +279,16 @@ def batch_items(prompt: str) -> list[tuple[Any, str]] | None:
     return [(row["id"], row["input"]) for row in rows]
 
 
+#: BabelDOC 单段翻译提示词（整批里译文和原文一样的段，它再单独问一次）最后一行说明，后面空一行就是原文。
+_SINGLE_MARKER = "Now translate the following text:\n\n"
+
+
+def single_item(prompt: str) -> str | None:
+    """从 BabelDOC 的单段翻译提示词里取出这一段原文；不是单段翻译的提示词返回 None。"""
+    head, marker, tail = prompt.rpartition(_SINGLE_MARKER)
+    return tail if marker and tail.strip() else None
+
+
 def _make_translators():
     from babeldoc.translator.translator import BaseTranslator  # pyright: ignore[reportMissingImports]  # only in the component
 
@@ -304,6 +314,9 @@ def _make_translators():
                 if items is not None:
                     return json.dumps([{"id": key, "output": self._call("plain", source)} for key, source in items],
                                       ensure_ascii=False)
+                single = single_item(str(text))
+                if single is not None:
+                    return self._call("plain", single)
             return self._call("llm", str(text))
 
         def do_translate(self, text, rate_limit_params=None):
