@@ -175,7 +175,7 @@ jobs:
           fi
           changed=$(git diff --name-only "origin/${{ github.base_ref }}...HEAD")
           echo "$changed"
-          if echo "$changed" | grep -qE '^(ui/|api/|settings\.py$|config\.py$|requirements|constraints-|scripts/ui_text_fit|\.github/workflows/pr-checks\.yml$)'; then
+          if echo "$changed" | grep -qE '^(ui/|api/|settings\.py$|config\.py$|requirements|constraints-|scripts/ui_text_fit|scripts/ui_popup_toggle|\.github/workflows/pr-checks\.yml$)'; then
             echo "run=true" >> "$GITHUB_OUTPUT"
           else
             echo "run=false" >> "$GITHUB_OUTPUT"
@@ -229,6 +229,12 @@ jobs:
         env:
           PYTHON: python
         run: node scripts/ui_text_fit_check.mjs --out ui-text-fit-report ${{ matrix.args }}
+      # 弹出层「再点收起」：只在中文这一份里跑一次（与界面语言无关）。
+      - name: Check popups close on second click
+        if: steps.scope.outputs.run == 'true' && matrix.name == 'zh'
+        env:
+          PYTHON: python
+        run: node scripts/ui_popup_toggle_check.mjs --out ui-text-fit-report/popup-toggle
       - name: Upload report
         if: always() && steps.scope.outputs.run == 'true'
         uses: actions/upload-artifact@v7.0.1

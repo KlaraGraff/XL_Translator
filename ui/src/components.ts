@@ -557,6 +557,8 @@ export interface MenuItem {
 
 /** 同一时刻只允许一个锚定菜单展开；写法与下面语言浮层的 closeActiveLanguagePopover 一致。 */
 let closeActiveMenu: (() => void) | null = null;
+/** 当前展开的锚定菜单挂在哪个元素上：再点同一个触发按钮就是收起，不是关了再开。 */
+let activeMenuAnchor: HTMLElement | null = null;
 let closeActiveDropdown: (() => void) | null = null;
 
 /**
@@ -614,6 +616,12 @@ export function openMenu(
   opts: { width?: number; maxHeight?: number } = {},
 ): void {
   hideHint();
+  // 菜单开着时再点同一个触发按钮：收起（像系统菜单那样）。点外面的关闭监听特意放过了锚点，
+  // 以前这里会关了立刻再开一份，看上去就是「点了收不回去」。
+  if (closeActiveMenu && activeMenuAnchor === anchor) {
+    closeActiveMenu();
+    return;
+  }
   // 连点两次触发按钮之前必须先关掉上一个，否则会在 body 下叠出两份重合的菜单，
   // 各自带一套全局监听，要等下一次外部 pointerdown 才一起清掉。
   closeActiveMenu?.();
@@ -631,7 +639,10 @@ export function openMenu(
     document.removeEventListener("keydown", onKey);
     window.removeEventListener("scroll", onScroll, true);
     window.removeEventListener("resize", close);
-    if (closeActiveMenu === close) closeActiveMenu = null;
+    if (closeActiveMenu === close) {
+      closeActiveMenu = null;
+      activeMenuAnchor = null;
+    }
   };
   // 菜单自己滚动不算「页面滚走了」：捕获阶段的 scroll 监听收得到菜单内部的滚动事件，
   // 不排除掉的话，可滚动的长菜单刚一滑就把自己关了。
@@ -696,6 +707,7 @@ export function openMenu(
   window.addEventListener("scroll", onScroll, true);
   window.addEventListener("resize", close);
   closeActiveMenu = close;
+  activeMenuAnchor = anchor;
 }
 
 // ---------------------------------------------------------------------------
@@ -1086,8 +1098,16 @@ export function createDropdown(options: DropdownOptions): DropdownHandle {
 
   armFreshTyping(input);
   input.addEventListener("focus", () => open());
+  // 再点一次框收起列表（像系统下拉框）。按下时记住列表是不是本来就开着：第一下点击先聚焦、
+  // 聚焦就展开，紧跟着的 click 不能把刚展开的列表又收掉。正在打字筛选时点框只是挪光标，不收。
+  let openAtPress = false;
+  input.addEventListener("pointerdown", () => {
+    openAtPress = Boolean(menu);
+  });
   input.addEventListener("click", () => {
     if (!menu) open();
+    else if (openAtPress && !filtering) close();
+    openAtPress = false;
   });
   input.addEventListener("blur", () => {
     deferBlurCommit(input, () => {
@@ -1123,6 +1143,9 @@ export function createDropdown(options: DropdownOptions): DropdownHandle {
       if (menu) commitTyped();
     }
   });
+  // 按下箭头时别让输入框失焦：失焦会先收起列表，随后的 click 看到「没展开」又把它打开，
+  // 结果再点箭头也收不回去。
+  button.addEventListener("pointerdown", (event) => event.preventDefault());
   button.addEventListener("click", () => {
     if (menu) {
       close();
@@ -1132,10 +1155,12 @@ export function createDropdown(options: DropdownOptions): DropdownHandle {
     else input.focus();
   });
   field.addEventListener("pointerdown", (event) => {
-    // 点框里空白处（标签、内边距）等同点输入框。
+    // 点框里空白处（标签、内边距）等同点输入框：开着就收起，关着就展开。
     if (event.target === field) {
       event.preventDefault();
-      input.focus();
+      if (menu) close();
+      else if (document.activeElement === input) open();
+      else input.focus();
     }
   });
 
@@ -1539,8 +1564,15 @@ export function createLanguagePicker(options: LanguagePickerOptions): LanguagePi
 
   armFreshTyping(input);
   input.addEventListener("focus", () => openPopover());
+  // 再点一次框收起浮层，规则同 createDropdown。
+  let openAtPress = false;
+  input.addEventListener("pointerdown", () => {
+    openAtPress = Boolean(popover);
+  });
   input.addEventListener("click", () => {
     if (!popover) openPopover();
+    else if (openAtPress && !filtering) popover.close();
+    openAtPress = false;
   });
   input.addEventListener("blur", () => {
     deferBlurCommit(input, () => popover?.commit(), () => popover?.close());
@@ -1557,6 +1589,8 @@ export function createLanguagePicker(options: LanguagePickerOptions): LanguagePi
       openPopover();
     }
   });
+  // 按下箭头时别让输入框失焦（同 createDropdown 的箭头）。
+  caret.addEventListener("pointerdown", (event) => event.preventDefault());
   caret.addEventListener("click", () => {
     if (popover) {
       popover.close();
@@ -1568,7 +1602,10 @@ export function createLanguagePicker(options: LanguagePickerOptions): LanguagePi
   field.addEventListener("pointerdown", (event) => {
     if (event.target === field) {
       event.preventDefault();
-      input.focus();
+      // 点框里空白处等同点输入框：开着就收起，关着就展开。
+      if (popover) popover.close();
+      else if (document.activeElement === input) openPopover();
+      else input.focus();
     }
   });
 
