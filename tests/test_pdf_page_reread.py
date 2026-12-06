@@ -211,8 +211,8 @@ class RunnerSpotTests(unittest.TestCase):
     def test_a_disputed_code_is_drawn_as_first_read_and_waits_for_the_user(self) -> None:
         pairs = self._pairs(["M1021", "M0927"])
         self.assertIn(("M0921", "M0921"), pairs)
-        # 整页读用文本翻译模型；小块再读用审核模型（RECHECK_READER_ORDER）
-        self.assertEqual(self.asked, [("page", "luna"), ("crop", "terra"), ("crop", "terra")])
+        # 整页读、小块再读都先用文本翻译模型（RECHECK_READER_ORDER）
+        self.assertEqual(self.asked, [("page", "luna"), ("crop", "luna"), ("crop", "luna")])
         self.assertEqual(len(self.page.reading_spots), 1)
         spot = self.page.reading_spots[0]
         self.assertEqual((spot["drawn"], spot["literal"], spot["choice"]), ("M0921", True, ""))
@@ -257,12 +257,12 @@ class RunnerSpotTests(unittest.TestCase):
     def test_agreeing_crops_leave_nothing_to_review(self) -> None:
         self._pairs(["M0921"])
         self.assertEqual(self.page.reading_spots, [])
-        self.assertEqual(self.asked, [("page", "luna"), ("crop", "terra")])
-
-    def test_without_a_second_model_the_translation_model_reads_again(self) -> None:
-        self.runner._page_text_reader_configs = [("文本翻译模型", _reader_config("luna"))]
-        self._pairs(["M0921"])
         self.assertEqual(self.asked, [("page", "luna"), ("crop", "luna")])
+
+    def test_when_the_translation_model_cannot_see_images_the_review_model_reads_again(self) -> None:
+        self.runner._page_text_readers_off.add("文本翻译模型")
+        self._pairs(["M0921"])
+        self.assertEqual(self.asked, [("page", "terra"), ("crop", "terra")])
 
 
 @unittest.skipUnless(HAVE_FITZ, "需要 PyMuPDF")
