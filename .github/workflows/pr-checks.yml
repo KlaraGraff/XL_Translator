@@ -183,15 +183,23 @@ jobs:
       - uses: actions/checkout@v6.0.3
         with:
           fetch-depth: 0
-      # 只改了内核翻译逻辑、测试或文档的 PR 不跑这项（界面上的字不会变）。
-      # 推到 main 时总是跑，内核里的提示文字万一放不下，合并后也会马上发现。
+      # 这项最慢（约 8 分钟），按合并队列的通行做法只在队列里跑一次：
+      # PR 上跳过（算通过）；合并队列里只在改到界面相关文件时跑；
+      # 推到 main 和手动触发时总是跑，内核里的提示文字万一放不下也会马上发现。
+      # 改界面的 PR 想提前看结果：本机跑 scripts/ui_text_fit_check.mjs，或手动触发本工作流。
       - name: Decide whether interface text can have changed
         id: scope
         run: |
-          if [ "${{ github.event_name }}" != "pull_request" ]; then
-            echo "run=true" >> "$GITHUB_OUTPUT"; exit 0
-          fi
-          changed=$(git diff --name-only "origin/${{ github.base_ref }}...HEAD")
+          case "${{ github.event_name }}" in
+            pull_request)
+              echo "run=false" >> "$GITHUB_OUTPUT"
+              echo "PR 上不跑文字检查，合并队列里跑。"; exit 0 ;;
+            merge_group)
+              base="${{ github.event.merge_group.base_sha }}" ;;
+            *)
+              echo "run=true" >> "$GITHUB_OUTPUT"; exit 0 ;;
+          esac
+          changed=$(git diff --name-only "$base...HEAD")
           echo "$changed"
           if echo "$changed" | grep -qE '^(ui/|api/|settings\.py$|config\.py$|requirements|constraints-|scripts/ui_text_fit|scripts/ui_popup_toggle|\.github/workflows/pr-checks\.yml$)'; then
             echo "run=true" >> "$GITHUB_OUTPUT"
