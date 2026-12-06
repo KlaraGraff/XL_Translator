@@ -48,6 +48,8 @@ def main() -> int:
     ap.add_argument("--repo", required=True)
     ap.add_argument("--label", required=True)
     ap.add_argument("--pages", default=",".join(PAGES))
+    # 只跑其中几种小块再读（审核模型慢，一页 25 分钟还会超时）：如 crop_t1,crop_t2
+    ap.add_argument("--keys", default="crop_t1,crop_t2,crop_r1,crop_r2")
     ap.add_argument("--out", default=str(HERE / "out"))
     ap.add_argument("--appdata", default=str(Path.home() / "Library/Application Support/Translator"))
     a = ap.parse_args()
@@ -130,7 +132,10 @@ def main() -> int:
             piece.save(path)
             crops.append(path)
         readings: dict[str, list[tuple[str, bool]]] = {}
+        wanted = [k for k in a.keys.split(",") if k]
         for key, cfg in (("crop_t1", text_cfg), ("crop_t2", text_cfg), ("crop_r1", review_cfg), ("crop_r2", review_cfg)):
+            if key not in wanted:
+                continue
             got: list[tuple[str, bool]] = []
             for start in range(0, len(crops), CROP_BATCH):
                 batch = crops[start:start + CROP_BATCH]
