@@ -299,7 +299,9 @@ def translate_rows(rows: list[dict], *, translate: Any, profile: Any, source_lan
                    log: Any = None) -> list[tuple[str, str]]:
     """和原位替换同一套正式翻译（统一核心），返回「原文 => 译文」清单：只收译好写回的行，同一原文只一条。
 
-    数字、编号、已是目标语言的字（keep_source）和没译好的（review）不进清单，由图像模型照原图处理。"""
+    没译好的（review）和已是目标语言的字不进清单。数字、编号（keep_source）只在是从图上读出来的（扫描页逐框读、
+    本地识别）时以「原文 => 原文」进清单：模糊页上图像模型自己看会画错（#277 实验：门号 M0921 画成 M1021），
+    文字层页上的照原图就准，不放。"""
     from core.pdf_vector.classify import classify_and_translate
 
     classify_and_translate(rows, translate=translate, profile=profile, source_lang=source_lang or "fr",
@@ -309,11 +311,16 @@ def translate_rows(rows: list[dict], *, translate: Any, profile: Any, source_lan
     seen: set[str] = set()
     used = 0
     for row in rows:
-        if row.get("decision") != "write":
-            continue
         source = one_line(row.get("source_text", ""))
-        target = one_line(row.get("translation", ""))
-        if not source or not target or source == target or source in seen:
+        if _read_literal(row):
+            target = source
+        elif row.get("decision") == "write":
+            target = one_line(row.get("translation", ""))
+            if source == target:
+                continue
+        else:
+            continue
+        if not source or not target or source in seen:
             continue
         used += len(source) + len(target) + 4
         if used > MAX_LIST_CHARS:
@@ -321,6 +328,15 @@ def translate_rows(rows: list[dict], *, translate: Any, profile: Any, source_lan
         seen.add(source)
         pairs.append((source, target))
     return pairs
+
+
+def _read_literal(row: dict) -> bool:
+    """从图上读出来的纯数字、编号（原样保留的那几类）。单个字母、圈号（轴号、识别的杂点）不放。"""
+    text = str(row.get("source_text") or "").strip()
+    return (len(text) >= 2 and any(ch.isdigit() for ch in text)
+            and row.get("decision") == "keep_source"
+            and row.get("decision_reason") in {"retained_numeric", "retained_identifier"}
+            and row.get("origin") in {"model_read", "ocr"})
 
 
 # ── 任务里怎么用 ─────────────────────────────────────────────────────────────
