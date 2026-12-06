@@ -22,6 +22,7 @@ PDF 整页图像翻译先读字翻好再画、「我的规则」、复核译文�
 - Windows 改工作表名时 Excel 写不出、流式回答卡住被报成中途断开（#519）。
 - 额度用尽不再被说成密钥错或没权限（#520）；限流重试按等了多久算，本机地址也走限流处理（#526）。
 - 没连文本翻译模型时首页和各翻译页说清楚（#530）。
+- 引擎握手后等 /health 的时限 8 秒 → 30 秒（`src-tauri/src/main.rs` `SIDECAR_HEALTH_TIMEOUT`）：慢的 Windows 电脑实时扫描拖慢 uvicorn 起步，11.0.0 用户报「did not pass its health check」。
 - 中转站 `/images/edits` 只回 `data[].url` 时下载图片；译成繁中时简体字不再算已是目标语言（#545）。
 
 **界面**
