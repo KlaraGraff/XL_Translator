@@ -1,11 +1,11 @@
 {
  "case": "p4.pdf:zh",
  "label": "new",
- "elapsed_s": 258.9,
+ "elapsed_s": 288.0,
  "error": "",
- "status": "placeholder",
+ "status": "success",
  "review_status": "skipped",
- "error_page": "图像编辑接口已响应，但没有返回可用图片。图像翻译需使用图像模型，文字模型不适用。经实测，目前效果最好的是 ChatGPT 的 gpt-image-2.6-sunburst，建议选用该模型。PDF 用「按页自动选择」时，能选中文字的页不需要图像模型。",
+ "error_page": "",
  "route_note": "",
  "pairs": [
   [
@@ -14,62 +14,58 @@
   ],
   [
    "Project: Tanger Med Logistics Hub – Phase 1 | Contract No. TMLH-C-014 | Rev. 03 | Updated 2026-11-28",
-   "项目：Tanger Med Logistics Hub – 第 1 期 | 合同编号 TMLH-C-014 | 修订版 03 | 更新日期 2026-11-28"
-  ],
-  [
-   "Project: Tanger Med Logistics Hub – Phase 1 | Contract No. TMLH-C-014 | Rev.",
-   "项目：Tanger Med Logistics Hub – 第 1 期 | 合同编号 TMLH-C-014 | 修订版"
+   "项目：Tanger Med Logistics Hub – 第1阶段 | 合同编号 TMLH-C-014 | Rev. 03 | 更新日期 2026-11-28"
   ],
   [
    "Submittal",
-   "报审文件"
+   "材料报审"
   ],
   [
    "Date",
    "日期"
   ],
   [
-   "Su pp lier",
-   "供应商"
-  ],
-  [
-   "Sta tus",
-   "状态"
-  ],
-  [
-   "Rema rk s",
-   "备注"
-  ],
-  [
-   "NNo.",
-   "编号"
-  ],
-  [
-   "De scriptio n",
-   "描 述"
-  ],
-  [
-   "Section",
-   "分区"
-  ],
-  [
-   "Su b mitted",
-   "已提交"
-  ],
-  [
-   "Ceramic floor tiles, 600×600 mm, anti-slip",
-   "陶瓷地砖，600×600 mm，防滑"
-  ],
-  [
-   "Ceramic floor tiles,",
-   "陶瓷地砖，"
+   "Spec",
+   "规范"
   ],
   [
    "Supplier",
    "供应商"
   ],
   [
-   "Sample retained on s site",
+   "Status",
+   "状态"
+  ],
+  [
+   "Remarks",
+   "备注"
+  ],
+  [
+   "Description",
+   "描述"
+  ],
+  [
+   "Section",
+   "分部"
+  ],
+  [
+   "Submitted",
+   "已提交"
+  ],
+  [
+   "Ref.",
+   "参考编号"
+  ],
+  [
+   "Ceramic floor tiles, 600×600 mm, anti-slip R10",
+   "陶瓷地砖，600×600 mm，防滑 R10"
+  ],
+  [
+   "Ceramic floor tiles,",
+   "陶瓷地砖，"
+  ],
+  [
+   "Sample retained on site",
    "样品留存于现场"
   ],
   [
@@ -90,55 +86,43 @@
   ],
   [
    "Aluminium windows with",
-   "铝合金窗"
+   "铝合金窗，带"
   ],
   [
    "Aluminium windows with double glazing",
-   "铝合金双层玻璃窗"
+   "铝合金窗，带双层玻璃"
   ],
   [
    "Approved noted",
-   "已批准 备注"
+   "已批准，备注已注明"
   ],
   [
-   "Approved as",
-   "已批准（有备注）"
+   "Approved as noted",
+   "有条件批准"
   ],
   [
    "Revise sill detail",
-   "修改窗台详图"
+   "修改窗台节点详图"
   ],
   [
    "double glazing",
    "双层玻璃"
   ],
   [
-   "noted",
-   "备注"
-  ],
-  [
-   "Reinforcement steel bars, grade B500B",
-   "钢筋，等级 B500B"
-  ],
-  [
    "Reinforcement steel",
    "钢筋"
   ],
   [
-   "Mill certificates attache attached",
-   "轧钢厂证书 attache 已附上"
-  ],
-  [
    "Mill certificates",
-   "轧钢厂证书"
-  ],
-  [
-   "bars, grade B500B",
-   "B500B级钢筋"
+   "材质证明书"
   ],
   [
    "attached",
-   "已附上"
+   "已附"
+  ],
+  [
+   "bars, grade B500B",
+   "钢筋，等级 B500B"
   ],
   [
    "Wall thickness",
@@ -150,7 +134,7 @@
   ],
   [
    "Fire sprinkler pipes, black steel, sch. 40",
-   "消防喷淋管，黑钢，sch. 40"
+   "消防喷淋管，黑钢管，sch. 40"
   ],
   [
    "Fire sprinkler pipes,",
@@ -162,7 +146,7 @@
   ],
   [
    "below spec;",
-   "低于规范；"
+   "低于规范要求；"
   ],
   [
    "black steel, sch. 40",
@@ -174,11 +158,11 @@
   ],
   [
    "LED high-bay luminaires, 150 W, IP65",
-   "LED 高位灯具，150 W，IP65"
+   "LED高位照明灯具，150 W，IP65"
   ],
   [
    "LED high-bay luminaires,",
-   "LED 高 bay 灯具，"
+   "LED 高位灯具，"
   ],
   [
    "Under review",
@@ -197,6 +181,10 @@
    "等待光度报告"
   ],
   [
+   "review",
+   "审核"
+  ],
+  [
    "Awaiting photometric",
    "等待光度"
   ],
@@ -209,12 +197,16 @@
    "修改后重新报审"
   ],
   [
+   "Revise &",
+   "修改并"
+  ],
+  [
    "Provide 10-year warranty letter",
-   "提供 10-year 保修函"
+   "提供10年质保函"
   ],
   [
    "Provide 10-year",
-   "提供 10-year"
+   "提供10年"
   ],
   [
    "membrane for roof slab",
@@ -226,11 +218,11 @@
   ],
   [
    "warranty letter",
-   "质保函"
+   "保修函"
   ],
   [
-   "Precast concrete kerbs, type T2 type T2",
-   "预制混凝土路缘石，型号 T2 型号 T2"
+   "Precast concrete kerbs, type T2",
+   "预制混凝土路缘石，型号 T2"
   ],
   [
    "Precast concrete kerbs,",
@@ -257,55 +249,50 @@
    "已提交"
   ],
   [
-   "Approved – work may proceed. Approved as noted – proceed and incorporate comments. Revise proceed. Rejected – material not acceptable.",
-   "已批准 – 可继续施工。已批准（有备注）– 继续施工并落实备注。修改后继续。拒绝 – 材料不可接受。"
+   "Approved – work may proceed. Approved as noted – proceed and incorporate comments. Revise & resubmit – do not proceed. Rejected – material not acceptable.",
+   "已批准——可施工。有条件批准——施工前落实备注。修改后重新报审——不得施工。拒绝——材料不可接受。"
   ],
   [
    "Status key: Approved – work may proceed. Approved as noted – proceed and incorporate comments. Revise & resubmit – do not",
-   "状态说明：批准——可以施工。附条件批准——继续施工并落实备注。修改后重新报审——不得"
+   "状态说明：已批准 – 可进行施工。按备注批准 – 继续施工并落实备注。修改后重新报审 – 不得"
   ],
   [
    "proceed. Rejected – material not acceptable.",
-   "继续。已拒绝——材料不可接受。"
+   "继续。已拒绝 – 材料不可接受。"
   ],
   [
    "Prepared by: K. Benali (Document Controller) Checked by: S. Martin (QA/QC Manager)",
-   "编制人：K. Benali（文件管理员）审核人：S. Martin（QA/QC 经理）"
+   "编制：K. Benali（文件管理员）审核：S. Martin（QA/QC经理）"
   ],
   [
    "Prepared by: K. Benali (Document Controller)",
-   "编制人：K. Benali（文件管理员）"
+   "编制：K. Benali（文件管理员）"
   ],
   [
    "Checked by: S. Martin (QA/QC Manager)",
-   "检查人：S. Martin (QA/QC Manager)"
+   "检查人：S. Martin（QA/QC Manager）"
   ]
  ],
  "prompts": [
-  "Edit this document page image: produce the same page with all of its text translated into Simplified Chinese. Return one complete full-page image.\nFollow these rules in priority order (an earlier rule wins over a later one):\n1. Fixed page geometry. Keep the orientation, aspect ratio, margins and scale. Every table, form field, row, column, cell border, line, drawing, symbol, image, logo, stamp, signature, header and footer stays in exactly the same place at the same size. Never mirror, reorder, crop, rotate, redesign, add or remove anything. The physical left-to-right order of columns and fields must stay exactly as in the source, even for right-to-left languages.\n2. Complete translation. Translate every piece of readable source-language text: titles, headings, paragraphs, labels, field names, table headers and cells, checkbox options, notes, footnotes, legends, drawing annotations, leader notes, title-block fields and small print. Translate each text from its own source text; never copy a neighbouring label or repeat a cell. After translation no source-language text may remain except the items in rule 4.\n3. Faithful meaning. Keep the full meaning, including leading qualifiers, negations, conditions, quantities and list numbering. Use the standard technical term a professional would use in this kind of document. Do not summarize, explain, or invent text. If some text is too blurry to read, leave it as it is instead of guessing.\n4. Keep exactly as in the source: numbers, units, dates, codes, reference and document numbers, standard numbers (such as GB/T 50081), grid and axis labels, part and model numbers, email addresses, phone numbers, URLs, checkbox marks and their checked state, signatures, logos, stamps and seals, and any text already in Simplified Chinese. A cell that contains only such items stays unchanged. Keep names already written in Latin letters (companies, brands, people) unchanged. Names written in Chinese characters: for a Chinese target only convert the character form; for other targets write people's names in pinyin and translate company and project names. Keep units as written (kg stays kg).\n5. Fit and legibility. Put each translation inside its original text box or cell, in a similar font style, weight, colour and alignment. When the translation is longer, reduce the font size or wrap inside the same box rather than crossing borders or overlapping lines and other text. All text must be sharp, correctly spelled and made of complete, real characters; never draw garbled or made-up glyphs.\nBefore returning the image, compare it with the source: same layout, every text translated once, nothing duplicated, every number identical.\nLanguage: concise Simplified Chinese (简体中文) with standard mainland engineering and document terminology; short labels and field names, no Traditional characters, no verbose paraphrases.\nApproved translations: the page text below was already translated by a professional translator and checked. For every listed source text, write exactly the given Simplified Chinese text in its place; do not translate it again, shorten it, or change its wording or numbers. Only text that is not listed is translated by you.\nMaterial Submittal Register => 材料报审登记表\nProject: Tanger Med Logistics Hub – Phase 1 | Contract No. TMLH-C-014 | Rev. 03 | Updated 2026-11-28 => 项目：Tanger Med Logistics Hub – 第 1 期 | 合同编号 TMLH-C-014 | 修订版 03 | 更新日期 2026-11-28\nProject: Tanger Med Logistics Hub – Phase 1 | Contract No. TMLH-C-014 | Rev. => 项目：Tanger Med Logistics Hub – 第 1 期 | 合同编号 TMLH-C-014 | 修订版\nSubmittal => 报审文件\nDate => 日期\nSu pp lier => 供应商\nSta tus => 状态\nRema rk s => 备注\nNNo. => 编号\nDe scriptio n => 描 述\nSection => 分区\nSu b mitted => 已提交\nCeramic floor tiles, 600×600 mm, anti-slip => 陶瓷地砖，600×600 mm，防滑\nCeramic floor tiles, => 陶瓷地砖，\nSupplier => 供应商\nSample retained on s site => 样品留存于现场\nSample retained on => 样品留存于\n600×600 mm, anti-slip => 600×600 mm，防滑\nApproved => 已批准\nsite => 现场\nAluminium windows with => 铝合金窗\nAluminium windows with double glazing => 铝合金双层玻璃窗\nApproved noted => 已批准 备注\nApproved as => 已批准（有备注）\nRevise sill detail => 修改窗台详图\ndouble glazing => 双层玻璃\nnoted => 备注\nReinforcement steel bars, grade B500B => 钢筋，等级 B500B\nReinforcement steel => 钢筋\nMill certificates attache attached => 轧钢厂证书 attache 已附上\nMill certificates => 轧钢厂证书\nbars, grade B500B => B500B级钢筋\nattached => 已附上\nWall thickness => 壁厚\nWall thickness below spec; => 壁厚低于规范要求；\nFire sprinkler pipes, black steel, sch. 40 => 消防喷淋管，黑钢，sch. 40\nFire sprinkler pipes, => 消防喷淋管，\nRejected => 拒绝\nbelow spec; => 低于规范；\nblack steel, sch. 40 => 黑钢管，sch. 40\nresubmit => 重新报审\nLED high-bay luminaires, 150 W, IP65 => LED 高位灯具，150 W，IP65\nLED high-bay luminaires, => LED 高 bay 灯具，\nUnder review => 审核中\nUnder => 审核中\nAwaiting => 等待中\nAwaiting photometric report => 等待光度报告\nAwaiting photometric => 等待光度\nWaterproofing => 防水\nRevise & resubmit => 修改后重新报审\nProvide 10-year warranty letter => 提供 10-year 保修函\nProvide 10-year => 提供 10-year\nmembrane for roof slab => 屋面板防水膜\nWaterproofing membrane for roof slab => 屋面板防水膜\nwarranty letter => 质保函\nPrecast concrete kerbs, type T2 type T2 => 预制混凝土路缘石，型号 T2 型号 T2\nPrecast concrete kerbs, => 预制混凝土路缘石，\nNot yet submitted => 尚未提交\nNot yet => 尚未\nDue 2026-12-05 => 截止日期 2026-12-05\ntype T2 => T2型\nsubmitted => 已提交\nApproved – work may proceed. Approved as noted – proceed and incorporate comments. Revise proceed. Rejected – material not acceptable. => 已批准 – 可继续施工。已批准（有备注）– 继续施工并落实备注。修改后继续。拒绝 – 材料不可接受。\nStatus key: Approved – work may proceed. Approved as noted – proceed and incorporate comments. Revise & resubmit – do not => 状态说明：批准——可以施工。附条件批准——继续施工并落实备注。修改后重新报审——不得\nproceed. Rejected – material not acceptable. => 继续。已拒绝——材料不可接受。\nPrepared by: K. Benali (Document Controller) Checked by: S. Martin (QA/QC Manager) => 编制人：K. Benali（文件管理员）审核人：S. Martin（QA/QC 经理）\nPrepared by: K. Benali (Document Controller) => 编制人：K. Benali（文件管理员）\nChecked by: S. Martin (QA/QC Manager) => 检查人：S. Martin (QA/QC Manager)\nDocument context, summarized from the whole document's text before translation; use it to interpret terms, single characters and abbreviations on this page:\n这是丹吉尔地中海物流中心一期的材料报审登记表，属建筑工程施工、机电及质量文件管理场景。\n“Submittal”指材料报审；“Rev.”指修订版；“R10”可能是修订编号；“site”指现场；“resubmit”指重新报审；“sill”指窗台；“bars”指钢筋；“sch. 40”指管材壁厚等级40；“IP65”指防护等级。",
-  "Edit this document page image: produce the same page with all of its text translated into Simplified Chinese. Return one complete full-page image.\nFollow these rules in priority order (an earlier rule wins over a later one):\n1. Fixed page geometry. Keep the orientation, aspect ratio, margins and scale. Every table, form field, row, column, cell border, line, drawing, symbol, image, logo, stamp, signature, header and footer stays in exactly the same place at the same size. Never mirror, reorder, crop, rotate, redesign, add or remove anything. The physical left-to-right order of columns and fields must stay exactly as in the source, even for right-to-left languages.\n2. Complete translation. Translate every piece of readable source-language text: titles, headings, paragraphs, labels, field names, table headers and cells, checkbox options, notes, footnotes, legends, drawing annotations, leader notes, title-block fields and small print. Translate each text from its own source text; never copy a neighbouring label or repeat a cell. After translation no source-language text may remain except the items in rule 4.\n3. Faithful meaning. Keep the full meaning, including leading qualifiers, negations, conditions, quantities and list numbering. Use the standard technical term a professional would use in this kind of document. Do not summarize, explain, or invent text. If some text is too blurry to read, leave it as it is instead of guessing.\n4. Keep exactly as in the source: numbers, units, dates, codes, reference and document numbers, standard numbers (such as GB/T 50081), grid and axis labels, part and model numbers, email addresses, phone numbers, URLs, checkbox marks and their checked state, signatures, logos, stamps and seals, and any text already in Simplified Chinese. A cell that contains only such items stays unchanged. Keep names already written in Latin letters (companies, brands, people) unchanged. Names written in Chinese characters: for a Chinese target only convert the character form; for other targets write people's names in pinyin and translate company and project names. Keep units as written (kg stays kg).\n5. Fit and legibility. Put each translation inside its original text box or cell, in a similar font style, weight, colour and alignment. When the translation is longer, reduce the font size or wrap inside the same box rather than crossing borders or overlapping lines and other text. All text must be sharp, correctly spelled and made of complete, real characters; never draw garbled or made-up glyphs.\nBefore returning the image, compare it with the source: same layout, every text translated once, nothing duplicated, every number identical.\nLanguage: concise Simplified Chinese (简体中文) with standard mainland engineering and document terminology; short labels and field names, no Traditional characters, no verbose paraphrases.\nApproved translations: the page text below was already translated by a professional translator and checked. For every listed source text, write exactly the given Simplified Chinese text in its place; do not translate it again, shorten it, or change its wording or numbers. Only text that is not listed is translated by you.\nMaterial Submittal Register => 材料报审登记表\nProject: Tanger Med Logistics Hub – Phase 1 | Contract No. TMLH-C-014 | Rev. 03 | Updated 2026-11-28 => 项目：Tanger Med Logistics Hub – 第 1 期 | 合同编号 TMLH-C-014 | 修订版 03 | 更新日期 2026-11-28\nProject: Tanger Med Logistics Hub – Phase 1 | Contract No. TMLH-C-014 | Rev. => 项目：Tanger Med Logistics Hub – 第 1 期 | 合同编号 TMLH-C-014 | 修订版\nSubmittal => 报审文件\nDate => 日期\nSu pp lier => 供应商\nSta tus => 状态\nRema rk s => 备注\nNNo. => 编号\nDe scriptio n => 描 述\nSection => 分区\nSu b mitted => 已提交\nCeramic floor tiles, 600×600 mm, anti-slip => 陶瓷地砖，600×600 mm，防滑\nCeramic floor tiles, => 陶瓷地砖，\nSupplier => 供应商\nSample retained on s site => 样品留存于现场\nSample retained on => 样品留存于\n600×600 mm, anti-slip => 600×600 mm，防滑\nApproved => 已批准\nsite => 现场\nAluminium windows with => 铝合金窗\nAluminium windows with double glazing => 铝合金双层玻璃窗\nApproved noted => 已批准 备注\nApproved as => 已批准（有备注）\nRevise sill detail => 修改窗台详图\ndouble glazing => 双层玻璃\nnoted => 备注\nReinforcement steel bars, grade B500B => 钢筋，等级 B500B\nReinforcement steel => 钢筋\nMill certificates attache attached => 轧钢厂证书 attache 已附上\nMill certificates => 轧钢厂证书\nbars, grade B500B => B500B级钢筋\nattached => 已附上\nWall thickness => 壁厚\nWall thickness below spec; => 壁厚低于规范要求；\nFire sprinkler pipes, black steel, sch. 40 => 消防喷淋管，黑钢，sch. 40\nFire sprinkler pipes, => 消防喷淋管，\nRejected => 拒绝\nbelow spec; => 低于规范；\nblack steel, sch. 40 => 黑钢管，sch. 40\nresubmit => 重新报审\nLED high-bay luminaires, 150 W, IP65 => LED 高位灯具，150 W，IP65\nLED high-bay luminaires, => LED 高 bay 灯具，\nUnder review => 审核中\nUnder => 审核中\nAwaiting => 等待中\nAwaiting photometric report => 等待光度报告\nAwaiting photometric => 等待光度\nWaterproofing => 防水\nRevise & resubmit => 修改后重新报审\nProvide 10-year warranty letter => 提供 10-year 保修函\nProvide 10-year => 提供 10-year\nmembrane for roof slab => 屋面板防水膜\nWaterproofing membrane for roof slab => 屋面板防水膜\nwarranty letter => 质保函\nPrecast concrete kerbs, type T2 type T2 => 预制混凝土路缘石，型号 T2 型号 T2\nPrecast concrete kerbs, => 预制混凝土路缘石，\nNot yet submitted => 尚未提交\nNot yet => 尚未\nDue 2026-12-05 => 截止日期 2026-12-05\ntype T2 => T2型\nsubmitted => 已提交\nApproved – work may proceed. Approved as noted – proceed and incorporate comments. Revise proceed. Rejected – material not acceptable. => 已批准 – 可继续施工。已批准（有备注）– 继续施工并落实备注。修改后继续。拒绝 – 材料不可接受。\nStatus key: Approved – work may proceed. Approved as noted – proceed and incorporate comments. Revise & resubmit – do not => 状态说明：批准——可以施工。附条件批准——继续施工并落实备注。修改后重新报审——不得\nproceed. Rejected – material not acceptable. => 继续。已拒绝——材料不可接受。\nPrepared by: K. Benali (Document Controller) Checked by: S. Martin (QA/QC Manager) => 编制人：K. Benali（文件管理员）审核人：S. Martin（QA/QC 经理）\nPrepared by: K. Benali (Document Controller) => 编制人：K. Benali（文件管理员）\nChecked by: S. Martin (QA/QC Manager) => 检查人：S. Martin (QA/QC Manager)\nDocument context, summarized from the whole document's text before translation; use it to interpret terms, single characters and abbreviations on this page:\n这是丹吉尔地中海物流中心一期的材料报审登记表，属建筑工程施工、机电及质量文件管理场景。\n“Submittal”指材料报审；“Rev.”指修订版；“R10”可能是修订编号；“site”指现场；“resubmit”指重新报审；“sill”指窗台；“bars”指钢筋；“sch. 40”指管材壁厚等级40；“IP65”指防护等级。"
+  "Edit this document page image: produce the same page with all of its text translated into Simplified Chinese. Return one complete full-page image.\nFollow these rules in priority order (an earlier rule wins over a later one):\n1. Fixed page geometry. Keep the orientation, aspect ratio, margins and scale. Every table, form field, row, column, cell border, line, drawing, symbol, image, logo, stamp, signature, header and footer stays in exactly the same place at the same size. Never mirror, reorder, crop, rotate, redesign, add or remove anything. The physical left-to-right order of columns and fields must stay exactly as in the source, even for right-to-left languages.\n2. Complete translation. Translate every piece of readable source-language text: titles, headings, paragraphs, labels, field names, table headers and cells, checkbox options, notes, footnotes, legends, drawing annotations, leader notes, title-block fields and small print. Translate each text from its own source text; never copy a neighbouring label or repeat a cell. After translation no source-language text may remain except the items in rule 4.\n3. Faithful meaning. Keep the full meaning, including leading qualifiers, negations, conditions, quantities and list numbering. Use the standard technical term a professional would use in this kind of document. Do not summarize, explain, or invent text. If some text is too blurry to read, leave it as it is instead of guessing.\n4. Keep exactly as in the source: numbers, units, dates, codes, reference and document numbers, standard numbers (such as GB/T 50081), grid and axis labels, part and model numbers, email addresses, phone numbers, URLs, checkbox marks and their checked state, signatures, logos, stamps and seals, and any text already in Simplified Chinese. A cell that contains only such items stays unchanged. Keep names already written in Latin letters (companies, brands, people) unchanged. Names written in Chinese characters: for a Chinese target only convert the character form; for other targets write people's names in pinyin and translate company and project names. Keep units as written (kg stays kg).\n5. Fit and legibility. Put each translation inside its original text box or cell, in a similar font style, weight, colour and alignment. When the translation is longer, reduce the font size or wrap inside the same box rather than crossing borders or overlapping lines and other text. All text must be sharp, correctly spelled and made of complete, real characters; never draw garbled or made-up glyphs.\nBefore returning the image, compare it with the source: same layout, every text translated once, nothing duplicated, every number identical.\nLanguage: concise Simplified Chinese (简体中文) with standard mainland engineering and document terminology; short labels and field names, no Traditional characters, no verbose paraphrases.\nApproved translations: the page text below was already translated by a professional translator and checked. For every listed source text, write exactly the given Simplified Chinese text in its place; do not translate it again, shorten it, or change its wording or numbers. Only text that is not listed is translated by you.\nMaterial Submittal Register => 材料报审登记表\nProject: Tanger Med Logistics Hub – Phase 1 | Contract No. TMLH-C-014 | Rev. 03 | Updated 2026-11-28 => 项目：Tanger Med Logistics Hub – 第1阶段 | 合同编号 TMLH-C-014 | Rev. 03 | 更新日期 2026-11-28\nSubmittal => 材料报审\nDate => 日期\nSpec => 规范\nSupplier => 供应商\nStatus => 状态\nRemarks => 备注\nDescription => 描述\nSection => 分部\nSubmitted => 已提交\nRef. => 参考编号\nCeramic floor tiles, 600×600 mm, anti-slip R10 => 陶瓷地砖，600×600 mm，防滑 R10\nCeramic floor tiles, => 陶瓷地砖，\nSample retained on site => 样品留存于现场\nSample retained on => 样品留存于\n600×600 mm, anti-slip => 600×600 mm，防滑\nApproved => 已批准\nsite => 现场\nAluminium windows with => 铝合金窗，带\nAluminium windows with double glazing => 铝合金窗，带双层玻璃\nApproved noted => 已批准，备注已注明\nApproved as noted => 有条件批准\nRevise sill detail => 修改窗台节点详图\ndouble glazing => 双层玻璃\nReinforcement steel => 钢筋\nMill certificates => 材质证明书\nattached => 已附\nbars, grade B500B => 钢筋，等级 B500B\nWall thickness => 壁厚\nWall thickness below spec; => 壁厚低于规范要求；\nFire sprinkler pipes, black steel, sch. 40 => 消防喷淋管，黑钢管，sch. 40\nFire sprinkler pipes, => 消防喷淋管，\nRejected => 拒绝\nbelow spec; => 低于规范要求；\nblack steel, sch. 40 => 黑钢管，sch. 40\nresubmit => 重新报审\nLED high-bay luminaires, 150 W, IP65 => LED高位照明灯具，150 W，IP65\nLED high-bay luminaires, => LED 高位灯具，\nUnder review => 审核中\nUnder => 审核中\nAwaiting => 等待中\nAwaiting photometric report => 等待光度报告\nreview => 审核\nAwaiting photometric => 等待光度\nWaterproofing => 防水\nRevise & resubmit => 修改后重新报审\nRevise & => 修改并\nProvide 10-year warranty letter => 提供10年质保函\nProvide 10-year => 提供10年\nmembrane for roof slab => 屋面板防水膜\nWaterproofing membrane for roof slab => 屋面板防水膜\nwarranty letter => 保修函\nPrecast concrete kerbs, type T2 => 预制混凝土路缘石，型号 T2\nPrecast concrete kerbs, => 预制混凝土路缘石，\nNot yet submitted => 尚未提交\nNot yet => 尚未\nDue 2026-12-05 => 截止日期 2026-12-05\ntype T2 => T2型\nsubmitted => 已提交\nApproved – work may proceed. Approved as noted – proceed and incorporate comments. Revise & resubmit – do not proceed. Rejected – material not acceptable. => 已批准——可施工。有条件批准——施工前落实备注。修改后重新报审——不得施工。拒绝——材料不可接受。\nStatus key: Approved – work may proceed. Approved as noted – proceed and incorporate comments. Revise & resubmit – do not => 状态说明：已批准 – 可进行施工。按备注批准 – 继续施工并落实备注。修改后重新报审 – 不得\nproceed. Rejected – material not acceptable. => 继续。已拒绝 – 材料不可接受。\nPrepared by: K. Benali (Document Controller) Checked by: S. Martin (QA/QC Manager) => 编制：K. Benali（文件管理员）审核：S. Martin（QA/QC经理）\nPrepared by: K. Benali (Document Controller) => 编制：K. Benali（文件管理员）\nChecked by: S. Martin (QA/QC Manager) => 检查人：S. Martin（QA/QC Manager）\nDocument context, summarized from the whole document's text before translation; use it to interpret terms, single characters and abbreviations on this page:\n这是建筑工程项目的材料报审登记表，适用于物流园施工中的材料审批与质量文件管理。易误译词：Submittal指材料报审；Awaiting指待提交/待审；resubmit指重新报审；Rev.指修订版；site指施工现场；sill detail指窗台节点详图；sch. 40指管道壁厚等级Schedule 40；bars指钢筋。"
  ],
  "log": [
-  "02:09:19 INFO 扫描到 1 个 PDF 文件、0 个图片文件",
-  "02:09:19 INFO 输出目录：in_翻译输出_20261206_020919",
-  "02:09:19 INFO 同时处理 20 页（按设置里指定的数量）",
-  "02:09:19 INFO 将同时生成高清 PDF 和压缩 PDF",
-  "02:09:36 INFO 自动识别场景：已读过 42 条文字，文档说明：这是丹吉尔地中海物流中心一期的材料报审登记表，属建筑工程施工、机电及质量文件管理场景。\n“Submittal”指材料报审；“Rev.”指修订版；“R10”可能是修订编号；“site”指现场；“resubmit”指重新报审；“sill”指窗台；“bars”指钢筋；“sch. 40”指管材壁厚等级40；“IP65”指防护等级。",
-  "02:09:37 INFO [p4.pdf] 第 1 页已渲染",
-  "02:09:37 INFO [p4.pdf] 第 1 页已提交图像生成",
-  "02:11:57 INFO [p4.pdf] 第 1 页 记忆库：已自动保存 1 个短词在本文档场景中的译法，备注取自文档说明",
-  "02:11:57 INFO [p4.pdf] 第 1 页 先读出 225 处文字（文本翻译模型），翻好 68 处，交给图像模型照着画",
-  "02:11:57 INFO [p4.pdf] 第 1 页 当前模型仅支持固定尺寸输出，比例不符时将补充白边以保持原比例，不再重试。",
-  "02:11:57 INFO 正在等待 1 页生成结果，已等待 140 秒",
-  "02:12:27 INFO 正在等待 1 页生成结果，已等待 170 秒",
-  "02:12:47 WARN [p4.pdf] 第 1 页 第 1/2 次生成失败：图像编辑接口已响应，但没有返回可用图片。（HTTP 200，接口返回：{\"created\":1796523167,\"data\":[{\"url\":\"https://download.xmimage2.cc.cd/images/l…(119 字)\"}],\"task_id\":\"[redacted]\",\"usage\":{\"input_tokens\":8508,\"output_tokens\":23040,\"total_tokens\":31548,\"input_tokens_…）",
-  "02:12:47 WARN 图像翻译模型有回应，但给不出图片，多半是填了文字模型。图像翻译需使用图像模型，文字模型不适用。经实测，目前效果最好的是 ChatGPT 的 gpt-image-2.6-sunburst，建议选用该模型。PDF 用「按页自动选择」时，能选中文字的页不需要图像模型。",
-  "02:12:57 INFO 正在等待 1 页生成结果，已等待 200 秒",
-  "02:13:28 INFO 正在等待 1 页生成结果，已等待 231 秒",
-  "02:13:38 WARN [p4.pdf] 第 1 页 第 2/2 次生成失败：图像编辑接口已响应，但没有返回可用图片。（HTTP 200，接口返回：{\"created\":1796523218,\"data\":[{\"url\":\"https://download.xmimage2.cc.cd/images/l…(119 字)\"}],\"task_id\":\"[redacted]\",\"usage\":{\"input_tokens\":8508,\"output_tokens\":23040,\"total_tokens\":31548,\"input_tokens_…）",
-  "02:13:38 WARN [p4.pdf] 第 1 页 未能生成可用译图，用时 101.1 秒",
-  "02:13:38 WARN [p4.pdf] 第 1 页已生成失败占位页 1/1",
-  "02:13:38 ERROR [p4.pdf] 全部页面生成失败，未生成译文 PDF；已保留源页、失败页素材和报告。首个错误：图像编辑接口已响应，但没有返回可用图片。图像翻译需使用图像模型，文字模型不适用。经实测，目前效果最好的是 ChatGPT 的 gpt-image-2.6-sunburst，建议选用该模型。PDF 用「按页自动选择」时，能选中文字的页不需要图像模型。",
-  "02:13:38 INFO 已写入翻译报告：pdf_translation_report.md"
+  "03:09:10 INFO 扫描到 1 个 PDF 文件、0 个图片文件",
+  "03:09:10 INFO 输出目录：in_翻译输出_20261206_030910",
+  "03:09:10 INFO 同时处理 20 页（按设置里指定的数量）",
+  "03:09:10 INFO 将同时生成高清 PDF 和压缩 PDF",
+  "03:09:28 INFO 自动识别场景：已读过 42 条文字，文档说明：这是建筑工程项目的材料报审登记表，适用于物流园施工中的材料审批与质量文件管理。易误译词：Submittal指材料报审；Awaiting指待提交/待审；resubmit指重新报审；Rev.指修订版；site指施工现场；sill detail指窗台节点详图；sch. 40指管道壁厚等级Schedule 40；bars指钢筋。",
+  "03:09:28 INFO [p4.pdf] 第 1 页已渲染",
+  "03:09:28 INFO [p4.pdf] 第 1 页已提交图像生成",
+  "03:12:33 INFO [p4.pdf] 第 1 页 记忆库：已自动保存 1 个短词在本文档场景中的译法，备注取自文档说明",
+  "03:12:33 INFO [p4.pdf] 第 1 页 先读出 225 处文字（文本翻译模型），翻好 66 处，交给图像模型照着画",
+  "03:12:33 INFO [p4.pdf] 第 1 页 当前模型仅支持固定尺寸输出，比例不符时将补充白边以保持原比例，不再重试。",
+  "03:12:34 INFO 正在等待 1 页生成结果，已等待 186 秒",
+  "03:13:04 INFO 正在等待 1 页生成结果，已等待 216 秒",
+  "03:13:34 INFO 正在等待 1 页生成结果，已等待 246 秒",
+  "03:13:57 OK [p4.pdf] 第 1 页 生成成功，用时 83.9 秒",
+  "03:13:58 OK [p4.pdf] 已生成压缩 PDF：p4_简体中文_压缩.pdf",
+  "03:13:58 OK [p4.pdf] 已生成高清 PDF：p4_简体中文.pdf",
+  "03:13:58 INFO 已写入翻译报告：pdf_translation_report.md"
  ]
 }

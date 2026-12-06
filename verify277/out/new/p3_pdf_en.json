@@ -1,20 +1,16 @@
 {
  "case": "p3.pdf:en",
  "label": "new",
- "elapsed_s": 214.4,
+ "elapsed_s": 234.0,
  "error": "",
- "status": "placeholder",
+ "status": "success",
  "review_status": "skipped",
- "error_page": "图像编辑接口已响应，但没有返回可用图片。图像翻译需使用图像模型，文字模型不适用。经实测，目前效果最好的是 ChatGPT 的 gpt-image-2.6-sunburst，建议选用该模型。PDF 用「按页自动选择」时，能选中文字的页不需要图像模型。",
+ "error_page": "",
  "route_note": "",
  "pairs": [
   [
    "电缆沟 800×1000，盖板为",
-   "Cable trench 800×1000, cover plate to be"
-  ],
-  [
-   "电缆沟 800×1000,盖板为",
-   "Cable trench 800×1000, cover plate to be"
+   "Cable trench 800×1000, covered with"
   ],
   [
    "花纹钢板 δ=6",
@@ -22,7 +18,7 @@
   ],
   [
    "高压配电室",
-   "High-Voltage Distribution Room"
+   "High-voltage switchgear room"
   ],
   [
    "低压配电室",
@@ -34,11 +30,7 @@
   ],
   [
    "变压器基础，详见结施-05",
-   "Transformer foundation, see structural drawing 结施-05 for details"
-  ],
-  [
-   "变压器基础,详见结施-05",
-   "Transformer foundation, see structural drawing 结施-05 for details"
+   "Transformer foundation, see structural drawing 结施-05"
   ],
   [
    "室内地坪 ±0.000",
@@ -54,15 +46,11 @@
   ],
   [
    "室外地坪 -0.450",
-   "Outdoor ground level -0.450"
+   "Outdoor floor level -0.450"
   ],
   [
    "FM甲1524",
-   "FM Class A 1524"
-  ],
-  [
-   "说明:",
-   "Notes:"
+   "FM A1524"
   ],
   [
    "说明：",
@@ -70,10 +58,6 @@
   ],
   [
    "1. 本图尺寸以毫米计，标高以米计。",
-   "1. Dimensions in this drawing are in millimetres, and elevations are in metres."
-  ],
-  [
-   "1. 本图尺寸以毫米计,标高以米计。",
    "1. Dimensions in this drawing are in millimetres, and elevations are in metres."
   ],
   [
@@ -90,7 +74,7 @@
   ],
   [
    "电施-02",
-   "Electrical construction drawing-02"
+   "Electrical Construction Drawing-02"
   ],
   [
    "图号",
@@ -98,27 +82,19 @@
   ],
   [
    "2. 配电室门均向外开启，变压器室门为甲级防火门。",
-   "2. All doors of the distribution rooms shall open outward; the transformer room door shall be a Class A fire door."
-  ],
-  [
-   "2. 配电室门均向外开启,变压器室门为甲级防火门。",
-   "2. All doors of the distribution rooms shall open outward; the transformer room door shall be a Class A fire door."
+   "2. All distribution room doors shall open outward; the transformer room door shall be an A-rated fire door."
   ],
   [
    "配电房一层平面图",
-   "First Floor Plan of Distribution Room"
+   "First-floor plan of the distribution room"
   ],
   [
    "图名",
-   "Drawing Title"
+   "Drawing title"
   ],
   [
    "比例",
    "Scale"
-  ],
-  [
-   "3. 墙体采用 240 厚 MU10 烧结砖,M7.5 混合砂浆砌筑。",
-   "3. Walls shall be constructed with 240-thick MU10 fired bricks laid with M7.5 mixed mortar."
   ],
   [
    "3. 墙体采用 240 厚 MU10 烧结砖，M7.5 混合砂浆砌筑。",
@@ -126,11 +102,7 @@
   ],
   [
    "4. 电缆沟内做防水处理，沟底坡度 0.5% 坡向集水坑。",
-   "4. Waterproofing shall be provided inside the cable trench, with the trench bottom sloped at 0.5% toward the sump."
-  ],
-  [
-   "4. 电缆沟内做防水处理,沟底坡度 0.5% 坡向集水坑。",
-   "4. Waterproofing shall be provided inside the cable trench, with the trench bottom sloped at 0.5% toward the sump."
+   "4. Waterproofing shall be applied inside the cable trench; the trench bottom slope is 0.5% toward the sump."
   ],
   [
    "设计",
@@ -166,29 +138,25 @@
   ]
  ],
  "prompts": [
-  "Edit this document page image: produce the same page with all of its text translated into English. Return one complete full-page image.\nFollow these rules in priority order (an earlier rule wins over a later one):\n1. Fixed page geometry. Keep the orientation, aspect ratio, margins and scale. Every table, form field, row, column, cell border, line, drawing, symbol, image, logo, stamp, signature, header and footer stays in exactly the same place at the same size. Never mirror, reorder, crop, rotate, redesign, add or remove anything. The physical left-to-right order of columns and fields must stay exactly as in the source, even for right-to-left languages.\n2. Complete translation. Translate every piece of readable source-language text: titles, headings, paragraphs, labels, field names, table headers and cells, checkbox options, notes, footnotes, legends, drawing annotations, leader notes, title-block fields and small print. Translate each text from its own source text; never copy a neighbouring label or repeat a cell. After translation no source-language text may remain except the items in rule 4.\n3. Faithful meaning. Keep the full meaning, including leading qualifiers, negations, conditions, quantities and list numbering. Use the standard technical term a professional would use in this kind of document. Do not summarize, explain, or invent text. If some text is too blurry to read, leave it as it is instead of guessing.\n4. Keep exactly as in the source: numbers, units, dates, codes, reference and document numbers, standard numbers (such as GB/T 50081), grid and axis labels, part and model numbers, email addresses, phone numbers, URLs, checkbox marks and their checked state, signatures, logos, stamps and seals, and any text already in English. A cell that contains only such items stays unchanged. Keep names already written in Latin letters (companies, brands, people) unchanged. Names written in Chinese characters: for a Chinese target only convert the character form; for other targets write people's names in pinyin and translate company and project names. Keep units as written (kg stays kg).\n5. Fit and legibility. Put each translation inside its original text box or cell, in a similar font style, weight, colour and alignment. When the translation is longer, reduce the font size or wrap inside the same box rather than crossing borders or overlapping lines and other text. All text must be sharp, correctly spelled and made of complete, real characters; never draw garbled or made-up glyphs.\nBefore returning the image, compare it with the source: same layout, every text translated once, nothing duplicated, every number identical.\nLanguage: concise professional English as used in engineering, administrative and document-control documents. Headings, field names, table headers and labels use compact official wording and short noun phrases, not explanatory sentences.\nApproved translations: the page text below was already translated by a professional translator and checked. For every listed source text, write exactly the given English text in its place; do not translate it again, shorten it, or change its wording or numbers. Only text that is not listed is translated by you.\n电缆沟 800×1000，盖板为 => Cable trench 800×1000, cover plate to be\n电缆沟 800×1000,盖板为 => Cable trench 800×1000, cover plate to be\n花纹钢板 δ=6 => Chequered steel plate δ=6\n高压配电室 => High-Voltage Distribution Room\n低压配电室 => Low-voltage distribution room\n变压器室 => Transformer room\n变压器基础，详见结施-05 => Transformer foundation, see structural drawing 结施-05 for details\n变压器基础,详见结施-05 => Transformer foundation, see structural drawing 结施-05 for details\n室内地坪 ±0.000 => Indoor floor level ±0.000\n值班室 => Duty room\n卫生间 => Toilet\n室外地坪 -0.450 => Outdoor ground level -0.450\nFM甲1524 => FM Class A 1524\n说明: => Notes:\n说明： => Notes:\n1. 本图尺寸以毫米计，标高以米计。 => 1. Dimensions in this drawing are in millimetres, and elevations are in metres.\n1. 本图尺寸以毫米计,标高以米计。 => 1. Dimensions in this drawing are in millimetres, and elevations are in metres.\n一层平面图 1:100 => First-floor plan 1:100\n工程名称 => Project Name\n摩洛哥光伏电站升压站 => Morocco PV Power Station Substation\n电施-02 => Electrical construction drawing-02\n图号 => Drawing No.\n2. 配电室门均向外开启，变压器室门为甲级防火门。 => 2. All doors of the distribution rooms shall open outward; the transformer room door shall be a Class A fire door.\n2. 配电室门均向外开启,变压器室门为甲级防火门。 => 2. All doors of the distribution rooms shall open outward; the transformer room door shall be a Class A fire door.\n配电房一层平面图 => First Floor Plan of Distribution Room\n图名 => Drawing Title\n比例 => Scale\n3. 墙体采用 240 厚 MU10 烧结砖,M7.5 混合砂浆砌筑。 => 3. Walls shall be constructed with 240-thick MU10 fired bricks laid with M7.5 mixed mortar.\n3. 墙体采用 240 厚 MU10 烧结砖，M7.5 混合砂浆砌筑。 => 3. Walls shall be constructed with 240-thick MU10 fired bricks laid with M7.5 mixed mortar.\n4. 电缆沟内做防水处理，沟底坡度 0.5% 坡向集水坑。 => 4. Waterproofing shall be provided inside the cable trench, with the trench bottom sloped at 0.5% toward the sump.\n4. 电缆沟内做防水处理,沟底坡度 0.5% 坡向集水坑。 => 4. Waterproofing shall be provided inside the cable trench, with the trench bottom sloped at 0.5% toward the sump.\n设计 => Designed by\n日期 => Date\n周明 => Zhou Ming\n5. 未注明之处按国家现行规范施工。 => 5. Areas not specified shall be constructed in accordance with the current national codes.\n审核 => Reviewed by\n郑国庆 => Zheng Guoqing\n校对 => Checked by\n吴芳 => Wu Fang\nDocument context, summarized from the whole document's text before translation; use it to interpret terms, single characters and abbreviations on this page:\n这是摩洛哥光伏电站升压站配电房一层建筑平面图，属电气及建筑施工图。A、B、C为轴线编号；M0921、M1021为门编号，FM甲1524中FM指防火门、甲为甲级、1524为门洞尺寸；δ为厚度；kVA为千伏安；±0.000、-0.450为标高；电施、结施分别指电气施工图、结构施工图。",
-  "Edit this document page image: produce the same page with all of its text translated into English. Return one complete full-page image.\nFollow these rules in priority order (an earlier rule wins over a later one):\n1. Fixed page geometry. Keep the orientation, aspect ratio, margins and scale. Every table, form field, row, column, cell border, line, drawing, symbol, image, logo, stamp, signature, header and footer stays in exactly the same place at the same size. Never mirror, reorder, crop, rotate, redesign, add or remove anything. The physical left-to-right order of columns and fields must stay exactly as in the source, even for right-to-left languages.\n2. Complete translation. Translate every piece of readable source-language text: titles, headings, paragraphs, labels, field names, table headers and cells, checkbox options, notes, footnotes, legends, drawing annotations, leader notes, title-block fields and small print. Translate each text from its own source text; never copy a neighbouring label or repeat a cell. After translation no source-language text may remain except the items in rule 4.\n3. Faithful meaning. Keep the full meaning, including leading qualifiers, negations, conditions, quantities and list numbering. Use the standard technical term a professional would use in this kind of document. Do not summarize, explain, or invent text. If some text is too blurry to read, leave it as it is instead of guessing.\n4. Keep exactly as in the source: numbers, units, dates, codes, reference and document numbers, standard numbers (such as GB/T 50081), grid and axis labels, part and model numbers, email addresses, phone numbers, URLs, checkbox marks and their checked state, signatures, logos, stamps and seals, and any text already in English. A cell that contains only such items stays unchanged. Keep names already written in Latin letters (companies, brands, people) unchanged. Names written in Chinese characters: for a Chinese target only convert the character form; for other targets write people's names in pinyin and translate company and project names. Keep units as written (kg stays kg).\n5. Fit and legibility. Put each translation inside its original text box or cell, in a similar font style, weight, colour and alignment. When the translation is longer, reduce the font size or wrap inside the same box rather than crossing borders or overlapping lines and other text. All text must be sharp, correctly spelled and made of complete, real characters; never draw garbled or made-up glyphs.\nBefore returning the image, compare it with the source: same layout, every text translated once, nothing duplicated, every number identical.\nLanguage: concise professional English as used in engineering, administrative and document-control documents. Headings, field names, table headers and labels use compact official wording and short noun phrases, not explanatory sentences.\nApproved translations: the page text below was already translated by a professional translator and checked. For every listed source text, write exactly the given English text in its place; do not translate it again, shorten it, or change its wording or numbers. Only text that is not listed is translated by you.\n电缆沟 800×1000，盖板为 => Cable trench 800×1000, cover plate to be\n电缆沟 800×1000,盖板为 => Cable trench 800×1000, cover plate to be\n花纹钢板 δ=6 => Chequered steel plate δ=6\n高压配电室 => High-Voltage Distribution Room\n低压配电室 => Low-voltage distribution room\n变压器室 => Transformer room\n变压器基础，详见结施-05 => Transformer foundation, see structural drawing 结施-05 for details\n变压器基础,详见结施-05 => Transformer foundation, see structural drawing 结施-05 for details\n室内地坪 ±0.000 => Indoor floor level ±0.000\n值班室 => Duty room\n卫生间 => Toilet\n室外地坪 -0.450 => Outdoor ground level -0.450\nFM甲1524 => FM Class A 1524\n说明: => Notes:\n说明： => Notes:\n1. 本图尺寸以毫米计，标高以米计。 => 1. Dimensions in this drawing are in millimetres, and elevations are in metres.\n1. 本图尺寸以毫米计,标高以米计。 => 1. Dimensions in this drawing are in millimetres, and elevations are in metres.\n一层平面图 1:100 => First-floor plan 1:100\n工程名称 => Project Name\n摩洛哥光伏电站升压站 => Morocco PV Power Station Substation\n电施-02 => Electrical construction drawing-02\n图号 => Drawing No.\n2. 配电室门均向外开启，变压器室门为甲级防火门。 => 2. All doors of the distribution rooms shall open outward; the transformer room door shall be a Class A fire door.\n2. 配电室门均向外开启,变压器室门为甲级防火门。 => 2. All doors of the distribution rooms shall open outward; the transformer room door shall be a Class A fire door.\n配电房一层平面图 => First Floor Plan of Distribution Room\n图名 => Drawing Title\n比例 => Scale\n3. 墙体采用 240 厚 MU10 烧结砖,M7.5 混合砂浆砌筑。 => 3. Walls shall be constructed with 240-thick MU10 fired bricks laid with M7.5 mixed mortar.\n3. 墙体采用 240 厚 MU10 烧结砖，M7.5 混合砂浆砌筑。 => 3. Walls shall be constructed with 240-thick MU10 fired bricks laid with M7.5 mixed mortar.\n4. 电缆沟内做防水处理，沟底坡度 0.5% 坡向集水坑。 => 4. Waterproofing shall be provided inside the cable trench, with the trench bottom sloped at 0.5% toward the sump.\n4. 电缆沟内做防水处理,沟底坡度 0.5% 坡向集水坑。 => 4. Waterproofing shall be provided inside the cable trench, with the trench bottom sloped at 0.5% toward the sump.\n设计 => Designed by\n日期 => Date\n周明 => Zhou Ming\n5. 未注明之处按国家现行规范施工。 => 5. Areas not specified shall be constructed in accordance with the current national codes.\n审核 => Reviewed by\n郑国庆 => Zheng Guoqing\n校对 => Checked by\n吴芳 => Wu Fang\nDocument context, summarized from the whole document's text before translation; use it to interpret terms, single characters and abbreviations on this page:\n这是摩洛哥光伏电站升压站配电房一层建筑平面图，属电气及建筑施工图。A、B、C为轴线编号；M0921、M1021为门编号，FM甲1524中FM指防火门、甲为甲级、1524为门洞尺寸；δ为厚度；kVA为千伏安；±0.000、-0.450为标高；电施、结施分别指电气施工图、结构施工图。"
+  "Edit this document page image: produce the same page with all of its text translated into English. Return one complete full-page image.\nFollow these rules in priority order (an earlier rule wins over a later one):\n1. Fixed page geometry. Keep the orientation, aspect ratio, margins and scale. Every table, form field, row, column, cell border, line, drawing, symbol, image, logo, stamp, signature, header and footer stays in exactly the same place at the same size. Never mirror, reorder, crop, rotate, redesign, add or remove anything. The physical left-to-right order of columns and fields must stay exactly as in the source, even for right-to-left languages.\n2. Complete translation. Translate every piece of readable source-language text: titles, headings, paragraphs, labels, field names, table headers and cells, checkbox options, notes, footnotes, legends, drawing annotations, leader notes, title-block fields and small print. Translate each text from its own source text; never copy a neighbouring label or repeat a cell. After translation no source-language text may remain except the items in rule 4.\n3. Faithful meaning. Keep the full meaning, including leading qualifiers, negations, conditions, quantities and list numbering. Use the standard technical term a professional would use in this kind of document. Do not summarize, explain, or invent text. If some text is too blurry to read, leave it as it is instead of guessing.\n4. Keep exactly as in the source: numbers, units, dates, codes, reference and document numbers, standard numbers (such as GB/T 50081), grid and axis labels, part and model numbers, email addresses, phone numbers, URLs, checkbox marks and their checked state, signatures, logos, stamps and seals, and any text already in English. A cell that contains only such items stays unchanged. Keep names already written in Latin letters (companies, brands, people) unchanged. Names written in Chinese characters: for a Chinese target only convert the character form; for other targets write people's names in pinyin and translate company and project names. Keep units as written (kg stays kg).\n5. Fit and legibility. Put each translation inside its original text box or cell, in a similar font style, weight, colour and alignment. When the translation is longer, reduce the font size or wrap inside the same box rather than crossing borders or overlapping lines and other text. All text must be sharp, correctly spelled and made of complete, real characters; never draw garbled or made-up glyphs.\nBefore returning the image, compare it with the source: same layout, every text translated once, nothing duplicated, every number identical.\nLanguage: concise professional English as used in engineering, administrative and document-control documents. Headings, field names, table headers and labels use compact official wording and short noun phrases, not explanatory sentences.\nApproved translations: the page text below was already translated by a professional translator and checked. For every listed source text, write exactly the given English text in its place; do not translate it again, shorten it, or change its wording or numbers. Only text that is not listed is translated by you.\n电缆沟 800×1000，盖板为 => Cable trench 800×1000, covered with\n花纹钢板 δ=6 => Chequered steel plate δ=6\n高压配电室 => High-voltage switchgear room\n低压配电室 => Low-voltage distribution room\n变压器室 => Transformer room\n变压器基础，详见结施-05 => Transformer foundation, see structural drawing 结施-05\n室内地坪 ±0.000 => Indoor floor level ±0.000\n值班室 => Duty room\n卫生间 => Toilet\n室外地坪 -0.450 => Outdoor floor level -0.450\nFM甲1524 => FM A1524\n说明： => Notes:\n1. 本图尺寸以毫米计，标高以米计。 => 1. Dimensions in this drawing are in millimetres, and elevations are in metres.\n一层平面图 1:100 => First-floor plan 1:100\n工程名称 => Project Name\n摩洛哥光伏电站升压站 => Morocco PV Power Station Substation\n电施-02 => Electrical Construction Drawing-02\n图号 => Drawing No.\n2. 配电室门均向外开启，变压器室门为甲级防火门。 => 2. All distribution room doors shall open outward; the transformer room door shall be an A-rated fire door.\n配电房一层平面图 => First-floor plan of the distribution room\n图名 => Drawing title\n比例 => Scale\n3. 墙体采用 240 厚 MU10 烧结砖，M7.5 混合砂浆砌筑。 => 3. Walls shall be constructed with 240-thick MU10 fired bricks laid with M7.5 mixed mortar.\n4. 电缆沟内做防水处理，沟底坡度 0.5% 坡向集水坑。 => 4. Waterproofing shall be applied inside the cable trench; the trench bottom slope is 0.5% toward the sump.\n设计 => Designed by\n日期 => Date\n周明 => Zhou Ming\n5. 未注明之处按国家现行规范施工。 => 5. Areas not specified shall be constructed in accordance with the current national codes.\n审核 => Reviewed by\n郑国庆 => Zheng Guoqing\n校对 => Checked by\n吴芳 => Wu Fang\nDocument context, summarized from the whole document's text before translation; use it to interpret terms, single characters and abbreviations on this page:\n这是摩洛哥光伏电站升压站配电房建筑施工图，属电气及建筑工程场景，内容为一层平面布置与施工说明。术语提示：A、B、C为轴线编号；M0921、M1021为门编号或型号；FM为防火门；甲为甲级防火等级；δ表示厚度；kVA为千伏安；±0.000及-0.450为标高；电施-02为电气施工图编号。"
  ],
  "log": [
-  "02:01:02 INFO 扫描到 1 个 PDF 文件、0 个图片文件",
-  "02:01:02 INFO 输出目录：in_翻译输出_20261206_020102",
-  "02:01:02 INFO 同时处理 20 页（按设置里指定的数量）",
-  "02:01:02 INFO 将同时生成高清 PDF 和压缩 PDF",
-  "02:01:17 INFO 自动识别场景：已读过 26 条文字，文档说明：这是摩洛哥光伏电站升压站配电房一层建筑平面图，属电气及建筑施工图。A、B、C为轴线编号；M0921、M1021为门编号，FM甲1524中FM指防火门、甲为甲级、1524为门洞尺寸；δ为厚度；kVA为千伏安；±0.000、-0.450为标高；电施、结施分别指电气施工图、结构施工图。",
-  "02:01:17 INFO [p3.pdf] 第 1 页已渲染",
-  "02:01:17 INFO [p3.pdf] 第 1 页已提交图像生成",
-  "02:03:28 INFO [p3.pdf] 第 1 页 记忆库：已自动保存 10 个短词在本文档场景中的译法，备注取自文档说明",
-  "02:03:28 INFO [p3.pdf] 第 1 页 先读出 97 处文字（文本翻译模型），翻好 39 处，交给图像模型照着画",
-  "02:03:28 INFO [p3.pdf] 第 1 页 当前模型仅支持固定尺寸输出，比例不符时将补充白边以保持原比例，不再重试。",
-  "02:03:28 INFO 正在等待 1 页生成结果，已等待 131 秒",
-  "02:03:58 INFO 正在等待 1 页生成结果，已等待 161 秒",
-  "02:04:14 WARN [p3.pdf] 第 1 页 第 1/2 次生成失败：图像编辑接口已响应，但没有返回可用图片。（HTTP 200，接口返回：{\"created\":1796522654,\"data\":[{\"url\":\"https://download.xmimage2.cc.cd/images/l…(119 字)\"}],\"task_id\":\"[redacted]\",\"usage\":{\"input_tokens\":8226,\"output_tokens\":23040,\"total_tokens\":31266,\"input_tokens_…）",
-  "02:04:14 WARN 图像翻译模型有回应，但给不出图片，多半是填了文字模型。图像翻译需使用图像模型，文字模型不适用。经实测，目前效果最好的是 ChatGPT 的 gpt-image-2.6-sunburst，建议选用该模型。PDF 用「按页自动选择」时，能选中文字的页不需要图像模型。",
-  "02:04:28 INFO 正在等待 1 页生成结果，已等待 191 秒",
-  "02:04:36 WARN [p3.pdf] 第 1 页 第 2/2 次生成失败：图像编辑接口已响应，但没有返回可用图片。（HTTP 200，接口返回：{\"created\":1796522676,\"data\":[{\"url\":\"https://download.xmimage2.cc.cd/images/l…(119 字)\"}],\"task_id\":\"[redacted]\",\"usage\":{\"input_tokens\":8226,\"output_tokens\":23040,\"total_tokens\":31266,\"input_tokens_…）",
-  "02:04:36 WARN [p3.pdf] 第 1 页 未能生成可用译图，用时 67.9 秒",
-  "02:04:36 WARN [p3.pdf] 第 1 页已生成失败占位页 1/1",
-  "02:04:36 ERROR [p3.pdf] 全部页面生成失败，未生成译文 PDF；已保留源页、失败页素材和报告。首个错误：图像编辑接口已响应，但没有返回可用图片。图像翻译需使用图像模型，文字模型不适用。经实测，目前效果最好的是 ChatGPT 的 gpt-image-2.6-sunburst，建议选用该模型。PDF 用「按页自动选择」时，能选中文字的页不需要图像模型。",
-  "02:04:36 INFO 已写入翻译报告：pdf_translation_report.md"
+  "02:59:42 INFO 扫描到 1 个 PDF 文件、0 个图片文件",
+  "02:59:42 INFO 输出目录：in_翻译输出_20261206_025942",
+  "02:59:42 INFO 同时处理 20 页（按设置里指定的数量）",
+  "02:59:42 INFO 将同时生成高清 PDF 和压缩 PDF",
+  "02:59:57 INFO 自动识别场景：已读过 26 条文字，文档说明：这是摩洛哥光伏电站升压站配电房建筑施工图，属电气及建筑工程场景，内容为一层平面布置与施工说明。术语提示：A、B、C为轴线编号；M0921、M1021为门编号或型号；FM为防火门；甲为甲级防火等级；δ表示厚度；kVA为千伏安；±0.000及-0.450为标高；电施-02为电气施工图编号。",
+  "02:59:57 INFO [p3.pdf] 第 1 页已渲染",
+  "02:59:57 INFO [p3.pdf] 第 1 页已提交图像生成",
+  "03:02:14 INFO [p3.pdf] 第 1 页 记忆库：已自动保存 10 个短词在本文档场景中的译法，备注取自文档说明",
+  "03:02:14 INFO [p3.pdf] 第 1 页 先读出 97 处文字（文本翻译模型），翻好 32 处，交给图像模型照着画",
+  "03:02:14 INFO [p3.pdf] 第 1 页 当前模型仅支持固定尺寸输出，比例不符时将补充白边以保持原比例，不再重试。",
+  "03:02:15 INFO 正在等待 1 页生成结果，已等待 137 秒",
+  "03:02:45 INFO 正在等待 1 页生成结果，已等待 168 秒",
+  "03:03:15 INFO 正在等待 1 页生成结果，已等待 198 秒",
+  "03:03:35 OK [p3.pdf] 第 1 页 生成成功，用时 81.1 秒",
+  "03:03:36 OK [p3.pdf] 已生成压缩 PDF：p3_英文_压缩.pdf",
+  "03:03:36 OK [p3.pdf] 已生成高清 PDF：p3_英文.pdf",
+  "03:03:36 INFO 已写入翻译报告：pdf_translation_report.md"
  ]
 }

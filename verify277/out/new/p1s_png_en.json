@@ -1,20 +1,20 @@
 {
  "case": "p1s.png:en",
  "label": "new",
- "elapsed_s": 417.1,
+ "elapsed_s": 199.1,
  "error": "",
- "status": "failed",
+ "status": "success",
  "review_status": "skipped",
- "error_page": "图像编辑接口已响应，但没有返回可用图片。图像翻译需使用图像模型，文字模型不适用。经实测，目前效果最好的是 ChatGPT 的 gpt-image-2.6-sunburst，建议选用该模型。PDF 用「按页自动选择」时，能选中文字的页不需要图像模型。",
+ "error_page": "",
  "route_note": "",
  "pairs": [
   [
    "混凝土抗压强度检测报告",
-   "Concrete compressive strength test report"
+   "Concrete Compressive Strength Test Report"
   ],
   [
-   "共1页第1页",
-   "Page 1 of 1"
+   "共1页 第1页",
+   "1 page in total, Page 1"
   ],
   [
    "报告编号：BG-2026-0418",
@@ -22,11 +22,11 @@
   ],
   [
    "中建八局第三建设有限公司",
-   "China Construction Eighth Engineering Division Third Construction Co., Ltd."
+   "China Construction Eighth Engineering Bureau Third Construction Co., Ltd."
   ],
   [
    "委托单位",
-   "Entrusting entity"
+   "Entrusting unit"
   ],
   [
    "卡萨布兰卡物流园一期2#仓库",
@@ -38,15 +38,15 @@
   ],
   [
    "检测日期",
-   "Testing date"
+   "Test Date"
   ],
   [
    "检测依据",
-   "Basis for testing"
+   "Test Basis"
   ],
   [
    "标准养护(20±2)℃",
-   "Standard curing (20±2)°C"
+   "Standard Curing (20±2)°C"
   ],
   [
    "养护条件",
@@ -54,23 +54,23 @@
   ],
   [
    "表面平整，无缺棱掉角",
-   "Surface flat, with no missing edges or corners"
+   "Surface even, with no missing corners or edges"
   ],
   [
    "样品状态",
-   "Sample condition"
+   "Sample Condition"
   ],
   [
    "达到设计强度",
-   "Reaches design strength"
+   "Meets design strength"
   ],
   [
    "抗压强度",
-   "Compressive strength"
+   "Compressive Strength"
   ],
   [
    "试件尺寸",
-   "Test specimen dimensions"
+   "Specimen Dimensions"
   ],
   [
    "龄期",
@@ -78,19 +78,19 @@
   ],
   [
    "单项结论",
-   "Individual item conclusion"
+   "Individual conclusion"
   ],
   [
    "设计强度等级",
-   "Design strength grade"
+   "Design Strength Grade"
   ],
   [
    "构件部位",
-   "Component location"
+   "Structural Member Location"
   ],
   [
    "序号",
-   "No."
+   "Serial No."
   ],
   [
    "合格",
@@ -130,7 +130,7 @@
   ],
   [
    "楼梯间平台",
-   "Staircase landing"
+   "Stairwell Platform"
   ],
   [
    "后浇带",
@@ -138,31 +138,31 @@
   ],
   [
    "检测结论：所检8组试件中，第4组（一层框架梁KL-5）未达到设计强度等级要求，建议对该构件进行钻芯法复检；第6组为7天龄",
-   "Testing conclusion: Among the 8 groups of test specimens tested, Group 4 (first-floor frame beam KL-5) did not meet the design strength grade requirements; retesting of the component by the core drilling method is recommended; Group 6 was 7-day-aged"
+   "Test Conclusion: Of the 8 groups of specimens tested, Group 4 (first-floor frame beam KL-5) did not meet the design strength grade requirements. It is recommended that the member be rechecked using the core drilling method; Group 6 was 7-day age"
   ],
   [
    "期试件，结果仅供参考，不作为验收依据。",
-   "age specimens, results for reference only and not to be used as the basis for acceptance."
+   "age specimens, the results are for reference only and shall not be used as the basis for acceptance."
   ],
   [
    "备注：1. 本报告未经本单位书面批准，不得部分复制。2. 对本报告有异议，应于收到报告之日起十五日内提出。3. 送样委托，仅对来",
-   "Remarks:1. This report may not be partially reproduced without the written approval of this entity. 2. Any objection to this report shall be raised within fifteen days from the date of receipt of the report. 3. For entrusted sample submission, only for incoming"
+   "Remarks:1. This report may not be partially reproduced without the written approval of this organization. 2. Any objection to this report shall be raised within fifteen days from the date of receipt of the report. 3. For entrusted sample submission, only for received"
   ],
   [
    "样负责。",
-   "sample responsible."
+   "Sample Responsible Person."
   ],
   [
    "签发日期：2026-11-20",
-   "Issue date:2026-11-20"
+   "Issue Date:2026-11-20"
   ],
   [
    "批准：张伟",
-   "Approval: Zhang Wei"
+   "Approved: Zhang Wei"
   ],
   [
    "审核：李秀英",
-   "Reviewed: Li Xiuying"
+   "Reviewed by: Li Xiuying"
   ],
   [
    "检测：王建国",
@@ -170,35 +170,28 @@
   ],
   [
    "检测专用章",
-   "Special seal for testing"
+   "Testing Official Seal"
   ]
  ],
  "prompts": [
-  "Edit this document page image: produce the same page with all of its text translated into English. Return one complete full-page image.\nFollow these rules in priority order (an earlier rule wins over a later one):\n1. Fixed page geometry. Keep the orientation, aspect ratio, margins and scale. Every table, form field, row, column, cell border, line, drawing, symbol, image, logo, stamp, signature, header and footer stays in exactly the same place at the same size. Never mirror, reorder, crop, rotate, redesign, add or remove anything. The physical left-to-right order of columns and fields must stay exactly as in the source, even for right-to-left languages.\n2. Complete translation. Translate every piece of readable source-language text: titles, headings, paragraphs, labels, field names, table headers and cells, checkbox options, notes, footnotes, legends, drawing annotations, leader notes, title-block fields and small print. Translate each text from its own source text; never copy a neighbouring label or repeat a cell. After translation no source-language text may remain except the items in rule 4.\n3. Faithful meaning. Keep the full meaning, including leading qualifiers, negations, conditions, quantities and list numbering. Use the standard technical term a professional would use in this kind of document. Do not summarize, explain, or invent text. If some text is too blurry to read, leave it as it is instead of guessing.\n4. Keep exactly as in the source: numbers, units, dates, codes, reference and document numbers, standard numbers (such as GB/T 50081), grid and axis labels, part and model numbers, email addresses, phone numbers, URLs, checkbox marks and their checked state, signatures, logos, stamps and seals, and any text already in English. A cell that contains only such items stays unchanged. Keep names already written in Latin letters (companies, brands, people) unchanged. Names written in Chinese characters: for a Chinese target only convert the character form; for other targets write people's names in pinyin and translate company and project names. Keep units as written (kg stays kg).\n5. Fit and legibility. Put each translation inside its original text box or cell, in a similar font style, weight, colour and alignment. When the translation is longer, reduce the font size or wrap inside the same box rather than crossing borders or overlapping lines and other text. All text must be sharp, correctly spelled and made of complete, real characters; never draw garbled or made-up glyphs.\nBefore returning the image, compare it with the source: same layout, every text translated once, nothing duplicated, every number identical.\nLanguage: concise professional English as used in engineering, administrative and document-control documents. Headings, field names, table headers and labels use compact official wording and short noun phrases, not explanatory sentences.\nApproved translations: the page text below was already translated by a professional translator and checked. For every listed source text, write exactly the given English text in its place; do not translate it again, shorten it, or change its wording or numbers. Only text that is not listed is translated by you.\n混凝土抗压强度检测报告 => Concrete compressive strength test report\n共1页第1页 => Page 1 of 1\n报告编号：BG-2026-0418 => Report No.:BG-2026-0418\n中建八局第三建设有限公司 => China Construction Eighth Engineering Division Third Construction Co., Ltd.\n委托单位 => Entrusting entity\n卡萨布兰卡物流园一期2#仓库 => Casablanca Logistics Park Phase I Warehouse 2#\n工程名称 => Project name\n检测日期 => Testing date\n检测依据 => Basis for testing\n标准养护(20±2)℃ => Standard curing (20±2)°C\n养护条件 => Curing conditions\n表面平整，无缺棱掉角 => Surface flat, with no missing edges or corners\n样品状态 => Sample condition\n达到设计强度 => Reaches design strength\n抗压强度 => Compressive strength\n试件尺寸 => Test specimen dimensions\n龄期 => Age\n单项结论 => Individual item conclusion\n设计强度等级 => Design strength grade\n构件部位 => Component location\n序号 => No.\n合格 => Qualified\n基础承台 CT-1 => Foundation pile cap CT-1\n基础承台 CT-3 => Foundation pile cap CT-3\n一层框架柱 KZ-2 => First-floor frame column KZ-2\n不合格 => Unqualified\n一层框架梁 KL-5 => First-floor frame beam KL-5\n二层楼板 B-7 => Second-floor slab B-7\n仅供参考 => For reference only\n剪力墙 Q-1 => Shear wall Q-1\n楼梯间平台 => Staircase landing\n后浇带 => Post-cast strip\n检测结论：所检8组试件中，第4组（一层框架梁KL-5）未达到设计强度等级要求，建议对该构件进行钻芯法复检；第6组为7天龄 => Testing conclusion: Among the 8 groups of test specimens tested, Group 4 (first-floor frame beam KL-5) did not meet the design strength grade requirements; retesting of the component by the core drilling method is recommended; Group 6 was 7-day-aged\n期试件，结果仅供参考，不作为验收依据。 => age specimens, results for reference only and not to be used as the basis for acceptance.\n备注：1. 本报告未经本单位书面批准，不得部分复制。2. 对本报告有异议，应于收到报告之日起十五日内提出。3. 送样委托，仅对来 => Remarks:1. This report may not be partially reproduced without the written approval of this entity. 2. Any objection to this report shall be raised within fifteen days from the date of receipt of the report. 3. For entrusted sample submission, only for incoming\n样负责。 => sample responsible.\n签发日期：2026-11-20 => Issue date:2026-11-20\n批准：张伟 => Approval: Zhang Wei\n审核：李秀英 => Reviewed: Li Xiuying\n检测：王建国 => Tested by: Wang Jianguo\n检测专用章 => Special seal for testing",
-  "Edit this document page image: produce the same page with all of its text translated into English. Return one complete full-page image.\nFollow these rules in priority order (an earlier rule wins over a later one):\n1. Fixed page geometry. Keep the orientation, aspect ratio, margins and scale. Every table, form field, row, column, cell border, line, drawing, symbol, image, logo, stamp, signature, header and footer stays in exactly the same place at the same size. Never mirror, reorder, crop, rotate, redesign, add or remove anything. The physical left-to-right order of columns and fields must stay exactly as in the source, even for right-to-left languages.\n2. Complete translation. Translate every piece of readable source-language text: titles, headings, paragraphs, labels, field names, table headers and cells, checkbox options, notes, footnotes, legends, drawing annotations, leader notes, title-block fields and small print. Translate each text from its own source text; never copy a neighbouring label or repeat a cell. After translation no source-language text may remain except the items in rule 4.\n3. Faithful meaning. Keep the full meaning, including leading qualifiers, negations, conditions, quantities and list numbering. Use the standard technical term a professional would use in this kind of document. Do not summarize, explain, or invent text. If some text is too blurry to read, leave it as it is instead of guessing.\n4. Keep exactly as in the source: numbers, units, dates, codes, reference and document numbers, standard numbers (such as GB/T 50081), grid and axis labels, part and model numbers, email addresses, phone numbers, URLs, checkbox marks and their checked state, signatures, logos, stamps and seals, and any text already in English. A cell that contains only such items stays unchanged. Keep names already written in Latin letters (companies, brands, people) unchanged. Names written in Chinese characters: for a Chinese target only convert the character form; for other targets write people's names in pinyin and translate company and project names. Keep units as written (kg stays kg).\n5. Fit and legibility. Put each translation inside its original text box or cell, in a similar font style, weight, colour and alignment. When the translation is longer, reduce the font size or wrap inside the same box rather than crossing borders or overlapping lines and other text. All text must be sharp, correctly spelled and made of complete, real characters; never draw garbled or made-up glyphs.\nBefore returning the image, compare it with the source: same layout, every text translated once, nothing duplicated, every number identical.\nLanguage: concise professional English as used in engineering, administrative and document-control documents. Headings, field names, table headers and labels use compact official wording and short noun phrases, not explanatory sentences.\nApproved translations: the page text below was already translated by a professional translator and checked. For every listed source text, write exactly the given English text in its place; do not translate it again, shorten it, or change its wording or numbers. Only text that is not listed is translated by you.\n混凝土抗压强度检测报告 => Concrete compressive strength test report\n共1页第1页 => Page 1 of 1\n报告编号：BG-2026-0418 => Report No.:BG-2026-0418\n中建八局第三建设有限公司 => China Construction Eighth Engineering Division Third Construction Co., Ltd.\n委托单位 => Entrusting entity\n卡萨布兰卡物流园一期2#仓库 => Casablanca Logistics Park Phase I Warehouse 2#\n工程名称 => Project name\n检测日期 => Testing date\n检测依据 => Basis for testing\n标准养护(20±2)℃ => Standard curing (20±2)°C\n养护条件 => Curing conditions\n表面平整，无缺棱掉角 => Surface flat, with no missing edges or corners\n样品状态 => Sample condition\n达到设计强度 => Reaches design strength\n抗压强度 => Compressive strength\n试件尺寸 => Test specimen dimensions\n龄期 => Age\n单项结论 => Individual item conclusion\n设计强度等级 => Design strength grade\n构件部位 => Component location\n序号 => No.\n合格 => Qualified\n基础承台 CT-1 => Foundation pile cap CT-1\n基础承台 CT-3 => Foundation pile cap CT-3\n一层框架柱 KZ-2 => First-floor frame column KZ-2\n不合格 => Unqualified\n一层框架梁 KL-5 => First-floor frame beam KL-5\n二层楼板 B-7 => Second-floor slab B-7\n仅供参考 => For reference only\n剪力墙 Q-1 => Shear wall Q-1\n楼梯间平台 => Staircase landing\n后浇带 => Post-cast strip\n检测结论：所检8组试件中，第4组（一层框架梁KL-5）未达到设计强度等级要求，建议对该构件进行钻芯法复检；第6组为7天龄 => Testing conclusion: Among the 8 groups of test specimens tested, Group 4 (first-floor frame beam KL-5) did not meet the design strength grade requirements; retesting of the component by the core drilling method is recommended; Group 6 was 7-day-aged\n期试件，结果仅供参考，不作为验收依据。 => age specimens, results for reference only and not to be used as the basis for acceptance.\n备注：1. 本报告未经本单位书面批准，不得部分复制。2. 对本报告有异议，应于收到报告之日起十五日内提出。3. 送样委托，仅对来 => Remarks:1. This report may not be partially reproduced without the written approval of this entity. 2. Any objection to this report shall be raised within fifteen days from the date of receipt of the report. 3. For entrusted sample submission, only for incoming\n样负责。 => sample responsible.\n签发日期：2026-11-20 => Issue date:2026-11-20\n批准：张伟 => Approval: Zhang Wei\n审核：李秀英 => Reviewed: Li Xiuying\n检测：王建国 => Tested by: Wang Jianguo\n检测专用章 => Special seal for testing"
+  "Edit this document page image: produce the same page with all of its text translated into English. Return one complete full-page image.\nFollow these rules in priority order (an earlier rule wins over a later one):\n1. Fixed page geometry. Keep the orientation, aspect ratio, margins and scale. Every table, form field, row, column, cell border, line, drawing, symbol, image, logo, stamp, signature, header and footer stays in exactly the same place at the same size. Never mirror, reorder, crop, rotate, redesign, add or remove anything. The physical left-to-right order of columns and fields must stay exactly as in the source, even for right-to-left languages.\n2. Complete translation. Translate every piece of readable source-language text: titles, headings, paragraphs, labels, field names, table headers and cells, checkbox options, notes, footnotes, legends, drawing annotations, leader notes, title-block fields and small print. Translate each text from its own source text; never copy a neighbouring label or repeat a cell. After translation no source-language text may remain except the items in rule 4.\n3. Faithful meaning. Keep the full meaning, including leading qualifiers, negations, conditions, quantities and list numbering. Use the standard technical term a professional would use in this kind of document. Do not summarize, explain, or invent text. If some text is too blurry to read, leave it as it is instead of guessing.\n4. Keep exactly as in the source: numbers, units, dates, codes, reference and document numbers, standard numbers (such as GB/T 50081), grid and axis labels, part and model numbers, email addresses, phone numbers, URLs, checkbox marks and their checked state, signatures, logos, stamps and seals, and any text already in English. A cell that contains only such items stays unchanged. Keep names already written in Latin letters (companies, brands, people) unchanged. Names written in Chinese characters: for a Chinese target only convert the character form; for other targets write people's names in pinyin and translate company and project names. Keep units as written (kg stays kg).\n5. Fit and legibility. Put each translation inside its original text box or cell, in a similar font style, weight, colour and alignment. When the translation is longer, reduce the font size or wrap inside the same box rather than crossing borders or overlapping lines and other text. All text must be sharp, correctly spelled and made of complete, real characters; never draw garbled or made-up glyphs.\nBefore returning the image, compare it with the source: same layout, every text translated once, nothing duplicated, every number identical.\nLanguage: concise professional English as used in engineering, administrative and document-control documents. Headings, field names, table headers and labels use compact official wording and short noun phrases, not explanatory sentences.\nApproved translations: the page text below was already translated by a professional translator and checked. For every listed source text, write exactly the given English text in its place; do not translate it again, shorten it, or change its wording or numbers. Only text that is not listed is translated by you.\n混凝土抗压强度检测报告 => Concrete Compressive Strength Test Report\n共1页 第1页 => 1 page in total, Page 1\n报告编号：BG-2026-0418 => Report No.:BG-2026-0418\n中建八局第三建设有限公司 => China Construction Eighth Engineering Bureau Third Construction Co., Ltd.\n委托单位 => Entrusting unit\n卡萨布兰卡物流园一期2#仓库 => Casablanca Logistics Park Phase I Warehouse 2#\n工程名称 => Project name\n检测日期 => Test Date\n检测依据 => Test Basis\n标准养护(20±2)℃ => Standard Curing (20±2)°C\n养护条件 => Curing conditions\n表面平整，无缺棱掉角 => Surface even, with no missing corners or edges\n样品状态 => Sample Condition\n达到设计强度 => Meets design strength\n抗压强度 => Compressive Strength\n试件尺寸 => Specimen Dimensions\n龄期 => Age\n单项结论 => Individual conclusion\n设计强度等级 => Design Strength Grade\n构件部位 => Structural Member Location\n序号 => Serial No.\n合格 => Qualified\n基础承台 CT-1 => Foundation pile cap CT-1\n基础承台 CT-3 => Foundation pile cap CT-3\n一层框架柱 KZ-2 => First-floor frame column KZ-2\n不合格 => Unqualified\n一层框架梁 KL-5 => First-floor frame beam KL-5\n二层楼板 B-7 => Second-floor slab B-7\n仅供参考 => For reference only\n剪力墙 Q-1 => Shear wall Q-1\n楼梯间平台 => Stairwell Platform\n后浇带 => Post-cast strip\n检测结论：所检8组试件中，第4组（一层框架梁KL-5）未达到设计强度等级要求，建议对该构件进行钻芯法复检；第6组为7天龄 => Test Conclusion: Of the 8 groups of specimens tested, Group 4 (first-floor frame beam KL-5) did not meet the design strength grade requirements. It is recommended that the member be rechecked using the core drilling method; Group 6 was 7-day age\n期试件，结果仅供参考，不作为验收依据。 => age specimens, the results are for reference only and shall not be used as the basis for acceptance.\n备注：1. 本报告未经本单位书面批准，不得部分复制。2. 对本报告有异议，应于收到报告之日起十五日内提出。3. 送样委托，仅对来 => Remarks:1. This report may not be partially reproduced without the written approval of this organization. 2. Any objection to this report shall be raised within fifteen days from the date of receipt of the report. 3. For entrusted sample submission, only for received\n样负责。 => Sample Responsible Person.\n签发日期：2026-11-20 => Issue Date:2026-11-20\n批准：张伟 => Approved: Zhang Wei\n审核：李秀英 => Reviewed by: Li Xiuying\n检测：王建国 => Tested by: Wang Jianguo\n检测专用章 => Testing Official Seal"
  ],
  "log": [
-  "02:29:38 INFO 扫描到 0 个 PDF 文件、1 个图片文件",
-  "02:29:38 INFO 输出目录：in_翻译输出_20261206_022938",
-  "02:29:38 INFO 同时处理 20 页（按设置里指定的数量）",
-  "02:29:38 INFO 将同时生成高清 PDF 和压缩 PDF",
-  "02:29:38 INFO [p1s.png] 第 1 页已渲染",
-  "02:29:38 INFO [p1s.png] 第 1 页已提交图像生成",
-  "02:32:38 INFO [p1s.png] 第 1 页 记忆库中有 3 处文字对应按场景选用的词条，将随批附上候选译法，由模型结合文档说明选用",
-  "02:32:38 INFO [p1s.png] 第 1 页 记忆库：5 个词条将在句中出现时采用，翻译完成后核对",
-  "02:33:48 INFO [p1s.png] 第 1 页 先读出 100 处文字（文本翻译模型），翻好 41 处，交给图像模型照着画",
-  "02:33:48 INFO [p1s.png] 第 1 页 当前模型仅支持固定尺寸输出，比例不符时将补充白边以保持原比例，不再重试。",
-  "02:33:48 INFO 正在等待 1 页生成结果，已等待 250 秒",
-  "02:34:19 INFO 正在等待 1 页生成结果，已等待 281 秒",
-  "02:34:49 INFO 正在等待 1 页生成结果，已等待 311 秒",
-  "02:35:10 WARN [p1s.png] 第 1 页 第 1/2 次生成失败：图像编辑接口已响应，但没有返回可用图片。（HTTP 200，接口返回：{\"created\":1796524510,\"data\":[{\"url\":\"https://download.xmimage2.cc.cd/images/l…(119 字)\"}],\"task_id\":\"[redacted]\",\"usage\":{\"input_tokens\":4445,\"output_tokens\":23040,\"total_tokens\":27485,\"input_tokens_…）",
-  "02:35:10 WARN 图像翻译模型有回应，但给不出图片，多半是填了文字模型。图像翻译需使用图像模型，文字模型不适用。经实测，目前效果最好的是 ChatGPT 的 gpt-image-2.6-sunburst，建议选用该模型。PDF 用「按页自动选择」时，能选中文字的页不需要图像模型。",
-  "02:35:19 INFO 正在等待 1 页生成结果，已等待 341 秒",
-  "02:35:50 INFO 正在等待 1 页生成结果，已等待 372 秒",
-  "02:36:20 INFO 正在等待 1 页生成结果，已等待 402 秒",
-  "02:36:35 WARN [p1s.png] 第 1 页 第 2/2 次生成失败：图像编辑接口已响应，但没有返回可用图片。（HTTP 200，接口返回：{\"created\":1796524594,\"data\":[{\"url\":\"https://download.xmimage2.cc.cd/images/l…(119 字)\"}],\"task_id\":\"[redacted]\",\"usage\":{\"input_tokens\":4445,\"output_tokens\":23040,\"total_tokens\":27485,\"input_tokens_…）",
-  "02:36:35 WARN [p1s.png] 第 1 页 未能生成可用译图，用时 166.7 秒",
-  "02:36:35 ERROR [p1s.png] 图片翻译失败，未生成译图；已保留源图、页面素材和报告。首个错误：图像编辑接口已响应，但没有返回可用图片。图像翻译需使用图像模型，文字模型不适用。经实测，目前效果最好的是 ChatGPT 的 gpt-image-2.6-sunburst，建议选用该模型。PDF 用「按页自动选择」时，能选中文字的页不需要图像模型。",
-  "02:36:35 INFO 已写入翻译报告：pdf_translation_report.md"
+  "03:25:31 INFO 扫描到 0 个 PDF 文件、1 个图片文件",
+  "03:25:31 INFO 输出目录：in_翻译输出_20261206_032531",
+  "03:25:31 INFO 同时处理 20 页（按设置里指定的数量）",
+  "03:25:31 INFO 将同时生成高清 PDF 和压缩 PDF",
+  "03:25:31 INFO [p1s.png] 第 1 页已渲染",
+  "03:25:31 INFO [p1s.png] 第 1 页已提交图像生成",
+  "03:26:53 INFO [p1s.png] 第 1 页 记忆库中有 3 处文字对应按场景选用的词条，将随批附上候选译法，由模型结合文档说明选用",
+  "03:26:53 INFO [p1s.png] 第 1 页 记忆库：5 个词条将在句中出现时采用，翻译完成后核对",
+  "03:27:33 INFO [p1s.png] 第 1 页 先读出 100 处文字（文本翻译模型），翻好 41 处，交给图像模型照着画",
+  "03:27:33 INFO [p1s.png] 第 1 页 当前模型仅支持固定尺寸输出，比例不符时将补充白边以保持原比例，不再重试。",
+  "03:27:33 INFO 正在等待 1 页生成结果，已等待 122 秒",
+  "03:28:03 INFO 正在等待 1 页生成结果，已等待 152 秒",
+  "03:28:34 INFO 正在等待 1 页生成结果，已等待 182 秒",
+  "03:28:50 OK [p1s.png] 第 1 页 生成成功，用时 76.8 秒",
+  "03:28:50 OK [p1s.png] 已生成译图：p1s_英文.png",
+  "03:28:50 INFO 已写入翻译报告：pdf_translation_report.md"
  ]
 }

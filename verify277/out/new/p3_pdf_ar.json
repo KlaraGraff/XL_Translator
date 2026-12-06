@@ -1,24 +1,20 @@
 {
  "case": "p3.pdf:ar",
  "label": "new",
- "elapsed_s": 282.8,
+ "elapsed_s": 333.8,
  "error": "",
- "status": "placeholder",
+ "status": "success",
  "review_status": "skipped",
- "error_page": "图像编辑接口已响应，但没有返回可用图片。图像翻译需使用图像模型，文字模型不适用。经实测，目前效果最好的是 ChatGPT 的 gpt-image-2.6-sunburst，建议选用该模型。PDF 用「按页自动选择」时，能选中文字的页不需要图像模型。",
+ "error_page": "",
  "route_note": "",
  "pairs": [
   [
    "电缆沟 800×1000，盖板为",
-   "خندق كابلات 800×1000، وغطاؤه من"
-  ],
-  [
-   "电缆沟 800×1000,盖板为",
-   "خندق كابلات 800×1000، وغطاؤه من"
+   "خندق الكابلات 800×1000، وغطاؤه من"
   ],
   [
    "花纹钢板 δ=6",
-   "صفيحة فولاذية مضلعة δ=6"
+   "صفيحة فولاذية مُضلَّعة δ=6"
   ],
   [
    "高压配电室",
@@ -26,7 +22,7 @@
   ],
   [
    "低压配电室",
-   "غرفة التوزيع ذات الجهد المنخفض"
+   "غرفة توزيع الجهد المنخفض"
   ],
   [
    "变压器室",
@@ -34,11 +30,7 @@
   ],
   [
    "变压器基础，详见结施-05",
-   "أساس المحول، يُرجى الرجوع إلى 结施-05."
-  ],
-  [
-   "变压器基础,详见结施-05",
-   "أساس المحول، يُرجى الرجوع إلى 结施-05."
+   "أساس المحول، راجع结施-05 للتفاصيل"
   ],
   [
    "室内地坪 ±0.000",
@@ -57,19 +49,11 @@
    "منسوب الأرضية الخارجية -0.450"
   ],
   [
-   "说明:",
-   "ملاحظات:"
-  ],
-  [
    "说明：",
    "ملاحظات:"
   ],
   [
    "1. 本图尺寸以毫米计，标高以米计。",
-   "1. تُقاس أبعاد هذا الرسم بالملليمتر، وتُقاس المناسيب بالمتر."
-  ],
-  [
-   "1. 本图尺寸以毫米计,标高以米计。",
    "1. تُقاس أبعاد هذا الرسم بالملليمتر، وتُقاس المناسيب بالمتر."
   ],
   [
@@ -82,11 +66,11 @@
   ],
   [
    "摩洛哥光伏电站升压站",
-   "محطة الرفع لمحطة الطاقة الكهروضوئية في المغرب"
+   "محطة رفع جهد للطاقة الكهروضوئية في المغرب"
   ],
   [
    "电施-02",
-   "الرسم الكهربائي-02"
+   "رقم الرسم الكهربائي: 电施-02"
   ],
   [
    "图号",
@@ -94,15 +78,11 @@
   ],
   [
    "2. 配电室门均向外开启，变压器室门为甲级防火门。",
-   "2. تُفتح جميع أبواب غرفة التوزيع إلى الخارج، وباب غرفة المحول من النوع المقاوم للحريق بدرجة A."
-  ],
-  [
-   "2. 配电室门均向外开启,变压器室门为甲级防火门。",
-   "2. تُفتح جميع أبواب غرفة التوزيع إلى الخارج، وباب غرفة المحول من النوع المقاوم للحريق بدرجة A."
+   "2. تُفتح جميع أبواب غرفة التوزيع إلى الخارج، وباب غرفة المحول باب مقاوم للحريق من الدرجة A."
   ],
   [
    "配电房一层平面图",
-   "المخطط الأفقي للطابق الأول لغرفة توزيع الكهرباء"
+   "مخطط الطابق الأول لغرفة التوزيع الكهربائي"
   ],
   [
    "图名",
@@ -113,20 +93,12 @@
    "المقياس"
   ],
   [
-   "3. 墙体采用 240 厚 MU10 烧结砖,M7.5 混合砂浆砌筑。",
-   "3. تُبنى الجدران باستخدام طوب طيني محروق MU10 بسماكة 240، ومونة مباني إسمنتية M7.5."
-  ],
-  [
    "3. 墙体采用 240 厚 MU10 烧结砖，M7.5 混合砂浆砌筑。",
-   "3. تُبنى الجدران باستخدام طوب طيني محروق MU10 بسماكة 240، ومونة مباني إسمنتية M7.5."
+   "3. تُبنى الجدران من الطوب المحروق MU10 بسماكة 240، وبمونة إسمنتية جيرية M7.5."
   ],
   [
    "4. 电缆沟内做防水处理，沟底坡度 0.5% 坡向集水坑。",
-   "4. تُنفذ معالجة عزل مائي داخل خندق الكابلات، ويكون ميل قاع الخندق 0.5% باتجاه حفرة التجميع."
-  ],
-  [
-   "4. 电缆沟内做防水处理,沟底坡度 0.5% 坡向集水坑。",
-   "4. تُنفذ معالجة عزل مائي داخل خندق الكابلات، ويكون ميل قاع الخندق 0.5% باتجاه حفرة التجميع."
+   "4. تُنفذ معالجة عازلة للمياه داخل خندق الكابلات، ويكون ميل قاع الخندق 0.5% باتجاه حفرة تجميع المياه."
   ],
   [
    "设计",
@@ -142,7 +114,7 @@
   ],
   [
    "审核",
-   "المراجعة"
+   "مراجعة"
   ],
   [
    "校对",
@@ -150,30 +122,25 @@
   ]
  ],
  "prompts": [
-  "Edit this document page image: produce the same page with all of its text translated into Arabic. Return one complete full-page image.\nFollow these rules in priority order (an earlier rule wins over a later one):\n1. Fixed page geometry. Keep the orientation, aspect ratio, margins and scale. Every table, form field, row, column, cell border, line, drawing, symbol, image, logo, stamp, signature, header and footer stays in exactly the same place at the same size. Never mirror, reorder, crop, rotate, redesign, add or remove anything. The physical left-to-right order of columns and fields must stay exactly as in the source, even for right-to-left languages.\n2. Complete translation. Translate every piece of readable source-language text: titles, headings, paragraphs, labels, field names, table headers and cells, checkbox options, notes, footnotes, legends, drawing annotations, leader notes, title-block fields and small print. Translate each text from its own source text; never copy a neighbouring label or repeat a cell. After translation no source-language text may remain except the items in rule 4.\n3. Faithful meaning. Keep the full meaning, including leading qualifiers, negations, conditions, quantities and list numbering. Use the standard technical term a professional would use in this kind of document. Do not summarize, explain, or invent text. If some text is too blurry to read, leave it as it is instead of guessing.\n4. Keep exactly as in the source: numbers, units, dates, codes, reference and document numbers, standard numbers (such as GB/T 50081), grid and axis labels, part and model numbers, email addresses, phone numbers, URLs, checkbox marks and their checked state, signatures, logos, stamps and seals, and any text already in Arabic. A cell that contains only such items stays unchanged. Keep names already written in Latin letters (companies, brands, people) unchanged. Names written in Chinese characters: for a Chinese target only convert the character form; for other targets write people's names in pinyin and translate company and project names. Keep units as written (kg stays kg).\n5. Fit and legibility. Put each translation inside its original text box or cell, in a similar font style, weight, colour and alignment. When the translation is longer, reduce the font size or wrap inside the same box rather than crossing borders or overlapping lines and other text. All text must be sharp, correctly spelled and made of complete, real characters; never draw garbled or made-up glyphs.\nBefore returning the image, compare it with the source: same layout, every text translated once, nothing duplicated, every number identical.\nLanguage: use concise Modern Standard Arabic with correct right-to-left text flow inside each original text box or table cell, with correctly joined and shaped Arabic letters. Preserve the original physical table and form layout exactly: the source leftmost column must remain leftmost, the source rightmost column must remain rightmost, and columns must not be switched into right-to-left order. Do not mirror the page, table, column order, row order, coordinate system, numeric columns, stamps, logos, or signatures. Right-align Arabic text inside its existing cell when useful, but never move that cell. Keep Latin company names, project names, document numbers, dates, decimal separators, units, test codes, contacts, stamps, signatures, logos, and mixed-language identifiers stable and readable.\nApproved translations: the page text below was already translated by a professional translator and checked. For every listed source text, write exactly the given Arabic text in its place; do not translate it again, shorten it, or change its wording or numbers. Only text that is not listed is translated by you.\n电缆沟 800×1000，盖板为 => خندق كابلات 800×1000، وغطاؤه من\n电缆沟 800×1000,盖板为 => خندق كابلات 800×1000، وغطاؤه من\n花纹钢板 δ=6 => صفيحة فولاذية مضلعة δ=6\n高压配电室 => غرفة توزيع الجهد العالي\n低压配电室 => غرفة التوزيع ذات الجهد المنخفض\n变压器室 => غرفة المحول\n变压器基础，详见结施-05 => أساس المحول، يُرجى الرجوع إلى 结施-05.\n变压器基础,详见结施-05 => أساس المحول، يُرجى الرجوع إلى 结施-05.\n室内地坪 ±0.000 => منسوب الأرضية الداخلية ±0.000\n值班室 => غرفة المناوبة\n卫生间 => دورة مياه\n室外地坪 -0.450 => منسوب الأرضية الخارجية -0.450\n说明: => ملاحظات:\n说明： => ملاحظات:\n1. 本图尺寸以毫米计，标高以米计。 => 1. تُقاس أبعاد هذا الرسم بالملليمتر، وتُقاس المناسيب بالمتر.\n1. 本图尺寸以毫米计,标高以米计。 => 1. تُقاس أبعاد هذا الرسم بالملليمتر، وتُقاس المناسيب بالمتر.\n一层平面图 1:100 => مخطط الطابق الأول 1:100\n工程名称 => اسم المشروع\n摩洛哥光伏电站升压站 => محطة الرفع لمحطة الطاقة الكهروضوئية في المغرب\n电施-02 => الرسم الكهربائي-02\n图号 => رقم الرسم\n2. 配电室门均向外开启，变压器室门为甲级防火门。 => 2. تُفتح جميع أبواب غرفة التوزيع إلى الخارج، وباب غرفة المحول من النوع المقاوم للحريق بدرجة A.\n2. 配电室门均向外开启,变压器室门为甲级防火门。 => 2. تُفتح جميع أبواب غرفة التوزيع إلى الخارج، وباب غرفة المحول من النوع المقاوم للحريق بدرجة A.\n配电房一层平面图 => المخطط الأفقي للطابق الأول لغرفة توزيع الكهرباء\n图名 => اسم الرسم\n比例 => المقياس\n3. 墙体采用 240 厚 MU10 烧结砖,M7.5 混合砂浆砌筑。 => 3. تُبنى الجدران باستخدام طوب طيني محروق MU10 بسماكة 240، ومونة مباني إسمنتية M7.5.\n3. 墙体采用 240 厚 MU10 烧结砖，M7.5 混合砂浆砌筑。 => 3. تُبنى الجدران باستخدام طوب طيني محروق MU10 بسماكة 240، ومونة مباني إسمنتية M7.5.\n4. 电缆沟内做防水处理，沟底坡度 0.5% 坡向集水坑。 => 4. تُنفذ معالجة عزل مائي داخل خندق الكابلات، ويكون ميل قاع الخندق 0.5% باتجاه حفرة التجميع.\n4. 电缆沟内做防水处理,沟底坡度 0.5% 坡向集水坑。 => 4. تُنفذ معالجة عزل مائي داخل خندق الكابلات، ويكون ميل قاع الخندق 0.5% باتجاه حفرة التجميع.\n设计 => التصميم\n日期 => التاريخ\n5. 未注明之处按国家现行规范施工。 => 5. تُنفذ الأعمال في المواضع غير الموضحة وفقاً للمواصفات الوطنية السارية.\n审核 => المراجعة\n校对 => التدقيق\nDocument context, summarized from the whole document's text before translation; use it to interpret terms, single characters and abbreviations on this page:\n本文件为摩洛哥光伏电站升压站配电房建筑平面图，属电气及建筑施工图。M0921、M1021为门编号/尺寸（M为门）；FM甲1524为甲级防火门，1524为尺寸；δ为板厚；kVA为千伏安；MU10为砖强度等级，M7.5为砌筑砂浆等级；“结施-05”为结构施工图05号。A、B、C多为图中分区或详图索引，勿单独意译。",
-  "Edit this document page image: produce the same page with all of its text translated into Arabic. Return one complete full-page image.\nFollow these rules in priority order (an earlier rule wins over a later one):\n1. Fixed page geometry. Keep the orientation, aspect ratio, margins and scale. Every table, form field, row, column, cell border, line, drawing, symbol, image, logo, stamp, signature, header and footer stays in exactly the same place at the same size. Never mirror, reorder, crop, rotate, redesign, add or remove anything. The physical left-to-right order of columns and fields must stay exactly as in the source, even for right-to-left languages.\n2. Complete translation. Translate every piece of readable source-language text: titles, headings, paragraphs, labels, field names, table headers and cells, checkbox options, notes, footnotes, legends, drawing annotations, leader notes, title-block fields and small print. Translate each text from its own source text; never copy a neighbouring label or repeat a cell. After translation no source-language text may remain except the items in rule 4.\n3. Faithful meaning. Keep the full meaning, including leading qualifiers, negations, conditions, quantities and list numbering. Use the standard technical term a professional would use in this kind of document. Do not summarize, explain, or invent text. If some text is too blurry to read, leave it as it is instead of guessing.\n4. Keep exactly as in the source: numbers, units, dates, codes, reference and document numbers, standard numbers (such as GB/T 50081), grid and axis labels, part and model numbers, email addresses, phone numbers, URLs, checkbox marks and their checked state, signatures, logos, stamps and seals, and any text already in Arabic. A cell that contains only such items stays unchanged. Keep names already written in Latin letters (companies, brands, people) unchanged. Names written in Chinese characters: for a Chinese target only convert the character form; for other targets write people's names in pinyin and translate company and project names. Keep units as written (kg stays kg).\n5. Fit and legibility. Put each translation inside its original text box or cell, in a similar font style, weight, colour and alignment. When the translation is longer, reduce the font size or wrap inside the same box rather than crossing borders or overlapping lines and other text. All text must be sharp, correctly spelled and made of complete, real characters; never draw garbled or made-up glyphs.\nBefore returning the image, compare it with the source: same layout, every text translated once, nothing duplicated, every number identical.\nLanguage: use concise Modern Standard Arabic with correct right-to-left text flow inside each original text box or table cell, with correctly joined and shaped Arabic letters. Preserve the original physical table and form layout exactly: the source leftmost column must remain leftmost, the source rightmost column must remain rightmost, and columns must not be switched into right-to-left order. Do not mirror the page, table, column order, row order, coordinate system, numeric columns, stamps, logos, or signatures. Right-align Arabic text inside its existing cell when useful, but never move that cell. Keep Latin company names, project names, document numbers, dates, decimal separators, units, test codes, contacts, stamps, signatures, logos, and mixed-language identifiers stable and readable.\nApproved translations: the page text below was already translated by a professional translator and checked. For every listed source text, write exactly the given Arabic text in its place; do not translate it again, shorten it, or change its wording or numbers. Only text that is not listed is translated by you.\n电缆沟 800×1000，盖板为 => خندق كابلات 800×1000، وغطاؤه من\n电缆沟 800×1000,盖板为 => خندق كابلات 800×1000، وغطاؤه من\n花纹钢板 δ=6 => صفيحة فولاذية مضلعة δ=6\n高压配电室 => غرفة توزيع الجهد العالي\n低压配电室 => غرفة التوزيع ذات الجهد المنخفض\n变压器室 => غرفة المحول\n变压器基础，详见结施-05 => أساس المحول، يُرجى الرجوع إلى 结施-05.\n变压器基础,详见结施-05 => أساس المحول، يُرجى الرجوع إلى 结施-05.\n室内地坪 ±0.000 => منسوب الأرضية الداخلية ±0.000\n值班室 => غرفة المناوبة\n卫生间 => دورة مياه\n室外地坪 -0.450 => منسوب الأرضية الخارجية -0.450\n说明: => ملاحظات:\n说明： => ملاحظات:\n1. 本图尺寸以毫米计，标高以米计。 => 1. تُقاس أبعاد هذا الرسم بالملليمتر، وتُقاس المناسيب بالمتر.\n1. 本图尺寸以毫米计,标高以米计。 => 1. تُقاس أبعاد هذا الرسم بالملليمتر، وتُقاس المناسيب بالمتر.\n一层平面图 1:100 => مخطط الطابق الأول 1:100\n工程名称 => اسم المشروع\n摩洛哥光伏电站升压站 => محطة الرفع لمحطة الطاقة الكهروضوئية في المغرب\n电施-02 => الرسم الكهربائي-02\n图号 => رقم الرسم\n2. 配电室门均向外开启，变压器室门为甲级防火门。 => 2. تُفتح جميع أبواب غرفة التوزيع إلى الخارج، وباب غرفة المحول من النوع المقاوم للحريق بدرجة A.\n2. 配电室门均向外开启,变压器室门为甲级防火门。 => 2. تُفتح جميع أبواب غرفة التوزيع إلى الخارج، وباب غرفة المحول من النوع المقاوم للحريق بدرجة A.\n配电房一层平面图 => المخطط الأفقي للطابق الأول لغرفة توزيع الكهرباء\n图名 => اسم الرسم\n比例 => المقياس\n3. 墙体采用 240 厚 MU10 烧结砖,M7.5 混合砂浆砌筑。 => 3. تُبنى الجدران باستخدام طوب طيني محروق MU10 بسماكة 240، ومونة مباني إسمنتية M7.5.\n3. 墙体采用 240 厚 MU10 烧结砖，M7.5 混合砂浆砌筑。 => 3. تُبنى الجدران باستخدام طوب طيني محروق MU10 بسماكة 240، ومونة مباني إسمنتية M7.5.\n4. 电缆沟内做防水处理，沟底坡度 0.5% 坡向集水坑。 => 4. تُنفذ معالجة عزل مائي داخل خندق الكابلات، ويكون ميل قاع الخندق 0.5% باتجاه حفرة التجميع.\n4. 电缆沟内做防水处理,沟底坡度 0.5% 坡向集水坑。 => 4. تُنفذ معالجة عزل مائي داخل خندق الكابلات، ويكون ميل قاع الخندق 0.5% باتجاه حفرة التجميع.\n设计 => التصميم\n日期 => التاريخ\n5. 未注明之处按国家现行规范施工。 => 5. تُنفذ الأعمال في المواضع غير الموضحة وفقاً للمواصفات الوطنية السارية.\n审核 => المراجعة\n校对 => التدقيق\nDocument context, summarized from the whole document's text before translation; use it to interpret terms, single characters and abbreviations on this page:\n本文件为摩洛哥光伏电站升压站配电房建筑平面图，属电气及建筑施工图。M0921、M1021为门编号/尺寸（M为门）；FM甲1524为甲级防火门，1524为尺寸；δ为板厚；kVA为千伏安；MU10为砖强度等级，M7.5为砌筑砂浆等级；“结施-05”为结构施工图05号。A、B、C多为图中分区或详图索引，勿单独意译。"
+  "Edit this document page image: produce the same page with all of its text translated into Arabic. Return one complete full-page image.\nFollow these rules in priority order (an earlier rule wins over a later one):\n1. Fixed page geometry. Keep the orientation, aspect ratio, margins and scale. Every table, form field, row, column, cell border, line, drawing, symbol, image, logo, stamp, signature, header and footer stays in exactly the same place at the same size. Never mirror, reorder, crop, rotate, redesign, add or remove anything. The physical left-to-right order of columns and fields must stay exactly as in the source, even for right-to-left languages.\n2. Complete translation. Translate every piece of readable source-language text: titles, headings, paragraphs, labels, field names, table headers and cells, checkbox options, notes, footnotes, legends, drawing annotations, leader notes, title-block fields and small print. Translate each text from its own source text; never copy a neighbouring label or repeat a cell. After translation no source-language text may remain except the items in rule 4.\n3. Faithful meaning. Keep the full meaning, including leading qualifiers, negations, conditions, quantities and list numbering. Use the standard technical term a professional would use in this kind of document. Do not summarize, explain, or invent text. If some text is too blurry to read, leave it as it is instead of guessing.\n4. Keep exactly as in the source: numbers, units, dates, codes, reference and document numbers, standard numbers (such as GB/T 50081), grid and axis labels, part and model numbers, email addresses, phone numbers, URLs, checkbox marks and their checked state, signatures, logos, stamps and seals, and any text already in Arabic. A cell that contains only such items stays unchanged. Keep names already written in Latin letters (companies, brands, people) unchanged. Names written in Chinese characters: for a Chinese target only convert the character form; for other targets write people's names in pinyin and translate company and project names. Keep units as written (kg stays kg).\n5. Fit and legibility. Put each translation inside its original text box or cell, in a similar font style, weight, colour and alignment. When the translation is longer, reduce the font size or wrap inside the same box rather than crossing borders or overlapping lines and other text. All text must be sharp, correctly spelled and made of complete, real characters; never draw garbled or made-up glyphs.\nBefore returning the image, compare it with the source: same layout, every text translated once, nothing duplicated, every number identical.\nLanguage: use concise Modern Standard Arabic with correct right-to-left text flow inside each original text box or table cell, with correctly joined and shaped Arabic letters. Preserve the original physical table and form layout exactly: the source leftmost column must remain leftmost, the source rightmost column must remain rightmost, and columns must not be switched into right-to-left order. Do not mirror the page, table, column order, row order, coordinate system, numeric columns, stamps, logos, or signatures. Right-align Arabic text inside its existing cell when useful, but never move that cell. Keep Latin company names, project names, document numbers, dates, decimal separators, units, test codes, contacts, stamps, signatures, logos, and mixed-language identifiers stable and readable.\nApproved translations: the page text below was already translated by a professional translator and checked. For every listed source text, write exactly the given Arabic text in its place; do not translate it again, shorten it, or change its wording or numbers. Only text that is not listed is translated by you.\n电缆沟 800×1000，盖板为 => خندق الكابلات 800×1000، وغطاؤه من\n花纹钢板 δ=6 => صفيحة فولاذية مُضلَّعة δ=6\n高压配电室 => غرفة توزيع الجهد العالي\n低压配电室 => غرفة توزيع الجهد المنخفض\n变压器室 => غرفة المحول\n变压器基础，详见结施-05 => أساس المحول، راجع结施-05 للتفاصيل\n室内地坪 ±0.000 => منسوب الأرضية الداخلية ±0.000\n值班室 => غرفة المناوبة\n卫生间 => دورة مياه\n室外地坪 -0.450 => منسوب الأرضية الخارجية -0.450\n说明： => ملاحظات:\n1. 本图尺寸以毫米计，标高以米计。 => 1. تُقاس أبعاد هذا الرسم بالملليمتر، وتُقاس المناسيب بالمتر.\n一层平面图 1:100 => مخطط الطابق الأول 1:100\n工程名称 => اسم المشروع\n摩洛哥光伏电站升压站 => محطة رفع جهد للطاقة الكهروضوئية في المغرب\n电施-02 => رقم الرسم الكهربائي: 电施-02\n图号 => رقم الرسم\n2. 配电室门均向外开启，变压器室门为甲级防火门。 => 2. تُفتح جميع أبواب غرفة التوزيع إلى الخارج، وباب غرفة المحول باب مقاوم للحريق من الدرجة A.\n配电房一层平面图 => مخطط الطابق الأول لغرفة التوزيع الكهربائي\n图名 => اسم الرسم\n比例 => المقياس\n3. 墙体采用 240 厚 MU10 烧结砖，M7.5 混合砂浆砌筑。 => 3. تُبنى الجدران من الطوب المحروق MU10 بسماكة 240، وبمونة إسمنتية جيرية M7.5.\n4. 电缆沟内做防水处理，沟底坡度 0.5% 坡向集水坑。 => 4. تُنفذ معالجة عازلة للمياه داخل خندق الكابلات، ويكون ميل قاع الخندق 0.5% باتجاه حفرة تجميع المياه.\n设计 => التصميم\n日期 => التاريخ\n5. 未注明之处按国家现行规范施工。 => 5. تُنفذ الأعمال في المواضع غير الموضحة وفقاً للمواصفات الوطنية السارية.\n审核 => مراجعة\n校对 => التدقيق\nDocument context, summarized from the whole document's text before translation; use it to interpret terms, single characters and abbreviations on this page:\n这是摩洛哥光伏电站升压站配电房一层建筑及电气平面图，属电气、建筑施工场景。术语中：M0921、M1021为门编号；FM为防火门（باب مقاوم للحريق）；甲级为最高等级防火门（فئة مقاومة للحريق A）；δ表示厚度（السماكة）；kVA为千伏安（كيلوفولت أمبير）；电施、结施分别指电气施工图、结构施工图；标高指高程（المنسوب）；室内地坪指室内完成地面标高（منسوب الأرضية الداخلية）。"
  ],
  "log": [
-  "02:04:36 INFO 扫描到 1 个 PDF 文件、0 个图片文件",
-  "02:04:36 INFO 输出目录：in_翻译输出_20261206_020436",
-  "02:04:36 INFO 同时处理 20 页（按设置里指定的数量）",
-  "02:04:36 INFO 将同时生成高清 PDF 和压缩 PDF",
-  "02:04:56 INFO 自动识别场景：已读过 26 条文字，文档说明：本文件为摩洛哥光伏电站升压站配电房建筑平面图，属电气及建筑施工图。M0921、M1021为门编号/尺寸（M为门）；FM甲1524为甲级防火门，1524为尺寸；δ为板厚；kVA为千伏安；MU10为砖强度等级，M7.5为砌筑砂浆等级；“结施-05”为结构施工图05号。A、B、C多为图中分区或详图索引，勿单独意译。",
-  "02:04:56 INFO [p3.pdf] 第 1 页已渲染",
-  "02:04:56 INFO [p3.pdf] 第 1 页已提交图像生成",
-  "02:07:21 INFO [p3.pdf] 第 1 页 记忆库：已自动保存 8 个短词在本文档场景中的译法，备注取自文档说明",
-  "02:07:21 INFO [p3.pdf] 第 1 页 先读出 97 处文字（文本翻译模型），翻好 35 处，交给图像模型照着画",
-  "02:07:21 INFO [p3.pdf] 第 1 页 当前模型仅支持固定尺寸输出，比例不符时将补充白边以保持原比例，不再重试。",
-  "02:07:21 INFO 正在等待 1 页生成结果，已等待 145 秒",
-  "02:07:51 INFO 正在等待 1 页生成结果，已等待 175 秒",
-  "02:08:17 WARN [p3.pdf] 第 1 页 第 1/2 次生成失败：图像编辑接口已响应，但没有返回可用图片。（HTTP 200，接口返回：{\"created\":1796522897,\"data\":[{\"url\":\"https://download.xmimage2.cc.cd/images/l…(119 字)\"}],\"task_id\":\"[redacted]\",\"usage\":{\"input_tokens\":9016,\"output_tokens\":23040,\"total_tokens\":32056,\"input_tokens_…）",
-  "02:08:17 WARN 图像翻译模型有回应，但给不出图片，多半是填了文字模型。图像翻译需使用图像模型，文字模型不适用。经实测，目前效果最好的是 ChatGPT 的 gpt-image-2.6-sunburst，建议选用该模型。PDF 用「按页自动选择」时，能选中文字的页不需要图像模型。",
-  "02:08:21 INFO 正在等待 1 页生成结果，已等待 205 秒",
-  "02:08:52 INFO 正在等待 1 页生成结果，已等待 235 秒",
-  "02:09:19 WARN [p3.pdf] 第 1 页 第 2/2 次生成失败：图像编辑接口已响应，但没有返回可用图片。（HTTP 200，接口返回：{\"created\":1796522959,\"data\":[{\"url\":\"https://download.xmimage2.cc.cd/images/l…(119 字)\"}],\"task_id\":\"[redacted]\",\"usage\":{\"input_tokens\":9016,\"output_tokens\":23040,\"total_tokens\":32056,\"input_tokens_…）",
-  "02:09:19 WARN [p3.pdf] 第 1 页 未能生成可用译图，用时 118.1 秒",
-  "02:09:19 WARN [p3.pdf] 第 1 页已生成失败占位页 1/1",
-  "02:09:19 ERROR [p3.pdf] 全部页面生成失败，未生成译文 PDF；已保留源页、失败页素材和报告。首个错误：图像编辑接口已响应，但没有返回可用图片。图像翻译需使用图像模型，文字模型不适用。经实测，目前效果最好的是 ChatGPT 的 gpt-image-2.6-sunburst，建议选用该模型。PDF 用「按页自动选择」时，能选中文字的页不需要图像模型。",
-  "02:09:19 INFO 已写入翻译报告：pdf_translation_report.md"
+  "03:03:36 INFO 扫描到 1 个 PDF 文件、0 个图片文件",
+  "03:03:36 INFO 输出目录：in_翻译输出_20261206_030336",
+  "03:03:36 INFO 同时处理 20 页（按设置里指定的数量）",
+  "03:03:36 INFO 将同时生成高清 PDF 和压缩 PDF",
+  "03:03:56 INFO 自动识别场景：已读过 26 条文字，文档说明：这是摩洛哥光伏电站升压站配电房一层建筑及电气平面图，属电气、建筑施工场景。术语中：M0921、M1021为门编号；FM为防火门（باب مقاوم للحريق）；甲级为最高等级防火门（فئة مقاومة للحريق A）；δ表示厚度（السماكة）；kVA为千伏安（كيلوفولت أمبير）；电施、结施分别指电气施工图、结构施工图；标高指高程（المنسوب）；室内地坪指室内完成地面标高（منسوب الأرضية الداخلية）。",
+  "03:03:57 INFO [p3.pdf] 第 1 页已渲染",
+  "03:03:57 INFO [p3.pdf] 第 1 页已提交图像生成",
+  "03:07:55 INFO [p3.pdf] 第 1 页 记忆库：已自动保存 8 个短词在本文档场景中的译法，备注取自文档说明",
+  "03:07:55 INFO [p3.pdf] 第 1 页 先读出 97 处文字（文本翻译模型），翻好 28 处，交给图像模型照着画",
+  "03:07:55 INFO [p3.pdf] 第 1 页 当前模型仅支持固定尺寸输出，比例不符时将补充白边以保持原比例，不再重试。",
+  "03:07:55 INFO 正在等待 1 页生成结果，已等待 238 秒",
+  "03:08:25 INFO 正在等待 1 页生成结果，已等待 268 秒",
+  "03:08:56 INFO 正在等待 1 页生成结果，已等待 299 秒",
+  "03:09:09 OK [p3.pdf] 第 1 页 生成成功，用时 74.2 秒",
+  "03:09:09 OK [p3.pdf] 已生成压缩 PDF：p3_阿拉伯语_压缩.pdf",
+  "03:09:09 OK [p3.pdf] 已生成高清 PDF：p3_阿拉伯语.pdf",
+  "03:09:09 INFO 已写入翻译报告：pdf_translation_report.md"
  ]
 }
