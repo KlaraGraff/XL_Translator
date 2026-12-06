@@ -300,12 +300,16 @@ INTRO = Text3(
     "ne concernent que certains d'entre eux. Le tableau est généré à partir des étapes enregistrées dans l'application.",
 )
 NOTE = Text3(
-    "PDF 的文字页由「段落重排组件」翻译，目前只带补充要求、「始终采用」词条和整页检查；扫描页用图像翻译，见 PDF 页「翻译方式」旁的图文说明。",
+    "PDF 的文字页由「段落重排组件」翻译，目前只带补充要求、「始终采用」词条和整页检查。扫描页和图片用图像翻译：先读出页面上的字，"
+    "按「PDF 图纸页」这一列翻好，再交给图像模型照着译文重绘；见 PDF 页「翻译方式」旁的图文说明。",
     "PDF text pages are translated by the Paragraph reflow component, which currently uses only your extra instructions, "
-    "“Always use” entries and a whole-page check. Scanned pages use image translation; see the guide next to “Method” on the PDF page.",
+    "“Always use” entries and a whole-page check. Scanned pages and pictures use image translation: the text on the page is "
+    "read and translated as in the “PDF drawing pages” column, then the image model redraws the page from that translation; "
+    "see the guide next to “Method” on the PDF page.",
     "Les pages de texte PDF sont traduites par le composant de remise en page, qui n'utilise pour l'instant que vos consignes, "
-    "les entrées « Toujours utiliser » et un contrôle par page. Les pages numérisées passent par la traduction d'image ; "
-    "voir le guide à côté de « Méthode » sur la page PDF.",
+    "les entrées « Toujours utiliser » et un contrôle par page. Les pages numérisées et les images passent par la traduction "
+    "d'image : le texte de la page est lu puis traduit comme dans la colonne « PDF : pages de plans », et le modèle d'image "
+    "redessine la page à partir de cette traduction ; voir le guide à côté de « Méthode » sur la page PDF.",
 )
 
 

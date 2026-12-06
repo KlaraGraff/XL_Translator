@@ -34,7 +34,7 @@ Excel, Word, PowerPoint, PDF, CAD, subtitles and text are built in; other format
 | Excel | `.xlsx` `.xls` | Bilingual or translation only; cell formatting kept; sheet names and formula values can be translated |
 | Word | `.docx` `.doc` | Bilingual or translation only; equations, automatic numbering, tables, headers and footers kept |
 | PowerPoint | `.pptx` `.ppt` `.pptm` `.ppsx` `.potx` `.pps` | Translation only or bilingual; text boxes grow or the font shrinks when text does not fit |
-| PDF and images | `.pdf` `.png` `.jpg` and more | Method chosen per page: text pages reflowed or replaced in place, scanned pages redrawn by an image model, then merged into one PDF |
+| PDF and images | `.pdf` `.png` `.jpg` and more | Method chosen per page: text pages reflowed or replaced in place; scanned pages are read and translated first, then redrawn by an image model from that translation; all merged into one PDF |
 | CAD drawings | `.dxf` `.dwg` | Translation only or bilingual; long text shrinks to stay inside frames and clear of nearby text |
 | Subtitles, text | `.srt` `.vtt` `.ass` `.ssa` `.txt` `.md` | Extensions included with the app; subtitle timecodes unchanged |
 | Any other format | Write an extension, or install one someone else wrote | Only reading and writing back; same translation quality as the built-in formats (see below) |
@@ -101,7 +101,7 @@ Enter the provider, model name and API key under Settings → Models, then test 
 |---|---|
 | Cloud | OpenAI, Claude, DeepSeek, Zhipu GLM, Alibaba Bailian, SiliconFlow and other OpenAI-compatible APIs |
 | Local | Ollama, LM Studio and other OpenAI-compatible local servers |
-| Scanned PDF pages and images | A model that can generate images |
+| Scanned PDF pages and images | A model that can generate images; scanned text is read more accurately when the translation model accepts images |
 
 Files are read and written on your computer. Only the text to translate (page images for scans and pictures) is sent to the model service you configure. With a local model, documents never leave your computer.
 

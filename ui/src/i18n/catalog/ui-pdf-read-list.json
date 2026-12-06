@@ -1,0 +1,14 @@
+{
+  "用于翻译文字内容，包括 Excel、Word、PPT、CAD 及 PDF 的各种翻译方式（图像翻译也先由它把页面上的字翻好）；使用文字模型即可。能识别图片时，扫描页上的字也由它读，读得更准。": {
+    "en": "Translates text content: Excel, Word, PPT, CAD, and every PDF method (image translation also has it translate the page text first). A text model is enough. If it can read images, it also reads the text on scanned pages, which makes that text more accurate.",
+    "fr": "Traduit le contenu textuel : Excel, Word, PPT, CAO et toutes les méthodes PDF (la traduction d'image lui fait aussi traduire d'abord le texte de la page). Un modèle de texte suffit. S'il sait lire les images, il lit aussi le texte des pages numérisées, qui est alors plus exact."
+  },
+  "用于逐页核对重新生成的译文图片与原页内容是否一致，需使用能识别图片的模型。文本翻译模型不能识别图片时，扫描页上的字也由它读。": {
+    "en": "Checks page by page that each regenerated translated image matches the original page; needs a model that can read images. When the translation model cannot read images, this model also reads the text on scanned pages.",
+    "fr": "Vérifie page par page que chaque image traduite régénérée correspond à la page d'origine ; nécessite un modèle capable de lire les images. Si le modèle de traduction ne sait pas lire les images, c'est aussi lui qui lit le texte des pages numérisées."
+  },
+  "先读出页面上的字（扫描页由能识别图片的模型逐框读），用文本翻译模型翻好，记忆库、术语和「我的规则」都生效；再交给图像模型照着译文重绘，内容和数字更准确。": {
+    "en": "The text on the page is read first (on scanned pages, line by line by a model that can read images) and translated by the translation model, with the translation memory, terms and “My rules” applied. The image model then redraws the page from that translation, so content and numbers are more accurate.",
+    "fr": "Le texte de la page est d'abord lu (ligne par ligne par un modèle capable de lire les images pour les pages numérisées) puis traduit par le modèle de traduction, avec la mémoire de traduction, les termes et « Mes règles ». Le modèle d'image redessine ensuite la page à partir de cette traduction : le contenu et les chiffres sont plus exacts."
+  }
+}

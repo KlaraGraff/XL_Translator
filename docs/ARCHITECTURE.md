@@ -387,7 +387,7 @@ status | stop`（源码里 `./.venv/bin/python3 -m cli …`）。`scripts/launch
   |---|---|---|---|
   | 按文件 `FILE` | `pipeline.py` `CoreFlow` | `job.py` `FileJob` | 格式适配器：PPT、文本、字幕、用户装的扩展（`core/adapter_runner.py`） |
   | 整个任务 `TASK` | `task_flow.py` `TaskCoreFlow` | `task_job.py` `TaskJob` | Excel（`TaskRunner._run_core_translation`）、Word（`WordTaskRunner._run`） |
-  | 每页 `PAGE` | `page_flow.py` `PageCoreFlow` | `page_job.py` `PageJob` | PDF 原位替换（`core/pdf_vector/classify.py`） |
+  | 每页 `PAGE` | `page_flow.py` `PageCoreFlow` | `page_job.py` `PageJob` | PDF 原位替换（`core/pdf_vector/classify.py`）；整页图像翻译出图前先翻文字（`core/pdf_page_text_list.py`） |
   | 每张图纸 `DRAWING` | `drawing_flow.py` `DrawingCoreFlow` | `drawing_job.py` `DrawingJob` | CAD（`core/cad_translation.py`） |
 
 - **工序的实现**在 `rules_text.py` / `rules_units.py`（按文件）、`rules_task.py`、`rules_page.py`、`rules_drawing.py`。
