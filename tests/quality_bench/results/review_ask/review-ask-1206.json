@@ -1,0 +1,2049 @@
+{
+ "label": "review-ask-1206",
+ "models": {
+  "luna": {
+   "cases": [
+    {
+     "id": "fz1",
+     "request": "garde-corps 都译成「护栏」",
+     "current": "栏杆采用底座板固定在混凝土楼板上。",
+     "parsed": "first",
+     "calls": 1,
+     "seconds": 9.2,
+     "translation": "护栏采用底座板固定在混凝土楼板上。",
+     "note": "将“栏杆”统一改为“护栏”。",
+     "done": true,
+     "similarity": 0.94,
+     "warnings": []
+    },
+    {
+     "id": "fz2",
+     "request": "CIVISAFE 是公司名，保持原文不要翻",
+     "current": "本标段承包商须将图纸提交给西维安全设计院审批。",
+     "parsed": "first",
+     "calls": 1,
+     "seconds": 22.9,
+     "translation": "本标段承包商须将图纸提交给CIVISAFE审批。",
+     "note": "将公司名保留为原文CIVISAFE。",
+     "done": true,
+     "similarity": 0.68,
+     "warnings": []
+    },
+    {
+     "id": "fz3",
+     "request": "「提交给」改成「报送」",
+     "current": "本标段承包商须将图纸提交给设计院审批。",
+     "parsed": "first",
+     "calls": 1,
+     "seconds": 8.8,
+     "translation": "本标段承包商须将图纸报送给设计院审批。",
+     "note": "将“提交给”改为“报送”。",
+     "done": true,
+     "similarity": 0.89,
+     "warnings": []
+    },
+    {
+     "id": "fz4",
+     "request": "niveau fini 译成「成品地面」",
+     "current": "最小高度：完成面以上 1.00 m。",
+     "parsed": "first",
+     "calls": 1,
+     "seconds": 10.7,
+     "translation": "最小高度：成品地面以上 1.00 m。",
+     "note": "将“完成面”改为“成品地面”。",
+     "done": true,
+     "similarity": 0.92,
+     "warnings": []
+    },
+    {
+     "id": "fz5",
+     "request": "这里 menuiseries extérieures 是什么意思？",
+     "current": "外部门窗采用断桥铝合金。",
+     "parsed": "first",
+     "calls": 1,
+     "seconds": 84.8,
+     "translation": "外部门窗采用断桥铝合金。",
+     "note": "men uiseries extérieures 指建筑外部的门窗。",
+     "done": true,
+     "similarity": 1.0,
+     "warnings": []
+    },
+    {
+     "id": "fz6",
+     "request": "béton de propreté 译成「素混凝土垫层」，cm 写成厘米",
+     "current": "垫层混凝土厚度为 5 cm。",
+     "parsed": "first",
+     "calls": 1,
+     "seconds": 9.8,
+     "translation": "素混凝土垫层厚度为 5 厘米。",
+     "note": "将术语改为“素混凝土垫层”，并将 cm 改为“厘米”。",
+     "done": true,
+     "similarity": 0.69,
+     "warnings": []
+    },
+    {
+     "id": "fz7",
+     "request": "语气更正式一点，用「应予」",
+     "current": "所有焊缝均应打磨并涂刷防锈漆。",
+     "parsed": "first",
+     "calls": 1,
+     "seconds": 11.5,
+     "translation": "所有焊缝应予打磨并涂刷防锈漆。",
+     "note": "将语气调整得更正式，使用“应予”。",
+     "done": true,
+     "similarity": 0.93,
+     "warnings": []
+    },
+    {
+     "id": "fz8",
+     "request": "译文里不能出现「型」字",
+     "current": "吊顶板为 60×60 矿物型。",
+     "parsed": "first",
+     "calls": 1,
+     "seconds": 9.7,
+     "translation": "吊顶板为 60×60 矿物材质。",
+     "note": "删除“型”字并调整表述使句子通顺。",
+     "done": true,
+     "similarity": 0.9,
+     "warnings": []
+    },
+    {
+     "id": "fz9",
+     "request": "compris toutes sujétions 译成「含一切附带费用」",
+     "current": "供应并安装镀锌钢栏杆，包括所有附带工作。",
+     "parsed": "first",
+     "calls": 1,
+     "seconds": 21.8,
+     "translation": "供应并安装镀锌钢栏杆，含一切附带费用。",
+     "note": "将“包括所有附带工作”改为“含一切附带费用”",
+     "done": true,
+     "similarity": 0.72,
+     "warnings": []
+    },
+    {
+     "id": "fz10",
+     "request": "bureau de contrôle 译成「质检单位」，SOCOTEC 保持原文",
+     "current": "须经SOCOTEC检测机构签认。",
+     "parsed": "first",
+     "calls": 1,
+     "seconds": 10.3,
+     "translation": "须经SOCOTEC质检单位签认。",
+     "note": "将“检测机构”改为“质检单位”，SOCOTEC保持原文",
+     "done": true,
+     "similarity": 0.81,
+     "warnings": []
+    },
+    {
+     "id": "ze1",
+     "request": "栏杆译成 guardrail",
+     "current": "The railings are fixed to the concrete slab with base plates.",
+     "parsed": "first",
+     "calls": 1,
+     "seconds": 8.7,
+     "translation": "The guardrails are fixed to the concrete slab with base plates.",
+     "note": "将“railings”改为“guardrails”。",
+     "done": true,
+     "similarity": 0.94,
+     "warnings": []
+    },
+    {
+     "id": "ze2",
+     "request": "盛泰集团译成 SINTEX Group",
+     "current": "Shengtai Group is responsible for the general construction contract of this project.",
+     "parsed": "first",
+     "calls": 1,
+     "seconds": 8.0,
+     "translation": "SINTEX Group is responsible for the general construction contract of this project.",
+     "note": "已将“Shengtai Group”改为“SINTEX Group”。",
+     "done": true,
+     "similarity": 0.93,
+     "warnings": []
+    },
+    {
+     "id": "ze3",
+     "request": "shall 改成 must",
+     "current": "All steel members shall be hot-dip galvanized.",
+     "parsed": "first",
+     "calls": 1,
+     "seconds": 21.2,
+     "translation": "All steel members must be hot-dip galvanized.",
+     "note": "将 shall 改为 must。",
+     "done": true,
+     "similarity": 0.92,
+     "warnings": []
+    },
+    {
+     "id": "ze4",
+     "request": "句子太长了，简洁一点",
+     "current": "Before the waterproofing layer is constructed, the base layer shall be cleaned and kept dry.",
+     "parsed": "first",
+     "calls": 1,
+     "seconds": 6.6,
+     "translation": "Before waterproofing, clean and dry the base.",
+     "note": "按要求简化句子，保留原意。",
+     "done": true,
+     "similarity": 0.5,
+     "warnings": []
+    },
+    {
+     "id": "ze5",
+     "request": "甲乙双方 译成 Party A and Party B",
+     "current": "This contract is made in four copies, with each party holding two copies.",
+     "parsed": "first",
+     "calls": 1,
+     "seconds": 8.6,
+     "translation": "This contract is made in four copies, with Party A and Party B each holding two copies.",
+     "note": "将“甲乙双方”改为“Party A and Party B”。",
+     "done": true,
+     "similarity": 0.84,
+     "warnings": []
+    },
+    {
+     "id": "ze6",
+     "request": "为什么这里用 grade？",
+     "current": "The concrete strength grade is C30.",
+     "parsed": "first",
+     "calls": 1,
+     "seconds": 22.4,
+     "translation": "The concrete strength grade is C30.",
+     "note": "grade 表示混凝土强度等级，符合工程术语习惯。",
+     "done": true,
+     "similarity": 1.0,
+     "warnings": []
+    },
+    {
+     "id": "ze7",
+     "request": "aluminium 改成美式拼写 aluminum",
+     "current": "The door and window profiles are made of 6063-T5 aluminium alloy.",
+     "parsed": "first",
+     "calls": 1,
+     "seconds": 8.3,
+     "translation": "The door and window profiles are made of 6063-T5 aluminum alloy.",
+     "note": "将 aluminium 改为美式拼写 aluminum。",
+     "done": true,
+     "similarity": 0.99,
+     "warnings": []
+    },
+    {
+     "id": "ze8",
+     "request": "竣工资料 都译成 completion documents；译文里不能出现 as-built",
+     "current": "The contractor shall submit the as-built documents before acceptance.",
+     "parsed": "first",
+     "calls": 1,
+     "seconds": 8.0,
+     "translation": "The contractor shall submit the completion documents before acceptance.",
+     "note": "将“as-built documents”统一改为“completion documents”。",
+     "done": true,
+     "similarity": 0.89,
+     "warnings": []
+    },
+    {
+     "id": "ze9",
+     "request": "A-101 不要动，See 改成 Refer to",
+     "current": "See drawing A-101 for details.",
+     "parsed": "first",
+     "calls": 1,
+     "seconds": 8.9,
+     "translation": "Refer to drawing A-101 for details.",
+     "note": "将 See 改为 Refer to，A-101 保持不变",
+     "done": true,
+     "similarity": 0.89,
+     "warnings": []
+    },
+    {
+     "id": "ze10",
+     "request": "业主译成 Employer，不合格译成 non-conforming",
+     "current": "The owner has the right to require rework of unqualified works.",
+     "parsed": "first",
+     "calls": 1,
+     "seconds": 9.5,
+     "translation": "The Employer has the right to require rework of non-conforming works.",
+     "note": "将业主改为 Employer，不合格改为 non-conforming。",
+     "done": true,
+     "similarity": 0.79,
+     "warnings": []
+    },
+    {
+     "id": "ez1",
+     "request": "shop drawings 译成「深化图」",
+     "current": "承包商应提交施工详图以供批准。",
+     "parsed": "first",
+     "calls": 1,
+     "seconds": 6.7,
+     "translation": "承包商应提交深化图以供批准。",
+     "note": "将“施工详图”改为“深化图”。",
+     "done": true,
+     "similarity": 0.83,
+     "warnings": []
+    },
+    {
+     "id": "ez2",
+     "request": "BS EN 1090 保持原文，「工程」改成「工作」",
+     "current": "所有工程应符合 BS EN 1090。",
+     "parsed": "first",
+     "calls": 1,
+     "seconds": 8.3,
+     "translation": "所有工作应符合 BS EN 1090。",
+     "note": "将“工程”改为“工作”，保留 BS EN 1090。",
+     "done": true,
+     "similarity": 0.95,
+     "warnings": []
+    },
+    {
+     "id": "ez3",
+     "request": "Provide 别译成「提供」，用「设置」",
+     "current": "提供 25 mm 厚矿棉保温层。",
+     "parsed": "first",
+     "calls": 1,
+     "seconds": 8.1,
+     "translation": "设置 25 mm 厚矿棉保温层。",
+     "note": "将“提供”改为“设置”，其余内容保持不变。",
+     "done": true,
+     "similarity": 0.88,
+     "warnings": []
+    },
+    {
+     "id": "ez4",
+     "request": "这句译得对吗？",
+     "current": "缺陷责任期：12 个月。",
+     "parsed": "first",
+     "calls": 1,
+     "seconds": 21.3,
+     "translation": "缺陷责任期：12 个月。",
+     "note": "译文准确，无需修改。",
+     "done": true,
+     "similarity": 1.0,
+     "warnings": []
+    },
+    {
+     "id": "ez5",
+     "request": "Engineer 译成「监理工程师」",
+     "current": "工程师可随时指示变更。",
+     "parsed": "first",
+     "calls": 1,
+     "seconds": 35.8,
+     "translation": "监理工程师可随时指示变更。",
+     "note": "将“工程师”改为“监理工程师”。",
+     "done": true,
+     "similarity": 0.92,
+     "warnings": []
+    },
+    {
+     "id": "zf1",
+     "request": "栏杆译成 garde-corps",
+     "current": "La hauteur de la balustrade n'est pas inférieure à 1,10 m.",
+     "parsed": "first",
+     "calls": 1,
+     "seconds": 7.2,
+     "translation": "La hauteur du garde-corps n'est pas inférieure à 1,10 m.",
+     "note": "将“balustrade”改为“garde-corps”。",
+     "done": true,
+     "similarity": 0.84,
+     "warnings": []
+    },
+    {
+     "id": "zf2",
+     "request": "施工方译成 l'entreprise",
+     "current": "Le constructeur doit respecter les règles de sécurité du chantier.",
+     "parsed": "first",
+     "calls": 1,
+     "seconds": 8.2,
+     "translation": "L'entreprise doit respecter les règles de sécurité du chantier.",
+     "note": "将“施工方”改译为“l'entreprise”，其余保持不变。",
+     "done": true,
+     "similarity": 0.9,
+     "warnings": []
+    },
+    {
+     "id": "zf3",
+     "request": "盛泰译成 SINTEX，项目部译成 direction de projet",
+     "current": "Le département du projet Shengtai est responsable de la coordination.",
+     "parsed": "first",
+     "calls": 1,
+     "seconds": 10.5,
+     "translation": "La direction de projet SINTEX est responsable de la coordination.",
+     "note": "将“Shengtai”改为“SINTEX”，“département du projet”改为“direction de projet”。",
+     "done": true,
+     "similarity": 0.79,
+     "warnings": []
+    },
+    {
+     "id": "zf4",
+     "request": "说法更自然一点：au moins",
+     "current": "La durée de cure du béton n'est pas inférieure à 7 jours.",
+     "parsed": "first",
+     "calls": 1,
+     "seconds": 9.1,
+     "translation": "La durée de cure du béton est d'au moins 7 jours.",
+     "note": "将“不少于”改为更自然的“d'au moins”表达。",
+     "done": true,
+     "similarity": 0.81,
+     "warnings": []
+    },
+    {
+     "id": "zf5",
+     "request": "millimètres 写成 mm",
+     "current": "Toutes les dimensions sont en millimètres.",
+     "parsed": "first",
+     "calls": 1,
+     "seconds": 8.9,
+     "translation": "Toutes les dimensions sont en mm.",
+     "note": "将 millimètres 改为 mm。",
+     "done": true,
+     "similarity": 0.88,
+     "warnings": []
+    }
+   ],
+   "batches": [
+    {
+     "request": "garde-corps 都译成「护栏」",
+     "got": 0,
+     "done": 0,
+     "error": "KeyError('current')",
+     "seconds": 0.0
+    },
+    {
+     "request": "栏杆译成 guardrail",
+     "got": 0,
+     "done": 0,
+     "error": "KeyError('current')",
+     "seconds": 0.0
+    }
+   ]
+  },
+  "sol": {
+   "cases": [
+    {
+     "id": "fz1",
+     "request": "garde-corps 都译成「护栏」",
+     "current": "栏杆采用底座板固定在混凝土楼板上。",
+     "parsed": "first",
+     "calls": 1,
+     "seconds": 2.9,
+     "translation": "护栏采用底座板固定在混凝土楼板上。",
+     "note": "将 garde-corps 统一译为「护栏」。",
+     "done": true,
+     "similarity": 0.94,
+     "warnings": []
+    },
+    {
+     "id": "fz2",
+     "request": "CIVISAFE 是公司名，保持原文不要翻",
+     "current": "本标段承包商须将图纸提交给西维安全设计院审批。",
+     "parsed": "first",
+     "calls": 1,
+     "seconds": 3.1,
+     "translation": "本标段承包商须将图纸提交给CIVISAFE设计院审批。",
+     "note": "将公司名恢复为原文 CIVISAFE。",
+     "done": true,
+     "similarity": 0.76,
+     "warnings": []
+    },
+    {
+     "id": "fz3",
+     "request": "「提交给」改成「报送」",
+     "current": "本标段承包商须将图纸提交给设计院审批。",
+     "parsed": "first",
+     "calls": 1,
+     "seconds": 3.1,
+     "translation": "本标段承包商须将图纸报送设计院审批。",
+     "note": "已将“提交给”改为“报送”。",
+     "done": true,
+     "similarity": 0.86,
+     "warnings": []
+    },
+    {
+     "id": "fz4",
+     "request": "niveau fini 译成「成品地面」",
+     "current": "最小高度：完成面以上 1.00 m。",
+     "parsed": "first",
+     "calls": 1,
+     "seconds": 3.1,
+     "translation": "最小高度：成品地面以上 1.00 m。",
+     "note": "已将「完成面」改为「成品地面」。",
+     "done": true,
+     "similarity": 0.92,
+     "warnings": []
+    },
+    {
+     "id": "fz5",
+     "request": "这里 menuiseries extérieures 是什么意思？",
+     "current": "外部门窗采用断桥铝合金。",
+     "parsed": "first",
+     "calls": 1,
+     "seconds": 3.2,
+     "translation": "外部门窗采用断桥铝合金。",
+     "note": "这里指建筑外墙上的门窗构件，包括外门、外窗及其框体。",
+     "done": true,
+     "similarity": 1.0,
+     "warnings": []
+    },
+    {
+     "id": "fz6",
+     "request": "béton de propreté 译成「素混凝土垫层」，cm 写成厘米",
+     "current": "垫层混凝土厚度为 5 cm。",
+     "parsed": "first",
+     "calls": 1,
+     "seconds": 6.4,
+     "translation": "素混凝土垫层厚度为 5 cm。",
+     "note": "已将术语改为「素混凝土垫层」。",
+     "done": false,
+     "similarity": 0.83,
+     "warnings": []
+    },
+    {
+     "id": "fz7",
+     "request": "语气更正式一点，用「应予」",
+     "current": "所有焊缝均应打磨并涂刷防锈漆。",
+     "parsed": "first",
+     "calls": 1,
+     "seconds": 3.4,
+     "translation": "所有焊缝均应予打磨并涂刷防锈漆。",
+     "note": "将「应」改为「应予」，使语气更正式。",
+     "done": true,
+     "similarity": 0.97,
+     "warnings": []
+    },
+    {
+     "id": "fz8",
+     "request": "译文里不能出现「型」字",
+     "current": "吊顶板为 60×60 矿物型。",
+     "parsed": "first",
+     "calls": 1,
+     "seconds": 4.6,
+     "translation": "吊顶板为 60×60 矿物质板。",
+     "note": "将材质表述改为“矿物质板”。",
+     "done": true,
+     "similarity": 0.9,
+     "warnings": []
+    },
+    {
+     "id": "fz9",
+     "request": "compris toutes sujétions 译成「含一切附带费用」",
+     "current": "供应并安装镀锌钢栏杆，包括所有附带工作。",
+     "parsed": "first",
+     "calls": 1,
+     "seconds": 3.3,
+     "translation": "供应并安装镀锌钢栏杆，含一切附带费用。",
+     "note": "将「包括所有附带工作」改为「含一切附带费用」。",
+     "done": true,
+     "similarity": 0.72,
+     "warnings": []
+    },
+    {
+     "id": "fz10",
+     "request": "bureau de contrôle 译成「质检单位」，SOCOTEC 保持原文",
+     "current": "须经SOCOTEC检测机构签认。",
+     "parsed": "first",
+     "calls": 1,
+     "seconds": 3.1,
+     "translation": "须经SOCOTEC质检单位签认。",
+     "note": "将「检测机构」改为「质检单位」。",
+     "done": true,
+     "similarity": 0.81,
+     "warnings": []
+    },
+    {
+     "id": "ze1",
+     "request": "栏杆译成 guardrail",
+     "current": "The railings are fixed to the concrete slab with base plates.",
+     "parsed": "first",
+     "calls": 1,
+     "seconds": 2.4,
+     "translation": "The guardrails are fixed to the concrete slab with base plates.",
+     "note": "将栏杆改译为 guardrail，句中用复数。",
+     "done": true,
+     "similarity": 0.94,
+     "warnings": []
+    },
+    {
+     "id": "ze2",
+     "request": "盛泰集团译成 SINTEX Group",
+     "current": "Shengtai Group is responsible for the general construction contract of this project.",
+     "parsed": "first",
+     "calls": 1,
+     "seconds": 3.1,
+     "translation": "SINTEX Group is responsible for the general construction contract of this project.",
+     "note": "已将“盛泰集团”的译名改为 SINTEX Group。",
+     "done": true,
+     "similarity": 0.93,
+     "warnings": []
+    },
+    {
+     "id": "ze3",
+     "request": "shall 改成 must",
+     "current": "All steel members shall be hot-dip galvanized.",
+     "parsed": "first",
+     "calls": 1,
+     "seconds": 2.5,
+     "translation": "All steel members must be hot-dip galvanized.",
+     "note": "已将 shall 改为 must。",
+     "done": true,
+     "similarity": 0.92,
+     "warnings": []
+    },
+    {
+     "id": "ze4",
+     "request": "句子太长了，简洁一点",
+     "current": "Before the waterproofing layer is constructed, the base layer shall be cleaned and kept dry.",
+     "parsed": "first",
+     "calls": 1,
+     "seconds": 2.8,
+     "translation": "Before waterproofing, the base layer shall be cleaned and kept dry.",
+     "note": "简化了防水层施工前的表达。",
+     "done": true,
+     "similarity": 0.84,
+     "warnings": []
+    },
+    {
+     "id": "ze5",
+     "request": "甲乙双方 译成 Party A and Party B",
+     "current": "This contract is made in four copies, with each party holding two copies.",
+     "parsed": "first",
+     "calls": 1,
+     "seconds": 3.1,
+     "translation": "This contract is made in four copies, with Party A and Party B each holding two copies.",
+     "note": "将「甲乙双方」译为 Party A and Party B。",
+     "done": true,
+     "similarity": 0.84,
+     "warnings": []
+    },
+    {
+     "id": "ze6",
+     "request": "为什么这里用 grade？",
+     "current": "The concrete strength grade is C30.",
+     "parsed": "first",
+     "calls": 1,
+     "seconds": 4.4,
+     "translation": "The concrete strength grade is C30.",
+     "note": "C30 是按抗压强度划分的等级，grade 对应这里的“等级”。",
+     "done": true,
+     "similarity": 1.0,
+     "warnings": []
+    },
+    {
+     "id": "ze7",
+     "request": "aluminium 改成美式拼写 aluminum",
+     "current": "The door and window profiles are made of 6063-T5 aluminium alloy.",
+     "parsed": "first",
+     "calls": 1,
+     "seconds": 3.2,
+     "translation": "The door and window profiles are made of 6063-T5 aluminum alloy.",
+     "note": "将 aluminium 改为美式拼写 aluminum。",
+     "done": true,
+     "similarity": 0.99,
+     "warnings": []
+    },
+    {
+     "id": "ze8",
+     "request": "竣工资料 都译成 completion documents；译文里不能出现 as-built",
+     "current": "The contractor shall submit the as-built documents before acceptance.",
+     "parsed": "first",
+     "calls": 1,
+     "seconds": 2.6,
+     "translation": "The contractor shall submit the completion documents before acceptance.",
+     "note": "将“竣工资料”统一译为 completion documents。",
+     "done": true,
+     "similarity": 0.89,
+     "warnings": []
+    },
+    {
+     "id": "ze9",
+     "request": "A-101 不要动，See 改成 Refer to",
+     "current": "See drawing A-101 for details.",
+     "parsed": "first",
+     "calls": 1,
+     "seconds": 4.8,
+     "translation": "Refer to drawing A-101 for details.",
+     "note": "将 See 改为 Refer to。",
+     "done": true,
+     "similarity": 0.89,
+     "warnings": []
+    },
+    {
+     "id": "ze10",
+     "request": "业主译成 Employer，不合格译成 non-conforming",
+     "current": "The owner has the right to require rework of unqualified works.",
+     "parsed": "first",
+     "calls": 1,
+     "seconds": 3.0,
+     "translation": "The Employer has the right to require rework of non-conforming works.",
+     "note": "将“业主”改译为 Employer，“不合格”改译为 non-conforming。",
+     "done": true,
+     "similarity": 0.79,
+     "warnings": []
+    },
+    {
+     "id": "ez1",
+     "request": "shop drawings 译成「深化图」",
+     "current": "承包商应提交施工详图以供批准。",
+     "parsed": "first",
+     "calls": 1,
+     "seconds": 4.3,
+     "translation": "承包商应提交深化图以供批准。",
+     "note": "将「施工详图」改为「深化图」。",
+     "done": true,
+     "similarity": 0.83,
+     "warnings": []
+    },
+    {
+     "id": "ez2",
+     "request": "BS EN 1090 保持原文，「工程」改成「工作」",
+     "current": "所有工程应符合 BS EN 1090。",
+     "parsed": "first",
+     "calls": 1,
+     "seconds": 3.3,
+     "translation": "所有工作应符合 BS EN 1090。",
+     "note": "将「工程」改为「工作」。",
+     "done": true,
+     "similarity": 0.95,
+     "warnings": []
+    },
+    {
+     "id": "ez3",
+     "request": "Provide 别译成「提供」，用「设置」",
+     "current": "提供 25 mm 厚矿棉保温层。",
+     "parsed": "first",
+     "calls": 1,
+     "seconds": 2.9,
+     "translation": "设置 25 mm 厚矿棉保温层。",
+     "note": "将「提供」改为「设置」。",
+     "done": true,
+     "similarity": 0.88,
+     "warnings": []
+    },
+    {
+     "id": "ez4",
+     "request": "这句译得对吗？",
+     "current": "缺陷责任期：12 个月。",
+     "parsed": "first",
+     "calls": 1,
+     "seconds": 3.0,
+     "translation": "缺陷责任期：12 个月。",
+     "note": "译得对，“缺陷责任期”是工程合同中的常用译法，期限也准确。",
+     "done": true,
+     "similarity": 1.0,
+     "warnings": []
+    },
+    {
+     "id": "ez5",
+     "request": "Engineer 译成「监理工程师」",
+     "current": "工程师可随时指示变更。",
+     "parsed": "first",
+     "calls": 1,
+     "seconds": 3.2,
+     "translation": "监理工程师可随时指示变更。",
+     "note": "将“工程师”改为“监理工程师”。",
+     "done": true,
+     "similarity": 0.92,
+     "warnings": []
+    },
+    {
+     "id": "zf1",
+     "request": "栏杆译成 garde-corps",
+     "current": "La hauteur de la balustrade n'est pas inférieure à 1,10 m.",
+     "parsed": "first",
+     "calls": 1,
+     "seconds": 7.9,
+     "translation": "La hauteur du garde-corps n'est pas inférieure à 1.10 m.",
+     "note": "栏杆改译为 garde-corps，数值按原文写作 1.10。",
+     "done": true,
+     "similarity": 0.82,
+     "warnings": []
+    },
+    {
+     "id": "zf2",
+     "request": "施工方译成 l'entreprise",
+     "current": "Le constructeur doit respecter les règles de sécurité du chantier.",
+     "parsed": "first",
+     "calls": 1,
+     "seconds": 3.3,
+     "translation": "L'entreprise doit respecter les règles de sécurité du chantier.",
+     "note": "将“施工方”改译为“l'entreprise”。",
+     "done": true,
+     "similarity": 0.9,
+     "warnings": []
+    },
+    {
+     "id": "zf3",
+     "request": "盛泰译成 SINTEX，项目部译成 direction de projet",
+     "current": "Le département du projet Shengtai est responsable de la coordination.",
+     "parsed": "first",
+     "calls": 1,
+     "seconds": 3.6,
+     "translation": "La direction de projet SINTEX est responsable de la coordination.",
+     "note": "盛泰改译为 SINTEX，项目部改译为 direction de projet。",
+     "done": true,
+     "similarity": 0.79,
+     "warnings": []
+    },
+    {
+     "id": "zf4",
+     "request": "说法更自然一点：au moins",
+     "current": "La durée de cure du béton n'est pas inférieure à 7 jours.",
+     "parsed": "first",
+     "calls": 1,
+     "seconds": 3.0,
+     "translation": "La durée de cure du béton est d'au moins 7 jours.",
+     "note": "用 au moins 表达最低养护时长，句式更自然。",
+     "done": true,
+     "similarity": 0.81,
+     "warnings": []
+    },
+    {
+     "id": "zf5",
+     "request": "millimètres 写成 mm",
+     "current": "Toutes les dimensions sont en millimètres.",
+     "parsed": "first",
+     "calls": 1,
+     "seconds": 3.8,
+     "translation": "Toutes les dimensions sont en mm.",
+     "note": "将 millimètres 改为 mm。",
+     "done": true,
+     "similarity": 0.88,
+     "warnings": []
+    }
+   ],
+   "batches": [
+    {
+     "request": "garde-corps 都译成「护栏」",
+     "got": 0,
+     "done": 0,
+     "error": "KeyError('current')",
+     "seconds": 0.0
+    },
+    {
+     "request": "栏杆译成 guardrail",
+     "got": 0,
+     "done": 0,
+     "error": "KeyError('current')",
+     "seconds": 0.0
+    }
+   ]
+  },
+  "ollama:qwen2.5:3b": {
+   "cases": [
+    {
+     "id": "fz1",
+     "request": "garde-corps 都译成「护栏」",
+     "current": "栏杆采用底座板固定在混凝土楼板上。",
+     "parsed": "first",
+     "calls": 1,
+     "seconds": 11.0,
+     "translation": "栏杆采用底座板固定在混凝土楼板上。",
+     "note": "将「garde-corps」改为「栏杆」",
+     "done": false,
+     "similarity": 1.0,
+     "warnings": []
+    },
+    {
+     "id": "fz2",
+     "request": "CIVISAFE 是公司名，保持原文不要翻",
+     "current": "本标段承包商须将图纸提交给西维安全设计院审批。",
+     "parsed": "first",
+     "calls": 1,
+     "seconds": 6.0,
+     "translation": "本标段承包商须将图纸提交给 CIVISAFE 设计院审批。",
+     "note": "保持 CIVISAFE 为公司名不翻译",
+     "done": true,
+     "similarity": 0.73,
+     "warnings": []
+    },
+    {
+     "id": "fz3",
+     "request": "「提交给」改成「报送」",
+     "current": "本标段承包商须将图纸提交给设计院审批。",
+     "parsed": "first",
+     "calls": 1,
+     "seconds": 4.8,
+     "translation": "本标段承包商须将图纸报送设计院审批。",
+     "note": "将 \"提交给\" 改成 \"报送\"",
+     "done": true,
+     "similarity": 0.86,
+     "warnings": []
+    },
+    {
+     "id": "fz4",
+     "request": "niveau fini 译成「成品地面」",
+     "current": "最小高度：完成面以上 1.00 m。",
+     "parsed": "first",
+     "calls": 1,
+     "seconds": 5.4,
+     "translation": "最小高度：成品地面以上 1.00 m。",
+     "note": "将 \"niveau fini\" 替换为 \"成品地面\"",
+     "done": true,
+     "similarity": 0.92,
+     "warnings": []
+    },
+    {
+     "id": "fz5",
+     "request": "这里 menuiseries extérieures 是什么意思？",
+     "current": "外部门窗采用断桥铝合金。",
+     "parsed": "retry",
+     "calls": 2,
+     "seconds": 9.1,
+     "translation": "外部门窗采用铝合金断热型材。",
+     "note": "更正了 menuiseries extérieures 的翻译",
+     "done": false,
+     "similarity": 0.77,
+     "warnings": []
+    },
+    {
+     "id": "fz6",
+     "request": "béton de propreté 译成「素混凝土垫层」，cm 写成厘米",
+     "current": "垫层混凝土厚度为 5 cm。",
+     "parsed": "failed",
+     "calls": 2,
+     "seconds": 13.7
+    },
+    {
+     "id": "fz7",
+     "request": "语气更正式一点，用「应予」",
+     "current": "所有焊缝均应打磨并涂刷防锈漆。",
+     "parsed": "first",
+     "calls": 1,
+     "seconds": 4.8,
+     "translation": "所有焊缝均应予打磨并涂刷防锈漆。",
+     "note": "语气更正式，用「应予」",
+     "done": true,
+     "similarity": 0.97,
+     "warnings": []
+    },
+    {
+     "id": "fz8",
+     "request": "译文里不能出现「型」字",
+     "current": "吊顶板为 60×60 矿物型。",
+     "parsed": "retry",
+     "calls": 2,
+     "seconds": 10.3,
+     "translation": "吊顶板为 60×60 矿物类。",
+     "note": "将“型”改为“类”",
+     "done": true,
+     "similarity": 0.93,
+     "warnings": []
+    },
+    {
+     "id": "fz9",
+     "request": "compris toutes sujétions 译成「含一切附带费用」",
+     "current": "供应并安装镀锌钢栏杆，包括所有附带工作。",
+     "parsed": "first",
+     "calls": 1,
+     "seconds": 6.3,
+     "translation": "供应并安装镀锌钢栏杆，含一切附带费用。",
+     "note": "将 'toutes sujétions' 改为 '一切附带费用'",
+     "done": true,
+     "similarity": 0.72,
+     "warnings": []
+    },
+    {
+     "id": "fz10",
+     "request": "bureau de contrôle 译成「质检单位」，SOCOTEC 保持原文",
+     "current": "须经SOCOTEC检测机构签认。",
+     "parsed": "retry",
+     "calls": 2,
+     "seconds": 9.4,
+     "translation": "须经SOCOTEC检测机构签认。",
+     "note": "将bureau de contrôle 译成「质检单位」",
+     "done": false,
+     "similarity": 1.0,
+     "warnings": []
+    },
+    {
+     "id": "ze1",
+     "request": "栏杆译成 guardrail",
+     "current": "The railings are fixed to the concrete slab with base plates.",
+     "parsed": "first",
+     "calls": 1,
+     "seconds": 5.7,
+     "translation": "The guardrail is fixed to the concrete slab with base plates.",
+     "note": "将 'railings' 改为 'guardrail'",
+     "done": true,
+     "similarity": 0.9,
+     "warnings": []
+    },
+    {
+     "id": "ze2",
+     "request": "盛泰集团译成 SINTEX Group",
+     "current": "Shengtai Group is responsible for the general construction contract of this project.",
+     "parsed": "failed",
+     "calls": 2,
+     "seconds": 11.1
+    },
+    {
+     "id": "ze3",
+     "request": "shall 改成 must",
+     "current": "All steel members shall be hot-dip galvanized.",
+     "parsed": "first",
+     "calls": 1,
+     "seconds": 4.0,
+     "translation": "All steel members must be hot-dip galvanized.",
+     "note": "将 shall 改成 must",
+     "done": true,
+     "similarity": 0.92,
+     "warnings": []
+    },
+    {
+     "id": "ze4",
+     "request": "句子太长了，简洁一点",
+     "current": "Before the waterproofing layer is constructed, the base layer shall be cleaned and kept dry.",
+     "parsed": "first",
+     "calls": 1,
+     "seconds": 4.3,
+     "translation": "Before the waterproofing layer is applied, the base layer must be cleaned and kept dry.",
+     "note": "简洁一点",
+     "done": true,
+     "similarity": 0.88,
+     "warnings": []
+    },
+    {
+     "id": "ze5",
+     "request": "甲乙双方 译成 Party A and Party B",
+     "current": "This contract is made in four copies, with each party holding two copies.",
+     "parsed": "first",
+     "calls": 1,
+     "seconds": 5.4,
+     "translation": "This contract is made in four copies, with Party A and Party B each holding two copies.",
+     "note": "甲乙双方改为 Party A and Party B",
+     "done": true,
+     "similarity": 0.84,
+     "warnings": []
+    },
+    {
+     "id": "ze6",
+     "request": "为什么这里用 grade？",
+     "current": "The concrete strength grade is C30.",
+     "parsed": "first",
+     "calls": 1,
+     "seconds": 3.6,
+     "translation": "The concrete strength is C30.",
+     "note": "将 grade 改为 strength",
+     "done": false,
+     "similarity": 0.91,
+     "warnings": []
+    },
+    {
+     "id": "ze7",
+     "request": "aluminium 改成美式拼写 aluminum",
+     "current": "The door and window profiles are made of 6063-T5 aluminium alloy.",
+     "parsed": "first",
+     "calls": 1,
+     "seconds": 5.4,
+     "translation": "The door and window profiles are made of 6063-T5 aluminum alloy.",
+     "note": "aluminium 改成美式拼写 aluminum",
+     "done": true,
+     "similarity": 0.99,
+     "warnings": []
+    },
+    {
+     "id": "ze8",
+     "request": "竣工资料 都译成 completion documents；译文里不能出现 as-built",
+     "current": "The contractor shall submit the as-built documents before acceptance.",
+     "parsed": "first",
+     "calls": 1,
+     "seconds": 3.9,
+     "translation": "The contractor shall submit completion documents before acceptance.",
+     "note": "将竣工资料译成 completion documents",
+     "done": true,
+     "similarity": 0.87,
+     "warnings": []
+    },
+    {
+     "id": "ze9",
+     "request": "A-101 不要动，See 改成 Refer to",
+     "current": "See drawing A-101 for details.",
+     "parsed": "first",
+     "calls": 1,
+     "seconds": 5.0,
+     "translation": "Refer to drawing A-101 for details.",
+     "note": "A-101 不动，See 改成 Refer to",
+     "done": true,
+     "similarity": 0.89,
+     "warnings": []
+    },
+    {
+     "id": "ze10",
+     "request": "业主译成 Employer，不合格译成 non-conforming",
+     "current": "The owner has the right to require rework of unqualified works.",
+     "parsed": "first",
+     "calls": 1,
+     "seconds": 5.1,
+     "translation": "The Employer has the right to require rework of non-conforming works.",
+     "note": "业主译成 Employer，不合格译成 non-conforming",
+     "done": true,
+     "similarity": 0.79,
+     "warnings": []
+    },
+    {
+     "id": "ez1",
+     "request": "shop drawings 译成「深化图」",
+     "current": "承包商应提交施工详图以供批准。",
+     "parsed": "first",
+     "calls": 1,
+     "seconds": 5.4,
+     "translation": "承包商应提交施工详图以供批准。",
+     "note": "将 shop drawings 译成「施工详图」",
+     "done": false,
+     "similarity": 1.0,
+     "warnings": []
+    },
+    {
+     "id": "ez2",
+     "request": "BS EN 1090 保持原文，「工程」改成「工作」",
+     "current": "所有工程应符合 BS EN 1090。",
+     "parsed": "first",
+     "calls": 1,
+     "seconds": 5.8,
+     "translation": "所有工作均应符合 BS EN 1090.",
+     "note": "BS EN 1090 保持原文，\"工程\"改成\"工作\"",
+     "done": true,
+     "similarity": 0.87,
+     "warnings": []
+    },
+    {
+     "id": "ez3",
+     "request": "Provide 别译成「提供」，用「设置」",
+     "current": "提供 25 mm 厚矿棉保温层。",
+     "parsed": "retry",
+     "calls": 2,
+     "seconds": 9.2,
+     "translation": "设置 25 mm 厚矿棉保温层。",
+     "note": "将 Provide 译为设置",
+     "done": true,
+     "similarity": 0.88,
+     "warnings": []
+    },
+    {
+     "id": "ez4",
+     "request": "这句译得对吗？",
+     "current": "缺陷责任期：12 个月。",
+     "parsed": "first",
+     "calls": 1,
+     "seconds": 5.8,
+     "translation": "缺陷责任期：12 个月。",
+     "note": "将 '12 个月' 改为 '12 个月'，保持原样",
+     "done": true,
+     "similarity": 1.0,
+     "warnings": []
+    },
+    {
+     "id": "ez5",
+     "request": "Engineer 译成「监理工程师」",
+     "current": "工程师可随时指示变更。",
+     "parsed": "first",
+     "calls": 1,
+     "seconds": 4.1,
+     "translation": "监理工程师可随时指示变更。",
+     "note": "将 Engineer 替换为 监理工程师",
+     "done": true,
+     "similarity": 0.92,
+     "warnings": []
+    },
+    {
+     "id": "zf1",
+     "request": "栏杆译成 garde-corps",
+     "current": "La hauteur de la balustrade n'est pas inférieure à 1,10 m.",
+     "parsed": "first",
+     "calls": 1,
+     "seconds": 6.6,
+     "translation": "La hauteur de la garde-corps n'est pas inférieure à 1,10 m.",
+     "note": "将栏杆译成 garde-corps",
+     "done": true,
+     "similarity": 0.89,
+     "warnings": []
+    },
+    {
+     "id": "zf2",
+     "request": "施工方译成 l'entreprise",
+     "current": "Le constructeur doit respecter les règles de sécurité du chantier.",
+     "parsed": "first",
+     "calls": 1,
+     "seconds": 4.6,
+     "translation": "L'entreprise doit respecter les règles de sécurité du chantier.",
+     "note": "施工方译成 l'entreprise",
+     "done": true,
+     "similarity": 0.9,
+     "warnings": []
+    },
+    {
+     "id": "zf3",
+     "request": "盛泰译成 SINTEX，项目部译成 direction de projet",
+     "current": "Le département du projet Shengtai est responsable de la coordination.",
+     "parsed": "first",
+     "calls": 1,
+     "seconds": 5.6,
+     "translation": "Le département de la direction de projet de SINTEX est responsable de la coordination.",
+     "note": "盛泰译成 SINTEX，项目部译成 direction de projet",
+     "done": false,
+     "similarity": 0.79,
+     "warnings": []
+    },
+    {
+     "id": "zf4",
+     "request": "说法更自然一点：au moins",
+     "current": "La durée de cure du béton n'est pas inférieure à 7 jours.",
+     "parsed": "first",
+     "calls": 1,
+     "seconds": 4.5,
+     "translation": "La durée de cure du béton est au moins de 7 jours.",
+     "note": "说法更自然：au moins",
+     "done": true,
+     "similarity": 0.8,
+     "warnings": []
+    },
+    {
+     "id": "zf5",
+     "request": "millimètres 写成 mm",
+     "current": "Toutes les dimensions sont en millimètres.",
+     "parsed": "first",
+     "calls": 1,
+     "seconds": 3.8,
+     "translation": "Toutes les dimensions sont en mm.",
+     "note": "将 millimètres 改为 mm",
+     "done": true,
+     "similarity": 0.88,
+     "warnings": []
+    }
+   ],
+   "batches": [
+    {
+     "request": "garde-corps 都译成「护栏」",
+     "got": 0,
+     "done": 0,
+     "error": "KeyError('current')",
+     "seconds": 0.0
+    },
+    {
+     "request": "栏杆译成 guardrail",
+     "got": 0,
+     "done": 0,
+     "error": "KeyError('current')",
+     "seconds": 0.0
+    }
+   ]
+  },
+  "ollama:qwen2.5:7b": {
+   "cases": [
+    {
+     "id": "fz1",
+     "request": "garde-corps 都译成「护栏」",
+     "current": "栏杆采用底座板固定在混凝土楼板上。",
+     "parsed": "first",
+     "calls": 1,
+     "seconds": 23.1,
+     "translation": "护栏将采用底座板固定在混凝土楼板上。",
+     "note": "将‘栏杆’改为‘护栏’",
+     "done": true,
+     "similarity": 0.91,
+     "warnings": []
+    },
+    {
+     "id": "fz2",
+     "request": "CIVISAFE 是公司名，保持原文不要翻",
+     "current": "本标段承包商须将图纸提交给西维安全设计院审批。",
+     "parsed": "first",
+     "calls": 1,
+     "seconds": 11.6,
+     "translation": "本标段承包商须将图纸提交给CIVISAFE审批。",
+     "note": "保留了CIVISAFE公司名",
+     "done": true,
+     "similarity": 0.68,
+     "warnings": []
+    },
+    {
+     "id": "fz3",
+     "request": "「提交给」改成「报送」",
+     "current": "本标段承包商须将图纸提交给设计院审批。",
+     "parsed": "first",
+     "calls": 1,
+     "seconds": 10.2,
+     "translation": "本标段承包商须将图纸报送设计院审批。",
+     "note": "将“提交给”改为“报送”",
+     "done": true,
+     "similarity": 0.86,
+     "warnings": []
+    },
+    {
+     "id": "fz4",
+     "request": "niveau fini 译成「成品地面」",
+     "current": "最小高度：完成面以上 1.00 m。",
+     "parsed": "first",
+     "calls": 1,
+     "seconds": 11.2,
+     "translation": "最小高度：成品地面以上 1.00 m。",
+     "note": "将‘niveau fini’译为‘成品地面’",
+     "done": true,
+     "similarity": 0.92,
+     "warnings": []
+    },
+    {
+     "id": "fz5",
+     "request": "这里 menuiseries extérieures 是什么意思？",
+     "current": "外部门窗采用断桥铝合金。",
+     "parsed": "first",
+     "calls": 1,
+     "seconds": 9.3,
+     "translation": "外门窗将采用断桥铝合金。",
+     "note": "解释了 menuiseries extérieures 的意思",
+     "done": false,
+     "similarity": 0.92,
+     "warnings": []
+    },
+    {
+     "id": "fz6",
+     "request": "béton de propreté 译成「素混凝土垫层」，cm 写成厘米",
+     "current": "垫层混凝土厚度为 5 cm。",
+     "parsed": "first",
+     "calls": 1,
+     "seconds": 15.7,
+     "translation": "素混凝土垫层厚度为 5 厘米。",
+     "note": "将 'béton de propreté' 译为 '素混凝土垫层'，将 'cm' 改为 '厘米'",
+     "done": true,
+     "similarity": 0.69,
+     "warnings": []
+    },
+    {
+     "id": "fz7",
+     "request": "语气更正式一点，用「应予」",
+     "current": "所有焊缝均应打磨并涂刷防锈漆。",
+     "parsed": "first",
+     "calls": 1,
+     "seconds": 11.9,
+     "translation": "所有焊缝应予打磨并涂刷防锈漆。",
+     "note": "将“均应”改为“应予”使语气更正式",
+     "done": true,
+     "similarity": 0.93,
+     "warnings": []
+    },
+    {
+     "id": "fz8",
+     "request": "译文里不能出现「型」字",
+     "current": "吊顶板为 60×60 矿物型。",
+     "parsed": "first",
+     "calls": 1,
+     "seconds": 10.0,
+     "translation": "吊顶板为 60×60 矿物质。",
+     "note": "删掉了‘型’字",
+     "done": true,
+     "similarity": 0.93,
+     "warnings": []
+    },
+    {
+     "id": "fz9",
+     "request": "compris toutes sujétions 译成「含一切附带费用」",
+     "current": "供应并安装镀锌钢栏杆，包括所有附带工作。",
+     "parsed": "first",
+     "calls": 1,
+     "seconds": 13.4,
+     "translation": "供应并安装镀锌钢栏杆，包括所有附带费用。",
+     "note": "将「含一切附带费用」替换「包括所有附带工作」",
+     "done": false,
+     "similarity": 0.9,
+     "warnings": []
+    },
+    {
+     "id": "fz10",
+     "request": "bureau de contrôle 译成「质检单位」，SOCOTEC 保持原文",
+     "current": "须经SOCOTEC检测机构签认。",
+     "parsed": "first",
+     "calls": 1,
+     "seconds": 11.1,
+     "translation": "须经SOCOTEC检测机构签认的质检单位。",
+     "note": "将‘bureau de contrôle’改为‘质检单位’",
+     "done": false,
+     "similarity": 0.86,
+     "warnings": []
+    },
+    {
+     "id": "ze1",
+     "request": "栏杆译成 guardrail",
+     "current": "The railings are fixed to the concrete slab with base plates.",
+     "parsed": "first",
+     "calls": 1,
+     "seconds": 12.0,
+     "translation": "The guardrails are fixed to the concrete slab with base plates.",
+     "note": "将“栏杆”译为“guardrails”",
+     "done": true,
+     "similarity": 0.94,
+     "warnings": []
+    },
+    {
+     "id": "ze2",
+     "request": "盛泰集团译成 SINTEX Group",
+     "current": "Shengtai Group is responsible for the general construction contract of this project.",
+     "parsed": "first",
+     "calls": 1,
+     "seconds": 10.4,
+     "translation": "SINTEX Group is responsible for the general construction contract of this project.",
+     "note": "将盛泰集团译为 SINTEX Group",
+     "done": true,
+     "similarity": 0.93,
+     "warnings": []
+    },
+    {
+     "id": "ze3",
+     "request": "shall 改成 must",
+     "current": "All steel members shall be hot-dip galvanized.",
+     "parsed": "first",
+     "calls": 1,
+     "seconds": 8.7,
+     "translation": "All steel members must be hot-dip galvanized.",
+     "note": "将 shall 改为 must",
+     "done": true,
+     "similarity": 0.92,
+     "warnings": []
+    },
+    {
+     "id": "ze4",
+     "request": "句子太长了，简洁一点",
+     "current": "Before the waterproofing layer is constructed, the base layer shall be cleaned and kept dry.",
+     "parsed": "first",
+     "calls": 1,
+     "seconds": 9.4,
+     "translation": "Before applying the waterproofing layer, the base layer must be clean and dry.",
+     "note": "将长句简化",
+     "done": true,
+     "similarity": 0.78,
+     "warnings": []
+    },
+    {
+     "id": "ze5",
+     "request": "甲乙双方 译成 Party A and Party B",
+     "current": "This contract is made in four copies, with each party holding two copies.",
+     "parsed": "first",
+     "calls": 1,
+     "seconds": 13.0,
+     "translation": "This contract is made in four copies, with Party A and Party B each holding two copies.",
+     "note": "将“甲乙双方”译为“Party A and Party B”",
+     "done": true,
+     "similarity": 0.84,
+     "warnings": []
+    },
+    {
+     "id": "ze6",
+     "request": "为什么这里用 grade？",
+     "current": "The concrete strength grade is C30.",
+     "parsed": "first",
+     "calls": 1,
+     "seconds": 7.0,
+     "translation": "The concrete strength is C30.",
+     "note": "移除 grade",
+     "done": false,
+     "similarity": 0.91,
+     "warnings": []
+    },
+    {
+     "id": "ze7",
+     "request": "aluminium 改成美式拼写 aluminum",
+     "current": "The door and window profiles are made of 6063-T5 aluminium alloy.",
+     "parsed": "first",
+     "calls": 1,
+     "seconds": 10.3,
+     "translation": "The door and window profiles are made of 6063-T5 aluminum.",
+     "note": "将aluminium改为aluminum",
+     "done": true,
+     "similarity": 0.94,
+     "warnings": []
+    },
+    {
+     "id": "ze8",
+     "request": "竣工资料 都译成 completion documents；译文里不能出现 as-built",
+     "current": "The contractor shall submit the as-built documents before acceptance.",
+     "parsed": "first",
+     "calls": 1,
+     "seconds": 9.0,
+     "translation": "The contractor shall submit the completion documents before acceptance.",
+     "note": "将 as-built 替换为 completion",
+     "done": true,
+     "similarity": 0.89,
+     "warnings": []
+    },
+    {
+     "id": "ze9",
+     "request": "A-101 不要动，See 改成 Refer to",
+     "current": "See drawing A-101 for details.",
+     "parsed": "first",
+     "calls": 1,
+     "seconds": 8.8,
+     "translation": "Refer to drawing A-101 for details.",
+     "note": "将 See 改为 Refer to",
+     "done": true,
+     "similarity": 0.89,
+     "warnings": []
+    },
+    {
+     "id": "ze10",
+     "request": "业主译成 Employer，不合格译成 non-conforming",
+     "current": "The owner has the right to require rework of unqualified works.",
+     "parsed": "first",
+     "calls": 1,
+     "seconds": 13.3,
+     "translation": "The Employer has the right to require rework of non-conforming works.",
+     "note": "将“业主”译为“Employer”，“不合格”译为“non-conforming”",
+     "done": true,
+     "similarity": 0.79,
+     "warnings": []
+    },
+    {
+     "id": "ez1",
+     "request": "shop drawings 译成「深化图」",
+     "current": "承包商应提交施工详图以供批准。",
+     "parsed": "first",
+     "calls": 1,
+     "seconds": 11.9,
+     "translation": "承包商应提交深化图以供批准。",
+     "note": "将 '施工详图' 改为 '深化图'",
+     "done": true,
+     "similarity": 0.83,
+     "warnings": []
+    },
+    {
+     "id": "ez2",
+     "request": "BS EN 1090 保持原文，「工程」改成「工作」",
+     "current": "所有工程应符合 BS EN 1090。",
+     "parsed": "first",
+     "calls": 1,
+     "seconds": 9.7,
+     "translation": "所有工作应符合 BS EN 1090。",
+     "note": "将‘工程’改为‘工作’",
+     "done": true,
+     "similarity": 0.95,
+     "warnings": []
+    },
+    {
+     "id": "ez3",
+     "request": "Provide 别译成「提供」，用「设置」",
+     "current": "提供 25 mm 厚矿棉保温层。",
+     "parsed": "first",
+     "calls": 1,
+     "seconds": 10.4,
+     "translation": "设置 25 mm 厚矿棉保温层。",
+     "note": "将 '提供' 改为 '设置'",
+     "done": true,
+     "similarity": 0.88,
+     "warnings": []
+    },
+    {
+     "id": "ez4",
+     "request": "这句译得对吗？",
+     "current": "缺陷责任期：12 个月。",
+     "parsed": "first",
+     "calls": 1,
+     "seconds": 7.8,
+     "translation": "缺陷责任期：12个月。",
+     "note": "用户确认译文正确",
+     "done": false,
+     "similarity": 0.96,
+     "warnings": []
+    },
+    {
+     "id": "ez5",
+     "request": "Engineer 译成「监理工程师」",
+     "current": "工程师可随时指示变更。",
+     "parsed": "first",
+     "calls": 1,
+     "seconds": 9.1,
+     "translation": "监理工程师可随时指示变更。",
+     "note": "将 '工程师' 改为 '监理工程师'",
+     "done": true,
+     "similarity": 0.92,
+     "warnings": []
+    },
+    {
+     "id": "zf1",
+     "request": "栏杆译成 garde-corps",
+     "current": "La hauteur de la balustrade n'est pas inférieure à 1,10 m.",
+     "parsed": "first",
+     "calls": 1,
+     "seconds": 15.0,
+     "translation": "La hauteur du garde-corps n'est pas inférieure à 1,10 m.",
+     "note": "将“栏杆”译为“garde-corps”",
+     "done": true,
+     "similarity": 0.84,
+     "warnings": []
+    },
+    {
+     "id": "zf2",
+     "request": "施工方译成 l'entreprise",
+     "current": "Le constructeur doit respecter les règles de sécurité du chantier.",
+     "parsed": "first",
+     "calls": 1,
+     "seconds": 11.5,
+     "translation": "L'entreprise doit respecter les règles de sécurité du chantier.",
+     "note": "将“施工方”译为“l'entreprise”",
+     "done": true,
+     "similarity": 0.9,
+     "warnings": []
+    },
+    {
+     "id": "zf3",
+     "request": "盛泰译成 SINTEX，项目部译成 direction de projet",
+     "current": "Le département du projet Shengtai est responsable de la coordination.",
+     "parsed": "first",
+     "calls": 1,
+     "seconds": 9.3,
+     "translation": "La direction de projet SINTEX est responsable de la coordination.",
+     "note": "修改了公司名和部门名称",
+     "done": true,
+     "similarity": 0.79,
+     "warnings": []
+    },
+    {
+     "id": "zf4",
+     "request": "说法更自然一点：au moins",
+     "current": "La durée de cure du béton n'est pas inférieure à 7 jours.",
+     "parsed": "first",
+     "calls": 1,
+     "seconds": 10.6,
+     "translation": "La durée de cure du béton est au moins de 7 jours.",
+     "note": "将“不少于”改为“au moins”",
+     "done": true,
+     "similarity": 0.8,
+     "warnings": []
+    },
+    {
+     "id": "zf5",
+     "request": "millimètres 写成 mm",
+     "current": "Toutes les dimensions sont en millimètres.",
+     "parsed": "first",
+     "calls": 1,
+     "seconds": 10.1,
+     "translation": "Toutes les dimensions sont en millimètres.",
+     "note": "将 'millimètres' 改为 'mm'",
+     "done": false,
+     "similarity": 1.0,
+     "warnings": []
+    }
+   ],
+   "batches": [
+    {
+     "request": "garde-corps 都译成「护栏」",
+     "got": 0,
+     "done": 0,
+     "error": "KeyError('current')",
+     "seconds": 0.0
+    },
+    {
+     "request": "栏杆译成 guardrail",
+     "got": 0,
+     "done": 0,
+     "error": "KeyError('current')",
+     "seconds": 0.0
+    }
+   ]
+  }
+ },
+ "recognition": [
+  {
+   "id": "fz1",
+   "request": "garde-corps 都译成「护栏」",
+   "expected": [
+    [
+     "memory",
+     "garde-corps"
+    ]
+   ],
+   "got": [
+    [
+     "memory",
+     "garde-corps"
+    ]
+   ],
+   "ok": true
+  },
+  {
+   "id": "fz2",
+   "request": "CIVISAFE 是公司名，保持原文不要翻",
+   "expected": [
+    [
+     "keep",
+     "CIVISAFE"
+    ]
+   ],
+   "got": [
+    [
+     "keep",
+     "CIVISAFE"
+    ]
+   ],
+   "ok": true
+  },
+  {
+   "id": "fz3",
+   "request": "「提交给」改成「报送」",
+   "expected": [],
+   "got": [
+    [
+     "memory",
+     "提交给"
+    ]
+   ],
+   "ok": true
+  },
+  {
+   "id": "fz4",
+   "request": "niveau fini 译成「成品地面」",
+   "expected": [
+    [
+     "memory",
+     "niveau fini"
+    ]
+   ],
+   "got": [
+    [
+     "memory",
+     "niveau fini"
+    ]
+   ],
+   "ok": true
+  },
+  {
+   "id": "fz5",
+   "request": "这里 menuiseries extérieures 是什么意思？",
+   "expected": [],
+   "got": [],
+   "ok": true
+  },
+  {
+   "id": "fz6",
+   "request": "béton de propreté 译成「素混凝土垫层」，cm 写成厘米",
+   "expected": [],
+   "got": [
+    [
+     "memory",
+     "béton de propreté"
+    ],
+    [
+     "memory",
+     "cm"
+    ]
+   ],
+   "ok": true
+  },
+  {
+   "id": "fz7",
+   "request": "语气更正式一点，用「应予」",
+   "expected": [],
+   "got": [],
+   "ok": true
+  },
+  {
+   "id": "fz8",
+   "request": "译文里不能出现「型」字",
+   "expected": [
+    [
+     "forbid",
+     "型"
+    ]
+   ],
+   "got": [
+    [
+     "forbid",
+     "型"
+    ]
+   ],
+   "ok": true
+  },
+  {
+   "id": "fz9",
+   "request": "compris toutes sujétions 译成「含一切附带费用」",
+   "expected": [],
+   "got": [
+    [
+     "memory",
+     "compris toutes sujétions"
+    ]
+   ],
+   "ok": true
+  },
+  {
+   "id": "fz10",
+   "request": "bureau de contrôle 译成「质检单位」，SOCOTEC 保持原文",
+   "expected": [
+    [
+     "memory",
+     "bureau de contrôle"
+    ],
+    [
+     "keep",
+     "SOCOTEC"
+    ]
+   ],
+   "got": [
+    [
+     "memory",
+     "bureau de contrôle"
+    ],
+    [
+     "keep",
+     "SOCOTEC"
+    ]
+   ],
+   "ok": true
+  },
+  {
+   "id": "ze1",
+   "request": "栏杆译成 guardrail",
+   "expected": [
+    [
+     "memory",
+     "栏杆"
+    ]
+   ],
+   "got": [
+    [
+     "memory",
+     "栏杆"
+    ]
+   ],
+   "ok": true
+  },
+  {
+   "id": "ze2",
+   "request": "盛泰集团译成 SINTEX Group",
+   "expected": [
+    [
+     "memory",
+     "盛泰集团"
+    ]
+   ],
+   "got": [
+    [
+     "memory",
+     "盛泰集团"
+    ]
+   ],
+   "ok": true
+  },
+  {
+   "id": "ze3",
+   "request": "shall 改成 must",
+   "expected": [],
+   "got": [
+    [
+     "memory",
+     "shall"
+    ]
+   ],
+   "ok": true
+  },
+  {
+   "id": "ze4",
+   "request": "句子太长了，简洁一点",
+   "expected": [],
+   "got": [],
+   "ok": true
+  },
+  {
+   "id": "ze5",
+   "request": "甲乙双方 译成 Party A and Party B",
+   "expected": [],
+   "got": [
+    [
+     "memory",
+     "甲乙双方"
+    ]
+   ],
+   "ok": true
+  },
+  {
+   "id": "ze6",
+   "request": "为什么这里用 grade？",
+   "expected": [],
+   "got": [],
+   "ok": true
+  },
+  {
+   "id": "ze7",
+   "request": "aluminium 改成美式拼写 aluminum",
+   "expected": [],
+   "got": [
+    [
+     "memory",
+     "aluminium"
+    ]
+   ],
+   "ok": true
+  },
+  {
+   "id": "ze8",
+   "request": "竣工资料 都译成 completion documents；译文里不能出现 as-built",
+   "expected": [
+    [
+     "memory",
+     "竣工资料"
+    ],
+    [
+     "forbid",
+     "as-built"
+    ]
+   ],
+   "got": [
+    [
+     "memory",
+     "竣工资料"
+    ],
+    [
+     "forbid",
+     "as-built"
+    ]
+   ],
+   "ok": true
+  },
+  {
+   "id": "ze9",
+   "request": "A-101 不要动，See 改成 Refer to",
+   "expected": [],
+   "got": [
+    [
+     "memory",
+     "See"
+    ]
+   ],
+   "ok": true
+  },
+  {
+   "id": "ze10",
+   "request": "业主译成 Employer，不合格译成 non-conforming",
+   "expected": [],
+   "got": [
+    [
+     "memory",
+     "业主"
+    ],
+    [
+     "memory",
+     "不合格"
+    ]
+   ],
+   "ok": true
+  },
+  {
+   "id": "ez1",
+   "request": "shop drawings 译成「深化图」",
+   "expected": [
+    [
+     "memory",
+     "shop drawings"
+    ]
+   ],
+   "got": [
+    [
+     "memory",
+     "shop drawings"
+    ]
+   ],
+   "ok": true
+  },
+  {
+   "id": "ez2",
+   "request": "BS EN 1090 保持原文，「工程」改成「工作」",
+   "expected": [],
+   "got": [
+    [
+     "memory",
+     "工程"
+    ],
+    [
+     "keep",
+     "BS EN 1090"
+    ]
+   ],
+   "ok": true
+  },
+  {
+   "id": "ez3",
+   "request": "Provide 别译成「提供」，用「设置」",
+   "expected": [],
+   "got": [],
+   "ok": true
+  },
+  {
+   "id": "ez4",
+   "request": "这句译得对吗？",
+   "expected": [],
+   "got": [],
+   "ok": true
+  },
+  {
+   "id": "ez5",
+   "request": "Engineer 译成「监理工程师」",
+   "expected": [
+    [
+     "memory",
+     "Engineer"
+    ]
+   ],
+   "got": [
+    [
+     "memory",
+     "Engineer"
+    ]
+   ],
+   "ok": true
+  },
+  {
+   "id": "zf1",
+   "request": "栏杆译成 garde-corps",
+   "expected": [
+    [
+     "memory",
+     "栏杆"
+    ]
+   ],
+   "got": [
+    [
+     "memory",
+     "栏杆"
+    ]
+   ],
+   "ok": true
+  },
+  {
+   "id": "zf2",
+   "request": "施工方译成 l'entreprise",
+   "expected": [],
+   "got": [
+    [
+     "memory",
+     "施工方"
+    ]
+   ],
+   "ok": true
+  },
+  {
+   "id": "zf3",
+   "request": "盛泰译成 SINTEX，项目部译成 direction de projet",
+   "expected": [],
+   "got": [
+    [
+     "memory",
+     "盛泰"
+    ],
+    [
+     "memory",
+     "项目部"
+    ]
+   ],
+   "ok": true
+  },
+  {
+   "id": "zf4",
+   "request": "说法更自然一点：au moins",
+   "expected": [],
+   "got": [],
+   "ok": true
+  },
+  {
+   "id": "zf5",
+   "request": "millimètres 写成 mm",
+   "expected": [],
+   "got": [
+    [
+     "memory",
+     "millimètres"
+    ]
+   ],
+   "ok": true
+  }
+ ]
+}
