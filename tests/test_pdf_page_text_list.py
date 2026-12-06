@@ -369,12 +369,31 @@ class RunnerTextLayerTests(unittest.TestCase):
         self.assertEqual(len(runner._page_text_pairs(self.page, str(self.source), SOURCE_TYPE_PDF,
                                                      self.root / "work")), 3)
 
-    def test_without_the_pdf_component_the_text_layer_is_read_with_pdfium(self) -> None:
+    def test_without_the_pdf_component_the_text_layer_is_read_with_pdfium_in_the_task_thread(self) -> None:
         translate = _Translator()
         runner = _runner(self.root, self.source, hooks=InplaceHooks(translate=translate))
         runner._page_text_component_ok = False
-        pairs = runner._page_text_pairs(self.page, str(self.source), SOURCE_TYPE_PDF, self.root / "work")
+        # 出图线程里不碰 pdfium（任务线程同时在渲染）：没预先读好就不先翻
+        with patch.object(ptl, "text_layer_rows", side_effect=AssertionError("出图线程里用了 pdfium")):
+            self.assertEqual(runner._page_text_pairs(self.page, str(self.source), SOURCE_TYPE_PDF, self.root / "w"), [])
+        runner._prefetch_page_text_layer(self.page, str(self.source), SOURCE_TYPE_PDF)
+        with patch.object(ptl, "text_layer_rows", side_effect=AssertionError("出图线程里用了 pdfium")):
+            pairs = runner._page_text_pairs(self.page, str(self.source), SOURCE_TYPE_PDF, self.root / "work")
         self.assertEqual([s for s, _t in pairs], ["FIRE DOOR SCHEDULE", "Class A fire door", "Door 101"])
+
+    def test_the_whole_task_without_the_component_reads_the_text_layer_before_handing_the_page_over(self) -> None:
+        image_client = _RecordingImageClient(_png_bytes(1224, 1584))
+        runner = _runner(self.root, self.source, hooks=InplaceHooks(translate=_Translator()), image_client=image_client)
+        runner._page_text_component_ok = False
+        with patch("core.model_roles.get_key", return_value="secret"):
+            runner._run()
+        self.assertEqual(len(image_client.kwargs[0].get("page_translations") or []), 3)
+
+    def test_with_the_component_nothing_is_read_in_the_task_thread(self) -> None:
+        runner = _runner(self.root, self.source, hooks=InplaceHooks(translate=_Translator()))
+        with patch.object(ptl, "text_layer_rows", side_effect=AssertionError("装了组件不用 pdfium 读")):
+            runner._prefetch_page_text_layer(self.page, str(self.source), SOURCE_TYPE_PDF)
+        self.assertEqual(runner._page_text_layer_rows, {})
 
     def test_no_hooks_or_failed_translation_gives_no_list(self) -> None:
         runner = _runner(self.root, self.source)
@@ -408,6 +427,67 @@ class RunnerTextLayerTests(unittest.TestCase):
             runner._run()
         self.assertEqual(len(image_client.kwargs), 1)
         self.assertNotIn("page_translations", image_client.kwargs[0])
+
+
+def _searchable_scan_pdf(path: Path, lines: list[str]) -> None:
+    """扫描仪做的「可搜索 PDF」：页面是图，上面叠一层看不见的文字（渲染模式 3）。"""
+    image = path.with_suffix(".png")
+    Image.new("RGB", (1224, 1584), "white").save(image)
+    doc = fitz.open()
+    page = doc.new_page(width=612, height=792)
+    page.insert_image(page.rect, filename=str(image))
+    for i, line in enumerate(lines):
+        page.insert_text((72, 100 + i * 40), line, fontsize=14, render_mode=3)
+    doc.save(path)
+    doc.close()
+
+
+@unittest.skipUnless(HAVE_FITZ, "需要 PyMuPDF")
+class SearchableScanTests(unittest.TestCase):
+    """扫描件上叠的文字层是扫描仪认的字，可能认错：有看图模型时逐框再读，没有时照用。"""
+
+    def setUp(self) -> None:
+        temporary = tempfile.TemporaryDirectory()
+        self.addCleanup(temporary.cleanup)
+        self.root = Path(temporary.name)
+        self.source = self.root / "scan.pdf"
+        _searchable_scan_pdf(self.source, ["Porte coupe-feu classe A", "Sortie de secours"])
+        self.page = PdfPageRecord(page_number=1, source_image_path="")
+
+    def test_invisible_text_is_marked(self) -> None:
+        page_pdf = ptl.make_page_pdf(self.root / "one.pdf", source_pdf=self.source, page_index=0)
+        rows, _lang = ptl.read_rows(page_pdf, self.root / "read")
+        self.assertEqual(len(rows), 2)
+        self.assertTrue(all(row.get("invisible_text") for row in rows))
+        visible = self.root / "visible.pdf"
+        visible.write_bytes(_pdf_with_text(["Porte coupe-feu classe A", "Sortie de secours"]))
+        page_pdf = ptl.make_page_pdf(self.root / "two.pdf", source_pdf=visible, page_index=0)
+        rows, _lang = ptl.read_rows(page_pdf, self.root / "read2")
+        self.assertFalse(any(row.get("invisible_text") for row in rows))
+
+    def test_a_reader_model_reads_the_scanner_text_again(self) -> None:
+        translate = _Translator({"Porte coupe-feu classe A": "甲级防火门", "Sortie de secours": "安全出口"})
+        runner = _runner(self.root, self.source, hooks=InplaceHooks(translate=translate))
+        runner._page_text_reader_configs = [("文本翻译模型", _reader_config("luna"))]
+        hints: list[str] = []
+
+        def read_images(_client, *, model_config, instructions, user_text, images):
+            hints.append(instructions.split("Boxes (id: local reading):\n")[1])
+            return json.dumps({"boxes": [{"id": 1, "text": "Porte coupe-feu classe A"},
+                                         {"id": 2, "text": "Sortie de secours"}]})
+
+        with patch("core.pdf_review.OpenAICompatiblePdfReviewClient.read_images", autospec=True,
+                   side_effect=read_images):
+            pairs = runner._page_text_pairs(self.page, str(self.source), SOURCE_TYPE_PDF, self.root / "w")
+        self.assertEqual(hints, ["1: Porte coupe-feu classe A\n2: Sortie de secours"])
+        self.assertEqual(pairs, [("Porte coupe-feu classe A", "甲级防火门"), ("Sortie de secours", "安全出口")])
+
+    def test_without_a_reader_the_scanner_text_is_used(self) -> None:
+        translate = _Translator({"Porte coupe-feu classe A": "甲级防火门", "Sortie de secours": "安全出口"})
+        runner = _runner(self.root, self.source, hooks=InplaceHooks(translate=translate))
+        runner._page_text_reader_configs = []
+        pairs = runner._page_text_pairs(self.page, str(self.source), SOURCE_TYPE_PDF, self.root / "w")
+        self.assertEqual(pairs, [("Porte coupe-feu classe A", "甲级防火门"), ("Sortie de secours", "安全出口")])
 
 
 def _reader_config(name: str):

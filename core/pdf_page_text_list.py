@@ -127,11 +127,35 @@ def read_rows(page_pdf: Path, work_dir: Path, *, ocr_reader: Any = None, tessera
     if use_reader and not page_lang:
         # 文字层看不出语言（扫描页）：按识别出来的字定
         source_lang = guess_language([r.get("source_text", "") for r in rows], fallback=source_lang)
+    if _text_layer_is_invisible(page_pdf):
+        # 扫描仪做过文字识别的「可搜索 PDF」：看得见的是图，文字层是扫描仪认的字，可能认错。标出来，
+        # 有看图模型时和本地识别的行一样逐框再读（_build_page_text_pairs）
+        for row in rows:
+            if row.get("origin") == "native":
+                row["invisible_text"] = True
     return rows, source_lang
 
 
+def _text_layer_is_invisible(page_pdf: Path) -> bool:
+    """这一页的文字层几乎都看不见（渲染模式 3 或全透明）：扫描件上叠的文字识别结果。"""
+    from core.pdf_vector.common import fitz
+
+    visible = hidden = 0
+    with fitz.open(page_pdf) as doc:
+        for span in doc[0].get_texttrace():
+            count = len(span.get("chars", ()))
+            if span.get("type") == 3 or span.get("opacity", 1) <= 0:
+                hidden += count
+            else:
+                visible += count
+    return hidden >= 20 and hidden > visible * 4
+
+
 def text_layer_rows(source_pdf: Path, page_index: int) -> list[dict]:
-    """没装「PDF 处理组件」时的保底：只取这一页的文字层（PDF 库 pdfium），一行一条。"""
+    """没装「PDF 处理组件」时的保底：只取这一页的文字层（PDF 库 pdfium），一行一条。
+
+    pdfium 不能在两个线程里同时用（任务线程同时在渲染页面），所以只在任务线程里调
+    （PdfPageTextListMixin._prefetch_page_text_layer），不在出图的线程里调。"""
     import pypdfium2 as pdfium
 
     doc = pdfium.PdfDocument(str(source_pdf))
@@ -331,6 +355,25 @@ class PdfPageTextListMixin:
                 self._page_text_cache[key] = pairs
         return pairs
 
+    def _prefetch_page_text_layer(self: PdfImageTranslationRunner, page: PdfPageRecord, page_source: str,
+                                  source_type: str) -> None:
+        """在任务线程里（交给出图线程之前）读好这一页的文字层：只在没装「PDF 处理组件」、要用 pdfium
+        保底时用。pdfium 不能两个线程同时用，任务线程同时在渲染别的页。"""
+        if (source_type != _pit.SOURCE_TYPE_PDF or not page_source or self._page_text_component_ready()
+                or (self._inplace_hooks or self._page_text_hooks) is None):
+            return
+        key = (str(page_source), int(page.page_number))
+        with self._page_text_lock:
+            if key in self._page_text_cache or key in self._page_text_layer_rows:
+                return
+        try:
+            rows = text_layer_rows(Path(page_source), int(page.page_number) - 1)
+        except Exception as exc:  # noqa: BLE001 - the page then goes to the image model with the plain request
+            logger.debug(f"[PDF] 第 {page.page_number} 页读文字层失败：{exc!r}")
+            return
+        with self._page_text_lock:
+            self._page_text_layer_rows[key] = rows
+
     def _build_page_text_pairs(self: PdfImageTranslationRunner, page: PdfPageRecord, source: Path,
                                source_type: str, work_dir: Path) -> list[tuple[str, str]]:
         hooks = self._inplace_hooks or self._page_text_hooks
@@ -351,9 +394,17 @@ class PdfPageTextListMixin:
                     tesseract=getattr(hooks, "tesseract", None),
                     tesseract_languages=getattr(hooks, "tesseract_languages", None),
                 )
+            hidden = [r for r in rows if r.get("invisible_text") and r.get("display_box")]
+            for row in hidden:
+                row["origin"] = "ocr"
             read_by = self._read_scanned_rows(rows, page_pdf, work_dir)
+            for row in hidden:
+                if row.get("origin") == "ocr":
+                    # 没有看图模型读：扫描仪认的字仍比让图像模型自己看准（实验里整页自己读错 12–26%）
+                    row["origin"] = "native"
         elif not image_source:
-            rows = text_layer_rows(source, int(page.page_number) - 1)
+            with self._page_text_lock:
+                rows = self._page_text_layer_rows.pop((str(source), int(page.page_number)), None) or []
             from core.pdf_vector.runner import guess_language
 
             source_lang = guess_language([r["source_text"] for r in rows], fallback="fr")
@@ -376,7 +427,7 @@ class PdfPageTextListMixin:
             memory_location=f"第 {page.page_number} 页",
             log=lambda level, message: self._log(level, f"{prefix}{message}", visible=False),
         )
-        how = "文字层" if native == len(rows) else read_by or "本地文字识别"
+        how = "文字层" if native == len(rows) and not read_by else read_by or "本地文字识别"
         self._log(
             "INFO",
             f"{prefix}先读出 {len(rows)} 处文字（{how}），翻好 {len(pairs)} 处，交给图像模型照着画",
