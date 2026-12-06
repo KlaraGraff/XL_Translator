@@ -1,0 +1,215 @@
+{
+ "sec": 108.2,
+ "usage": {
+  "prompt_tokens": 7122,
+  "completion_tokens": 1179,
+  "total_tokens": 8301,
+  "prompt_tokens_details": {
+   "cached_tokens": 3328,
+   "text_tokens": 0,
+   "audio_tokens": 0,
+   "image_tokens": 0
+  },
+  "completion_tokens_details": {
+   "text_tokens": 0,
+   "audio_tokens": 0,
+   "image_tokens": 0,
+   "reasoning_tokens": 516
+  }
+ },
+ "model": "gpt-6-luna",
+ "lines": [
+  {
+   "text": "1",
+   "unsure": false
+  },
+  {
+   "text": "2",
+   "unsure": false
+  },
+  {
+   "text": "3",
+   "unsure": false
+  },
+  {
+   "text": "4",
+   "unsure": false
+  },
+  {
+   "text": "C",
+   "unsure": false
+  },
+  {
+   "text": "电缆沟 800×1000，盖板为",
+   "unsure": false
+  },
+  {
+   "text": "花纹钢板 δ=6",
+   "unsure": false
+  },
+  {
+   "text": "高压配电室",
+   "unsure": false
+  },
+  {
+   "text": "低压配电室",
+   "unsure": false
+  },
+  {
+   "text": "变压器室",
+   "unsure": false
+  },
+  {
+   "text": "变压器基础，详见结施-05",
+   "unsure": false
+  },
+  {
+   "text": "(2×1250 kVA)",
+   "unsure": false
+  },
+  {
+   "text": "B",
+   "unsure": false
+  },
+  {
+   "text": "值班室",
+   "unsure": false
+  },
+  {
+   "text": "卫生间",
+   "unsure": false
+  },
+  {
+   "text": "室内地坪 ±0.000",
+   "unsure": false
+  },
+  {
+   "text": "室外地坪 -0.450",
+   "unsure": false
+  },
+  {
+   "text": "A",
+   "unsure": false
+  },
+  {
+   "text": "M1021",
+   "unsure": false
+  },
+  {
+   "text": "FM甲1524",
+   "unsure": true
+  },
+  {
+   "text": "M0921",
+   "unsure": false
+  },
+  {
+   "text": "6600",
+   "unsure": false
+  },
+  {
+   "text": "5700",
+   "unsure": false
+  },
+  {
+   "text": "5100",
+   "unsure": false
+  },
+  {
+   "text": "17400",
+   "unsure": false
+  },
+  {
+   "text": "说明：",
+   "unsure": false
+  },
+  {
+   "text": "1. 本图尺寸以毫米计，标高以米计。",
+   "unsure": false
+  },
+  {
+   "text": "2. 配电室门均向外开启，变压器室门为甲级防火门。",
+   "unsure": false
+  },
+  {
+   "text": "3. 墙体采用 240 厚 MU10 烧结砖，M7.5 混合砂浆砌筑。",
+   "unsure": false
+  },
+  {
+   "text": "4. 电缆沟内做防水处理，沟底按坡度 0.5% 坡向集水坑。",
+   "unsure": false
+  },
+  {
+   "text": "5. 未注明之处按国家现行规范施工。",
+   "unsure": false
+  },
+  {
+   "text": "一层平面图 1:100",
+   "unsure": false
+  },
+  {
+   "text": "工程名称",
+   "unsure": false
+  },
+  {
+   "text": "摩洛哥光伏电站升压站",
+   "unsure": false
+  },
+  {
+   "text": "图号",
+   "unsure": false
+  },
+  {
+   "text": "电施-02",
+   "unsure": false
+  },
+  {
+   "text": "图名",
+   "unsure": false
+  },
+  {
+   "text": "配电房一层平面图",
+   "unsure": false
+  },
+  {
+   "text": "比例",
+   "unsure": false
+  },
+  {
+   "text": "1:100",
+   "unsure": false
+  },
+  {
+   "text": "设计",
+   "unsure": false
+  },
+  {
+   "text": "周明",
+   "unsure": false
+  },
+  {
+   "text": "日期",
+   "unsure": false
+  },
+  {
+   "text": "2026.11",
+   "unsure": false
+  },
+  {
+   "text": "校对",
+   "unsure": false
+  },
+  {
+   "text": "吴芳",
+   "unsure": false
+  },
+  {
+   "text": "审核",
+   "unsure": false
+  },
+  {
+   "text": "郑国庆",
+   "unsure": false
+  }
+ ]
+}

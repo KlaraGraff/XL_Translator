@@ -1,0 +1,248 @@
+{
+ "sec": 96.9,
+ "usage": {
+  "prompt_tokens": 11101,
+  "completion_tokens": 1090,
+  "total_tokens": 12191,
+  "prompt_tokens_details": {
+   "cached_tokens": 3328,
+   "text_tokens": 0,
+   "audio_tokens": 0,
+   "image_tokens": 0
+  },
+  "completion_tokens_details": {
+   "text_tokens": 0,
+   "audio_tokens": 0,
+   "image_tokens": 0,
+   "reasoning_tokens": 276
+  }
+ },
+ "model": "gpt-6-luna",
+ "boxes": [
+  {
+   "id": 1,
+   "text": "值班室",
+   "unsure": false
+  },
+  {
+   "id": 2,
+   "text": "(2×1250 kVA)",
+   "unsure": false
+  },
+  {
+   "id": 3,
+   "text": "B",
+   "unsure": false
+  },
+  {
+   "id": 4,
+   "text": "变压器室",
+   "unsure": false
+  },
+  {
+   "id": 5,
+   "text": "高压配电室",
+   "unsure": false
+  },
+  {
+   "id": 6,
+   "text": "卫生间",
+   "unsure": false
+  },
+  {
+   "id": 7,
+   "text": "室外地坪 -0.450",
+   "unsure": false
+  },
+  {
+   "id": 8,
+   "text": "室内地坪 ±0.000",
+   "unsure": false
+  },
+  {
+   "id": 9,
+   "text": "变压器基础，详见结施-05",
+   "unsure": false
+  },
+  {
+   "id": 10,
+   "text": "低压配电室",
+   "unsure": false
+  },
+  {
+   "id": 11,
+   "text": "花纹钢板 δ=6",
+   "unsure": false
+  },
+  {
+   "id": 12,
+   "text": "电缆沟 800×1000，盖板为",
+   "unsure": false
+  },
+  {
+   "id": 13,
+   "text": "3",
+   "unsure": false
+  },
+  {
+   "id": 14,
+   "text": "4",
+   "unsure": false
+  },
+  {
+   "id": 15,
+   "text": "5. 未注明之处按国家现行规范施工。",
+   "unsure": false
+  },
+  {
+   "id": 16,
+   "text": "4. 电缆沟内做防水处理，沟底坡度0.5% 坡向集水坑。",
+   "unsure": false
+  },
+  {
+   "id": 17,
+   "text": "3. 墙体采用 240 厚 MU10 烧结砖，M7.5 混合砂浆砌筑。",
+   "unsure": false
+  },
+  {
+   "id": 18,
+   "text": "2. 配电室门均向外开启，变压器室门为甲级防火门。",
+   "unsure": false
+  },
+  {
+   "id": 19,
+   "text": "1. 本图尺寸以毫米计，标高以米计。",
+   "unsure": false
+  },
+  {
+   "id": 20,
+   "text": "一层平面图 1:100",
+   "unsure": false
+  },
+  {
+   "id": 21,
+   "text": "说明：",
+   "unsure": false
+  },
+  {
+   "id": 22,
+   "text": "17400",
+   "unsure": false
+  },
+  {
+   "id": 23,
+   "text": "6600",
+   "unsure": false
+  },
+  {
+   "id": 24,
+   "text": "5700",
+   "unsure": false
+  },
+  {
+   "id": 25,
+   "text": "M1021",
+   "unsure": false
+  },
+  {
+   "id": 26,
+   "text": "FM甲1524",
+   "unsure": false
+  },
+  {
+   "id": 27,
+   "text": "A",
+   "unsure": false
+  },
+  {
+   "id": 28,
+   "text": "校对",
+   "unsure": false
+  },
+  {
+   "id": 29,
+   "text": "吴芳",
+   "unsure": false
+  },
+  {
+   "id": 30,
+   "text": "审核",
+   "unsure": false
+  },
+  {
+   "id": 31,
+   "text": "设计",
+   "unsure": false
+  },
+  {
+   "id": 32,
+   "text": "周明",
+   "unsure": false
+  },
+  {
+   "id": 33,
+   "text": "日期",
+   "unsure": false
+  },
+  {
+   "id": 34,
+   "text": "图名",
+   "unsure": false
+  },
+  {
+   "id": 35,
+   "text": "配电房一层平面图",
+   "unsure": false
+  },
+  {
+   "id": 36,
+   "text": "比例",
+   "unsure": false
+  },
+  {
+   "id": 37,
+   "text": "工程名称",
+   "unsure": false
+  },
+  {
+   "id": 38,
+   "text": "摩洛哥光伏电站升压站",
+   "unsure": false
+  },
+  {
+   "id": 39,
+   "text": "图号",
+   "unsure": false
+  },
+  {
+   "id": 40,
+   "text": "5100",
+   "unsure": false
+  },
+  {
+   "id": 41,
+   "text": "M0921",
+   "unsure": false
+  },
+  {
+   "id": 42,
+   "text": "郑国庆",
+   "unsure": false
+  },
+  {
+   "id": 43,
+   "text": "2026.11",
+   "unsure": false
+  },
+  {
+   "id": 44,
+   "text": "1:100",
+   "unsure": false
+  },
+  {
+   "id": 45,
+   "text": "电施-02",
+   "unsure": false
+  }
+ ]
+}

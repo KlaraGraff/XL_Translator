@@ -1,0 +1,215 @@
+{
+ "sec": 628.2,
+ "usage": {
+  "prompt_tokens": 8046,
+  "completion_tokens": 15093,
+  "total_tokens": 23139,
+  "prompt_tokens_details": {
+   "cached_tokens": 0,
+   "text_tokens": 0,
+   "audio_tokens": 0,
+   "image_tokens": 0
+  },
+  "completion_tokens_details": {
+   "text_tokens": 0,
+   "audio_tokens": 0,
+   "image_tokens": 0,
+   "reasoning_tokens": 14435
+  }
+ },
+ "model": "gpt-6.1-terra",
+ "lines": [
+  {
+   "text": "1",
+   "unsure": false
+  },
+  {
+   "text": "2",
+   "unsure": false
+  },
+  {
+   "text": "3",
+   "unsure": false
+  },
+  {
+   "text": "4",
+   "unsure": false
+  },
+  {
+   "text": "电缆沟 600×1000，盖板为",
+   "unsure": true
+  },
+  {
+   "text": "预制钢筋砼盖板",
+   "unsure": true
+  },
+  {
+   "text": "C",
+   "unsure": false
+  },
+  {
+   "text": "高压配电室",
+   "unsure": false
+  },
+  {
+   "text": "低压配电室",
+   "unsure": false
+  },
+  {
+   "text": "变压器室",
+   "unsure": false
+  },
+  {
+   "text": "(2×1250 KVA)",
+   "unsure": false
+  },
+  {
+   "text": "变压器基础：详见结施-05",
+   "unsure": true
+  },
+  {
+   "text": "B",
+   "unsure": false
+  },
+  {
+   "text": "室内地坪±0.000",
+   "unsure": false
+  },
+  {
+   "text": "室外地坪-0.450",
+   "unsure": false
+  },
+  {
+   "text": "值班室",
+   "unsure": false
+  },
+  {
+   "text": "卫生间",
+   "unsure": false
+  },
+  {
+   "text": "A",
+   "unsure": false
+  },
+  {
+   "text": "M0921",
+   "unsure": true
+  },
+  {
+   "text": "FM1524",
+   "unsure": true
+  },
+  {
+   "text": "M0921",
+   "unsure": true
+  },
+  {
+   "text": "6600",
+   "unsure": false
+  },
+  {
+   "text": "5700",
+   "unsure": false
+  },
+  {
+   "text": "5100",
+   "unsure": false
+  },
+  {
+   "text": "17400",
+   "unsure": false
+  },
+  {
+   "text": "说明：",
+   "unsure": false
+  },
+  {
+   "text": "1. 本图尺寸单位除注明外，标高以米计。",
+   "unsure": false
+  },
+  {
+   "text": "2. 配电间门均为甲级防火门，变压器室门均为钢质防火门。",
+   "unsure": true
+  },
+  {
+   "text": "3. 墙体采用240厚MU10实心砖，M7.5混合砂浆砌筑。",
+   "unsure": true
+  },
+  {
+   "text": "4. 电缆沟内设防水层，沟底按0.5%坡向集水井。",
+   "unsure": true
+  },
+  {
+   "text": "5. 未注明之处按建筑施工图施工。",
+   "unsure": true
+  },
+  {
+   "text": "一层平面图 1:100",
+   "unsure": false
+  },
+  {
+   "text": "工程名称",
+   "unsure": false
+  },
+  {
+   "text": "奉节县变电站配电房",
+   "unsure": true
+  },
+  {
+   "text": "图号",
+   "unsure": false
+  },
+  {
+   "text": "电施-02",
+   "unsure": true
+  },
+  {
+   "text": "图名",
+   "unsure": false
+  },
+  {
+   "text": "A配电房一层平面图",
+   "unsure": true
+  },
+  {
+   "text": "比例",
+   "unsure": false
+  },
+  {
+   "text": "1:100",
+   "unsure": false
+  },
+  {
+   "text": "设计",
+   "unsure": false
+  },
+  {
+   "text": "周勇",
+   "unsure": true
+  },
+  {
+   "text": "日期",
+   "unsure": false
+  },
+  {
+   "text": "2023.11",
+   "unsure": false
+  },
+  {
+   "text": "校对",
+   "unsure": false
+  },
+  {
+   "text": "李勇",
+   "unsure": true
+  },
+  {
+   "text": "审核",
+   "unsure": false
+  },
+  {
+   "text": "张勇",
+   "unsure": true
+  }
+ ]
+}

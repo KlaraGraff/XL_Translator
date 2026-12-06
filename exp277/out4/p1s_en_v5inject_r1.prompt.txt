@@ -1,0 +1,53 @@
+Edit this document page image: produce the same page with all of its text translated into English. Return one complete full-page image.
+Follow these rules in priority order (an earlier rule wins over a later one):
+1. Fixed page geometry. Keep the orientation, aspect ratio, margins and scale. Every table, form field, row, column, cell border, line, drawing, symbol, image, logo, stamp, signature, header and footer stays in exactly the same place at the same size. Never mirror, reorder, crop, rotate, redesign, add or remove anything. The physical left-to-right order of columns and fields must stay exactly as in the source, even for right-to-left languages.
+2. Complete translation. Translate every piece of readable source-language text: titles, headings, paragraphs, labels, field names, table headers and cells, checkbox options, notes, footnotes, legends, drawing annotations, leader notes, title-block fields and small print. Translate each text from its own source text; never copy a neighbouring label or repeat a cell. After translation no source-language text may remain except the items in rule 4.
+3. Faithful meaning. Keep the full meaning, including leading qualifiers, negations, conditions, quantities and list numbering. Use the standard technical term a professional would use in this kind of document. Do not summarize, explain, or invent text. If some text is too blurry to read, leave it as it is instead of guessing.
+4. Keep exactly as in the source: numbers, units, dates, codes, reference and document numbers, standard numbers (such as GB/T 50081), grid and axis labels, part and model numbers, email addresses, phone numbers, URLs, checkbox marks and their checked state, signatures, logos, stamps and seals, and any text already in English. A cell that contains only such items stays unchanged. Keep names already written in Latin letters (companies, brands, people) unchanged. Names written in Chinese characters: for a Chinese target only convert the character form; for other targets write people's names in pinyin and translate company and project names. Keep units as written (kg stays kg).
+5. Fit and legibility. Put each translation inside its original text box or cell, in a similar font style, weight, colour and alignment. When the translation is longer, reduce the font size or wrap inside the same box rather than crossing borders or overlapping lines and other text. All text must be sharp, correctly spelled and made of complete, real characters; never draw garbled or made-up glyphs.
+Before returning the image, compare it with the source: same layout, every text translated once, nothing duplicated, every number identical.
+Language: concise professional English as used in engineering, administrative and document-control documents. Headings, field names, table headers and labels use compact official wording and short noun phrases, not explanatory sentences.
+Reference translations: the text below was read from this page by a machine and then translated into English. Use them for wording and terminology. The reading may contain mistakes, so before using an entry check that its source text matches what the page actually shows at that place. If it matches, write the given translation exactly. If the page clearly shows different words or numbers, ignore that entry and translate what the page shows. Text that is not listed (including parts the reader could not read clearly) is translated by you from the image.
+混凝土抗压强度检测报告 => Concrete Compressive Strength Test Report
+报告编号：BG-2026-0418 => Report No.: BG-2026-0418
+共 1 页　第 1 页 => Total 1 page　Page 1
+委托单位 => Client
+中建八局第三建设有限公司 => China Construction Eighth Engineering Division Third Construction Co., Ltd.
+工程名称 => Project Name
+卡萨布兰卡物流园一期 2# 仓库 => Casablanca Logistics Park Phase I Warehouse 2#
+检测依据 => Testing Standard
+GB/T 50081-2019 => GB/T 50081-2019
+检测日期 => Test Date
+样品状态 => Sample Condition
+表面平整，无缺棱掉角 => Surface even, with no chipped edges or corners
+养护条件 => Curing Conditions
+标准养护 (20±2)℃ => Standard curing (20±2)℃
+序号 => No.
+构件部位 => Structural Element Location
+设计强度等级 => Specified Strength Grade
+龄期 => Age
+试件尺寸 => Specimen Dimensions
+抗压强度 => Compressive Strength
+达到设计强度 => Attained Specified Strength
+单项结论 => Individual Conclusion
+基础承台 CT-1 => Foundation Pile Cap CT-1
+合格 => Pass
+基础承台 CT-3 => Foundation Pile Cap CT-3
+一层框架柱 KZ-2 => First-Floor Frame Column KZ-2
+一层框架柱 KL-5 => First-Floor Frame Column KL-5
+不合格 => Fail
+二层楼板 B-7 => Second-Floor Slab B-7
+剪力柱 Q-1 => Shear Column Q-1
+仅供参考 => For reference only
+楼梯间平台 => Stairwell Landing
+后浇墙 => Post-Cast Wall
+检测结论： => Test Conclusion:
+所检 8 组试件中，第 4 组（一层框架梁 KL-5）未达到设计强度等级要求，建议对该构件进行钻芯法复检；第 6 组为 7 天龄期试件，结果仅供参考，不作为验收依据。 => Of the 8 groups of specimens tested, Group 4 (First-Floor Frame Beam KL-5) did not meet the specified strength grade requirements. Core testing is recommended for this structural element. Group 6 specimens were tested at an age of 7 days; the results are for reference only and are not to be used as a basis for acceptance.
+备注： => Remarks:
+1. 本报告未经本单位书面批准，不得部分复制。 => 1. This report may not be reproduced in part without written approval from this organization.
+2. 对本报告有异议，应于收到报告之日起十五日内提出。 => 2. Any objection to this report must be raised within fifteen days of receipt.
+3. 送样委托，仅对来样负责。 => 3. For client-submitted samples, responsibility is limited to the samples received.
+检测：王建国 => Tested by: Wang Jianguo
+审核：李秀英 => Reviewed by: Li Xiuying
+批准：张伟 => Approved by: Zhang Wei
+签发日期：2026-11-20 => Issue Date: 2026-11-20
