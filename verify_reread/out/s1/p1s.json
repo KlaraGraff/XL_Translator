@@ -1,0 +1,1146 @@
+{
+ "page": "p1s",
+ "label": "s1",
+ "text_model": "gpt-6-luna",
+ "review_model": "gpt-6.1-terra",
+ "rows": 100,
+ "targets": 63,
+ "seconds": 240.2,
+ "error": "",
+ "records": [
+  {
+   "i": 1,
+   "box": [
+    798.0,
+    181.33333333333331,
+    955.3333333333333,
+    202.66666666666666
+   ],
+   "local": "共1页第1页",
+   "first": "共1页第1页",
+   "first_unsure": false,
+   "crop_t1": "共1页 第1页",
+   "crop_t2": "共1页 第1页",
+   "crop_t1_unsure": false,
+   "crop_t2_unsure": false,
+   "truth": "共 1 页　第 1 页",
+   "truth_score": 1.0
+  },
+  {
+   "i": 2,
+   "box": [
+    474.0,
+    185.33333333333331,
+    728.6666666666666,
+    206.0
+   ],
+   "local": "报告编号：BG-2026-0418",
+   "first": "报告编号：BG-2026-0418",
+   "first_unsure": false,
+   "crop_t1": "报告编号：BG-2026-0418",
+   "crop_t2": "报告编号：BG-2026-0418",
+   "crop_t1_unsure": false,
+   "crop_t2_unsure": false,
+   "truth": "报告编号：BG-2026-0418",
+   "truth_score": 1.0
+  },
+  {
+   "i": 5,
+   "box": [
+    304.66666666666663,
+    312.66666666666663,
+    602.6666666666666,
+    335.3333333333333
+   ],
+   "local": "卡萨布兰卡物流园一期2#仓库",
+   "first": "卡萨布兰卡物流园一期2#仓库",
+   "first_unsure": false,
+   "crop_t1": "卡萨布兰卡物流园二期 2#仓库",
+   "crop_t2": "卡萨布兰卡物流园二期 2# 仓库",
+   "crop_t1_unsure": false,
+   "crop_t2_unsure": true,
+   "truth": "卡萨布兰卡物流园一期 2# 仓库",
+   "truth_score": 1.0
+  },
+  {
+   "i": 7,
+   "box": [
+    965.3333333333333,
+    362.0,
+    1081.3333333333333,
+    378.66666666666663
+   ],
+   "local": "2026-11-18",
+   "first": "2026-11-18",
+   "first_unsure": false,
+   "crop_t1": "2026-11-18",
+   "crop_t2": "2026-11-18",
+   "crop_t1_unsure": false,
+   "crop_t2_unsure": false,
+   "truth": "2026-11-18",
+   "truth_score": 1.0
+  },
+  {
+   "i": 9,
+   "box": [
+    303.3333333333333,
+    368.0,
+    484.66666666666663,
+    386.66666666666663
+   ],
+   "local": "GB/T 50081-2019",
+   "first": "GB/T 50081-2019",
+   "first_unsure": false,
+   "crop_t1": "GB/T 50081-2019",
+   "crop_t2": "GB/T 50081-2019",
+   "crop_t1_unsure": false,
+   "crop_t2_unsure": false,
+   "truth": "GB/T 50081-2019",
+   "truth_score": 1.0
+  },
+  {
+   "i": 11,
+   "box": [
+    962.0,
+    412.0,
+    1143.3333333333333,
+    448.66666666666663
+   ],
+   "local": "标准养护(20±2)℃",
+   "first": "标准养护(20±2)℃",
+   "first_unsure": false,
+   "crop_t1": "标准养护 (20±2)℃",
+   "crop_t2": "标准养护 (20±2)℃",
+   "crop_t1_unsure": false,
+   "crop_t2_unsure": false,
+   "truth": "标准养护 (20±2)℃",
+   "truth_score": 1.0
+  },
+  {
+   "i": 28,
+   "box": [
+    1096.0,
+    570.6666666666666,
+    1131.3333333333333,
+    586.0
+   ],
+   "local": "118",
+   "first": "118",
+   "first_unsure": false,
+   "crop_t1": "118",
+   "crop_t2": "118",
+   "crop_t1_unsure": false,
+   "crop_t2_unsure": false,
+   "truth": "118",
+   "truth_score": 1.0
+  },
+  {
+   "i": 29,
+   "box": [
+    927.3333333333333,
+    572.0,
+    970.6666666666666,
+    588.0
+   ],
+   "local": "41.2",
+   "first": "41.2",
+   "first_unsure": false,
+   "crop_t1": "41.2",
+   "crop_t2": "41.2",
+   "crop_t1_unsure": false,
+   "crop_t2_unsure": false,
+   "truth": "41.2",
+   "truth_score": 1.0
+  },
+  {
+   "i": 30,
+   "box": [
+    708.6666666666666,
+    573.3333333333333,
+    849.3333333333333,
+    590.0
+   ],
+   "local": "150×150×150",
+   "first": "150×150×150",
+   "first_unsure": false,
+   "crop_t1": "150×150×150",
+   "crop_t2": "150×150×150",
+   "crop_t1_unsure": false,
+   "crop_t2_unsure": false,
+   "truth": "150×150×150",
+   "truth_score": 1.0
+  },
+  {
+   "i": 31,
+   "box": [
+    623.3333333333333,
+    576.0,
+    647.3333333333333,
+    591.3333333333333
+   ],
+   "local": "28",
+   "first": "28",
+   "first_unsure": false,
+   "crop_t1": "28",
+   "crop_t2": "28",
+   "crop_t1_unsure": false,
+   "crop_t2_unsure": false,
+   "truth": "28",
+   "truth_score": 1.0
+  },
+  {
+   "i": 32,
+   "box": [
+    223.33333333333331,
+    577.3333333333333,
+    356.66666666666663,
+    597.3333333333333
+   ],
+   "local": "基础承台 CT-1",
+   "first": "基础承台 CT-1",
+   "first_unsure": false,
+   "crop_t1": "基础承台 CT-1",
+   "crop_t2": "承载台 CT-1",
+   "crop_t1_unsure": false,
+   "crop_t2_unsure": true,
+   "truth": "基础承台 CT-1",
+   "truth_score": 1.0
+  },
+  {
+   "i": 33,
+   "box": [
+    480.66666666666663,
+    577.3333333333333,
+    518.6666666666666,
+    592.6666666666666
+   ],
+   "local": "C35",
+   "first": "C35",
+   "first_unsure": false,
+   "crop_t1": "C35",
+   "crop_t2": "C35",
+   "crop_t1_unsure": false,
+   "crop_t2_unsure": false,
+   "truth": "C35",
+   "truth_score": 1.0
+  },
+  {
+   "i": 34,
+   "box": [
+    132.0,
+    582.0,
+    140.0,
+    596.6666666666666
+   ],
+   "local": "1",
+   "first": "1",
+   "first_unsure": false,
+   "crop_t1": "1",
+   "crop_t2": "1",
+   "crop_t1_unsure": false,
+   "crop_t2_unsure": false,
+   "truth": "1",
+   "truth_score": 1.0
+  },
+  {
+   "i": 36,
+   "box": [
+    1096.0,
+    623.3333333333333,
+    1139.3333333333333,
+    656.0
+   ],
+   "local": "110",
+   "first": "110",
+   "first_unsure": false,
+   "crop_t1": "110",
+   "crop_t2": "110",
+   "crop_t1_unsure": false,
+   "crop_t2_unsure": false,
+   "truth": "110",
+   "truth_score": 1.0
+  },
+  {
+   "i": 37,
+   "box": [
+    928.6666666666666,
+    624.6666666666666,
+    971.3333333333333,
+    640.0
+   ],
+   "local": "38.6",
+   "first": "38.6",
+   "first_unsure": false,
+   "crop_t1": "38.6",
+   "crop_t2": "38.6",
+   "crop_t1_unsure": false,
+   "crop_t2_unsure": false,
+   "truth": "38.6",
+   "truth_score": 1.0
+  },
+  {
+   "i": 38,
+   "box": [
+    709.3333333333333,
+    626.0,
+    850.0,
+    642.6666666666666
+   ],
+   "local": "150×150×150",
+   "first": "150×150×150",
+   "first_unsure": false,
+   "crop_t1": "150×150×150",
+   "crop_t2": "150×150×150",
+   "crop_t1_unsure": false,
+   "crop_t2_unsure": false,
+   "truth": "150×150×150",
+   "truth_score": 1.0
+  },
+  {
+   "i": 39,
+   "box": [
+    623.3333333333333,
+    628.0,
+    648.0,
+    643.3333333333333
+   ],
+   "local": "28",
+   "first": "28",
+   "first_unsure": false,
+   "crop_t1": "28",
+   "crop_t2": "28",
+   "crop_t1_unsure": false,
+   "crop_t2_unsure": false,
+   "truth": "28",
+   "truth_score": 1.0
+  },
+  {
+   "i": 40,
+   "box": [
+    224.0,
+    628.6666666666666,
+    359.3333333333333,
+    648.6666666666666
+   ],
+   "local": "基础承台 CT-3",
+   "first": "基础承台 CT-3",
+   "first_unsure": false,
+   "crop_t1": "基础承台 CT-3",
+   "crop_t2": "基础承台 CT-3",
+   "crop_t1_unsure": false,
+   "crop_t2_unsure": false,
+   "truth": "基础承台 CT-3",
+   "truth_score": 1.0
+  },
+  {
+   "i": 41,
+   "box": [
+    481.3333333333333,
+    629.3333333333333,
+    519.3333333333333,
+    644.6666666666666
+   ],
+   "local": "C35",
+   "first": "C35",
+   "first_unsure": false,
+   "crop_t1": "C35",
+   "crop_t2": "C35",
+   "crop_t1_unsure": false,
+   "crop_t2_unsure": false,
+   "truth": "C35",
+   "truth_score": 1.0
+  },
+  {
+   "i": 42,
+   "box": [
+    131.33333333333331,
+    633.3333333333333,
+    141.33333333333331,
+    648.6666666666666
+   ],
+   "local": "2",
+   "first": "2",
+   "first_unsure": false,
+   "crop_t1": "2",
+   "crop_t2": "2",
+   "crop_t1_unsure": false,
+   "crop_t2_unsure": false,
+   "truth": "2",
+   "truth_score": 1.0
+  },
+  {
+   "i": 44,
+   "box": [
+    1096.6666666666665,
+    674.6666666666666,
+    1132.0,
+    690.6666666666666
+   ],
+   "local": "115",
+   "first": "115",
+   "first_unsure": false,
+   "crop_t1": "115",
+   "crop_t2": "115",
+   "crop_t1_unsure": false,
+   "crop_t2_unsure": false,
+   "truth": "115",
+   "truth_score": 1.0
+  },
+  {
+   "i": 45,
+   "box": [
+    928.0,
+    676.0,
+    972.6666666666666,
+    692.0
+   ],
+   "local": "45.9",
+   "first": "45.9",
+   "first_unsure": false,
+   "crop_t1": "45.9",
+   "crop_t2": "45.9",
+   "crop_t1_unsure": false,
+   "crop_t2_unsure": false,
+   "truth": "45.9",
+   "truth_score": 1.0
+  },
+  {
+   "i": 46,
+   "box": [
+    710.0,
+    677.3333333333333,
+    850.6666666666666,
+    694.6666666666666
+   ],
+   "local": "150×150×150",
+   "first": "150×150×150",
+   "first_unsure": false,
+   "crop_t1": "150×150×150",
+   "crop_t2": "150×150×150",
+   "crop_t1_unsure": false,
+   "crop_t2_unsure": false,
+   "truth": "150×150×150",
+   "truth_score": 1.0
+  },
+  {
+   "i": 47,
+   "box": [
+    624.6666666666666,
+    680.0,
+    648.0,
+    695.3333333333333
+   ],
+   "local": "28",
+   "first": "28",
+   "first_unsure": false,
+   "crop_t1": "28",
+   "crop_t2": "28",
+   "crop_t1_unsure": false,
+   "crop_t2_unsure": false,
+   "truth": "28",
+   "truth_score": 1.0
+  },
+  {
+   "i": 48,
+   "box": [
+    212.66666666666666,
+    681.3333333333333,
+    370.66666666666663,
+    700.6666666666666
+   ],
+   "local": "一层框架柱 KZ-2",
+   "first": "一层框架柱 KZ-2",
+   "first_unsure": false,
+   "crop_t1": "一层框架柱 KZ-2",
+   "crop_t2": "一层框架柱 KZ-2",
+   "crop_t1_unsure": false,
+   "crop_t2_unsure": false,
+   "truth": "一层框架柱 KZ-2",
+   "truth_score": 1.0
+  },
+  {
+   "i": 49,
+   "box": [
+    481.3333333333333,
+    681.3333333333333,
+    520.0,
+    696.6666666666666
+   ],
+   "local": "C40",
+   "first": "C40",
+   "first_unsure": false,
+   "crop_t1": "C40",
+   "crop_t2": "C40",
+   "crop_t1_unsure": false,
+   "crop_t2_unsure": false,
+   "truth": "C40",
+   "truth_score": 1.0
+  },
+  {
+   "i": 50,
+   "box": [
+    132.66666666666666,
+    685.3333333333333,
+    142.66666666666666,
+    700.0
+   ],
+   "local": "3",
+   "first": "3",
+   "first_unsure": false,
+   "crop_t1": "3",
+   "crop_t2": "3",
+   "crop_t1_unsure": false,
+   "crop_t2_unsure": false,
+   "truth": "3",
+   "truth_score": 1.0
+  },
+  {
+   "i": 52,
+   "box": [
+    1101.3333333333333,
+    727.3333333333333,
+    1124.0,
+    742.0
+   ],
+   "local": "91",
+   "first": "91",
+   "first_unsure": false,
+   "crop_t1": "91",
+   "crop_t2": "91",
+   "crop_t1_unsure": false,
+   "crop_t2_unsure": false,
+   "truth": "91",
+   "truth_score": 1.0
+  },
+  {
+   "i": 53,
+   "box": [
+    929.3333333333333,
+    728.6666666666666,
+    972.0,
+    744.0
+   ],
+   "local": "27.4",
+   "first": "27.4",
+   "first_unsure": false,
+   "crop_t1": "27.4",
+   "crop_t2": "27.4",
+   "crop_t1_unsure": false,
+   "crop_t2_unsure": false,
+   "truth": "27.4",
+   "truth_score": 1.0
+  },
+  {
+   "i": 54,
+   "box": [
+    710.6666666666666,
+    729.3333333333333,
+    851.3333333333333,
+    746.6666666666666
+   ],
+   "local": "150×150×150",
+   "first": "150×150×150",
+   "first_unsure": false,
+   "crop_t1": "150×150×150",
+   "crop_t2": "150×150×150",
+   "crop_t1_unsure": false,
+   "crop_t2_unsure": false,
+   "truth": "150×150×150",
+   "truth_score": 1.0
+  },
+  {
+   "i": 55,
+   "box": [
+    624.6666666666666,
+    732.0,
+    648.6666666666666,
+    747.3333333333333
+   ],
+   "local": "28",
+   "first": "28",
+   "first_unsure": false,
+   "crop_t1": "28",
+   "crop_t2": "28",
+   "crop_t1_unsure": false,
+   "crop_t2_unsure": false,
+   "truth": "28",
+   "truth_score": 1.0
+  },
+  {
+   "i": 56,
+   "box": [
+    213.33333333333331,
+    732.6666666666666,
+    371.3333333333333,
+    752.6666666666666
+   ],
+   "local": "一层框架梁 KL-5",
+   "first": "一层框架梁 KL-5",
+   "first_unsure": false,
+   "crop_t1": "一层框架梁 KL-5",
+   "crop_t2": "一层框架梁 KL-5",
+   "crop_t1_unsure": false,
+   "crop_t2_unsure": false,
+   "truth": "一层框架梁 KL-5",
+   "truth_score": 1.0
+  },
+  {
+   "i": 57,
+   "box": [
+    482.0,
+    733.3333333333333,
+    520.6666666666666,
+    748.6666666666666
+   ],
+   "local": "C30",
+   "first": "C30",
+   "first_unsure": false,
+   "crop_t1": "C30",
+   "crop_t2": "C30",
+   "crop_t1_unsure": false,
+   "crop_t2_unsure": false,
+   "truth": "C30",
+   "truth_score": 1.0
+  },
+  {
+   "i": 58,
+   "box": [
+    132.0,
+    737.3333333333333,
+    142.66666666666666,
+    751.3333333333333
+   ],
+   "local": "4",
+   "first": "4",
+   "first_unsure": false,
+   "crop_t1": "4",
+   "crop_t2": "4",
+   "crop_t1_unsure": false,
+   "crop_t2_unsure": false,
+   "truth": "4",
+   "truth_score": 1.0
+  },
+  {
+   "i": 60,
+   "box": [
+    1097.3333333333333,
+    778.6666666666666,
+    1133.3333333333333,
+    794.6666666666666
+   ],
+   "local": "113",
+   "first": "113",
+   "first_unsure": false,
+   "crop_t1": "113",
+   "crop_t2": "113",
+   "crop_t1_unsure": false,
+   "crop_t2_unsure": false,
+   "truth": "113",
+   "truth_score": 1.0
+  },
+  {
+   "i": 61,
+   "box": [
+    930.0,
+    780.6666666666666,
+    973.3333333333333,
+    796.0
+   ],
+   "local": "33.8",
+   "first": "33.8",
+   "first_unsure": false,
+   "crop_t1": "33.8",
+   "crop_t2": "33.8",
+   "crop_t1_unsure": false,
+   "crop_t2_unsure": false,
+   "truth": "33.8",
+   "truth_score": 1.0
+  },
+  {
+   "i": 62,
+   "box": [
+    710.6666666666666,
+    781.3333333333333,
+    851.3333333333333,
+    798.6666666666666
+   ],
+   "local": "150×150×150",
+   "first": "150×150×150",
+   "first_unsure": false,
+   "crop_t1": "150×150×150",
+   "crop_t2": "150×150×150",
+   "crop_t1_unsure": false,
+   "crop_t2_unsure": false,
+   "truth": "150×150×150",
+   "truth_score": 1.0
+  },
+  {
+   "i": 63,
+   "box": [
+    625.3333333333333,
+    784.0,
+    649.3333333333333,
+    799.3333333333333
+   ],
+   "local": "28",
+   "first": "28",
+   "first_unsure": false,
+   "crop_t1": "28",
+   "crop_t2": "28",
+   "crop_t1_unsure": false,
+   "crop_t2_unsure": false,
+   "truth": "28",
+   "truth_score": 1.0
+  },
+  {
+   "i": 64,
+   "box": [
+    482.66666666666663,
+    784.6666666666666,
+    521.3333333333333,
+    800.6666666666666
+   ],
+   "local": "C30",
+   "first": "C30",
+   "first_unsure": false,
+   "crop_t1": "C30",
+   "crop_t2": "C30",
+   "crop_t1_unsure": false,
+   "crop_t2_unsure": false,
+   "truth": "C30",
+   "truth_score": 1.0
+  },
+  {
+   "i": 65,
+   "box": [
+    230.0,
+    785.3333333333333,
+    354.0,
+    805.3333333333333
+   ],
+   "local": "二层楼板 B-7",
+   "first": "二层楼板 B-7",
+   "first_unsure": false,
+   "crop_t1": "二层楼板 B-7",
+   "crop_t2": "二层楼板 B-7",
+   "crop_t1_unsure": false,
+   "crop_t2_unsure": true,
+   "truth": "二层楼板 B-7",
+   "truth_score": 1.0
+  },
+  {
+   "i": 66,
+   "box": [
+    133.33333333333331,
+    788.6666666666666,
+    143.33333333333331,
+    804.6666666666666
+   ],
+   "local": "5",
+   "first": "5",
+   "first_unsure": false,
+   "crop_t1": "5",
+   "crop_t2": "5",
+   "crop_t1_unsure": false,
+   "crop_t2_unsure": false,
+   "truth": "5",
+   "truth_score": 1.0
+  },
+  {
+   "i": 68,
+   "box": [
+    1104.6666666666665,
+    830.6666666666666,
+    1126.6666666666665,
+    846.0
+   ],
+   "local": "76",
+   "first": "76",
+   "first_unsure": false,
+   "crop_t1": "76",
+   "crop_t2": "76",
+   "crop_t1_unsure": false,
+   "crop_t2_unsure": false,
+   "truth": "76",
+   "truth_score": 1.0
+  },
+  {
+   "i": 69,
+   "box": [
+    930.6666666666666,
+    832.0,
+    974.0,
+    848.0
+   ],
+   "local": "30.5",
+   "first": "30.5",
+   "first_unsure": false,
+   "crop_t1": "30.5",
+   "crop_t2": "30.5",
+   "crop_t1_unsure": false,
+   "crop_t2_unsure": false,
+   "truth": "30.5",
+   "truth_score": 1.0
+  },
+  {
+   "i": 70,
+   "box": [
+    712.0,
+    833.3333333333333,
+    852.0,
+    850.6666666666666
+   ],
+   "local": "100×100×100",
+   "first": "100×100×100",
+   "first_unsure": false,
+   "crop_t1": "100×100×100",
+   "crop_t2": "100×100×100",
+   "crop_t1_unsure": false,
+   "crop_t2_unsure": false,
+   "truth": "100×100×100",
+   "truth_score": 1.0
+  },
+  {
+   "i": 71,
+   "box": [
+    634.0,
+    836.0,
+    642.0,
+    850.0
+   ],
+   "local": "7",
+   "first": "7",
+   "first_unsure": false,
+   "crop_t1": "7",
+   "crop_t2": "7",
+   "crop_t1_unsure": false,
+   "crop_t2_unsure": false,
+   "truth": "7",
+   "truth_score": 1.0
+  },
+  {
+   "i": 72,
+   "box": [
+    242.66666666666666,
+    837.3333333333333,
+    343.3333333333333,
+    858.0
+   ],
+   "local": "剪力墙Q-1",
+   "first": "剪力墙 Q-1",
+   "first_unsure": false,
+   "crop_t1": "剪力墙 Q-1",
+   "crop_t2": "剪力墙 Q-1",
+   "crop_t1_unsure": false,
+   "crop_t2_unsure": false,
+   "truth": "剪力墙 Q-1",
+   "truth_score": 1.0
+  },
+  {
+   "i": 73,
+   "box": [
+    483.3333333333333,
+    837.3333333333333,
+    522.0,
+    852.6666666666666
+   ],
+   "local": "C40",
+   "first": "C40",
+   "first_unsure": false,
+   "crop_t1": "C40",
+   "crop_t2": "C40",
+   "crop_t1_unsure": false,
+   "crop_t2_unsure": false,
+   "truth": "C40",
+   "truth_score": 1.0
+  },
+  {
+   "i": 74,
+   "box": [
+    132.66666666666666,
+    841.3333333333333,
+    144.0,
+    856.0
+   ],
+   "local": "6",
+   "first": "6",
+   "first_unsure": false,
+   "crop_t1": "6",
+   "crop_t2": "6",
+   "crop_t1_unsure": false,
+   "crop_t2_unsure": false,
+   "truth": "6",
+   "truth_score": 1.0
+  },
+  {
+   "i": 76,
+   "box": [
+    1098.6666666666665,
+    882.6666666666666,
+    1132.6666666666665,
+    898.6666666666666
+   ],
+   "local": "117",
+   "first": "117",
+   "first_unsure": false,
+   "crop_t1": "117",
+   "crop_t2": "117",
+   "crop_t1_unsure": false,
+   "crop_t2_unsure": false,
+   "truth": "117",
+   "truth_score": 1.0
+  },
+  {
+   "i": 77,
+   "box": [
+    931.3333333333333,
+    884.6666666666666,
+    972.6666666666666,
+    900.0
+   ],
+   "local": "35.1",
+   "first": "35.1",
+   "first_unsure": false,
+   "crop_t1": "35.1",
+   "crop_t2": "35.1",
+   "crop_t1_unsure": false,
+   "crop_t2_unsure": false,
+   "truth": "35.1",
+   "truth_score": 1.0
+  },
+  {
+   "i": 78,
+   "box": [
+    712.0,
+    886.0,
+    852.6666666666666,
+    902.6666666666666
+   ],
+   "local": "150×150×150",
+   "first": "150×150×150",
+   "first_unsure": false,
+   "crop_t1": "150×150×150",
+   "crop_t2": "150x150x150",
+   "crop_t1_unsure": false,
+   "crop_t2_unsure": false,
+   "truth": "150×150×150",
+   "truth_score": 1.0
+  },
+  {
+   "i": 79,
+   "box": [
+    626.6666666666666,
+    888.0,
+    650.0,
+    903.3333333333333
+   ],
+   "local": "28",
+   "first": "28",
+   "first_unsure": false,
+   "crop_t1": "28",
+   "crop_t2": "28",
+   "crop_t1_unsure": false,
+   "crop_t2_unsure": false,
+   "truth": "28",
+   "truth_score": 1.0
+  },
+  {
+   "i": 81,
+   "box": [
+    484.0,
+    889.3333333333333,
+    522.0,
+    904.6666666666666
+   ],
+   "local": "C30",
+   "first": "C30",
+   "first_unsure": false,
+   "crop_t1": "C30",
+   "crop_t2": "C30",
+   "crop_t1_unsure": false,
+   "crop_t2_unsure": false,
+   "truth": "C30",
+   "truth_score": 1.0
+  },
+  {
+   "i": 82,
+   "box": [
+    136.0,
+    893.3333333333333,
+    143.33333333333331,
+    907.3333333333333
+   ],
+   "local": "7",
+   "first": "7",
+   "first_unsure": false,
+   "crop_t1": "7",
+   "crop_t2": "7",
+   "crop_t1_unsure": false,
+   "crop_t2_unsure": false,
+   "truth": "7",
+   "truth_score": 1.0
+  },
+  {
+   "i": 84,
+   "box": [
+    1099.3333333333333,
+    934.6666666666666,
+    1134.6666666666665,
+    950.6666666666666
+   ],
+   "local": "118",
+   "first": "118",
+   "first_unsure": false,
+   "crop_t1": "118",
+   "crop_t2": "118",
+   "crop_t1_unsure": false,
+   "crop_t2_unsure": false,
+   "truth": "118",
+   "truth_score": 1.0
+  },
+  {
+   "i": 85,
+   "box": [
+    931.3333333333333,
+    936.0,
+    975.3333333333333,
+    952.0
+   ],
+   "local": "47.3",
+   "first": "47.3",
+   "first_unsure": false,
+   "crop_t1": "47.3",
+   "crop_t2": "47.3",
+   "crop_t1_unsure": false,
+   "crop_t2_unsure": false,
+   "truth": "47.3",
+   "truth_score": 1.0
+  },
+  {
+   "i": 86,
+   "box": [
+    712.6666666666666,
+    937.3333333333333,
+    853.3333333333333,
+    954.6666666666666
+   ],
+   "local": "150×150×150",
+   "first": "150×150×150",
+   "first_unsure": false,
+   "crop_t1": "150×150×150",
+   "crop_t2": "150x150x150",
+   "crop_t1_unsure": false,
+   "crop_t2_unsure": false,
+   "truth": "150×150×150",
+   "truth_score": 1.0
+  },
+  {
+   "i": 87,
+   "box": [
+    627.3333333333333,
+    939.3333333333333,
+    650.6666666666666,
+    955.3333333333333
+   ],
+   "local": "28",
+   "first": "28",
+   "first_unsure": false,
+   "crop_t1": "28",
+   "crop_t2": "28",
+   "crop_t1_unsure": false,
+   "crop_t2_unsure": false,
+   "truth": "28",
+   "truth_score": 1.0
+  },
+  {
+   "i": 89,
+   "box": [
+    484.66666666666663,
+    941.3333333333333,
+    522.6666666666666,
+    956.6666666666666
+   ],
+   "local": "C40",
+   "first": "C40",
+   "first_unsure": false,
+   "crop_t1": "C40",
+   "crop_t2": "C40",
+   "crop_t1_unsure": false,
+   "crop_t2_unsure": false,
+   "truth": "C40",
+   "truth_score": 1.0
+  },
+  {
+   "i": 90,
+   "box": [
+    134.0,
+    945.3333333333333,
+    145.33333333333331,
+    960.6666666666666
+   ],
+   "local": "8",
+   "first": "8",
+   "first_unsure": false,
+   "crop_t1": "8",
+   "crop_t2": "8",
+   "crop_t1_unsure": false,
+   "crop_t2_unsure": false,
+   "truth": "8",
+   "truth_score": 1.0
+  },
+  {
+   "i": 91,
+   "box": [
+    101.33333333333333,
+    1001.3333333333333,
+    1338.0,
+    1032.0
+   ],
+   "local": "检测结论：所检8组试件中，第4组（一层框架梁KL·5）未达到设计强度等级要求，建议对该构件进行钻芯法复检；第6组为7天龄",
+   "first": "检测结论：所检8组试件中，第4组（一层框架梁KL-5）未达到设计强度等级要求，建议对该构件进行钻芯法复检；第6组为7天龄",
+   "first_unsure": false,
+   "crop_t1": "检测结论：所检8组试件中，第4组（一层框架梁 KL-5）未达到设计强度等级要求，建议对该构件进行钻芯法复核；第6组为7天龄",
+   "crop_t2": "检测结论：所检 8 组试件中，第 4 组（一层框架梁 KL-5）未达到设计强度等级要求，建议对该构件进行钻芯法复检；第 6 组为 7 天龄",
+   "crop_t1_unsure": false,
+   "crop_t2_unsure": true,
+   "truth": "所检 8 组试件中，第 4 组（一层框架梁 KL-5）未达到设计强度等级要求，建议对该构件进行钻芯法复检；第 6 组为 7 天龄期试件，结果仅供参考，不作为验收依据。",
+   "truth_score": 0.821
+  },
+  {
+   "i": 93,
+   "box": [
+    102.66666666666666,
+    1064.6666666666665,
+    1328.6666666666665,
+    1103.3333333333333
+   ],
+   "local": "备注：1. 本报告未经本单位书面批准，不得部分复制。2. 对本报告有异议，应于收到报告之日起十五日内提出。3. 送样委托，仅对来",
+   "first": "备注：1.本报告未经本单位书面批准，不得部分复制。2.对本报告有异议，应于收到报告之日起十五日内提出。3.送样委托，仅对来",
+   "first_unsure": false,
+   "crop_t1": "期试件，结果仅供参考，不作为验收依据。\n备注：1.本报告未经本单位书面批准，不得部分复制。2.对本报告有异议，应于收到报告之日起十五日内提出。3.送样委托，仅对来",
+   "crop_t2": "期试件，结果仅供参考，不作为验收依据。\n备注：1.本报告未经本单位书面批准，不得部分复制。2.对本报告有异议，应于收到报告之日起十五日内提出。3.送样委托，仅对来",
+   "crop_t1_unsure": false,
+   "crop_t2_unsure": true,
+   "truth": "2. 对本报告有异议，应于收到报告之日起十五日内提出。",
+   "truth_score": 0.598
+  },
+  {
+   "i": 95,
+   "box": [
+    1102.6666666666665,
+    1214.0,
+    1349.3333333333333,
+    1235.3333333333333
+   ],
+   "local": "签发日期：2026-11-20",
+   "first": "签发日期：2026-11-20",
+   "first_unsure": false,
+   "crop_t1": "签发日期：2026-11-20",
+   "crop_t2": "签发日期：2026-11-20",
+   "crop_t1_unsure": false,
+   "crop_t2_unsure": false,
+   "truth": "签发日期：2026-11-20",
+   "truth_score": 1.0
+  }
+ ]
+}

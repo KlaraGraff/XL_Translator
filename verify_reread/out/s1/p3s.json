@@ -1,0 +1,480 @@
+{
+ "page": "p3s",
+ "label": "s1",
+ "text_model": "gpt-6-luna",
+ "review_model": "gpt-6.1-terra",
+ "rows": 47,
+ "targets": 26,
+ "seconds": 196.3,
+ "error": "",
+ "records": [
+  {
+   "i": 0,
+   "box": [
+    1406.6666666666665,
+    126.0,
+    1420.6666666666665,
+    145.33333333333331
+   ],
+   "local": "4",
+   "first": "4",
+   "first_unsure": false,
+   "crop_t1": "4",
+   "crop_t2": "4",
+   "crop_t1_unsure": false,
+   "crop_t2_unsure": false,
+   "truth": "4",
+   "truth_score": 1.0
+  },
+  {
+   "i": 1,
+   "box": [
+    1067.3333333333333,
+    130.0,
+    1081.3333333333333,
+    150.0
+   ],
+   "local": "3",
+   "first": "3",
+   "first_unsure": false,
+   "crop_t1": "3",
+   "crop_t2": "3",
+   "crop_t1_unsure": false,
+   "crop_t2_unsure": false,
+   "truth": "3",
+   "truth_score": 1.0
+  },
+  {
+   "i": 2,
+   "box": [
+    687.3333333333333,
+    133.33333333333331,
+    700.6666666666666,
+    154.0
+   ],
+   "local": "2",
+   "first": "2",
+   "first_unsure": false,
+   "crop_t1": "2",
+   "crop_t2": "2",
+   "crop_t1_unsure": false,
+   "crop_t2_unsure": false,
+   "truth": "2",
+   "truth_score": 1.0
+  },
+  {
+   "i": 3,
+   "box": [
+    1566.0,
+    187.33333333333331,
+    1853.3333333333333,
+    212.0
+   ],
+   "local": "电缆沟800×1000，盖板为",
+   "first": "电缆沟800×1000，盖板为",
+   "first_unsure": false,
+   "crop_t1": "电缆沟 800×1000，盖板为",
+   "crop_t2": "电缆沟 800×1000，盖板为",
+   "crop_t1_unsure": false,
+   "crop_t2_unsure": false,
+   "truth": "电缆沟 800×1000，盖板为",
+   "truth_score": 1.0
+  },
+  {
+   "i": 4,
+   "box": [
+    1566.6666666666665,
+    223.33333333333331,
+    1710.6666666666665,
+    245.33333333333331
+   ],
+   "local": "花纹钢板 δ=6",
+   "first": "花纹钢板 δ=6",
+   "first_unsure": false,
+   "crop_t1": "花纹钢板 δ=6",
+   "crop_t2": "花纹钢板 δ=6",
+   "crop_t1_unsure": false,
+   "crop_t2_unsure": true,
+   "truth": "花纹钢板 δ=6",
+   "truth_score": 1.0
+  },
+  {
+   "i": 8,
+   "box": [
+    1570.0,
+    528.0,
+    1843.3333333333333,
+    552.0
+   ],
+   "local": "变压器基础，详见结施-05",
+   "first": "变压器基础，详见结施-05",
+   "first_unsure": false,
+   "crop_t1": "变压器基础，详见结施-05",
+   "crop_t2": "变压器基础，详见结施-05",
+   "crop_t1_unsure": false,
+   "crop_t2_unsure": false,
+   "truth": "变压器基础，详见结施-05",
+   "truth_score": 1.0
+  },
+  {
+   "i": 11,
+   "box": [
+    786.6666666666666,
+    617.3333333333333,
+    992.0,
+    648.0
+   ],
+   "local": "(2×1250 kVA)",
+   "first": "(2×1250 kVA)",
+   "first_unsure": false,
+   "crop_t1": "(2×1250 KVA)",
+   "crop_t2": "(2×1250 KVA)",
+   "crop_t1_unsure": false,
+   "crop_t2_unsure": false,
+   "truth": "(2×1250 kVA)",
+   "truth_score": 1.0
+  },
+  {
+   "i": 12,
+   "box": [
+    1571.3333333333333,
+    734.6666666666666,
+    1752.0,
+    756.6666666666666
+   ],
+   "local": "室内地坪±0.000",
+   "first": "室内地坪±0.000",
+   "first_unsure": false,
+   "crop_t1": "室内地坪 ±0.000",
+   "crop_t2": "室内地坪 ±0.000",
+   "crop_t1_unsure": false,
+   "crop_t2_unsure": false,
+   "truth": "室内地坪 ±0.000",
+   "truth_score": 1.0
+  },
+  {
+   "i": 13,
+   "box": [
+    1571.3333333333333,
+    769.3333333333333,
+    1745.3333333333333,
+    791.3333333333333
+   ],
+   "local": "室外地坪-0.450",
+   "first": "室外地坪-0.450",
+   "first_unsure": false,
+   "crop_t1": "室外地坪 -0.450",
+   "crop_t2": "室外地坪 -0.450",
+   "crop_t1_unsure": false,
+   "crop_t2_unsure": false,
+   "truth": "室外地坪 -0.450",
+   "truth_score": 1.0
+  },
+  {
+   "i": 16,
+   "box": [
+    1240.0,
+    1032.0,
+    1307.3333333333333,
+    1067.3333333333333
+   ],
+   "local": "M0921",
+   "first": "M0921",
+   "first_unsure": false,
+   "crop_t1": "M0921",
+   "crop_t2": "M0921",
+   "crop_t1_unsure": true,
+   "crop_t2_unsure": true,
+   "truth": "M0921",
+   "truth_score": 1.0
+  },
+  {
+   "i": 17,
+   "box": [
+    460.0,
+    1034.0,
+    527.3333333333333,
+    1075.3333333333333
+   ],
+   "local": "M1021",
+   "first": "M1021",
+   "first_unsure": false,
+   "crop_t1": "M1021",
+   "crop_t2": "M1021",
+   "crop_t1_unsure": true,
+   "crop_t2_unsure": true,
+   "truth": "M1021",
+   "truth_score": 1.0
+  },
+  {
+   "i": 18,
+   "box": [
+    940.0,
+    1034.6666666666665,
+    1040.6666666666665,
+    1070.0
+   ],
+   "local": "FM甲1524",
+   "first": "FM甲1524",
+   "first_unsure": false,
+   "crop_t1": "FM甲1524",
+   "crop_t2": "FM甲1524",
+   "crop_t1_unsure": true,
+   "crop_t2_unsure": true,
+   "truth": "FM甲1524",
+   "truth_score": 1.0
+  },
+  {
+   "i": 19,
+   "box": [
+    1224.6666666666665,
+    1119.3333333333333,
+    1284.6666666666665,
+    1149.3333333333333
+   ],
+   "local": "5100",
+   "first": "5100",
+   "first_unsure": false,
+   "crop_t1": "5100",
+   "crop_t2": "5100",
+   "crop_t1_unsure": false,
+   "crop_t2_unsure": false,
+   "truth": "5100",
+   "truth_score": 1.0
+  },
+  {
+   "i": 20,
+   "box": [
+    864.6666666666666,
+    1123.3333333333333,
+    924.6666666666666,
+    1142.0
+   ],
+   "local": "5700",
+   "first": "5700",
+   "first_unsure": false,
+   "crop_t1": "5700",
+   "crop_t2": "5700",
+   "crop_t1_unsure": false,
+   "crop_t2_unsure": false,
+   "truth": "5700",
+   "truth_score": 1.0
+  },
+  {
+   "i": 21,
+   "box": [
+    454.0,
+    1127.3333333333333,
+    514.6666666666666,
+    1146.6666666666665
+   ],
+   "local": "6600",
+   "first": "6600",
+   "first_unsure": false,
+   "crop_t1": "6600",
+   "crop_t2": "6600",
+   "crop_t1_unsure": false,
+   "crop_t2_unsure": false,
+   "truth": "6600",
+   "truth_score": 1.0
+  },
+  {
+   "i": 22,
+   "box": [
+    1404.0,
+    1130.6666666666665,
+    1426.6666666666665,
+    1160.6666666666665
+   ],
+   "local": "1",
+   "first": "1",
+   "first_unsure": false,
+   "crop_t1": "┤",
+   "crop_t2": "┤",
+   "crop_t1_unsure": true,
+   "crop_t2_unsure": true,
+   "truth": "1",
+   "truth_score": 1.0
+  },
+  {
+   "i": 23,
+   "box": [
+    808.6666666666666,
+    1188.6666666666665,
+    883.3333333333333,
+    1208.0
+   ],
+   "local": "17400",
+   "first": "17400",
+   "first_unsure": false,
+   "crop_t1": "17400",
+   "crop_t2": "17400",
+   "crop_t1_unsure": false,
+   "crop_t2_unsure": false,
+   "truth": "17400",
+   "truth_score": 1.0
+  },
+  {
+   "i": 25,
+   "box": [
+    88.66666666666666,
+    1245.3333333333333,
+    457.3333333333333,
+    1282.6666666666665
+   ],
+   "local": "1. 本图尺寸以毫米计，标高以米计。",
+   "first": "1. 本图尺寸以毫米计，标高以米计。",
+   "first_unsure": false,
+   "crop_t1": "说明：\n1. 本图尺寸以毫米计，标高以米计。\n2. 配电室门均向外开启，变压器室门",
+   "crop_t2": "说明：\n1. 本图尺寸以毫米计，标高以米计。\n2. 配电室门均向外开启，变压器室门",
+   "crop_t1_unsure": true,
+   "crop_t2_unsure": true,
+   "truth": "1. 本图尺寸以毫米计，标高以米计。",
+   "truth_score": 1.0
+  },
+  {
+   "i": 26,
+   "box": [
+    1869.3333333333333,
+    1245.3333333333333,
+    1952.0,
+    1278.0
+   ],
+   "local": "电施-02",
+   "first": "电施-02",
+   "first_unsure": false,
+   "crop_t1": "电梯-02",
+   "crop_t2": "电梯-02",
+   "crop_t1_unsure": false,
+   "crop_t2_unsure": false,
+   "truth": "电施-02",
+   "truth_score": 1.0
+  },
+  {
+   "i": 27,
+   "box": [
+    787.3333333333333,
+    1247.3333333333333,
+    1024.6666666666665,
+    1275.3333333333333
+   ],
+   "local": "一层平面图1:100",
+   "first": "一层平面图1:100",
+   "first_unsure": false,
+   "crop_t1": "一层平面图 1:100",
+   "crop_t2": "一层平面图 1:100",
+   "crop_t1_unsure": false,
+   "crop_t2_unsure": false,
+   "truth": "一层平面图  1:100",
+   "truth_score": 1.0
+  },
+  {
+   "i": 31,
+   "box": [
+    87.33333333333333,
+    1272.0,
+    632.6666666666666,
+    1312.6666666666665
+   ],
+   "local": "2. 配电室门均向外开启，变压器室门为甲级防火门。",
+   "first": "2. 配电室门均向外开启，变压器室门为甲级防火门。",
+   "first_unsure": false,
+   "crop_t1": "1. 本图尺寸以毫米计，标高以米计。\n2. 配电室门均向外开启，变压器室门为甲级防火门。\n3. 墙体采用240厚MU10烧结砖，M7.5混合砂浆砌筑",
+   "crop_t2": "1. 本图尺寸以毫米计，标高以米计。\n2. 配电室门均向外开启，变压器室门为甲级防火门。\n3. 墙体采用240厚MU10烧结砖，M7.5混合砂浆砌筑",
+   "crop_t1_unsure": true,
+   "crop_t2_unsure": true,
+   "truth": "2. 配电室门均向外开启，变压器室门为甲级防火门。",
+   "truth_score": 1.0
+  },
+  {
+   "i": 33,
+   "box": [
+    1887.3333333333333,
+    1292.6666666666665,
+    1944.0,
+    1322.6666666666665
+   ],
+   "local": "1:100",
+   "first": "1:100",
+   "first_unsure": false,
+   "crop_t1": "1:100",
+   "crop_t2": "1:100",
+   "crop_t1_unsure": false,
+   "crop_t2_unsure": false,
+   "truth": "1:100",
+   "truth_score": 1.0
+  },
+  {
+   "i": 36,
+   "box": [
+    87.33333333333333,
+    1303.3333333333333,
+    672.0,
+    1342.6666666666665
+   ],
+   "local": "3. 墙体采用 240 厚 MU10 烧结砖，M7.5 混合砂浆砌筑。",
+   "first": "3. 墙体采用 240 厚 MU10 烧结砖，M7.5 混合砂浆砌筑。",
+   "first_unsure": false,
+   "crop_t1": "2. 配电室门均向外开启，变压器室门为甲级防火门。\n3. 墙体采用240厚MU10烧结砖，M7.5混合砂浆砌筑。\n4. 电缆沟内做防水处理，沟底坡度0.5%坡向集水坑。",
+   "crop_t2": "2. 配电室门均向外开启，变压器室门为甲级防火门。\n3. 墙体采用240厚MU10烧结砖，M7.5混合砂浆砌筑。\n4. 电缆沟内做防水处理，沟底坡度0.5%坡向集水坑。",
+   "crop_t1_unsure": true,
+   "crop_t2_unsure": true,
+   "truth": "3. 墙体采用 240 厚 MU10 烧结砖，M7.5 混合砂浆砌筑。",
+   "truth_score": 1.0
+  },
+  {
+   "i": 37,
+   "box": [
+    87.33333333333333,
+    1332.6666666666665,
+    644.0,
+    1372.6666666666665
+   ],
+   "local": "4. 电缆沟内做防水处理，沟底坡度0.5%坡向集水坑。",
+   "first": "4. 电缆沟内做防水处理，沟底坡度0.5%坡向集水坑。",
+   "first_unsure": false,
+   "crop_t1": "3. 墙体采用240厚MU10烧结砖，M7.5混合砂浆砌筑。\n4. 电缆沟内做防水处理，沟底坡度0.5%坡向集水坑。\n5. 未注明之外墙周边设置散水",
+   "crop_t2": "3. 墙体采用240厚MU10烧结砖，M7.5混合砂浆砌筑\n4. 电缆沟内做防水处理，沟底坡度0.5%坡向集水坑。\n5. 未注明之处按国家现行规范施工",
+   "crop_t1_unsure": true,
+   "crop_t2_unsure": true,
+   "truth": "4. 电缆沟内做防水处理，沟底坡度 0.5% 坡向集水坑。",
+   "truth_score": 1.0
+  },
+  {
+   "i": 39,
+   "box": [
+    1868.0,
+    1337.3333333333333,
+    1956.6666666666665,
+    1368.0
+   ],
+   "local": "2026.11",
+   "first": "2026.11",
+   "first_unsure": false,
+   "crop_t1": "2026.11",
+   "crop_t2": "2026.11",
+   "crop_t1_unsure": false,
+   "crop_t2_unsure": false,
+   "truth": "2026.11",
+   "truth_score": 1.0
+  },
+  {
+   "i": 42,
+   "box": [
+    88.66666666666666,
+    1366.0,
+    448.66666666666663,
+    1396.6666666666665
+   ],
+   "local": "5. 未注明之处按国家现行规范施工。",
+   "first": "5. 未注明之处按国家现行规范施工。",
+   "first_unsure": false,
+   "crop_t1": "4. 电缆沟内敷设……，……\n5. 未注明之处按国家现行规范施工。",
+   "crop_t2": "4. 电缆/分隔桥架及支架，/阴敷设\n5. 未注明之处按国家现行规范施工。",
+   "crop_t1_unsure": true,
+   "crop_t2_unsure": true,
+   "truth": "5. 未注明之处按国家现行规范施工。",
+   "truth_score": 1.0
+  }
+ ]
+}

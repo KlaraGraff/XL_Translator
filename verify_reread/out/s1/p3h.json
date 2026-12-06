@@ -1,0 +1,426 @@
+{
+ "page": "p3h",
+ "label": "s1",
+ "text_model": "gpt-6-luna",
+ "review_model": "gpt-6.1-terra",
+ "rows": 45,
+ "targets": 23,
+ "seconds": 138.3,
+ "error": "",
+ "records": [
+  {
+   "i": 0,
+   "box": [
+    220.0,
+    129.33333333333331,
+    274.66666666666663,
+    184.0
+   ],
+   "local": "①",
+   "first": "①",
+   "first_unsure": false,
+   "crop_t1": "①",
+   "crop_t2": "①",
+   "crop_t1_unsure": false,
+   "crop_t2_unsure": false,
+   "truth": "1",
+   "truth_score": 1.0
+  },
+  {
+   "i": 1,
+   "box": [
+    1560.6666666666665,
+    180.66666666666666,
+    1848.0,
+    206.0
+   ],
+   "local": "电缆沟800×1000，盖板为",
+   "first": "电缆沟800×1000，盖板为",
+   "first_unsure": false,
+   "crop_t1": "电流为 800~1000，重要",
+   "crop_t2": "电源容量 800×1000，主变为",
+   "crop_t1_unsure": true,
+   "crop_t2_unsure": true,
+   "truth": "电缆沟 800×1000，盖板为",
+   "truth_score": 1.0
+  },
+  {
+   "i": 2,
+   "box": [
+    1562.0,
+    218.0,
+    1704.6666666666665,
+    238.66666666666666
+   ],
+   "local": "花纹钢板δ=6",
+   "first": "花纹钢板δ=6",
+   "first_unsure": false,
+   "crop_t1": "功率因数 0.8",
+   "crop_t2": "功率因数 0.8",
+   "crop_t1_unsure": true,
+   "crop_t2_unsure": true,
+   "truth": "花纹钢板 δ=6",
+   "truth_score": 1.0
+  },
+  {
+   "i": 6,
+   "box": [
+    1570.0,
+    521.3333333333333,
+    1840.6666666666665,
+    546.0
+   ],
+   "local": "变压器基础，详见结施·05",
+   "first": "变压器基础，详见结施·05",
+   "first_unsure": false,
+   "crop_t1": "变压器容量，...0",
+   "crop_t2": "变压器容量，计算容量为0",
+   "crop_t1_unsure": true,
+   "crop_t2_unsure": true,
+   "truth": "变压器基础，详见结施-05",
+   "truth_score": 1.0
+  },
+  {
+   "i": 9,
+   "box": [
+    785.3333333333333,
+    618.0,
+    991.3333333333333,
+    648.6666666666666
+   ],
+   "local": "(2×1250 kVA)",
+   "first": "(2×1250 kVA)",
+   "first_unsure": false,
+   "crop_t1": "(2×1250 KVA)",
+   "crop_t2": "(2×1250 KVA)",
+   "crop_t1_unsure": false,
+   "crop_t2_unsure": false,
+   "truth": "(2×1250 kVA)",
+   "truth_score": 1.0
+  },
+  {
+   "i": 10,
+   "box": [
+    1572.0,
+    728.0,
+    1752.0,
+    750.0
+   ],
+   "local": "室内地坪±0.000",
+   "first": "室内地坪±0.000",
+   "first_unsure": false,
+   "crop_t1": "整机重量 40 000",
+   "crop_t2": "变压器容量 3000",
+   "crop_t1_unsure": true,
+   "crop_t2_unsure": true,
+   "truth": "室内地坪 ±0.000",
+   "truth_score": 1.0
+  },
+  {
+   "i": 11,
+   "box": [
+    1573.3333333333333,
+    764.0,
+    1746.0,
+    786.0
+   ],
+   "local": "室外地坪-0.450",
+   "first": "室外地坪-0.450",
+   "first_unsure": false,
+   "crop_t1": "额定功率 0.450",
+   "crop_t2": "变压器 0.450",
+   "crop_t1_unsure": true,
+   "crop_t2_unsure": true,
+   "truth": "室外地坪 -0.450",
+   "truth_score": 1.0
+  },
+  {
+   "i": 15,
+   "box": [
+    942.6666666666666,
+    1034.6666666666665,
+    1044.0,
+    1069.3333333333333
+   ],
+   "local": "FMP1524",
+   "first": "FMP1524",
+   "first_unsure": false,
+   "crop_t1": "频率 50Hz",
+   "crop_t2": "cosφ=0.92",
+   "crop_t1_unsure": true,
+   "crop_t2_unsure": true,
+   "truth": "FM甲1524",
+   "truth_score": 0.857
+  },
+  {
+   "i": 16,
+   "box": [
+    463.3333333333333,
+    1039.3333333333333,
+    530.0,
+    1079.3333333333333
+   ],
+   "local": "M1021",
+   "first": "M1021",
+   "first_unsure": false,
+   "crop_t1": "MΩ",
+   "crop_t2": "MΩ",
+   "crop_t1_unsure": true,
+   "crop_t2_unsure": true,
+   "truth": "M1021",
+   "truth_score": 1.0
+  },
+  {
+   "i": 17,
+   "box": [
+    1224.0,
+    1116.6666666666665,
+    1295.3333333333333,
+    1144.0
+   ],
+   "local": "5100",
+   "first": "5100",
+   "first_unsure": false,
+   "crop_t1": "5100",
+   "crop_t2": "5100",
+   "crop_t1_unsure": false,
+   "crop_t2_unsure": false,
+   "truth": "5100",
+   "truth_score": 1.0
+  },
+  {
+   "i": 18,
+   "box": [
+    864.0,
+    1124.0,
+    937.3333333333333,
+    1152.0
+   ],
+   "local": "5700",
+   "first": "5700",
+   "first_unsure": false,
+   "crop_t1": "5700",
+   "crop_t2": "5700",
+   "crop_t1_unsure": false,
+   "crop_t2_unsure": false,
+   "truth": "5700",
+   "truth_score": 1.0
+  },
+  {
+   "i": 19,
+   "box": [
+    1406.6666666666665,
+    1126.6666666666665,
+    1432.0,
+    1156.6666666666665
+   ],
+   "local": "1",
+   "first": "4",
+   "first_unsure": false,
+   "crop_t1": "",
+   "crop_t2": "",
+   "crop_t1_unsure": false,
+   "crop_t2_unsure": false,
+   "truth": "1",
+   "truth_score": 1.0
+  },
+  {
+   "i": 20,
+   "box": [
+    450.0,
+    1132.0,
+    528.6666666666666,
+    1161.3333333333333
+   ],
+   "local": "6600",
+   "first": "6600",
+   "first_unsure": false,
+   "crop_t1": "8800",
+   "crop_t2": "6800",
+   "crop_t1_unsure": true,
+   "crop_t2_unsure": false,
+   "truth": "6600",
+   "truth_score": 1.0
+  },
+  {
+   "i": 21,
+   "box": [
+    814.0,
+    1190.0,
+    889.3333333333333,
+    1210.6666666666665
+   ],
+   "local": "17400",
+   "first": "17400",
+   "first_unsure": false,
+   "crop_t1": "17400",
+   "crop_t2": "17400",
+   "crop_t1_unsure": false,
+   "crop_t2_unsure": false,
+   "truth": "17400",
+   "truth_score": 1.0
+  },
+  {
+   "i": 23,
+   "box": [
+    1873.3333333333333,
+    1236.0,
+    1964.6666666666665,
+    1269.3333333333333
+   ],
+   "local": "电02",
+   "first": "电施02",
+   "first_unsure": false,
+   "crop_t1": "80.02",
+   "crop_t2": "800 02",
+   "crop_t1_unsure": true,
+   "crop_t2_unsure": true,
+   "truth": "电施-02",
+   "truth_score": 0.889
+  },
+  {
+   "i": 26,
+   "box": [
+    794.6666666666666,
+    1248.0,
+    1031.3333333333333,
+    1277.3333333333333
+   ],
+   "local": "一层平面图1:100",
+   "first": "一层平面图1:100",
+   "first_unsure": false,
+   "crop_t1": "—屋顶平面 1:100",
+   "crop_t2": "- 屋顶平面图 1:100",
+   "crop_t1_unsure": true,
+   "crop_t2_unsure": true,
+   "truth": "一层平面图  1:100",
+   "truth_score": 1.0
+  },
+  {
+   "i": 28,
+   "box": [
+    94.0,
+    1250.0,
+    463.3333333333333,
+    1292.6666666666665
+   ],
+   "local": "1. 本图尺寸以毫米计，标高以来计。",
+   "first": "1. 本图尺寸以毫米计，标高以米计。",
+   "first_unsure": false,
+   "crop_t1": "说明：\n1. 采用R+抗震构件，外墙保温：",
+   "crop_t2": "说明：\n1. 本图尺寸均以毫米计，标高以米计；\n2. 配电箱门均向外开启，靠近",
+   "crop_t1_unsure": true,
+   "crop_t2_unsure": true,
+   "truth": "1. 本图尺寸以毫米计，标高以米计。",
+   "truth_score": 1.0
+  },
+  {
+   "i": 29,
+   "box": [
+    94.0,
+    1276.0,
+    630.6666666666666,
+    1323.3333333333333
+   ],
+   "local": "2. 配电室门均向外开启，变压器室门为甲级防火门",
+   "first": "2. 配电室门均向外开启，变压器室门为甲级防火门。",
+   "first_unsure": false,
+   "crop_t1": "1. 采用R+抗震构件，外墙保温：\n2. 阳台栏杆均开启，屋面及室内门为钢质防火门。\n3. 屋面采用240厚 MU10烧结砖，M7.5混合砂浆砌筑",
+   "crop_t2": "1. 本图尺寸均以毫米计，标高以米计；\n2. 配电箱门均向外开启，靠近房间内开关门。\n3. 墙体采用240厚 MU10烧结砖，M7.5混合砂浆砌筑",
+   "crop_t1_unsure": true,
+   "crop_t2_unsure": true,
+   "truth": "2. 配电室门均向外开启，变压器室门为甲级防火门。",
+   "truth_score": 1.0
+  },
+  {
+   "i": 30,
+   "box": [
+    1883.3333333333333,
+    1282.6666666666665,
+    1958.6666666666665,
+    1314.6666666666665
+   ],
+   "local": "1:100",
+   "first": "1:100",
+   "first_unsure": false,
+   "crop_t1": "1:100",
+   "crop_t2": "1:100",
+   "crop_t1_unsure": false,
+   "crop_t2_unsure": false,
+   "truth": "1:100",
+   "truth_score": 1.0
+  },
+  {
+   "i": 34,
+   "box": [
+    94.0,
+    1306.6666666666665,
+    678.0,
+    1353.3333333333333
+   ],
+   "local": "3. 墙体采用 240 厚MU10烧结砖，M7.5混合砂浆砌筑",
+   "first": "3. 墙体采用240厚MU10烧结砖，M7.5混合砂浆砌筑。",
+   "first_unsure": false,
+   "crop_t1": "2. 阳台栏杆均开启，屋面及室内门为钢质防火门。\n3. 屋面采用240厚 MU10烧结砖，M7.5混合砂浆砌筑。\n4. 电梯井内壁做水泥砂浆，其他墙面0.5米高做防水层。",
+   "crop_t2": "2. 配电箱门均向外开启，靠近房间内开关门。\n3. 墙体采用240厚 MU10烧结砖，M7.5混合砂浆砌筑。\n4. 电线穿钢管暗敷，沿墙敷设0.5米处暗敷水电线。",
+   "crop_t1_unsure": true,
+   "crop_t2_unsure": true,
+   "truth": "3. 墙体采用 240 厚 MU10 烧结砖，M7.5 混合砂浆砌筑。",
+   "truth_score": 1.0
+  },
+  {
+   "i": 35,
+   "box": [
+    1873.3333333333333,
+    1328.0,
+    1970.6666666666665,
+    1360.0
+   ],
+   "local": "2026.11",
+   "first": "2026.11",
+   "first_unsure": false,
+   "crop_t1": "2024.11",
+   "crop_t2": "2026.11",
+   "crop_t1_unsure": true,
+   "crop_t2_unsure": true,
+   "truth": "2026.11",
+   "truth_score": 1.0
+  },
+  {
+   "i": 38,
+   "box": [
+    94.66666666666666,
+    1336.6666666666665,
+    652.0,
+    1382.0
+   ],
+   "local": "4. 电境沟内微防水处理，沟底坡度0.5%坡向集水坑",
+   "first": "4. 电缆沟内做防水处理，沟底坡度0.5%坡向集水坑。",
+   "first_unsure": false,
+   "crop_t1": "3. 屋面采用240厚 MU10烧结砖，M7.5混合砂浆砌筑。\n4. 电梯井内壁做水泥砂浆，其他墙面0.5米高做防水层。\n5. 外墙涂料为外墙涂料",
+   "crop_t2": "3. 墙体采用240厚 MU10烧结砖，M7.5混合砂浆砌筑。\n4. 电线穿钢管暗敷，沿墙敷设0.5米处暗敷水电线。\n5. 未注明处",
+   "crop_t1_unsure": true,
+   "crop_t2_unsure": true,
+   "truth": "4. 电缆沟内做防水处理，沟底坡度 0.5% 坡向集水坑。",
+   "truth_score": 1.0
+  },
+  {
+   "i": 41,
+   "box": [
+    94.66666666666666,
+    1371.3333333333333,
+    465.3333333333333,
+    1406.0
+   ],
+   "local": "5. 未注明之处按国家现行规范施工。",
+   "first": "5. 未注明之处按国家现行规范施工。",
+   "first_unsure": false,
+   "crop_t1": "4. 电梯井内壁做水泥砂浆，其他墙面0.5米高做防水层。\n5. 外墙涂料为外墙涂料",
+   "crop_t2": "4. 电线穿钢管暗敷，沿墙敷设0.5米处暗敷水电线。\n5. 未注明处均按相关规范施工。",
+   "crop_t1_unsure": true,
+   "crop_t2_unsure": true,
+   "truth": "5. 未注明之处按国家现行规范施工。",
+   "truth_score": 1.0
+  }
+ ]
+}
