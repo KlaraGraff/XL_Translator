@@ -26,15 +26,52 @@ from typing import Any
 
 HERE = Path(__file__).resolve().parent
 PAGES = ["p1h", "p3h", "p1s", "p2s", "p3s", "p4s"]
-CROP_BATCH = 16
+# 小块拼成一张印编号的单子发一次（和产品 core/pdf_page_reread.build_sheet 一样）。t1 那轮一块一张图发，
+# 重度模糊页上模型把读法对错一位
+CROP_BATCH = 12
 CROP_PROMPT = (
-    "Each attached image is a small piece cut from a scanned document page. Image 1 has id 1, image 2 has id 2, "
-    "and so on, in the order attached. Transcribe the printed text in each image exactly, character by "
-    "character: digits, letters (keep upper/lower case), punctuation, units, symbols and Chinese characters. "
-    "Do not correct, complete or guess from context. If any character is too blurry to be sure, still give "
-    "your best reading and set unsure to true. Reply with JSON only: "
+    "The attached image is a sheet of strips cut from a scanned document page, stacked top to bottom and "
+    "separated by grey lines. Each strip has its id printed in red in the left margin, like [1], [2]. "
+    "Transcribe the printed text in each strip exactly, character by character: digits, letters (keep "
+    "upper/lower case), punctuation, units, symbols and Chinese characters. Only read what is inside that "
+    "strip, never text from the strip above or below, and do not read the red id. Do not correct, complete "
+    "or guess from context. If any character is too blurry to be sure, still give your best reading and set "
+    "unsure to true. If a strip shows no text, give an empty text. Reply with JSON only, one entry per id: "
     '{"boxes": [{"id": 1, "text": "...", "unsure": false}]}'
 )
+
+
+def build_sheet(crops: list[Path], path: Path) -> Path:
+    """几小块从上到下拼成一张图，左边红字印 [1]、[2]……，块之间留白加灰线。模型按印在图上的编号回答，
+    不靠附图顺序（实验里按附图顺序数会错一位）。"""
+    from PIL import Image, ImageDraw, ImageFont
+
+    pieces = []
+    for crop in crops:
+        with Image.open(crop) as picture:
+            piece = picture.convert("RGB")
+        if piece.width > 1600:
+            factor = 1600 / piece.width
+            piece = piece.resize((1600, max(1, int(piece.height * factor))),
+                                 Image.Resampling.LANCZOS)
+        pieces.append(piece)
+    width = 120 + max(piece.width for piece in pieces) + 24
+    height = sum(piece.height for piece in pieces) + 24 * (len(pieces) + 1)
+    sheet = Image.new("RGB", (width, height), "white")
+    draw = ImageDraw.Draw(sheet)
+    font = ImageFont.load_default(size=40)
+    top = 24
+    for number, piece in enumerate(pieces, 1):
+        sheet.paste(piece, (120, top))
+        label_y = top + max(0, (piece.height - 44) // 2)
+        draw.text((10, label_y), f"[{number}]", fill=(220, 0, 0), font=font)
+        line_y = top + piece.height + 24 // 2
+        if number < len(pieces):
+            draw.line([(0, line_y), (width, line_y)], fill=(150, 150, 150), width=2)
+        top += piece.height + 24
+    path.parent.mkdir(parents=True, exist_ok=True)
+    sheet.save(path)
+    return path
 
 
 def norm(text: str) -> str:
@@ -140,7 +177,8 @@ def main() -> int:
             for start in range(0, len(crops), CROP_BATCH):
                 batch = crops[start:start + CROP_BATCH]
                 try:
-                    reply = asker(cfg)(CROP_PROMPT, "Read every image.", batch)
+                    sheet = build_sheet(batch, work / "sheets" / f"{key}-{start}.png")
+                    reply = asker(cfg)(CROP_PROMPT, "Read every numbered strip.", [sheet])
                     parsed = ptl.parse_box_reply(reply)
                 except Exception as exc:  # noqa: BLE001
                     error += f" {key}: {exc!r}"
