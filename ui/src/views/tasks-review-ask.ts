@@ -425,8 +425,8 @@ export function renderKeepCard(ask: ReviewAsk, picks: Map<string, PickState>): H
     const wide = el("div", { className: "rva-replace warn", text: t("选了所有文件：以后翻译的每一份文件都会这样译。") });
     const paint = () => {
       const base = scopeLabel(state.scope, info);
-      const shown = item.kind === "memory" || state.checked ? base : t("勾上后也只用于这个范围");
-      scopeText.textContent = `· ${shown}`;
+      // 没勾的规则也写出范围：勾上以后同样只用于这个文件夹（maple 12-06：规则绝不直接全局生效）。
+      scopeText.textContent = `· ${base}`;
       wide.hidden = Boolean(state.scope) || !state.checked;
     };
     change.addEventListener("click", () => {

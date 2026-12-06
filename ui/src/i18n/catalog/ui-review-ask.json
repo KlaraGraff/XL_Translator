@@ -135,10 +135,6 @@
     "en": "All files: every file you translate from now on will follow this.",
     "fr": "Tous les fichiers : chaque fichier traduit désormais suivra cette règle."
   },
-  "勾上后也只用于这个范围": {
-    "en": "if ticked, only within this scope",
-    "fr": "si coché, seulement dans ce périmètre"
-  },
   "改范围": {
     "en": "Change",
     "fr": "Modifier"
