@@ -1,0 +1,658 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>PDF 结果页 · 样张 2026-08-12（第二版：细行）</title>
+<style>
+/* ============================================================
+ * token —— 原样取自 ui/src/styles/tokens.css
+ * ============================================================ */
+:root{
+  color-scheme:light;
+  --accent-base:#5468ff; --ground:#f4f6fc; --ground-2:#ebeef8; --rail:#fbfcfe;
+  --surface:#fff; --surface-2:#f8fafe; --ink:#141a2e; --ink-2:#556080; --ink-3:#8a93ac;
+  --line:#e7ebf5; --line-2:#d9dfee; --accent:var(--accent-base); --accent-strong:#4353cc;
+  --on-accent:#fff; --tint:#f0f1ff; --tint-line:#ccd2ff; --tint-ink:#404fc2;
+  --ok:#12a366; --ok-t:#e2f4ed; --ok-l:#b3e2ce;
+  --warn:#c77a00; --warn-t:#f8eede; --warn-l:#edd4ad;
+  --danger:#e5484d; --danger-t:#fdebec; --danger-l:#f5bfc1;
+  --ring:#a9b3ff; --ring-soft:rgb(84 104 255/18%);
+  --sh-sm:0 1px 2px rgb(24 34 66/5%);
+  --sh-md:0 1px 2px rgb(24 34 66/5%),0 10px 26px -14px rgb(30 45 90/20%);
+  --sh-lg:0 2px 4px rgb(24 34 66/6%),0 24px 48px -22px rgb(30 45 90/30%);
+  --r-lg:15px; --r-md:12px; --r-sm:9px;
+  --font:-apple-system,BlinkMacSystemFont,"SF Pro Text","Segoe UI","PingFang SC","Microsoft YaHei","Noto Sans SC",system-ui,sans-serif;
+  --mono:ui-monospace,"SF Mono","Cascadia Code",Menlo,Consolas,monospace;
+}
+:root[data-theme="dark"]{
+  color-scheme:dark;
+  --ground:#0c1019; --ground-2:#090d15; --rail:#10151f; --surface:#151b28; --surface-2:#1a2130;
+  --ink:#eaedf7; --ink-2:#a4aec7; --ink-3:#6b7590; --line:#242c3e; --line-2:#313a50;
+  --accent:#8090ff; --accent-strong:var(--accent-base); --on-accent:#0b0f1a;
+  --tint:#1b223b; --tint-line:#283268; --tint-ink:#a0acff;
+  --ok:#3dd68c; --ok-t:#192e2a; --ok-l:#2d594c;
+  --warn:#e8a33d; --warn-t:#31281d; --warn-l:#655039;
+  --danger:#ff6369; --danger-t:#331b20; --danger-l:#5e3038;
+  --ring:#5b6bd6; --ring-soft:rgb(128 144 255/22%);
+  --sh-sm:0 1px 2px rgb(0 0 0/40%);
+  --sh-md:0 1px 2px rgb(0 0 0/40%),0 10px 26px -14px rgb(0 0 0/55%);
+  --sh-lg:0 2px 4px rgb(0 0 0/45%),0 24px 48px -22px rgb(0 0 0/65%);
+}
+
+*{box-sizing:border-box;margin:0;padding:0}
+body{background:var(--ground-2);color:var(--ink);font-family:var(--font);font-size:13.5px;
+  line-height:1.55;-webkit-font-smoothing:antialiased;padding:0 0 90px}
+svg.ic{width:18px;height:18px;flex:none;stroke:currentColor;fill:none;stroke-width:1.8;
+  stroke-linecap:round;stroke-linejoin:round}
+svg.ic.sm{width:15px;height:15px}
+
+/* ---------- 陈列脚手架（不进产品） ---------- */
+.board-bar{position:sticky;top:0;z-index:50;display:flex;align-items:center;gap:12px;flex-wrap:wrap;
+  padding:12px 26px;background:var(--surface);border-bottom:1px solid var(--line);box-shadow:var(--sh-sm)}
+.board-bar b{font-size:14px;font-weight:650}
+.jump{display:flex;gap:5px;flex-wrap:wrap}
+.jump a{font-size:11.5px;color:var(--ink-2);text-decoration:none;border:1px solid var(--line-2);
+  border-radius:99px;padding:3px 10px;background:var(--surface)}
+.jump a:hover{background:var(--surface-2);color:var(--ink)}
+.theme-btn{font:inherit;font-size:12px;height:28px;padding:0 12px;border-radius:7px;
+  border:1px solid var(--line-2);background:var(--surface);color:var(--ink);cursor:pointer}
+.sec{max-width:1180px;margin:0 auto;padding:34px 26px 0}
+.sec>h2{font-size:15.5px;font-weight:650;margin-bottom:4px}
+.sec>h2 i{font-style:normal;color:var(--ink-3);font-weight:500;font-size:12.5px;margin-left:8px}
+.sec>.desc{font-size:12.5px;color:var(--ink-2);max-width:840px;margin-bottom:14px;line-height:1.75}
+.frame{background:var(--ground);border:1px solid var(--line-2);border-radius:var(--r-lg);
+  padding:18px;box-shadow:var(--sh-md);overflow:hidden}
+.note-x{font-size:12px;color:var(--ink-3);margin-top:9px;line-height:1.75}
+.note-x b{color:var(--ink-2);font-weight:600}
+.note-x code{font-family:var(--mono);font-size:11px;background:var(--surface-2);
+  border:1px solid var(--line);border-radius:5px;padding:0 4px}
+
+/* ---------- 产品组件（取自 ui/src/styles/app.css） ---------- */
+.chip{display:inline-flex;align-items:center;gap:4px;height:20px;padding:0 8px;border-radius:99px;
+  font-size:11px;font-weight:600;border:1px solid var(--line-2);background:var(--surface-2);color:var(--ink-2);flex:none}
+.chip.ok{background:var(--ok-t);border-color:var(--ok-l);color:var(--ok)}
+.chip.warn{background:var(--warn-t);border-color:var(--warn-l);color:var(--warn)}
+.chip.dgr{background:var(--danger-t);border-color:var(--danger-l);color:var(--danger)}
+.btn{display:inline-flex;align-items:center;gap:6px;height:32px;padding:0 13px;border-radius:var(--r-sm);
+  border:1px solid var(--line-2);background:var(--surface);color:var(--ink);font-size:12.5px;
+  font-weight:550;cursor:pointer}
+.btn:hover{background:var(--surface-2)}
+.btn.pri{background:var(--accent);border-color:var(--accent);color:var(--on-accent)}
+.btn.pri:hover{background:var(--accent-strong)}
+.btn.dgr{background:var(--danger);border-color:var(--danger);color:#fff}
+.btn.mini{height:24px;padding:0 9px;font-size:11.5px;border-radius:7px}
+.linklike{color:var(--accent);cursor:pointer;font-size:12px;flex:none}
+.linklike:hover{text-decoration:underline}
+.linklike.disabled{color:var(--ink-3);cursor:not-allowed}
+.linklike.disabled:hover{text-decoration:none}
+
+.banner{display:flex;align-items:center;gap:12px;padding:12px 16px;border-radius:var(--r-lg);
+  border:1px solid var(--ok-l);background:var(--ok-t);color:var(--ok);margin-bottom:14px}
+.banner .btxt{flex:1;min-width:0}
+.banner .btxt b{display:block;font-size:13.5px;font-weight:650;color:var(--ink)}
+.banner .btxt span{font-size:12px;color:var(--ink-2)}
+.banner .x{border:none;background:none;color:var(--ink-3);cursor:pointer;padding:2px}
+
+/* ============================================================
+ * 结果页本体
+ * ============================================================ */
+.res-bar{display:flex;align-items:center;gap:10px;flex-wrap:wrap;padding:10px 14px;
+  border-bottom:1px solid var(--line)}
+.res-bar .t{font-size:13px;font-weight:650}
+.res-bar .sub{font-size:12px;color:var(--ink-2)}
+.res-bar .sp{flex:1}
+.filters{display:flex;gap:4px;background:var(--surface-2);border:1px solid var(--line);
+  border-radius:99px;padding:2px}
+.filters .f{font:inherit;font-size:11.5px;height:22px;padding:0 11px;border:none;border-radius:99px;
+  background:none;color:var(--ink-2);cursor:pointer}
+.filters .f.on{background:var(--surface);color:var(--ink);font-weight:600;box-shadow:var(--sh-sm)}
+
+.res-list{flex:1;min-height:0;overflow:auto;padding:10px 12px;display:flex;flex-direction:column;gap:10px}
+
+/* flex:none 是必须的：.res-list 是列向 flex，弹性项默认会被压到比内容还矮，
+   限高的展开区会被外层再压一次、末行被 overflow:hidden 裁掉半行。 */
+.rfile{flex:none;border:1px solid var(--line);border-radius:var(--r-md);background:var(--surface);overflow:hidden}
+.rfile.open{border-color:var(--tint-line)}
+.rfile-head{display:flex;align-items:center;gap:10px;padding:9px 12px;cursor:pointer;
+  background:var(--surface);position:sticky;top:0;z-index:2}
+.rfile.open .rfile-head{background:var(--tint);border-bottom:1px solid var(--tint-line)}
+.rfile-head:hover{background:var(--surface-2)}
+.rfile.open .rfile-head:hover{background:var(--tint)}
+.rfile-head .caret{transition:transform .16s ease;color:var(--ink-3)}
+.rfile.open .caret{transform:rotate(90deg)}
+.rfile-head .nm{flex:1;min-width:0;font-size:13px;font-weight:600;overflow:hidden;
+  text-overflow:ellipsis;white-space:nowrap}
+.rfile-head .meta{font-size:11.5px;color:var(--ink-3);white-space:nowrap}
+.rfile-chips{display:flex;gap:5px}
+
+.rfile-body{display:none}
+.rfile.open .rfile-body{display:block}
+.pages{display:flex;flex-direction:column;overscroll-behavior:contain}
+/* 空间不够时由脚本加上 .capped 并写死一个 max-height（= 分到的空间，不少于 5 行） */
+.pages.capped{overflow-y:auto}
+:root{--pgrow:32px}
+
+/* 单页行 —— 一条细横条，不放缩略图 */
+.prow{display:flex;align-items:center;gap:10px;height:var(--pgrow);padding:0 12px;
+  border-top:1px solid var(--line);font-size:12.5px}
+.prow:first-child{border-top:none}
+.prow:hover{background:var(--surface-2)}
+.prow .pno{width:60px;flex:none;color:var(--ink);font-weight:550}
+.prow .pdesc{flex:1;min-width:0;color:var(--ink-2);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.prow .sp{flex:1}
+
+.cap-note{display:flex;align-items:center;gap:6px;padding:5px 12px;border-top:1px solid var(--line);
+  background:var(--surface-2);font-size:11.5px;color:var(--ink-3)}
+.cap-note .sp{flex:1}
+
+.res-foot{display:flex;align-items:center;gap:8px;padding:10px 14px;border-top:1px solid var(--line);
+  background:var(--surface)}
+.res-foot .sp{flex:1}
+.res-foot .hint{font-size:11.5px;color:var(--ink-3)}
+
+.empty{padding:40px 20px;text-align:center;color:var(--ink-3)}
+.empty b{display:block;font-size:13.5px;color:var(--ink-2);font-weight:600;margin-bottom:4px}
+.empty p{font-size:12px;max-width:440px;margin:0 auto}
+
+/* 模态 */
+.modal{width:min(420px,92vw);background:var(--surface);border:1px solid var(--line);
+  border-radius:var(--r-lg);box-shadow:var(--sh-lg);overflow:hidden;margin:0 auto}
+.modal.wide{width:min(920px,92vw)}
+.mhead{display:flex;align-items:center;gap:9px;padding:13px 16px;border-bottom:1px solid var(--line)}
+.mhead b{font-size:13.5px;font-weight:650}
+.mhead .sp{flex:1}
+.mbody{padding:14px 16px;font-size:12.5px;color:var(--ink-2);line-height:1.75}
+.mfoot{display:flex;align-items:center;gap:8px;padding:11px 16px;border-top:1px solid var(--line);
+  background:var(--surface-2)}
+.mfoot .sp{flex:1}
+.cmp{display:flex;gap:14px;padding:14px 16px}
+.cmp-col{flex:1;min-width:0;display:flex;flex-direction:column;gap:6px}
+.cmp-col .lb{font-size:11.5px;font-weight:600;color:var(--ink-3)}
+.cmp-box{border:1px solid var(--line);border-radius:8px;background:var(--ground-2);height:380px;
+  overflow:hidden;padding:16px 18px}
+/* 假页面内容（样张专用，产品里是真实页图） */
+.pg{display:flex;flex-direction:column;gap:6px}
+.pg .ln{height:6px;border-radius:2px;background:#9aa3bd;opacity:.5}
+.pg .ln.h{height:12px;opacity:.75;margin-bottom:5px}
+.pg .tbl{margin-top:8px;border:1px solid var(--line-2);border-radius:3px;height:150px;
+  background:repeating-linear-gradient(to bottom,transparent 0 11px,var(--line) 11px 12px)}
+.cmp-col.dst .pg .ln{background:#8fa7d6}
+
+.panel{height:520px;display:flex;flex-direction:column;background:var(--surface);
+  border:1px solid var(--line);border-radius:var(--r-lg);box-shadow:var(--sh-sm);overflow:hidden}
+/* 第 2、3 屏要演示「装得下就全展示 / 装不下就平分」，面板必须真的有那么高，
+   否则演示的是溢出而不是规则。730px 约等于窗口最大化时左栏拿到的高度。 */
+.panel.tall{height:730px}
+</style>
+</head>
+<body>
+
+<div class="board-bar">
+  <b>PDF 结果页 · 样张（第二版）</b>
+  <span style="font-size:12px;color:var(--ink-3)">2026-08-12 · 页行改成细横条，看图只走「全尺寸对比」</span>
+  <div style="flex:1"></div>
+  <nav class="jump">
+    <a href="#s1">1 收起</a><a href="#s2">2 全展开</a><a href="#s3">3 空间不够</a>
+    <a href="#s4">4 只看疑点</a><a href="#s5">5 异常空态</a><a href="#s6">6 全尺寸对比</a>
+    <a href="#s7">7 重新生成</a>
+  </nav>
+  <button class="theme-btn" onclick="document.documentElement.dataset.theme=document.documentElement.dataset.theme==='dark'?'':'dark'">切换深色</button>
+</div>
+
+<!-- ============================ 1 ============================ -->
+<section class="sec" id="s1">
+  <h2>1 · 结果页：刚翻完，全部收起<i>替代原来的「回到文件清单」</i></h2>
+  <p class="desc">
+    PDF 任务跑到终态后，左栏不再退回扫描出来的文件清单（那份清单说的是「准备翻什么」，翻完之后已经是旧闻），
+    直接换成这一屏：每个产出文件一行，行上先给结论——多少页、通过多少、几页要看。点行展开。
+  </p>
+  <div class="frame">
+    <div class="banner">
+      <svg class="ic" viewBox="0 0 24 24"><path d="M20 6 9 17l-5-5"/></svg>
+      <div class="btxt"><b>3 个文件已翻译完成</b><span>共 96 页 · 2 页建议复核 · 用时 6 分 12 秒</span></div>
+      <button class="x">✕</button>
+    </div>
+    <div class="panel">
+      <div class="res-bar">
+        <span class="t">翻译结果</span><span class="sub">3 个文件 · 96 页</span>
+        <div class="sp"></div>
+        <div class="filters"><button class="f on">全部页</button><button class="f">只看疑点 3</button></div>
+        <span class="linklike">全部展开</span>
+      </div>
+      <div class="res-list">
+        <div class="rfile">
+          <div class="rfile-head">
+            <svg class="ic sm caret" viewBox="0 0 24 24"><path d="m9 18 6-6-6-6"/></svg>
+            <span class="nm">投标文件_技术标.pdf</span>
+            <div class="rfile-chips"><span class="chip ok">42 页通过</span></div>
+            <span class="meta">42 页 · 3.8 MB</span><span class="linklike">打开</span>
+          </div>
+          <div class="rfile-body"></div>
+        </div>
+        <div class="rfile">
+          <div class="rfile-head">
+            <svg class="ic sm caret" viewBox="0 0 24 24"><path d="m9 18 6-6-6-6"/></svg>
+            <span class="nm">设备清单_附表三.pdf</span>
+            <div class="rfile-chips"><span class="chip ok">36 页通过</span><span class="chip warn">2 页建议复核</span></div>
+            <span class="meta">38 页 · 2.1 MB</span><span class="linklike">打开</span>
+          </div>
+          <div class="rfile-body"></div>
+        </div>
+        <div class="rfile">
+          <div class="rfile-head">
+            <svg class="ic sm caret" viewBox="0 0 24 24"><path d="m9 18 6-6-6-6"/></svg>
+            <span class="nm">现场安全须知.pdf</span>
+            <div class="rfile-chips"><span class="chip ok">15 页通过</span><span class="chip">1 页按幅面跳过</span></div>
+            <span class="meta">16 页 · 0.9 MB</span><span class="linklike">打开</span>
+          </div>
+          <div class="rfile-body"></div>
+        </div>
+      </div>
+      <div class="res-foot">
+        <button class="btn pri"><svg class="ic sm" viewBox="0 0 24 24"><path d="M3 7h6l2 2h10v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></svg>打开输出目录</button>
+        <button class="btn">查看完整报告</button>
+        <div class="sp"></div>
+        <span class="hint">结果保留到下一次开始翻译</span>
+        <button class="btn">再翻一批</button>
+      </div>
+    </div>
+    <p class="note-x">
+      <b>「再翻一批」不能省：</b>结果页盖住了原来选文件的界面，不留出口就翻不了第二批。点它才清空结果、回到来源选择。<br>
+      <b>横幅可以关，结果页不跟着关</b>——横幅是一句通知，结果页是这一屏的正文。
+    </p>
+  </div>
+</section>
+
+<!-- ============================ 2 ============================ -->
+<section class="sec" id="s2">
+  <h2>2 · 展开：一页一条细横条<i>页图一律走「全尺寸对比」</i></h2>
+  <p class="desc">
+    每页 32px 高：页码、结论、一句说明、一个「全尺寸对比」。不放缩略图——缩略图小到看得清版式就得 100px 以上高，
+    一页顶四行，一个 38 页的文件展开就是一面墙。要看图点「全尺寸对比」，那里是整页大图（第 6 屏）。<br>
+    这么一改，装得下的页数从 4 页变成十几页，多数文件<b>一次就能全铺开</b>，下一屏那套限高规则很少用得上。
+  </p>
+  <div class="frame">
+    <div class="panel tall">
+      <div class="res-bar">
+        <span class="t">翻译结果</span><span class="sub">3 个文件 · 96 页</span>
+        <div class="sp"></div>
+        <div class="filters"><button class="f on">全部页</button><button class="f">只看疑点 3</button></div>
+        <span class="linklike">全部收起</span>
+      </div>
+      <div class="res-list">
+        <div class="rfile open">
+          <div class="rfile-head">
+            <svg class="ic sm caret" viewBox="0 0 24 24"><path d="m9 18 6-6-6-6"/></svg>
+            <span class="nm">现场安全须知.pdf</span>
+            <div class="rfile-chips"><span class="chip ok">15 页通过</span><span class="chip">1 页按幅面跳过</span></div>
+            <span class="meta">16 页 · 0.9 MB</span><span class="linklike">打开</span>
+          </div>
+          <div class="rfile-body"><div class="pages" id="fullpages"></div></div>
+        </div>
+        <div class="rfile">
+          <div class="rfile-head">
+            <svg class="ic sm caret" viewBox="0 0 24 24"><path d="m9 18 6-6-6-6"/></svg>
+            <span class="nm">设备清单_附表三.pdf</span>
+            <div class="rfile-chips"><span class="chip ok">36 页通过</span><span class="chip warn">2 页建议复核</span></div>
+            <span class="meta">38 页</span><span class="linklike">打开</span>
+          </div>
+          <div class="rfile-body"></div>
+        </div>
+      </div>
+      <div class="res-foot">
+        <button class="btn pri">打开输出目录</button><button class="btn">查看完整报告</button>
+        <div class="sp"></div><button class="btn">再翻一批</button>
+      </div>
+    </div>
+    <p class="note-x">
+      <b>没产出页图的页也占一行</b>（第 9 页，按幅面跳过）——少一行会让人以为文件只有 15 页。
+      它的「全尺寸对比」是灰的，点上去有原因，不会打开一个空白框。
+    </p>
+  </div>
+</section>
+
+<!-- ============================ 3 ============================ -->
+<section class="sec" id="s3">
+  <h2>3 · 空间不够：展开区平分空间，最少 5 页<i>这一屏实测每个分到 7 页</i></h2>
+  <p class="desc">
+    你原来的规则是「装不下就统一限成 5 页」。行变细之后我建议把 5 页从<b>上限</b>改成<b>下限</b>：
+    装不下时几个展开区平分列表的可视空间（向下取整到整行，末行不切一半），谁也不超出面板——
+    所以<b>外层列表根本不会滚，只有各自框内在滚</b>，两层滚动条的问题就没有了。
+    5 页是保底：展开到四五个文件、平分下来不足 5 页时才让外层开始滚。<br>
+    按老规则，这两个文件在这块空位里各只显示 5 页 = 160px，各剩 64px 空着；现在各显示 7 页，空位吃干净。
+  </p>
+  <div class="frame">
+    <div class="panel tall">
+      <div class="res-bar">
+        <span class="t">翻译结果</span><span class="sub">3 个文件 · 96 页</span>
+        <div class="sp"></div>
+        <div class="filters"><button class="f on">全部页</button><button class="f">只看疑点 3</button></div>
+        <span class="linklike">全部收起</span>
+      </div>
+      <div class="res-list">
+        <div class="rfile open">
+          <div class="rfile-head">
+            <svg class="ic sm caret" viewBox="0 0 24 24"><path d="m9 18 6-6-6-6"/></svg>
+            <span class="nm">投标文件_技术标.pdf</span>
+            <div class="rfile-chips"><span class="chip ok">42 页通过</span></div>
+            <span class="meta">42 页</span><span class="linklike">打开</span>
+          </div>
+          <div class="rfile-body">
+            <div class="pages capped" id="cap1"></div>
+            <div class="cap-note">
+              <span>显示 7 页 / 共 42 页 · 框内可继续往下滚</span>
+              <span class="sp"></span><span class="linklike">只看这个文件</span>
+            </div>
+          </div>
+        </div>
+        <div class="rfile open">
+          <div class="rfile-head">
+            <svg class="ic sm caret" viewBox="0 0 24 24"><path d="m9 18 6-6-6-6"/></svg>
+            <span class="nm">设备清单_附表三.pdf</span>
+            <div class="rfile-chips"><span class="chip ok">36 页通过</span><span class="chip warn">2 页建议复核</span></div>
+            <span class="meta">38 页</span><span class="linklike">打开</span>
+          </div>
+          <div class="rfile-body">
+            <div class="pages capped" id="cap2"></div>
+            <div class="cap-note">
+              <span>显示 7 页 / 共 38 页 · 框内可继续往下滚</span>
+              <span class="sp"></span><span class="linklike">只看这个文件</span>
+            </div>
+          </div>
+        </div>
+      </div>
+      <div class="res-foot">
+        <button class="btn pri">打开输出目录</button><button class="btn">查看完整报告</button>
+        <div class="sp"></div><button class="btn">再翻一批</button>
+      </div>
+    </div>
+    <p class="note-x">
+      文件标题行 <code>sticky</code> 吸顶、<code>overscroll-behavior:contain</code>（框内滚到底不会顺势把外层带着滚）都留着，
+      是给「展开太多、外层也开始滚」那种情况兜底的。
+    </p>
+  </div>
+</section>
+
+<!-- ============================ 4 ============================ -->
+<section class="sec" id="s4">
+  <h2>4 · 只看疑点<i>我的建议：默认就停在这一档</i></h2>
+  <p class="desc">
+    96 页里要看的就那 3 页，逐页翻是把时间花在已经没问题的地方。切过来之后只留有结论要看的页——
+    建议复核、审核未通过、生成失败、按幅面跳过。全部通过的文件<b>留在列表里但标灰</b>，不是消失：消失会让人怀疑那个文件没翻出来。
+  </p>
+  <div class="frame">
+    <div class="panel" style="height:400px">
+      <div class="res-bar">
+        <span class="t">翻译结果</span><span class="sub">3 个文件 · 96 页 · 筛出 3 页</span>
+        <div class="sp"></div>
+        <div class="filters"><button class="f">全部页</button><button class="f on">只看疑点 3</button></div>
+      </div>
+      <div class="res-list">
+        <div class="rfile open">
+          <div class="rfile-head">
+            <svg class="ic sm caret" viewBox="0 0 24 24"><path d="m9 18 6-6-6-6"/></svg>
+            <span class="nm">设备清单_附表三.pdf</span>
+            <div class="rfile-chips"><span class="chip warn">2 页建议复核</span></div>
+            <span class="meta">38 页中的 2 页</span><span class="linklike">打开</span>
+          </div>
+          <div class="rfile-body"><div class="pages">
+            <div class="prow"><span class="pno">第 12 页</span><span class="chip warn">建议复核</span>
+              <span class="pdesc">译文已采用，但表格第 3 列译文溢出单元格</span><span class="linklike">全尺寸对比</span></div>
+            <div class="prow"><span class="pno">第 27 页</span><span class="chip warn">审核未通过 · 已采用</span>
+              <span class="pdesc">译文页比原页少一行，审核模型认为缺了一段</span><span class="linklike">全尺寸对比</span></div>
+          </div></div>
+        </div>
+        <div class="rfile open">
+          <div class="rfile-head">
+            <svg class="ic sm caret" viewBox="0 0 24 24"><path d="m9 18 6-6-6-6"/></svg>
+            <span class="nm">现场安全须知.pdf</span>
+            <div class="rfile-chips"><span class="chip">1 页按幅面跳过</span></div>
+            <span class="meta">16 页中的 1 页</span><span class="linklike">打开</span>
+          </div>
+          <div class="rfile-body"><div class="pages">
+            <div class="prow"><span class="pno">第 9 页</span><span class="chip">按幅面跳过</span>
+              <span class="pdesc">幅面超过 A4，未送翻译，原始内容已原样保留在输出文件中</span>
+              <span class="linklike disabled" title="该页按幅面跳过，没有生成页图">全尺寸对比</span></div>
+          </div></div>
+        </div>
+        <div class="rfile" style="opacity:.55">
+          <div class="rfile-head" style="cursor:default">
+            <svg class="ic sm" viewBox="0 0 24 24" style="color:var(--ink-3)"><path d="M20 6 9 17l-5-5"/></svg>
+            <span class="nm">投标文件_技术标.pdf</span>
+            <div class="rfile-chips"><span class="chip ok">42 页全部通过</span></div>
+            <span class="meta">没有要看的页</span><span class="linklike">打开</span>
+          </div>
+        </div>
+      </div>
+      <div class="res-foot"><button class="btn pri">打开输出目录</button><button class="btn">查看完整报告</button>
+        <div class="sp"></div><button class="btn">再翻一批</button></div>
+    </div>
+    <p class="note-x">这一屏三行就看完了，第 3 屏那套限高规则在这一档下基本用不到。</p>
+  </div>
+</section>
+
+<!-- ============================ 5 ============================ -->
+<section class="sec" id="s5">
+  <h2>5 · 异常与空态</h2>
+  <p class="desc">某个文件一页都没产出 ／ 整批失败 ／ 中止后只跑了一半。三种情况都还是结果页，不退回文件清单。</p>
+  <div class="frame">
+    <div style="display:flex;gap:16px;flex-wrap:wrap">
+      <div style="flex:1;min-width:330px">
+        <div class="panel" style="height:300px">
+          <div class="res-bar"><span class="t">翻译结果</span><span class="sub">2 个文件 · 1 个没有产出</span></div>
+          <div class="res-list">
+            <div class="rfile">
+              <div class="rfile-head">
+                <svg class="ic sm caret" viewBox="0 0 24 24"><path d="m9 18 6-6-6-6"/></svg>
+                <span class="nm">投标文件_技术标.pdf</span>
+                <div class="rfile-chips"><span class="chip ok">42 页通过</span></div>
+                <span class="meta">42 页</span><span class="linklike">打开</span>
+              </div>
+            </div>
+            <div class="rfile open">
+              <div class="rfile-head">
+                <svg class="ic sm caret" viewBox="0 0 24 24"><path d="m9 18 6-6-6-6"/></svg>
+                <span class="nm">扫描件_合同附件.pdf</span>
+                <div class="rfile-chips"><span class="chip dgr">没有产出</span></div>
+                <span class="meta">—</span><span class="linklike disabled">打开</span>
+              </div>
+              <div class="rfile-body">
+                <div class="empty" style="padding:22px 20px">
+                  <b>这个文件一页都没能生成</b>
+                  <p>文件是加密的，程序打不开它。去掉密码后重新翻译，或在完整报告里看这一条的原始错误。</p>
+                  <div style="margin-top:10px"><button class="btn mini">查看这个文件的日志</button></div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+        <p class="note-x"><b>没有产出的文件也占一行</b>，展开后是原因，不是空白。</p>
+      </div>
+      <div style="flex:1;min-width:330px">
+        <div class="panel" style="height:280px">
+          <div class="res-bar"><span class="t">翻译结果</span><span class="sub">没有产出</span></div>
+          <div class="res-list">
+            <div class="empty">
+              <b>这一批没有产出任何文件</b>
+              <p>3 个文件都在开始前就失败了。多半是同一个原因，完整报告里第一条日志会说明是哪一个。</p>
+              <div style="margin-top:12px;display:flex;gap:8px;justify-content:center">
+                <button class="btn">查看失败原因</button><button class="btn pri">重新选择来源</button>
+              </div>
+            </div>
+          </div>
+        </div>
+        <p class="note-x">全批失败时<b>不给「打开输出目录」</b>——点进去只有空目录（这条已经是现在横幅的规则，结果页沿用）。</p>
+      </div>
+    </div>
+    <div style="margin-top:16px">
+      <div class="panel" style="height:180px">
+        <div class="res-bar"><span class="t">翻译结果 · 已停止</span><span class="sub">已完成的页仍然可以看</span></div>
+        <div class="res-list">
+          <div class="rfile">
+            <div class="rfile-head">
+              <svg class="ic sm caret" viewBox="0 0 24 24"><path d="m9 18 6-6-6-6"/></svg>
+              <span class="nm">投标文件_技术标.pdf</span>
+              <div class="rfile-chips"><span class="chip ok">18 页通过</span><span class="chip">24 页未处理</span></div>
+              <span class="meta">42 页中的 18 页</span><span class="linklike">打开</span>
+            </div>
+          </div>
+        </div>
+      </div>
+      <p class="note-x">中止的任务也进结果页，卡片上直接写「42 页中的 18 页」。（标题里的状态词用「已停止」，跟安全停止那个按钮对齐，见提交 9cbb831。）</p>
+    </div>
+  </div>
+</section>
+
+<!-- ============================ 6 ============================ -->
+<section class="sec" id="s6">
+  <h2>6 · 全尺寸对比：唯一看图的地方<i>沿用现有模态，加翻页</i></h2>
+  <p class="desc">
+    点行末的「全尺寸对比」打开它。这个模态现在已经在用（<code>openPdfPageCompareModal</code>），结果页只是多了一个入口。
+    要加的只有<b>上一页 / 下一页</b>：从结果页点进来通常要连着看好几页，每看一页关掉再点一次太笨。
+  </p>
+  <div class="frame">
+    <div class="modal wide">
+      <div class="mhead">
+        <b>设备清单_附表三.pdf · 第 12 页</b>
+        <span class="chip warn">建议复核</span>
+        <div class="sp"></div>
+        <button class="btn mini">← 上一页</button><button class="btn mini">下一页 →</button>
+        <button class="btn mini">关闭</button>
+      </div>
+      <div class="cmp">
+        <div class="cmp-col"><div class="lb">原文</div>
+          <div class="cmp-box"><div class="pg"><div class="ln h" style="width:52%"></div><div class="ln" style="width:96%"></div><div class="ln" style="width:90%"></div><div class="tbl"></div><div class="ln" style="width:70%"></div></div></div>
+        </div>
+        <div class="cmp-col dst"><div class="lb">译文</div>
+          <div class="cmp-box"><div class="pg"><div class="ln h" style="width:72%"></div><div class="ln" style="width:98%"></div><div class="ln" style="width:94%"></div><div class="tbl" style="height:170px"></div><div class="ln" style="width:84%"></div></div></div>
+        </div>
+      </div>
+      <div class="mfoot"><span style="font-size:11.5px;color:var(--ink-3)">表格第 3 列译文溢出单元格</span>
+        <span class="sp"></span><span style="font-size:11.5px;color:var(--ink-3)">12 / 38</span></div>
+    </div>
+  </div>
+</section>
+
+<!-- ============================ 7 ============================ -->
+<section class="sec" id="s7">
+  <h2>7 · 「重新生成」<i>现在做不到，要不要做由你定</i></h2>
+  <p class="desc">
+    你问得对——<b>任务跑完之后「重新生成」是无效的</b>。后端只接受<b>暂停中</b>的任务的单页操作
+    （<code>api/task_manager.py</code>：任务已结束 → 拒绝；状态不是 paused → 拒绝）。
+    现在界面上那个按钮在终态是灰的、点不动，旁边挂着一句「任务已结束，仅可查看对比页图，不能再触发操作」。
+    所以它不是坏了，是这个功能压根没做。<br>
+    <b>我的建议：结果页这一版先不放这个按钮</b>——一个永远点不动的灰按钮只会让人反复去点。
+    真要做「翻完之后重生成某一页」，那是后端的一件独立的事：得把已经收尾的任务重新开出页面流水线，
+    重跑一页、覆盖页图、更新报告。工作量不小，但价值明确——结果页正是让人发现坏页的地方，发现了却只能整份重翻，很憋屈。
+    做不做、这一轮做还是下一轮做，你定。下面是真做出来会长什么样。
+  </p>
+  <div class="frame">
+    <div style="display:flex;gap:18px;flex-wrap:wrap;align-items:flex-start">
+      <div style="flex:1;min-width:340px">
+        <div class="panel" style="height:190px">
+          <div class="res-bar"><span class="t">做了之后：行末多一个入口</span></div>
+          <div class="res-list">
+            <div class="rfile open">
+              <div class="rfile-head" style="cursor:default">
+                <svg class="ic sm caret" viewBox="0 0 24 24"><path d="m9 18 6-6-6-6"/></svg>
+                <span class="nm">设备清单_附表三.pdf</span>
+                <div class="rfile-chips"><span class="chip warn">2 页建议复核</span></div>
+                <span class="meta">38 页</span>
+              </div>
+              <div class="rfile-body"><div class="pages">
+                <div class="prow"><span class="pno">第 12 页</span><span class="chip warn">建议复核</span>
+                  <span class="pdesc">表格第 3 列译文溢出单元格</span>
+                  <span class="linklike">全尺寸对比</span><span class="linklike">重新生成</span></div>
+                <div class="prow"><span class="pno">第 13 页</span><span class="chip tint" style="background:var(--tint);border-color:var(--tint-line);color:var(--tint-ink)">重新生成中</span>
+                  <span class="pdesc">正在重跑这一页，完成后会覆盖原来的译文页</span>
+                  <span class="linklike disabled">全尺寸对比</span><span class="linklike">取消</span></div>
+              </div></div>
+            </div>
+          </div>
+        </div>
+        <p class="note-x">重生成期间这一页是「重新生成中」，别的页照常能看；不锁整屏。</p>
+      </div>
+      <div style="flex:1;min-width:340px">
+        <div class="modal">
+          <div class="mhead">
+            <svg class="ic" viewBox="0 0 24 24" style="color:var(--warn)"><path d="M12 9v4m0 4h.01M10.3 3.9 1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0z"/></svg>
+            <b>重新生成第 12 页？</b>
+          </div>
+          <div class="mbody">
+            现在这一页的译文会被覆盖，覆盖之后取不回来。重新生成要再调用一次接口，按这一页的用量计费。
+            输出文件会跟着改写，如果你已经把它发出去了，记得重新发一份。
+          </div>
+          <div class="mfoot"><span class="sp"></span><button class="btn">取消</button><button class="btn dgr">覆盖并重新生成</button></div>
+        </div>
+        <p class="note-x">这是「危险操作确认」那一档：覆盖不可逆、要再花一次钱、还会改写已经交出去的文件，三条都得说。</p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<script>
+// 样张专用：造页行。产品里这些数据来自 /api/tasks/{id}/pdf-pages。
+const NOTE_OK = "版式一致，文本完整";
+function rowHtml(n, label, tone, desc, disabled){
+  return `<div class="prow">
+    <span class="pno">第 ${n} 页</span>
+    <span class="chip ${tone}">${label}</span>
+    <span class="pdesc">${desc}</span>
+    <span class="linklike${disabled?" disabled":""}">全尺寸对比</span>
+  </div>`;
+}
+// 第 2 屏：16 页全铺开
+const full = [];
+for (let i=1;i<=16;i++){
+  if (i===9) full.push(rowHtml(9,"按幅面跳过","","幅面超过 A4，未送翻译，原始内容已原样保留在输出文件中",true));
+  else if (i===5) full.push(rowHtml(5,"建议复核","warn","译文偏长，已强行缩排放进原位置，建议看一眼版面"));
+  else full.push(rowHtml(i,"通过","ok",NOTE_OK));
+}
+document.getElementById("fullpages").innerHTML = full.join("");
+
+// 第 3 屏：两个长文件，各自限高 = 平分空间（这里按样张写死，产品里由脚本量出来）
+function longRows(total, warnAt){
+  const out=[];
+  for (let i=1;i<=total;i++){
+    out.push(i===warnAt
+      ? rowHtml(i,"建议复核","warn","译文偏长，已强行缩排放进原位置")
+      : rowHtml(i,"通过","ok",NOTE_OK));
+  }
+  return out.join("");
+}
+document.getElementById("cap1").innerHTML = longRows(42, 7);
+document.getElementById("cap2").innerHTML = longRows(38, 12);
+
+// 平分可视空间：两个展开区各拿一半，且不少于 5 行。
+function layoutCapped(){
+  document.querySelectorAll(".res-list").forEach((list)=>{
+    const capped=[...list.querySelectorAll(".pages.capped")];
+    if(!capped.length) return;
+    const rowH=parseFloat(getComputedStyle(document.documentElement).getPropertyValue("--pgrow"));
+    let chrome=0;
+    [...list.children].forEach((rf)=>{
+      chrome+=rf.querySelector(".rfile-head").getBoundingClientRect().height;
+      const note=rf.querySelector(".cap-note");
+      if(note) chrome+=note.getBoundingClientRect().height;
+    });
+    const gaps=(list.children.length-1)*10;
+    const pad=20;
+    const avail=list.clientHeight-chrome-gaps-pad;
+    const each=Math.max(5*rowH, Math.floor(avail/capped.length/rowH)*rowH);
+    capped.forEach((c)=>{ c.style.maxHeight=each+"px"; });
+  });
+}
+layoutCapped();
+window.addEventListener("resize", layoutCapped);
+
+document.querySelectorAll(".rfile-head").forEach((h)=>{
+  h.addEventListener("click",(e)=>{
+    if (e.target.classList.contains("linklike")) return;
+    h.parentElement.classList.toggle("open");
+    layoutCapped();
+  });
+});
+</script>
+</body>
+</html>

@@ -1,0 +1,150 @@
+{
+  "已识别原文语言：{0}": {
+    "en": "Detected source language: {0}",
+    "fr": "Langue source détectée : {0}"
+  },
+  "未能确定": {
+    "en": "could not be determined",
+    "fr": "indéterminée"
+  },
+  "{0} · {1}": {
+    "en": "{0} · {1}",
+    "fr": "{0} · {1}"
+  },
+  "{0}、{1}": {
+    "en": "{0}, {1}",
+    "fr": "{0}, {1}"
+  },
+  "{0} 条文字由模型确认语种，其中 {1} 条已是目标语言，保留原文": {
+    "en": "{0} {0|text had its|texts had their} language confirmed by the model; {1} {1|was|were} already in the target language and {1|was|were} kept as is",
+    "fr": "{0} {0|texte a eu sa|textes ont eu leur} langue confirmée par le modèle ; {1} {1|était|étaient} déjà dans la langue cible et {1|a été conservé tel quel|ont été conservés tels quels}"
+  },
+  "已是目标语言": {
+    "en": "Already in the target language",
+    "fr": "Déjà dans la langue cible"
+  },
+  "图纸读取失败，出现了未预期的问题。": {
+    "en": "Could not read the drawing: an unexpected problem occurred.",
+    "fr": "Impossible de lire le plan : un problème inattendu est survenu."
+  },
+  "有 {0} 处译文缩到最小比例仍会压到旁边的文字或伸出图框": {
+    "en": "{0} {0|translation|translations} still {0|runs|run} into nearby text or past the frame at the minimum size",
+    "fr": "{0} {0|traduction chevauche|traductions chevauchent} encore le texte voisin ou {0|dépasse|dépassent} du cadre à la taille minimale"
+  },
+  "使用扫描时已转换好的图纸，跳过格式转换": {
+    "en": "Using the drawing converted during the scan; conversion skipped",
+    "fr": "Utilisation du plan converti lors de l'analyse ; conversion ignorée"
+  },
+  "图纸里有 {0} 处上次写入的双语译文，已先恢复原文再重新翻译": {
+    "en": "The drawing contains {0} bilingual {0|translation|translations} from a previous run; the source text was restored before translating again",
+    "fr": "Le plan contient {0} {0|traduction bilingue|traductions bilingues} d'une exécution précédente ; le texte d'origine a été rétabli avant de retraduire"
+  },
+  "锁定不翻译的图块和图层里有 {0} 处文字，保持原样": {
+    "en": "{0} {0|text|texts} in locked blocks and layers left unchanged",
+    "fr": "{0} {0|texte|textes} dans les blocs et calques verrouillés {0|laissé|laissés} tel quel"
+  },
+  "这张图里没有找到这些图块：{0}，请检查锁定名单是否写错": {
+    "en": "These blocks were not found in this drawing: {0}. Check the lock list for typos.",
+    "fr": "Ces blocs sont introuvables dans ce plan : {0}. Vérifiez la liste de verrouillage."
+  },
+  "这张图里没有找到这些图层：{0}，请检查锁定名单是否写错": {
+    "en": "These layers were not found in this drawing: {0}. Check the lock list for typos.",
+    "fr": "Ces calques sont introuvables dans ce plan : {0}. Vérifiez la liste de verrouillage."
+  },
+  "{0} 处译文缩到最小比例仍会压到旁边的文字或伸出图框，已列入报告，请复核": {
+    "en": "{0} {0|translation|translations} still {0|runs|run} into nearby text or past the frame at the minimum size and {0|is|are} listed in the report for review",
+    "fr": "{0} {0|traduction chevauche|traductions chevauchent} encore le texte voisin ou {0|dépasse|dépassent} du cadre à la taille minimale ; {0|elle est signalée|elles sont signalées} dans le rapport, à vérifier"
+  },
+  "- 缩到最小比例仍会压到旁边文字或伸出图框：{0} 处": {
+    "en": "- Still overlapping nearby text or past the frame at the minimum size: {0}",
+    "fr": "- Chevauche encore le texte voisin ou dépasse du cadre à la taille minimale : {0}"
+  },
+  "记忆库词条读取失败，本次仅整段复用已有译文，不在句中采用设定译法": {
+    "en": "Could not read the translation memory entries. This task only reuses whole-text translations and does not apply set translations inside sentences",
+    "fr": "Impossible de lire les entrées de la mémoire de traduction. Cette tâche réutilise uniquement les traductions de textes entiers et n'applique pas les traductions définies dans les phrases"
+  },
+  "记忆库中有 {0} 处文字对应按场景选用的词条，将随批附上候选译法，由模型结合文档说明选用": {
+    "en": "{0} {0|text matches|texts match} “By context” entries in the translation memory. The candidate translations are sent with each batch and the model chooses based on the document description",
+    "fr": "{0} {0|texte correspond|textes correspondent} à des entrées « Selon le contexte » de la mémoire de traduction. Les traductions candidates sont envoyées avec chaque lot et le modèle choisit d'après la description du document"
+  },
+  "记忆库：{0} 个词条将在句中出现时采用，翻译完成后核对": {
+    "en": "Translation memory: {0} {0|entry is|entries are} applied when they appear inside sentences and checked after translation",
+    "fr": "Mémoire de traduction : {0} {0|entrée est appliquée|entrées sont appliquées} lorsqu'elles apparaissent dans des phrases, puis vérifiées après la traduction"
+  },
+  "设定译法：{0}；重译 {1} 次后仍未采用，需人工复核。": {
+    "en": "Set translation: {0}; still not used after {1} {1|retry|retries}. Needs manual review.",
+    "fr": "Traduction définie : {0} ; toujours non utilisée après {1} {1|nouvelle tentative|nouvelles tentatives}. À vérifier manuellement."
+  },
+  "设定译法：{0}；未重译，需人工复核。": {
+    "en": "Set translation: {0}; not retranslated. Needs manual review.",
+    "fr": "Traduction définie : {0} ; non retraduit. À vérifier manuellement."
+  },
+  "需人工复核。": {
+    "en": "Needs manual review.",
+    "fr": "À vérifier manuellement."
+  },
+  "有 {0} 处译文未采用记忆库中的设定译法，已在输出文件中标记需复核，且不保存到记忆库": {
+    "en": "{0} {0|translation does|translations do} not use the set translation from the translation memory. {0|It is|They are} marked for review in the output file and not saved to the translation memory",
+    "fr": "{0} {0|traduction n'utilise|traductions n'utilisent} pas la traduction définie dans la mémoire de traduction. {0|Elle est marquée|Elles sont marquées} à vérifier dans le fichier de sortie et {0|n'est|ne sont} pas {0|enregistrée|enregistrées} dans la mémoire de traduction"
+  },
+  "记忆库：已自动保存 {0} 个短词在本文档场景中的译法，备注取自文档说明": {
+    "en": "Translation memory: saved the translations of {0} short {0|word|words} in this document's context automatically, with notes taken from the document description",
+    "fr": "Mémoire de traduction : les traductions de {0} {0|mot court|mots courts} dans le contexte de ce document ont été enregistrées automatiquement, avec des notes issues de la description du document"
+  },
+  "记忆库尚未完成结构升级，暂时不能为同一原文保存带备注的词条。请重启应用后重试。": {
+    "en": "The translation memory has not finished upgrading, so entries with a note cannot yet be saved for the same source text. Restart the app and try again.",
+    "fr": "La mise à niveau de la mémoire de traduction n'est pas terminée : impossible pour l'instant d'enregistrer une entrée avec note pour le même texte source. Redémarrez l'application puis réessayez."
+  },
+  "记忆库：{0} 处整段旧译文未采用当前的设定译法，本次重新翻译": {
+    "en": "Translation memory: {0} saved whole-text {0|translation does|translations do} not use the current set translation and will be retranslated",
+    "fr": "Mémoire de traduction : {0} {0|traduction enregistrée n'utilise|traductions enregistrées n'utilisent} pas la traduction définie actuelle et {0|sera retraduite|seront retraduites}"
+  },
+  "扩展类型参数": {
+    "en": "Extension type settings",
+    "fr": "Paramètres des types d'extension"
+  },
+  "至少保留一种翻译类型显示在侧栏。": {
+    "en": "Keep at least one translation type in the sidebar.",
+    "fr": "Gardez au moins un type de traduction dans la barre latérale."
+  },
+  "状态：[阶段 2/{0}] 正在为反复出现的词确定统一译法…": {
+    "en": "Status: [Step 2/{0}] Setting one translation for recurring words…",
+    "fr": "État : [Étape 2/{0}] Harmonisation de la traduction des termes récurrents…"
+  },
+  "统一用词：记忆库清洗模型为文中反复出现的 {0} 个词确定了统一译法，将随批附上": {
+    "en": "Harmonized terms: the memory cleanup model set one translation for {0} recurring {0|word|words}; {0|it|they} will be sent with the batches",
+    "fr": "Termes harmonisés : le modèle de nettoyage de la mémoire a fixé une traduction unique pour {0} {0|terme récurrent|termes récurrents}, {0|envoyée|envoyées} avec les lots"
+  },
+  "统一用词：文档翻译模型为文中反复出现的 {0} 个词确定了统一译法，将随批附上": {
+    "en": "Harmonized terms: the document translation model set one translation for {0} recurring {0|word|words}; {0|it|they} will be sent with the batches",
+    "fr": "Termes harmonisés : le modèle de traduction de documents a fixé une traduction unique pour {0} {0|terme récurrent|termes récurrents}, {0|envoyée|envoyées} avec les lots"
+  },
+  "统一用词：文本翻译模型为文中反复出现的 {0} 个词确定了统一译法，将随批附上": {
+    "en": "Harmonized terms: the text translation model set one translation for {0} recurring {0|word|words}; {0|it|they} will be sent with the batches",
+    "fr": "Termes harmonisés : le modèle de traduction de texte a fixé une traduction unique pour {0} {0|terme récurrent|termes récurrents}, {0|envoyée|envoyées} avec les lots"
+  },
+  "统一用词：记忆库清洗模型未能确定译法，改用文档翻译模型。原因：{0}": {
+    "en": "Harmonized terms: the memory cleanup model could not set the translations; using the document translation model instead. Reason: {0}",
+    "fr": "Termes harmonisés : le modèle de nettoyage de la mémoire n'a pas pu fixer les traductions ; le modèle de traduction de documents prend le relais. Raison : {0}"
+  },
+  "统一用词：记忆库清洗模型未能确定译法，改用文本翻译模型。原因：{0}": {
+    "en": "Harmonized terms: the memory cleanup model could not set the translations; using the text translation model instead. Reason: {0}",
+    "fr": "Termes harmonisés : le modèle de nettoyage de la mémoire n'a pas pu fixer les traductions ; le modèle de traduction de texte prend le relais. Raison : {0}"
+  },
+  "统一用词：未能确定译法，按常规方式继续翻译。原因：{0}": {
+    "en": "Harmonized terms: no translations could be set; translation continues as usual. Reason: {0}",
+    "fr": "Termes harmonisés : aucune traduction n'a pu être fixée ; la traduction se poursuit normalement. Raison : {0}"
+  },
+  "模型的回复格式不正确。": {
+    "en": "The model's reply was not in the expected format.",
+    "fr": "La réponse du modèle n'était pas au format attendu."
+  },
+  "请求没有成功。": {
+    "en": "The request did not succeed.",
+    "fr": "La requête n'a pas abouti."
+  },
+  "记忆库：已自动保存 {0} 个统一用词的译法，并附上适用场景备注": {
+    "en": "Translation memory: saved the translations of {0} harmonized {0|term|terms} automatically, with notes describing the context",
+    "fr": "Mémoire de traduction : les traductions de {0} {0|terme harmonisé|termes harmonisés} ont été enregistrées automatiquement, avec des notes décrivant le contexte"
+  }
+}

@@ -1,0 +1,22 @@
+{
+  "还差一步：连接翻译模型": {
+    "en": "One step left: connect a translation model",
+    "fr": "Encore une étape : connecter un modèle de traduction"
+  },
+  "连上文本翻译模型就能开始翻译。现在拖进文件也只能读取，不能开始。": {
+    "en": "Connect a text translation model to start translating. Files you drop in now can be read, but not translated.",
+    "fr": "Connectez un modèle de traduction de texte pour commencer. Les fichiers déposés maintenant peuvent être lus, mais pas traduits."
+  },
+  "连接模型": {
+    "en": "Connect model",
+    "fr": "Connecter un modèle"
+  },
+  "还没有连接翻译模型：按页自动选择要用它才能开始。连上以后，这里会列出每类页面怎么翻。": {
+    "en": "No translation model is connected yet. “Auto per page” needs one before it can start. Once it is connected, this panel lists how each kind of page will be translated.",
+    "fr": "Aucun modèle de traduction n'est encore connecté. « Automatique par page » en a besoin pour démarrer. Une fois connecté, ce panneau indique comment chaque type de page sera traduit."
+  },
+  "去连接 ↗": {
+    "en": "Connect ↗",
+    "fr": "Connecter ↗"
+  }
+}

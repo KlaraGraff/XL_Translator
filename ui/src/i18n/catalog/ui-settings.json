@@ -1,0 +1,1758 @@
+{
+  "测试于 {0}": {
+    "en": "Tested {0}",
+    "fr": "Testé le {0}"
+  },
+  "文本翻译（Excel / Word / CAD）": {
+    "en": "Text translation (Excel / Word / CAD)",
+    "fr": "Traduction de texte (Excel / Word / CAD)"
+  },
+  "PDF 与图片翻译": {
+    "en": "PDF & image translation",
+    "fr": "Traduction PDF et images"
+  },
+  "图像翻译": {
+    "en": "Image translation",
+    "fr": "Traduction d'images"
+  },
+  "图像翻译审核": {
+    "en": "Image translation review",
+    "fr": "Vérification des images"
+  },
+  "OpenAI 兼容": {
+    "en": "OpenAI-compatible",
+    "fr": "Compatible OpenAI"
+  },
+  "智谱 GLM": {
+    "en": "Zhipu GLM",
+    "fr": "Zhipu GLM"
+  },
+  "阿里百炼": {
+    "en": "Alibaba Cloud Model Studio",
+    "fr": "Alibaba Cloud Model Studio"
+  },
+  "硅基流动": {
+    "en": "SiliconFlow",
+    "fr": "SiliconFlow"
+  },
+  "自定义本地服务": {
+    "en": "Custom local service",
+    "fr": "Service local personnalisé"
+  },
+  "当前服务商无需填写 Base URL": {
+    "en": "This provider does not require a Base URL",
+    "fr": "Ce fournisseur ne nécessite pas de Base URL"
+  },
+  "清空任务记录？": {
+    "en": "Clear task history?",
+    "fr": "Effacer l'historique des tâches ?"
+  },
+  "将删除任务中心里的任务记录，不会删除任何翻译结果。": {
+    "en": "This deletes the task history in the Task center. No translated files are deleted.",
+    "fr": "L'historique du Centre des tâches sera supprimé. Aucun fichier traduit ne sera supprimé."
+  },
+  "清空任务记录": {
+    "en": "Clear task history",
+    "fr": "Effacer l'historique"
+  },
+  "清空运行日志？": {
+    "en": "Clear activity logs?",
+    "fr": "Effacer les journaux d'activité ?"
+  },
+  "将删除 Translator 的运行日志，不会删除诊断记录、源文件或翻译结果。": {
+    "en": "This deletes Translator's activity logs. Diagnostics, source files and translated files are kept.",
+    "fr": "Les journaux d'activité de Translator seront supprimés. Les diagnostics, fichiers source et fichiers traduits sont conservés."
+  },
+  "清空日志": {
+    "en": "Clear logs",
+    "fr": "Effacer les journaux"
+  },
+  "清空全部诊断？": {
+    "en": "Clear all diagnostics?",
+    "fr": "Effacer tous les diagnostics ?"
+  },
+  "将删除所有本地诊断记录。已导出的 ZIP 文件不会被删除。": {
+    "en": "All local diagnostic records will be deleted. Exported ZIP files are kept.",
+    "fr": "Tous les diagnostics locaux seront supprimés. Les fichiers ZIP déjà exportés sont conservés."
+  },
+  "清空诊断": {
+    "en": "Clear diagnostics",
+    "fr": "Effacer les diagnostics"
+  },
+  "删除全部 API 密钥？": {
+    "en": "Delete all API keys?",
+    "fr": "Supprimer toutes les clés API ?"
+  },
+  "将删除 Translator 保存的所有服务商密钥。有任务在运行时不能执行此操作。": {
+    "en": "All provider keys saved by Translator will be deleted. This cannot be done while a task is running.",
+    "fr": "Toutes les clés de fournisseur enregistrées par Translator seront supprimées. Cette opération est impossible pendant l'exécution d'une tâche."
+  },
+  "删除全部密钥": {
+    "en": "Delete all keys",
+    "fr": "Supprimer les clés"
+  },
+  "重置设置？": {
+    "en": "Reset settings?",
+    "fr": "Réinitialiser les paramètres ?"
+  },
+  "将恢复默认设置，API 密钥、记忆库和翻译结果都会保留。": {
+    "en": "Default settings will be restored. API keys, translation memory and translated files are kept.",
+    "fr": "Les paramètres par défaut seront rétablis. Les clés API, la mémoire de traduction et les fichiers traduits sont conservés."
+  },
+  "重置设置": {
+    "en": "Reset settings",
+    "fr": "Réinitialiser"
+  },
+  "清空记忆库？": {
+    "en": "Clear translation memory?",
+    "fr": "Vider la mémoire de traduction ?"
+  },
+  "此操作不会删除翻译结果。建议先在记忆库页面导出一份完整备份。": {
+    "en": "Translated files are not affected. Exporting a full backup from the Translation memory page first is recommended.",
+    "fr": "Les fichiers traduits ne sont pas affectés. Exportez d'abord une sauvegarde complète depuis la page Mémoire de traduction."
+  },
+  "清空记忆库": {
+    "en": "Clear memory",
+    "fr": "Vider la mémoire"
+  },
+  "完整重置本地数据？": {
+    "en": "Reset all local data?",
+    "fr": "Réinitialiser toutes les données locales ?"
+  },
+  "仅删除 Translator 自身保存的数据；应用本身、源文件和翻译结果均不会被删除。": {
+    "en": "Only data saved by Translator itself is deleted. The app, source files and translated files are kept.",
+    "fr": "Seules les données enregistrées par Translator sont supprimées. L'application, les fichiers source et les fichiers traduits sont conservés."
+  },
+  "完整重置": {
+    "en": "Full reset",
+    "fr": "Tout réinitialiser"
+  },
+  "重置": {
+    "en": "Reset",
+    "fr": "Réinitialiser"
+  },
+  "删除": {
+    "en": "Delete",
+    "fr": "Supprimer"
+  },
+  "清空": {
+    "en": "Clear",
+    "fr": "Vider"
+  },
+  "设置": {
+    "en": "Settings",
+    "fr": "Paramètres"
+  },
+  "管理模型、参数、外观与数据": {
+    "en": "Models, parameters, appearance and data",
+    "fr": "Modèles, paramètres, apparence et données"
+  },
+  "正在加载设置…": {
+    "en": "Loading settings…",
+    "fr": "Chargement des paramètres…"
+  },
+  "模型服务": {
+    "en": "Models",
+    "fr": "Modèles"
+  },
+  "翻译参数": {
+    "en": "Translation options",
+    "fr": "Options de traduction"
+  },
+  "外观与语言": {
+    "en": "Appearance & language",
+    "fr": "Apparence et langue"
+  },
+  "数据与维护": {
+    "en": "Data & maintenance",
+    "fr": "Données et maintenance"
+  },
+  "更新与关于": {
+    "en": "Updates & about",
+    "fr": "Mises à jour"
+  },
+  "无法连接本地翻译引擎": {
+    "en": "Cannot connect to the local translation engine",
+    "fr": "Impossible de se connecter au moteur de traduction local"
+  },
+  "旧的任务历史已损坏，原文件已备份到 {0}；已恢复可用记录，无法读取的记录未能保留。": {
+    "en": "The old task history was damaged and has been backed up to {0}. Readable records were restored; unreadable ones could not be kept.",
+    "fr": "L'ancien historique des tâches était endommagé et a été sauvegardé dans {0}. Les entrées lisibles ont été restaurées ; les autres n'ont pas pu être conservées."
+  },
+  "备份目录": {
+    "en": "the backup folder",
+    "fr": "le dossier de sauvegarde"
+  },
+  "旧配置无法读取，已备份到 {0}，并已新建可用配置。": {
+    "en": "The old settings could not be read. They were backed up to {0} and new settings were created.",
+    "fr": "Les anciens paramètres étaient illisibles. Ils ont été sauvegardés dans {0} et de nouveaux paramètres ont été créés."
+  },
+  "旧的翻译记忆库无法读取，已备份到 {0}，并已新建可用的记忆库。": {
+    "en": "The old translation memory could not be read. It was backed up to {0} and a new one was created.",
+    "fr": "L'ancienne mémoire de traduction était illisible. Elle a été sauvegardée dans {0} et une nouvelle a été créée."
+  },
+  "旧的 API 密钥文件已损坏，已备份到 {0}；其他服务商的密钥未能保留，请重新填写。": {
+    "en": "The old API key file was damaged and has been backed up to {0}. Keys for other providers could not be kept; enter them again.",
+    "fr": "L'ancien fichier de clés API était endommagé et a été sauvegardé dans {0}. Les clés des autres fournisseurs n'ont pas pu être conservées ; saisissez-les à nouveau."
+  },
+  "任务历史无法安全恢复，原文件未被覆盖，新的任务历史暂时无法保存。": {
+    "en": "The task history could not be safely restored. The original file was not overwritten, and new task history cannot be saved for now.",
+    "fr": "L'historique des tâches n'a pas pu être restauré en toute sécurité. Le fichier d'origine n'a pas été écrasé ; le nouvel historique ne peut pas être enregistré pour le moment."
+  },
+  "配置文件无法读取，本次将以默认设置运行，更改无法保存。原文件未被覆盖。": {
+    "en": "The settings file cannot be read. Default settings are used for this session and changes cannot be saved. The original file was not overwritten.",
+    "fr": "Le fichier de paramètres est illisible. Les paramètres par défaut sont utilisés et les modifications ne peuvent pas être enregistrées. Le fichier d'origine n'a pas été écrasé."
+  },
+  "翻译记忆库无法读取，本次翻译将不使用记忆库。原文件未被删除。": {
+    "en": "The translation memory cannot be read and will not be used for this translation. The original file was not deleted.",
+    "fr": "La mémoire de traduction est illisible et ne sera pas utilisée pour le moment. Le fichier d'origine n'a pas été supprimé."
+  },
+  "通常是权限问题，或文件被杀毒、备份软件占用：请关闭占用文件的程序后重启本应用；如确定放弃旧数据，可在「数据与维护」中重置。": {
+    "en": "This is usually caused by a permissions issue or by antivirus or backup software locking the file: close that program and restart the app. To discard the old data, reset it in “Data & maintenance”.",
+    "fr": "Il s'agit généralement d'un problème de droits ou d'un fichier verrouillé par un antivirus ou un logiciel de sauvegarde : fermez ce programme puis redémarrez l'application. Pour abandonner les anciennes données, réinitialisez-les dans « Données et maintenance »."
+  },
+  "有数据暂时无法读取": {
+    "en": "Some data cannot be read",
+    "fr": "Certaines données sont illisibles"
+  },
+  "有数据被重新创建": {
+    "en": "Some data was recreated",
+    "fr": "Certaines données ont été recréées"
+  },
+  "知道了": {
+    "en": "Got it",
+    "fr": "Compris"
+  },
+  "保存失败：填写的值超出允许范围，已恢复为上次保存的值，请检查后重新输入。": {
+    "en": "Could not save: the value is out of range. The last saved value was restored; check the value and enter it again.",
+    "fr": "Échec de l'enregistrement : la valeur est hors limites. La dernière valeur enregistrée a été rétablie ; vérifiez et réessayez."
+  },
+  "展开模型候选": {
+    "en": "Show model suggestions",
+    "fr": "Afficher les modèles proposés"
+  },
+  "尚无候选模型。请点击下方的「获取模型列表」从服务商获取。": {
+    "en": "No suggestions yet. Click “Fetch models” below to get the list from the provider.",
+    "fr": "Aucune suggestion pour l'instant. Cliquez sur « Récupérer les modèles » ci-dessous pour obtenir la liste auprès du fournisseur."
+  },
+  "从候选中选择": {
+    "en": "Select a suggested model",
+    "fr": "Choisir un modèle proposé"
+  },
+  "服务商推荐型号": {
+    "en": "Recommended by the provider",
+    "fr": "Recommandé par le fournisseur"
+  },
+  "已导出提示词配置到 {0}。": {
+    "en": "Prompt settings exported to {0}.",
+    "fr": "Prompts exportés vers {0}."
+  },
+  "提示词配置导出失败：{0}": {
+    "en": "Could not export prompts: {0}",
+    "fr": "Échec de l'exportation des prompts : {0}"
+  },
+  "提示词配置导入预览失败": {
+    "en": "Could not preview the prompt file",
+    "fr": "Impossible de prévisualiser le fichier de prompts"
+  },
+  "翻译参数配置导入与导出": {
+    "en": "Import & export translation options",
+    "fr": "Importer et exporter les options de traduction"
+  },
+  "一键备份或导入 Excel、Word、PDF、CAD 的翻译参数、语言设置和领域提示词。不含模型、密钥和本机输出目录。": {
+    "en": "Back up or import translation options, language settings and domain prompts for Excel, Word, PDF and CAD in one click. Models, keys and local output folders are not included.",
+    "fr": "Sauvegardez ou importez en un clic les options de traduction, les langues et les prompts de domaine pour Excel, Word, PDF et CAO. Les modèles, les clés et les dossiers de sortie locaux ne sont pas inclus."
+  },
+  "导出配置": {
+    "en": "Export",
+    "fr": "Exporter"
+  },
+  "导入配置": {
+    "en": "Import",
+    "fr": "Importer"
+  },
+  "已有底色处理": {
+    "en": "Existing cell fill",
+    "fr": "Remplissage existant"
+  },
+  "不覆盖已有底色": {
+    "en": "Keep existing fill",
+    "fr": "Conserver le remplissage"
+  },
+  "保留底色并使用红字（默认）": {
+    "en": "Keep fill, use red text (default)",
+    "fr": "Conserver le remplissage, texte en rouge (par défaut)"
+  },
+  "以复核色覆盖底色": {
+    "en": "Replace with review color",
+    "fr": "Remplacer par la couleur de vérification"
+  },
+  "单元格本身已有底色时，复核标记的处理方式。": {
+    "en": "How review marks are applied when a cell already has a fill color.",
+    "fr": "Façon d'appliquer les marques de vérification quand une cellule a déjà une couleur de remplissage."
+  },
+  "已有高亮处理": {
+    "en": "Existing highlight",
+    "fr": "Surlignage existant"
+  },
+  "不覆盖已有高亮": {
+    "en": "Keep existing highlight",
+    "fr": "Conserver le surlignage"
+  },
+  "保留已有高亮并使用红字下划线（默认）": {
+    "en": "Keep highlight, use red underlined text (default)",
+    "fr": "Conserver le surlignage, texte rouge souligné (par défaut)"
+  },
+  "以复核色覆盖已有高亮": {
+    "en": "Replace with review color",
+    "fr": "Remplacer par la couleur de vérification"
+  },
+  "段落本身已有高亮时，复核标记的处理方式。": {
+    "en": "How review marks are applied when a paragraph is already highlighted.",
+    "fr": "Façon d'appliquer les marques de vérification quand un paragraphe est déjà surligné."
+  },
+  "批次与重试": {
+    "en": "Batches & retries",
+    "fr": "Lots et nouvelles tentatives"
+  },
+  "每批字符上限": {
+    "en": "Max characters per batch",
+    "fr": "Caractères max. par lot"
+  },
+  "单次发送给模型的最大字符数；超出部分将自动分批，过长的段落将自动拆分。": {
+    "en": "Maximum characters sent to the model at once. Longer content is split into batches, and very long paragraphs are split automatically.",
+    "fr": "Nombre maximal de caractères envoyés au modèle en une fois. Au-delà, le contenu est réparti en lots et les paragraphes très longs sont découpés automatiquement."
+  },
+  "单次发送给模型的最大字符数；超出部分将自动分批，过长的段落将自动拆分。范围 800–12000。": {
+    "en": "Maximum characters sent to the model at once. Longer content is split into batches, and very long paragraphs are split automatically. Range 800–12000.",
+    "fr": "Nombre maximal de caractères envoyés au modèle en une fois. Au-delà, le contenu est réparti en lots et les paragraphes très longs sont découpés automatiquement. Plage 800–12000."
+  },
+  "单段最多重试次数": {
+    "en": "Max retries per paragraph",
+    "fr": "Tentatives max. par paragraphe"
+  },
+  "译文为空、明显不完整或未通过质量检查时，段落自动重新翻译的最多次数。": {
+    "en": "Maximum number of automatic retranslations for a paragraph whose result is empty, clearly incomplete or fails the quality check.",
+    "fr": "Nombre de nouvelles traductions automatiques d'un paragraphe dont le résultat est vide, manifestement incomplet ou refusé par le contrôle qualité."
+  },
+  "单页重试次数": {
+    "en": "Retries per page",
+    "fr": "Tentatives par page"
+  },
+  "单页翻译失败后的最多重试次数，范围 0 到 8。": {
+    "en": "Maximum number of retries after a page fails to translate, 0 to 8.",
+    "fr": "Nombre de nouvelles tentatives après l'échec de la traduction d'une page, de 0 à 8."
+  },
+  "留空自动": {
+    "en": "Auto if empty",
+    "fr": "Auto si vide"
+  },
+  "同时生成页数（留空自动）": {
+    "en": "Pages in parallel (auto if empty)",
+    "fr": "Pages en parallèle (auto si vide)"
+  },
+  "同时翻译的页数；留空则根据图像模型的速率设置自动确定。": {
+    "en": "Number of pages translated at the same time. Leave empty to follow the image model's speed settings.",
+    "fr": "Nombre de pages traduites en même temps. Laissez vide pour suivre les réglages de débit du modèle d'image."
+  },
+  "同时翻译的页数，范围 1 到 20；留空则根据图像模型的速率设置自动确定。": {
+    "en": "Number of pages translated at the same time, 1 to 20. Leave empty to follow the image model's speed settings.",
+    "fr": "Nombre de pages traduites en même temps, de 1 à 20. Laissez vide pour suivre les réglages de débit du modèle d'image."
+  },
+  "CAD 图纸的其他翻译选项在「CAD 图纸」页右侧设置；专业领域提示词可以在下方编辑。": {
+    "en": "Other CAD translation options are on the right side of the “CAD drawings” page. Domain prompts can be edited below.",
+    "fr": "Les autres options de traduction CAO se trouvent à droite de la page « Plans CAO ». Les prompts de domaine se modifient ci-dessous."
+  },
+  "失败重试次数": {
+    "en": "Retries on failure",
+    "fr": "Nouvelles tentatives en cas d'échec"
+  },
+  "模型服务暂时不可用、请求超时或回答中断时，同一批内容自动重新发送的次数，范围 0 到 5。仍失败的内容保留原文，并在结果中标记。": {
+    "en": "How many times a batch is sent again automatically when the model service is temporarily unavailable, a request times out or a reply is cut off. Range 0 to 5. Content that still fails keeps the source text and is flagged in the result.",
+    "fr": "Nombre de renvois automatiques d'un même lot lorsque le service du modèle est momentanément indisponible, qu'une requête expire ou qu'une réponse est interrompue. De 0 à 5. Le contenu toujours en échec conserve le texte source et est signalé dans le résultat."
+  },
+  "复核标记颜色": {
+    "en": "Review mark colors",
+    "fr": "Couleurs des marques de vérification"
+  },
+  "保留原文复核": {
+    "en": "Source kept, review",
+    "fr": "Source conservée, à vérifier"
+  },
+  "疑似原文异常": {
+    "en": "Suspicious source text",
+    "fr": "Texte source suspect"
+  },
+  "自定义提示词{0}": {
+    "en": "Custom prompt {0}",
+    "fr": "Prompt personnalisé {0}"
+  },
+  "自定义提示词": {
+    "en": "Custom prompt",
+    "fr": "Prompt personnalisé"
+  },
+  "{0}（已停用）": {
+    "en": "{0} (disabled)",
+    "fr": "{0} (désactivé)"
+  },
+  "＋ 新增提示词": {
+    "en": "+ New prompt",
+    "fr": "+ Nouveau prompt"
+  },
+  "当前提示词（旧版）": {
+    "en": "Current prompt (legacy)",
+    "fr": "Prompt actuel (ancien format)"
+  },
+  "已删除提示词“{0}”。": {
+    "en": "Prompt “{0}” deleted.",
+    "fr": "Prompt « {0} » supprimé."
+  },
+  "提示词类型": {
+    "en": "Prompt type",
+    "fr": "Type de prompt"
+  },
+  "提示词名称": {
+    "en": "Prompt name",
+    "fr": "Nom du prompt"
+  },
+  "选择已有提示词，或选择「＋ 新增提示词」创建自定义提示词。名称可在下方编辑。删除内置提示词仅会将其停用，之后仍可重新启用。": {
+    "en": "Select an existing prompt, or choose “+ New prompt” to create a custom one. The name can be edited below. Deleting a built-in prompt only disables it; it can be enabled again later.",
+    "fr": "Choisissez un prompt existant ou « + Nouveau prompt » pour créer le vôtre. Le nom se modifie ci-dessous. Supprimer un prompt intégré ne fait que le désactiver ; vous pourrez le réactiver plus tard."
+  },
+  "提示词内容": {
+    "en": "Prompt text",
+    "fr": "Texte du prompt"
+  },
+  "例如：保留电气专业术语，不要增加解释": {
+    "en": "e.g. Keep electrical terms; do not add explanations",
+    "fr": "Ex. : conserver les termes d'électricité, ne pas ajouter d'explications"
+  },
+  "补充要求（可选）": {
+    "en": "Extra instructions (optional)",
+    "fr": "Consignes supplémentaires (facultatif)"
+  },
+  "整理时，这些要求将一并发送给文本翻译模型。整理结果需经您确认后保存。": {
+    "en": "These instructions are sent to the text translation model when refining. The result must be reviewed before it is saved.",
+    "fr": "Ces consignes sont transmises au modèle de traduction de texte lors de l'amélioration. Le résultat doit être validé avant d'être enregistré."
+  },
+  "整理结果对比": {
+    "en": "Compare versions",
+    "fr": "Comparer les versions"
+  },
+  "两侧均可直接修改，确认后写回上方的提示词。": {
+    "en": "Both sides can be edited. Confirm your choice to write it back to the prompt above.",
+    "fr": "Les deux côtés sont modifiables. Validez votre choix pour le reporter dans le prompt ci-dessus."
+  },
+  "您的版本": {
+    "en": "Your version",
+    "fr": "Votre version"
+  },
+  "使用您的版本": {
+    "en": "Use your version",
+    "fr": "Utiliser votre version"
+  },
+  "整理后": {
+    "en": "Refined",
+    "fr": "Version améliorée"
+  },
+  "使用这一版": {
+    "en": "Use this version",
+    "fr": "Utiliser cette version"
+  },
+  "整理结果不会自动保存": {
+    "en": "The refined version is not saved automatically",
+    "fr": "La version améliorée n'est pas enregistrée automatiquement"
+  },
+  "例如：电气图纸翻译": {
+    "en": "e.g. Electrical drawing translation",
+    "fr": "Ex. : traduction de plans électriques"
+  },
+  "名称可修改，保存时将保留当前提示词内容。名称不能与内置提示词或其他自定义提示词重复。": {
+    "en": "The name can be changed; the prompt text is kept when saving. It cannot match a built-in prompt or another custom prompt.",
+    "fr": "Vous pouvez le renommer ; le texte du prompt est conservé à l'enregistrement. Le nom ne peut pas reprendre celui d'un prompt intégré ou d'un autre prompt personnalisé."
+  },
+  "请输入完整提示词": {
+    "en": "Enter the full prompt",
+    "fr": "Saisissez le prompt complet"
+  },
+  "内置提示词会在此显示": {
+    "en": "The built-in prompt appears here",
+    "fr": "Le prompt intégré s'affiche ici"
+  },
+  "请输入提示词内容": {
+    "en": "Enter the prompt text",
+    "fr": "Saisissez le texte du prompt"
+  },
+  "旧版提示词内容": {
+    "en": "Legacy prompt text",
+    "fr": "Texte du prompt (ancien format)"
+  },
+  "内置提示词（可编辑覆盖）": {
+    "en": "Built-in prompt (editable)",
+    "fr": "Prompt intégré (modifiable)"
+  },
+  "工作方式": {
+    "en": "How it works",
+    "fr": "Fonctionnement"
+  },
+  "这个场景没有固定的提示词。每次翻译前，先让文本翻译模型通读这份文档，写一段简短的文档说明：这是什么文档、属于哪个专业，以及「甲」「FM」这类单独出现的短词在这里指什么。之后每一批翻译都带着这段说明，所以同一个词在不同文档里会按各自的意思翻译。": {
+    "en": "This mode has no fixed prompt. Before each translation, the text translation model reads the whole document and writes a short document summary: what kind of document it is, which field it belongs to, and what standalone short words such as “甲” or “FM” mean here. Every batch is then translated with this summary, so the same word can be translated differently in different documents.",
+    "fr": "Ce mode n'a pas de prompt fixe. Avant chaque traduction, le modèle de traduction de texte lit tout le document et rédige un court résumé du document : type de document, domaine concerné et sens ici des mots courts isolés comme « 甲 » ou « FM ». Chaque lot est ensuite traduit avec ce résumé ; un même mot peut donc être traduit différemment d'un document à l'autre."
+  },
+  "每次都会一并带上的通用规则：": {
+    "en": "General rules sent every time:",
+    "fr": "Règles générales envoyées à chaque fois :"
+  },
+  "需要固定的提示词时，请在上方选择其他类型，或选择「＋ 新增提示词」。": {
+    "en": "For a fixed prompt, choose another type above or “+ New prompt”.",
+    "fr": "Pour un prompt fixe, choisissez un autre type ci-dessus ou « + Nouveau prompt »."
+  },
+  "保存": {
+    "en": "Save",
+    "fr": "Enregistrer"
+  },
+  "提示词名称不能为空，且不能与内置选项或已有提示词重名。": {
+    "en": "The prompt name cannot be empty or match a built-in option or an existing prompt.",
+    "fr": "Le nom du prompt ne peut pas être vide ni reprendre celui d'une option intégrée ou d'un prompt existant."
+  },
+  "新提示词内容不能为空。": {
+    "en": "A new prompt cannot be empty.",
+    "fr": "Un nouveau prompt ne peut pas être vide."
+  },
+  "提示词内容不能为空。": {
+    "en": "The prompt cannot be empty.",
+    "fr": "Le prompt ne peut pas être vide."
+  },
+  "已停用专业领域提示词。": {
+    "en": "Domain prompt turned off.",
+    "fr": "Prompt de domaine désactivé."
+  },
+  "提示词已自动保存。": {
+    "en": "Prompt saved automatically.",
+    "fr": "Prompt enregistré automatiquement."
+  },
+  "已改用提示词「{0}」。": {
+    "en": "Now using the prompt “{0}”.",
+    "fr": "Le prompt « {0} » est désormais utilisé."
+  },
+  "选择和修改均自动保存。": {
+    "en": "Selections and edits are saved automatically.",
+    "fr": "Les choix et les modifications sont enregistrés automatiquement."
+  },
+  "整理": {
+    "en": "Refine",
+    "fr": "Améliorer"
+  },
+  "模型已生成优化建议，请选择要采用的版本。": {
+    "en": "The model suggested an improved version. Choose which version to use.",
+    "fr": "Le modèle a proposé une version améliorée. Choisissez la version à utiliser."
+  },
+  "提示词优化失败：{0}": {
+    "en": "Could not refine the prompt: {0}",
+    "fr": "Échec de l'amélioration du prompt : {0}"
+  },
+  "恢复内置默认": {
+    "en": "Restore default",
+    "fr": "Rétablir par défaut"
+  },
+  "已恢复内置提示词。": {
+    "en": "Built-in prompt restored.",
+    "fr": "Prompt intégré rétabli."
+  },
+  "导出提示词": {
+    "en": "Export prompts",
+    "fr": "Exporter les prompts"
+  },
+  "导入提示词": {
+    "en": "Import prompts",
+    "fr": "Importer des prompts"
+  },
+  "提示词设置": {
+    "en": "Prompts",
+    "fr": "Prompts"
+  },
+  "界面语言": {
+    "en": "Interface language",
+    "fr": "Langue de l'interface"
+  },
+  "正在运行的任务不受影响，翻译结果的语言仍按各页选择的目标语言。": {
+    "en": "Running tasks are not affected, and translations still use the target language chosen on each page.",
+    "fr": "Les tâches en cours ne sont pas affectées et les traductions restent dans la langue cible choisie sur chaque page."
+  },
+  "主题": {
+    "en": "Theme",
+    "fr": "Thème"
+  },
+  "浅色": {
+    "en": "Light",
+    "fr": "Clair"
+  },
+  "始终使用浅色界面": {
+    "en": "Always use the light theme",
+    "fr": "Toujours utiliser le thème clair"
+  },
+  "深色": {
+    "en": "Dark",
+    "fr": "Sombre"
+  },
+  "始终使用深色界面": {
+    "en": "Always use the dark theme",
+    "fr": "Toujours utiliser le thème sombre"
+  },
+  "跟随系统": {
+    "en": "System",
+    "fr": "Système"
+  },
+  "跟随系统的浅色 / 深色外观自动切换": {
+    "en": "Switch automatically with the system's light / dark appearance",
+    "fr": "Suit automatiquement l'apparence claire / sombre du système"
+  },
+  "新增自定义语言": {
+    "en": "Add language",
+    "fr": "Ajouter une langue"
+  },
+  "自定义语言管理": {
+    "en": "Custom languages",
+    "fr": "Langues personnalisées"
+  },
+  "尚无自定义目标语言": {
+    "en": "No custom target languages yet",
+    "fr": "Aucune langue cible personnalisée"
+  },
+  "自定义语言只能作为目标语言使用。": {
+    "en": "Custom languages can only be used as target languages.",
+    "fr": "Les langues personnalisées ne peuvent servir que de langue cible."
+  },
+  "编辑": {
+    "en": "Edit",
+    "fr": "Modifier"
+  },
+  "设置 · 外观与语言 · 自定义语言": {
+    "en": "Settings · Appearance & language · Custom languages",
+    "fr": "Paramètres · Apparence et langue · Langues personnalisées"
+  },
+  "删除「{0}」？": {
+    "en": "Delete “{0}”?",
+    "fr": "Supprimer « {0} » ?"
+  },
+  "删除后该语言不再出现在目标语言列表中；已使用该语言完成的翻译输出不受影响。": {
+    "en": "The language will no longer appear in the target language list. Translations already made in this language are not affected.",
+    "fr": "La langue n'apparaîtra plus dans la liste des langues cibles. Les traductions déjà produites dans cette langue ne sont pas affectées."
+  },
+  "取消": {
+    "en": "Cancel",
+    "fr": "Annuler"
+  },
+  "自定义目标语言已删除。": {
+    "en": "Custom target language deleted.",
+    "fr": "Langue cible personnalisée supprimée."
+  },
+  "显示名称": {
+    "en": "Display name",
+    "fr": "Nom affiché"
+  },
+  "例如 越南语": {
+    "en": "e.g. Vietnamese",
+    "fr": "Ex. : vietnamien"
+  },
+  "语言说明": {
+    "en": "Description",
+    "fr": "Description"
+  },
+  "编辑自定义语言": {
+    "en": "Edit custom language",
+    "fr": "Modifier la langue personnalisée"
+  },
+  "新增自定义目标语言": {
+    "en": "Add custom target language",
+    "fr": "Ajouter une langue cible personnalisée"
+  },
+  "自定义语言只能作为目标语言使用；名称创建后不可修改，说明可随时修改。": {
+    "en": "Custom languages can only be used as target languages. The name cannot be changed after creation; the description can be changed at any time.",
+    "fr": "Les langues personnalisées ne peuvent servir que de langue cible. Le nom ne peut plus être modifié après la création ; la description peut l'être à tout moment."
+  },
+  "自定义语言说明已更新。": {
+    "en": "Language description updated.",
+    "fr": "Description de la langue mise à jour."
+  },
+  "请输入自定义语言名称。": {
+    "en": "Enter a name for the custom language.",
+    "fr": "Saisissez un nom pour la langue personnalisée."
+  },
+  "自定义目标语言已添加。": {
+    "en": "Custom target language added.",
+    "fr": "Langue cible personnalisée ajoutée."
+  },
+  "正在读取本地数据目录…": {
+    "en": "Reading the local data folder…",
+    "fr": "Lecture du dossier de données local…"
+  },
+  "本地数据位置": {
+    "en": "Local data location",
+    "fr": "Emplacement des données locales"
+  },
+  "刷新": {
+    "en": "Refresh",
+    "fr": "Actualiser"
+  },
+  "在文件夹中显示": {
+    "en": "Show in folder",
+    "fr": "Afficher le dossier"
+  },
+  "有 {0} 个任务正在运行": {
+    "en": "{0} {0|task is|tasks are} running",
+    "fr": "{0} {0|tâche en cours|tâches en cours}"
+  },
+  "任务运行期间，无法清空任务记录、日志和诊断，也无法删除全部密钥或完整重置。请待任务结束后操作。": {
+    "en": "While tasks are running, clearing task history, logs and diagnostics, deleting all keys and full reset are unavailable. Wait until the tasks finish.",
+    "fr": "Pendant l'exécution des tâches, l'effacement de l'historique, des journaux et des diagnostics, la suppression des clés et la réinitialisation complète sont indisponibles. Attendez la fin des tâches."
+  },
+  "本地数据": {
+    "en": "Local data",
+    "fr": "Données locales"
+  },
+  "各项仅清理 Translator 自身保存的数据，不会删除源文件和翻译结果文件。": {
+    "en": "Each item only clears data saved by Translator itself. Source files and translated files are never deleted.",
+    "fr": "Chaque élément n'efface que les données enregistrées par Translator. Les fichiers source et les fichiers traduits ne sont jamais supprimés."
+  },
+  "恢复默认设置，密钥和记忆库会保留": {
+    "en": "Restores default settings; keys and memory are kept",
+    "fr": "Rétablit les paramètres par défaut ; clés et mémoire conservées"
+  },
+  "只显示数量，不显示密钥内容": {
+    "en": "Only the count is shown, never the keys",
+    "fr": "Seul le nombre est affiché, jamais les clés"
+  },
+  "尚未读取本地数据概览": {
+    "en": "Local data overview not loaded yet",
+    "fr": "Aperçu des données locales non chargé"
+  },
+  "点击上方的「刷新」查看本地数据的位置和占用空间。": {
+    "en": "Click “Refresh” above to see where local data is stored and how much space it uses.",
+    "fr": "Cliquez sur « Actualiser » ci-dessus pour voir l'emplacement des données locales et l'espace occupé."
+  },
+  "{0} 项": {
+    "en": "{0} {0|item|items}",
+    "fr": "{0} {0|élément|éléments}"
+  },
+  "受保护": {
+    "en": "Protected",
+    "fr": "Protégé"
+  },
+  "自动维护": {
+    "en": "Automatic",
+    "fr": "Automatique"
+  },
+  "快速开始": {
+    "en": "Quick start",
+    "fr": "Démarrage rapide"
+  },
+  "重新显示欢迎引导": {
+    "en": "Show the welcome guide again",
+    "fr": "Réafficher le guide de bienvenue"
+  },
+  "重新显示": {
+    "en": "Show again",
+    "fr": "Réafficher"
+  },
+  "自动保留上限": {
+    "en": "Automatic retention limits",
+    "fr": "Limites de conservation automatique"
+  },
+  "任务记录": {
+    "en": "Task history",
+    "fr": "Historique des tâches"
+  },
+  "最近 {0} 条": {
+    "en": "Last {0}",
+    "fr": "{0} dernières"
+  },
+  "运行日志": {
+    "en": "Activity log",
+    "fr": "Journal d'activité"
+  },
+  "{0} 个 × {1}": {
+    "en": "{0} {0|file|files} × {1}",
+    "fr": "{0} {0|fichier|fichiers} × {1}"
+  },
+  "诊断": {
+    "en": "Diagnostics",
+    "fr": "Diagnostics"
+  },
+  "{0} 条 / {1}": {
+    "en": "{0} {0|record|records} / {1}",
+    "fr": "{0} {0|entrée|entrées} / {1}"
+  },
+  "维护操作不会删除源文件、用户输出目录或已生成的翻译文件。": {
+    "en": "Maintenance never deletes source files, your output folders or translated files.",
+    "fr": "La maintenance ne supprime jamais les fichiers source, vos dossiers de sortie ni les fichiers traduits."
+  },
+  "导出全部诊断": {
+    "en": "Export all",
+    "fr": "Tout exporter"
+  },
+  "诊断仅记录版本、系统、任务进度、已隐去密钥的连接信息、计数和错误代码，不会自动上传。": {
+    "en": "Diagnostics only record the version, system, task progress, connection details with keys hidden, counts and error codes. Nothing is uploaded automatically.",
+    "fr": "Les diagnostics ne contiennent que la version, le système, l'avancement des tâches, les informations de connexion sans les clés, des compteurs et des codes d'erreur. Rien n'est envoyé automatiquement."
+  },
+  "记录": {
+    "en": "Record",
+    "fr": "Entrée"
+  },
+  "类型": {
+    "en": "Type",
+    "fr": "Type"
+  },
+  "大小": {
+    "en": "Size",
+    "fr": "Taille"
+  },
+  "暂无诊断记录。": {
+    "en": "No diagnostic records.",
+    "fr": "Aucun diagnostic."
+  },
+  "诊断记录": {
+    "en": "Diagnostic record",
+    "fr": "Diagnostic"
+  },
+  "应用": {
+    "en": "App",
+    "fr": "Application"
+  },
+  "导出": {
+    "en": "Export",
+    "fr": "Exporter"
+  },
+  "诊断记录已删除。": {
+    "en": "Diagnostic record deleted.",
+    "fr": "Diagnostic supprimé."
+  },
+  "记忆库": {
+    "en": "Translation memory",
+    "fr": "Mémoire de traduction"
+  },
+  "建议先导出备份再清空；此操作不会删除任何翻译结果。当前总占用：{0}。": {
+    "en": "Export a backup before clearing. Translated files are not deleted. Current size: {0}.",
+    "fr": "Exportez une sauvegarde avant de vider. Aucun fichier traduit n'est supprimé. Taille actuelle : {0}."
+  },
+  "前往记忆库导出": {
+    "en": "Go to memory to export",
+    "fr": "Exporter depuis la mémoire"
+  },
+  "清空所选语言对": {
+    "en": "Clear a language pair",
+    "fr": "Vider une paire de langues"
+  },
+  "候选来自最近使用过的语言对，与记忆库页面的「最近使用」一致。": {
+    "en": "Options are the recently used language pairs, the same as “Recent” on the Translation memory page.",
+    "fr": "Les options sont les paires de langues récentes, comme « Récents » sur la page Mémoire de traduction."
+  },
+  "清空 {0}": {
+    "en": "Clear {0}",
+    "fr": "Vider {0}"
+  },
+  "清空全部记忆库": {
+    "en": "Clear all memory",
+    "fr": "Vider toute la mémoire"
+  },
+  "完整本地重置": {
+    "en": "Full local reset",
+    "fr": "Réinitialisation complète"
+  },
+  "仅删除 Translator 自身保存的数据，不会删除应用本身、源文件和翻译结果。完成后需重新打开应用。": {
+    "en": "Only data saved by Translator itself is deleted; the app, source files and translated files are kept. You will need to reopen the app afterwards.",
+    "fr": "Seules les données enregistrées par Translator sont supprimées ; l'application, les fichiers source et les fichiers traduits sont conservés. Vous devrez ensuite rouvrir l'application."
+  },
+  "有任务正在运行，暂时无法执行此操作。": {
+    "en": "A task is running. This action is not available at the moment.",
+    "fr": "Une tâche est en cours. Cette action est indisponible pour le moment."
+  },
+  "设置 · 数据与维护 · 完整本地重置": {
+    "en": "Settings · Data & maintenance · Full local reset",
+    "fr": "Paramètres · Données et maintenance · Réinitialisation complète"
+  },
+  "将永久删除所有设置、API 密钥、记忆库（{0} 条）与任务历史，应用回到首次启动状态。此操作无法恢复。": {
+    "en": "All settings, API keys, translation memory ({0} {0|entry|entries}) and task history will be permanently deleted, and the app returns to its first-launch state. This cannot be undone.",
+    "fr": "Tous les paramètres, clés API, la mémoire de traduction ({0} {0|entrée|entrées}) et l'historique des tâches seront définitivement supprimés ; l'application reviendra à son état initial. Action irréversible."
+  },
+  "将永久删除所有设置、API 密钥、记忆库与任务历史，应用回到首次启动状态。此操作无法恢复。": {
+    "en": "All settings, API keys, translation memory and task history will be permanently deleted, and the app returns to its first-launch state. This cannot be undone.",
+    "fr": "Tous les paramètres, clés API, la mémoire de traduction et l'historique des tâches seront définitivement supprimés ; l'application reviendra à son état initial. Action irréversible."
+  },
+  "永久删除": {
+    "en": "Delete permanently",
+    "fr": "Supprimer définitivement"
+  },
+  "本地数据已重置": {
+    "en": "Local data reset",
+    "fr": "Données locales réinitialisées"
+  },
+  "本地数据已删除。请关闭并重新打开 Translator。": {
+    "en": "Local data was deleted. Close and reopen Translator.",
+    "fr": "Les données locales ont été supprimées. Fermez puis rouvrez Translator."
+  },
+  "范围：仅清空语言对 {0}（{1}）。": {
+    "en": "Scope: only the language pair {0} ({1}).",
+    "fr": "Portée : uniquement la paire de langues {0} ({1})."
+  },
+  "设置 · 数据与维护 · {0}": {
+    "en": "Settings · Data & maintenance · {0}",
+    "fr": "Paramètres · Données et maintenance · {0}"
+  },
+  "已完成，翻译结果未受影响。": {
+    "en": "Done. Translated files were not affected.",
+    "fr": "Terminé. Les fichiers traduits ne sont pas affectés."
+  },
+  "本地数据目录尚未加载。": {
+    "en": "The local data folder has not been loaded yet.",
+    "fr": "Le dossier de données local n'est pas encore chargé."
+  },
+  "今天 {0}": {
+    "en": "Today {0}",
+    "fr": "Aujourd'hui {0}"
+  },
+  "未提供": {
+    "en": "Not provided",
+    "fr": "Non indiqué"
+  },
+  "版本": {
+    "en": "Version",
+    "fr": "Version"
+  },
+  "开源许可": {
+    "en": "Open-source license",
+    "fr": "Licence open source"
+  },
+  "完整许可文本见项目仓库中的 LICENSE 文件。": {
+    "en": "See the LICENSE file in the project repository for the full text.",
+    "fr": "Le texte complet figure dans le fichier LICENSE du dépôt du projet."
+  },
+  "当前版本：{0}": {
+    "en": "Current version: {0}",
+    "fr": "Version actuelle : {0}"
+  },
+  "后台提醒已暂停，仅在手动检查时联网查询新版本。": {
+    "en": "Background reminders are paused. New versions are only checked when you check manually.",
+    "fr": "Les rappels en arrière-plan sont en pause. Les nouvelles versions ne sont recherchées que manuellement."
+  },
+  "应用每次启动时会在后台检查更新；发现新版本时，左侧「设置」上将显示红点。": {
+    "en": "The app checks for updates in the background at each launch. When a new version is found, a red dot appears on “Settings” in the sidebar.",
+    "fr": "L'application recherche les mises à jour en arrière-plan à chaque démarrage. Si une nouvelle version existe, un point rouge apparaît sur « Paramètres » dans la barre latérale."
+  },
+  "检查中…": {
+    "en": "Checking…",
+    "fr": "Recherche…"
+  },
+  "检查更新": {
+    "en": "Check for updates",
+    "fr": "Rechercher des mises à jour"
+  },
+  "最新版本：": {
+    "en": "Latest version: ",
+    "fr": "Dernière version : "
+  },
+  "安装失败": {
+    "en": "Installation failed",
+    "fr": "Échec de l'installation"
+  },
+  "有可用更新": {
+    "en": "Update available",
+    "fr": "Mise à jour disponible"
+  },
+  "已是最新": {
+    "en": "Up to date",
+    "fr": "À jour"
+  },
+  "发布包未就绪": {
+    "en": "Release not ready",
+    "fr": "Version pas encore prête"
+  },
+  "不支持自动更新": {
+    "en": "Auto-update not supported",
+    "fr": "Mise à jour auto non prise en charge"
+  },
+  "检查失败": {
+    "en": "Check failed",
+    "fr": "Échec de la recherche"
+  },
+  "安装包": {
+    "en": "Installer",
+    "fr": "Installateur"
+  },
+  "发布日期": {
+    "en": "Release date",
+    "fr": "Date de publication"
+  },
+  "上次检查：{0}": {
+    "en": "Last checked: {0}",
+    "fr": "Dernière recherche : {0}"
+  },
+  "检查更新失败，请稍后重试。": {
+    "en": "Could not check for updates. Try again later.",
+    "fr": "Impossible de rechercher les mises à jour. Réessayez plus tard."
+  },
+  "下载并安装": {
+    "en": "Download and install",
+    "fr": "Télécharger et installer"
+  },
+  "下载安装包": {
+    "en": "Download installer",
+    "fr": "Télécharger l'installateur"
+  },
+  "重试": {
+    "en": "Retry",
+    "fr": "Réessayer"
+  },
+  "重新检查": {
+    "en": "Check again",
+    "fr": "Vérifier à nouveau"
+  },
+  "改为下载安装包": {
+    "en": "Download installer instead",
+    "fr": "Télécharger l'installateur"
+  },
+  "忽略此版本": {
+    "en": "Skip this version",
+    "fr": "Ignorer cette version"
+  },
+  "查看 Release": {
+    "en": "View release",
+    "fr": "Voir la version"
+  },
+  "正在更新到": {
+    "en": "Updating to",
+    "fr": "Mise à jour vers"
+  },
+  "下载中…": {
+    "en": "Downloading…",
+    "fr": "Téléchargement…"
+  },
+  "新版本": {
+    "en": "the new version",
+    "fr": "la nouvelle version"
+  },
+  "正在下载安装包": {
+    "en": "Downloading installer",
+    "fr": "Téléchargement de l'installateur"
+  },
+  "正在校验签名并安装": {
+    "en": "Verifying signature and installing",
+    "fr": "Vérification de la signature et installation"
+  },
+  "已下载 {0}": {
+    "en": "{0} downloaded",
+    "fr": "{0} téléchargés"
+  },
+  "此步骤通常需要几秒钟，请勿关闭窗口。": {
+    "en": "This usually takes a few seconds. Do not close the window.",
+    "fr": "Cela prend généralement quelques secondes. Ne fermez pas la fenêtre."
+  },
+  "安装中…": {
+    "en": "Installing…",
+    "fr": "Installation…"
+  },
+  "{0} 已安装完成，重启 Translator 后生效。": {
+    "en": "{0} is installed and takes effect after restarting Translator.",
+    "fr": "{0} est installée et prendra effet au redémarrage de Translator."
+  },
+  "立即重启": {
+    "en": "Restart now",
+    "fr": "Redémarrer"
+  },
+  "{0} 已安装完成": {
+    "en": "{0} installed",
+    "fr": "{0} installée"
+  },
+  "重启 Translator 后生效，也可稍后手动退出并重新打开。": {
+    "en": "Takes effect after restarting Translator. You can also quit and reopen it later.",
+    "fr": "Prend effet au redémarrage de Translator. Vous pouvez aussi le quitter et le rouvrir plus tard."
+  },
+  "稍后": {
+    "en": "Later",
+    "fr": "Plus tard"
+  },
+  "恢复后台提醒": {
+    "en": "Resume reminders",
+    "fr": "Reprendre les rappels"
+  },
+  "暂停后台提醒": {
+    "en": "Pause reminders",
+    "fr": "Suspendre les rappels"
+  },
+  "诊断代码：{0}": {
+    "en": "Diagnostic code: {0}",
+    "fr": "Code de diagnostic : {0}"
+  },
+  "此版本未提供更新说明。": {
+    "en": "No release notes for this version.",
+    "fr": "Aucune note de version pour cette version."
+  },
+  "收起更新说明": {
+    "en": "Hide release notes",
+    "fr": "Masquer les notes de version"
+  },
+  "展开完整更新说明": {
+    "en": "Show full release notes",
+    "fr": "Afficher toutes les notes de version"
+  },
+  "无": {
+    "en": "None",
+    "fr": "Aucun"
+  },
+  "自定义": {
+    "en": "Custom",
+    "fr": "Personnalisé"
+  },
+  "同步工程场景": {
+    "en": "Engineering coordination",
+    "fr": "Coordination d'ingénierie"
+  },
+  "资料管理场景": {
+    "en": "Document management",
+    "fr": "Gestion documentaire"
+  },
+  "行政生活化场景": {
+    "en": "Administration & daily life",
+    "fr": "Administration et vie quotidienne"
+  },
+  "配色方案": {
+    "en": "Color scheme",
+    "fr": "Palette de couleurs"
+  },
+  "暖调纸感": {
+    "en": "Warm paper",
+    "fr": "Papier chaud"
+  },
+  "冷调柔光": {
+    "en": "Soft cool",
+    "fr": "Froid doux"
+  },
+  "蓝灰冷色，保留原来的风格": {
+    "en": "Cool blue-grey, close to the original look",
+    "fr": "Gris bleuté, proche de l'apparence d'origine"
+  },
+  "青瓷": {
+    "en": "Celadon",
+    "fr": "Céladon"
+  },
+  "灰绿底色配青绿主色，最柔和": {
+    "en": "Grey-green tones with a teal accent, the softest",
+    "fr": "Tons gris-vert et accent sarcelle, le plus doux"
+  },
+  "琥珀护眼": {
+    "en": "Amber comfort",
+    "fr": "Ambre confort"
+  },
+  "米黄纸色，蓝光最少，适合夜间长时间使用": {
+    "en": "Beige paper tones with the least blue light, for long evening sessions",
+    "fr": "Tons papier beige, le moins de lumière bleue, pour les longues soirées"
+  },
+  "暖米白纸色，夜间不刺眼": {
+    "en": "Warm off-white, easy on the eyes at night",
+    "fr": "Blanc cassé chaud, doux pour les yeux le soir"
+  },
+  "纯中性灰，不带色偏": {
+    "en": "Pure neutral grey with no color cast",
+    "fr": "Gris neutre, sans dominante de couleur"
+  },
+  "流光": {
+    "en": "Lumen",
+    "fr": "Lumen"
+  },
+  "电光蓝主色，青色只用于进行中（默认）": {
+    "en": "Electric blue accent, cyan only for work in progress (default)",
+    "fr": "Bleu électrique, cyan réservé aux tâches en cours (par défaut)"
+  },
+  "浅色模式使用": {
+    "en": "In light mode",
+    "fr": "En mode clair"
+  },
+  "深色模式使用": {
+    "en": "In dark mode",
+    "fr": "En mode sombre"
+  },
+  "素雅灰": {
+    "en": "Neutral grey",
+    "fr": "Gris neutre"
+  },
+  "界面处于浅色还是深色由上面的主题决定；两种模式可以选不同的方案，例如白天用素雅灰、晚上用琥珀护眼。": {
+    "en": "The theme above decides whether light or dark mode is shown. Each mode can use a different scheme, for example Neutral grey by day and Amber comfort at night.",
+    "fr": "Le thème ci-dessus détermine si le mode clair ou sombre s'affiche. Chaque mode peut utiliser une palette différente, par exemple Gris neutre le jour et Ambre confort le soir."
+  },
+  "自动识别场景": {
+    "en": "Auto-detect",
+    "fr": "Détection automatique"
+  },
+  "翻译前先用文本翻译模型读一遍 PDF 里的文字，概括这是什么文档、单独出现的短词（如「甲」）在这里指什么，每页按这个理解翻译。每份文件多调用一次文本翻译模型；扫描件没有可读文字时自动跳过。": {
+    "en": "Before translating, the text translation model reads the text in the PDF and sums up what kind of document it is and what short standalone words (such as 甲) mean here; every page is then translated with that understanding. One extra call to the text translation model per file; skipped automatically for scans without readable text.",
+    "fr": "Avant la traduction, le modèle de traduction de texte lit le texte du PDF et résume de quel type de document il s'agit et ce que signifient ici les mots courts isolés (comme 甲) ; chaque page est ensuite traduite selon cette compréhension. Un appel supplémentaire au modèle de traduction de texte par fichier ; ignoré automatiquement pour les scans sans texte lisible."
+  },
+  "CAD 图纸的其他翻译选项在「CAD 图纸」页右侧设置；提示词可以在下方设置。": {
+    "en": "Other CAD options are on the right of the CAD drawings page; prompts are set below.",
+    "fr": "Les autres options CAO se trouvent à droite de la page Plans CAO ; les prompts se règlent ci-dessous."
+  },
+  "两侧均可直接修改，确认后写回上方的补充要求。": {
+    "en": "Both sides can be edited. Confirm your choice to write it back to the extra instructions above.",
+    "fr": "Les deux côtés sont modifiables. Validez votre choix pour le reporter dans les consignes supplémentaires ci-dessus."
+  },
+  "例如：电气图纸": {
+    "en": "e.g. Electrical drawings",
+    "fr": "Ex. : plans électriques"
+  },
+  "例如：这是电气施工图，保留电气专业术语，不要增加解释": {
+    "en": "e.g. These are electrical construction drawings; keep electrical terms and do not add explanations",
+    "fr": "Ex. : il s'agit de plans d'exécution électriques ; conserver les termes d'électricité, ne pas ajouter d'explications"
+  },
+  "内置规则": {
+    "en": "Built-in rules",
+    "fr": "Règles intégrées"
+  },
+  "内置规则读取失败，请稍后重新打开此页。": {
+    "en": "Could not load the built-in rules. Please reopen this page later.",
+    "fr": "Impossible de charger les règles intégrées. Rouvrez cette page plus tard."
+  },
+  "可选。选一条自己写的补充要求，或选择「＋ 新增补充要求」新建一条。补充要求接在内置规则后面一起发送，只能追加要求，不能替换内置规则。": {
+    "en": "Optional. Pick one of your own extra instructions, or choose “+ New extra instructions” to write one. They are sent after the built-in rules and can only add requirements, never replace the built-in rules.",
+    "fr": "Facultatif. Choisissez l'une de vos consignes supplémentaires ou « + Nouvelles consignes » pour en rédiger. Elles sont envoyées après les règles intégrées : elles ajoutent des exigences, sans jamais remplacer les règles intégrées."
+  },
+  "名称不能为空，也不能与「无」、原来的场景名称或其他补充要求重复。": {
+    "en": "The name cannot be empty or match “None”, a former preset name or other extra instructions.",
+    "fr": "Le nom ne peut pas être vide ni reprendre « Aucun », le nom d'un ancien préréglage ou celui d'autres consignes."
+  },
+  "名称可修改，不能与「无」、原来的场景名称或其他补充要求重复。": {
+    "en": "You can rename it. The name cannot match “None”, a former preset name or other extra instructions.",
+    "fr": "Vous pouvez le renommer. Le nom ne peut pas reprendre « Aucun », le nom d'un ancien préréglage ou celui d'autres consignes."
+  },
+  "已不使用补充要求，只发送内置规则。": {
+    "en": "No extra instructions; only the built-in rules are sent.",
+    "fr": "Aucune consigne supplémentaire : seules les règles intégrées sont envoyées."
+  },
+  "已关闭自动识别场景。": {
+    "en": "Auto-detect turned off.",
+    "fr": "Détection automatique désactivée."
+  },
+  "已开启自动识别场景。": {
+    "en": "Auto-detect turned on.",
+    "fr": "Détection automatique activée."
+  },
+  "已删除补充要求“{0}”。": {
+    "en": "Extra instructions “{0}” deleted.",
+    "fr": "Consignes « {0} » supprimées."
+  },
+  "已改用补充要求「{0}」。": {
+    "en": "Now using extra instructions “{0}”.",
+    "fr": "Consignes « {0} » désormais utilisées."
+  },
+  "提示词": {
+    "en": "Prompt",
+    "fr": "Prompt"
+  },
+  "整理时的额外说明（可选）": {
+    "en": "Notes for refining (optional)",
+    "fr": "Remarques pour l'amélioration (facultatif)"
+  },
+  "整理时，这些说明将一并发送给文本翻译模型。整理结果需经您确认后保存。": {
+    "en": "These notes are sent to the text translation model when refining. The result must be reviewed before it is saved.",
+    "fr": "Ces remarques sont transmises au modèle de traduction de texte lors de l'amélioration. Le résultat doit être validé avant d'être enregistré."
+  },
+  "每次翻译都会发送这些规则，不能修改。补充要求写什么都只会追加在它们后面。返回格式（只回译文、条数与原文一致）另由程序固定附上。": {
+    "en": "These rules are sent with every translation and cannot be changed. Extra instructions are always added after them. The reply format (translations only, one per source item) is added separately by the app.",
+    "fr": "Ces règles accompagnent chaque traduction et ne sont pas modifiables. Les consignes supplémentaires s'ajoutent toujours après elles. Le format de réponse (traductions seules, une par élément source) est ajouté séparément par l'application."
+  },
+  "编辑 ↗ 设置": {
+    "en": "Edit ↗ Settings",
+    "fr": "Modifier ↗ Paramètres"
+  },
+  "翻译前先用文本翻译模型通读这份文件的文字，概括这是什么文档、单独出现的短词（如「甲」）在这里指什么，按这个理解翻译。每份文件多调用一次文本翻译模型。": {
+    "en": "Before translating, the text translation model reads the file's text and summarizes what kind of document it is and what standalone short words (such as “甲”) mean here, then translates accordingly. Each file uses one extra request to the text translation model.",
+    "fr": "Avant la traduction, le modèle de traduction de texte lit le texte du fichier et résume de quel type de document il s'agit et ce que signifient ici les mots courts isolés (comme « 甲 »), puis traduit en conséquence. Chaque fichier demande une requête supplémentaire au modèle de traduction de texte."
+  },
+  "补充要求": {
+    "en": "Extra instructions",
+    "fr": "Consignes supplémentaires"
+  },
+  "补充要求{0}": {
+    "en": "Extra instructions {0}",
+    "fr": "Consignes {0}"
+  },
+  "补充要求内容": {
+    "en": "Extra instructions text",
+    "fr": "Texte des consignes"
+  },
+  "补充要求内容不能为空。不需要时请在上方选择「无」，或在下拉中删除这一条。": {
+    "en": "Extra instructions cannot be empty. If you don't need them, choose “None” above or delete this entry from the list.",
+    "fr": "Les consignes ne peuvent pas être vides. Si vous n'en avez pas besoin, choisissez « Aucun » ci-dessus ou supprimez cette entrée de la liste."
+  },
+  "补充要求名称": {
+    "en": "Name",
+    "fr": "Nom des consignes"
+  },
+  "补充要求已自动保存。": {
+    "en": "Extra instructions saved automatically.",
+    "fr": "Consignes enregistrées automatiquement."
+  },
+  "补充要求：{0}": {
+    "en": "Extra instructions: {0}",
+    "fr": "Consignes : {0}"
+  },
+  "＋ 新增补充要求": {
+    "en": "+ New extra instructions",
+    "fr": "+ Nouvelles consignes"
+  },
+  "正常完成的过程文件": {
+    "en": "Working files of completed tasks",
+    "fr": "Fichiers de travail des tâches terminées"
+  },
+  "需复核或出错的过程文件": {
+    "en": "Working files of tasks needing review or failed",
+    "fr": "Fichiers de travail des tâches à vérifier ou en échec"
+  },
+  "过程文件用于查看与修改译文、重新生成单页和排查问题。次数或体积任一达到上限时，从最早的开始清理；留空表示不设上限。最近一次和可续译的任务始终保留。": {
+    "en": "Working files are used to view and edit translations, regenerate a single page and troubleshoot. When either the number of runs or the size reaches its limit, the oldest are removed first; leave a box empty for no limit. The latest run and resumable tasks are always kept.",
+    "fr": "Les fichiers de travail servent à consulter et modifier les traductions, à régénérer une page et à diagnostiquer les problèmes. Dès que le nombre d'exécutions ou la taille atteint sa limite, les plus anciens sont supprimés en premier ; laissez un champ vide pour ne fixer aucune limite. La dernière exécution et les tâches reprenables sont toujours conservées."
+  },
+  "当前 {0} 次 · {1}": {
+    "en": "{0} {0|run|runs} now · {1}",
+    "fr": "{0} {0|exécution|exécutions} actuellement · {1}"
+  },
+  "最多": {
+    "en": "Up to",
+    "fr": "Jusqu'à"
+  },
+  "次，或": {
+    "en": "runs, or",
+    "fr": "exécutions, ou"
+  },
+  "{0}：最多保留次数": {
+    "en": "{0}: maximum runs kept",
+    "fr": "{0} : nombre maximal d'exécutions conservées"
+  },
+  "{0}：最多占用空间（GB）": {
+    "en": "{0}: maximum size (GB)",
+    "fr": "{0} : taille maximale (Go)"
+  },
+  "不限": {
+    "en": "No limit",
+    "fr": "Illimité"
+  },
+  "开启后，每次翻译前先让文本翻译模型通读这份文档，写一段简短的文档说明：这是什么文档、属于哪个专业，以及「甲」「FM」这类单独出现的短词在这里指什么。这段说明随每批内容一起发送，所以同一个词在不同文档里会按各自的意思翻译。内容较多的文件，还会为文中反复出现的词定下统一译法，各批一致采用。每份文件多调用一到两次模型；某批未采用统一译法时，再重新翻译一次。": {
+    "en": "When on, the text translation model reads each document before translating and writes a short document summary: what kind of document it is, which field it belongs to, and what standalone short words such as “甲” or “FM” mean here. The summary is sent with every batch, so the same word can be translated differently in different documents. For longer files, a single translation is also set for recurring words and applied in every batch. Each file uses one or two extra model requests; a batch that does not use the harmonized translation is translated once more.",
+    "fr": "Une fois activée, le modèle de traduction de texte lit chaque document avant de le traduire et rédige un court résumé : type de document, domaine concerné et sens ici des mots courts isolés comme « 甲 » ou « FM ». Ce résumé est envoyé avec chaque lot ; un même mot peut donc être traduit différemment d'un document à l'autre. Pour les fichiers plus longs, une traduction unique est aussi fixée pour les termes récurrents et appliquée dans chaque lot. Chaque fichier demande une ou deux requêtes supplémentaires au modèle ; un lot qui n'utilise pas la traduction harmonisée est retraduit une fois."
+  },
+  "开启后，翻译前先让文本翻译模型读一遍 PDF 里的文字，写一段简短的文档说明：这是什么文档、属于哪个专业，以及「甲」「FM」这类单独出现的短词在这里指什么。每页翻译时附上这段说明。每份文件多调用一次模型；扫描件没有可读文字时自动跳过。": {
+    "en": "When on, the text translation model reads the text of the PDF before translating and writes a short document summary: what kind of document it is, which field it belongs to, and what standalone short words such as “甲” or “FM” mean here. The summary is attached to every page. Each file uses one extra model request; scanned files with no readable text are skipped.",
+    "fr": "Une fois activée, le modèle de traduction de texte lit le texte du PDF avant de le traduire et rédige un court résumé : type de document, domaine concerné et sens ici des mots courts isolés comme « 甲 » ou « FM ». Ce résumé est joint à chaque page. Chaque fichier demande une requête supplémentaire au modèle ; les fichiers numérisés sans texte lisible sont ignorés."
+  },
+  "[\"1. 本工程防火门均采用甲级防火门\", … 本批若干条]": {
+    "en": "[\"1. 本工程防火门均采用甲级防火门\", … the rest of this batch]",
+    "fr": "[\"1. 本工程防火门均采用甲级防火门\", … reste du lot]"
+  },
+  "例：建筑消防设计说明，甲/乙/丙指防火门和防火分区的耐火等级。": {
+    "en": "Example: fire protection design notes for a building; 甲/乙/丙 are the fire ratings of fire doors and fire compartments.",
+    "fr": "Exemple : notice de sécurité incendie d'un bâtiment ; 甲/乙/丙 désignent les degrés coupe-feu des portes et des compartiments."
+  },
+  "单页生成失败或审核未通过时，最多按「单页重试次数」重新生成。": {
+    "en": "A page that fails to generate or fails review is regenerated up to the \"Retries per page\" limit.",
+    "fr": "Une page dont la génération échoue ou qui est refusée au contrôle est régénérée dans la limite de « Tentatives par page »."
+  },
+  "原页面图片": {
+    "en": "Original page image",
+    "fr": "Image de la page d'origine"
+  },
+  "只返回译文，按 JSON 数组输出，条数和顺序与原文一致。": {
+    "en": "Return only the translations as a JSON array, with the same number of items in the same order as the source.",
+    "fr": "Renvoyer uniquement les traductions sous forme de tableau JSON, en même nombre et dans le même ordre que le texte source."
+  },
+  "处理流程": {
+    "en": "Process",
+    "fr": "Déroulement"
+  },
+  "开启「自动识别场景」时，先由文本翻译模型通读整份文件，写一段文档说明，每份文件一次。": {
+    "en": "With Auto-detect on, the text translation model first reads the whole file and writes a document summary, once per file.",
+    "fr": "Avec la détection automatique activée, le modèle de traduction de texte lit d'abord tout le fichier et rédige un résumé, une fois par fichier."
+  },
+  "当前选用：{0}": {
+    "en": "In use: {0}",
+    "fr": "Utilisée : {0}"
+  },
+  "当前页面的图片。": {
+    "en": "The image of the current page.",
+    "fr": "L'image de la page en cours."
+  },
+  "待翻译内容": {
+    "en": "Text to translate",
+    "fr": "Texte à traduire"
+  },
+  "提示词的组成": {
+    "en": "How the prompt is built",
+    "fr": "Composition du prompt"
+  },
+  "文档说明": {
+    "en": "Document summary",
+    "fr": "Résumé du document"
+  },
+  "未开启，不发送": {
+    "en": "Off, not sent",
+    "fr": "Inactif, non envoyé"
+  },
+  "未选用，不发送": {
+    "en": "None selected, not sent",
+    "fr": "Aucune sélection, non envoyé"
+  },
+  "本批原文": {
+    "en": "Source text of this batch",
+    "fr": "Texte source du lot"
+  },
+  "每批发送给文本翻译模型的内容": {
+    "en": "What each batch sends to the text translation model",
+    "fr": "Contenu envoyé au modèle de traduction de texte pour chaque lot"
+  },
+  "每次发送": {
+    "en": "Always sent",
+    "fr": "Envoi systématique"
+  },
+  "每页一张": {
+    "en": "One per page",
+    "fr": "Une par page"
+  },
+  "由「自动识别场景」生成": {
+    "en": "Written by Auto-detect",
+    "fr": "Rédigé par la détection automatique"
+  },
+  "目标语言为自定义语言时，另附该语言的说明。": {
+    "en": "When the target language is a custom language, its description is also attached.",
+    "fr": "Si la langue cible est une langue personnalisée, sa description est également jointe."
+  },
+  "程序附上": {
+    "en": "Added by the app",
+    "fr": "Ajouté par l'application"
+  },
+  "请求失败或回答中断时，按「失败重试次数」重新发送；仍失败的内容保留原文，并标记为需复核。": {
+    "en": "If a request fails or a reply is cut off, the batch is resent up to the \"Retries on failure\" limit; text that still fails keeps its source text and is marked for review.",
+    "fr": "Si une requête échoue ou qu'une réponse est interrompue, le lot est renvoyé dans la limite de « Nouvelles tentatives en cas d'échec » ; le texte toujours en échec garde le texte source et est marqué à vérifier."
+  },
+  "返回格式": {
+    "en": "Response format",
+    "fr": "Format de réponse"
+  },
+  "- [第 17 条] 上次译文：porte coupe-feu A；须采用：甲级防火门 → porte coupe-feu de classe A": {
+    "en": "- [Item 17] Previous translation: porte coupe-feu A; required: 甲级防火门 → porte coupe-feu de classe A",
+    "fr": "- [Élément 17] Traduction précédente : porte coupe-feu A ; à appliquer : 甲级防火门 → porte coupe-feu de classe A"
+  },
+  "[\"Porte coupe-feu\", \"Local technique\", … 本页若干条]": {
+    "en": "[\"Porte coupe-feu\", \"Local technique\", … the rest of this page]",
+    "fr": "[\"Porte coupe-feu\", \"Local technique\", … reste de la page]"
+  },
+  "与 Word 文档相同": {
+    "en": "Same as for Word documents",
+    "fr": "Identique aux documents Word"
+  },
+  "仅含本批出现的词条，没有时不发送": {
+    "en": "Only entries found in this batch; not sent if none",
+    "fr": "Uniquement les entrées présentes dans ce lot ; non envoyé s'il n'y en a pas"
+  },
+  "仅在审核未通过、重新生成时发送": {
+    "en": "Sent only when a page fails review and is regenerated",
+    "fr": "Envoyé uniquement quand une page refusée au contrôle est régénérée"
+  },
+  "仅在重新翻译时发送": {
+    "en": "Sent only on retranslation",
+    "fr": "Envoyé uniquement lors d'une nouvelle traduction"
+  },
+  "任务开始时查找记忆库：整段与记忆库词条相同的内容直接套用，不发送给模型。": {
+    "en": "At the start of the task, the translation memory is checked: text identical to an entry is reused directly and not sent to the model.",
+    "fr": "Au début de la tâche, la mémoire de traduction est consultée : un texte identique à une entrée est repris tel quel et n'est pas envoyé au modèle."
+  },
+  "全部完成后，按原页序合成一份 PDF。": {
+    "en": "Once all pages are done, they are assembled into one PDF in the original page order.",
+    "fr": "Une fois toutes les pages traitées, elles sont réunies en un seul PDF dans l'ordre d'origine."
+  },
+  "其余内容分批发送。每批发送前，查找本批实际出现的记忆库词条，随本批一起发送。": {
+    "en": "The remaining text is sent in batches. Before each batch is sent, the translation memory entries that actually appear in it are looked up and sent with it.",
+    "fr": "Le reste du texte est envoyé par lots. Avant chaque envoi, les entrées de la mémoire de traduction présentes dans le lot sont recherchées et envoyées avec lui."
+  },
+  "其余内容分批发送给文本翻译模型。": {
+    "en": "The remaining text is sent to the text translation model in batches.",
+    "fr": "Le reste du texte est envoyé par lots au modèle de traduction de texte."
+  },
+  "原位替换 · 发送给文本翻译模型": {
+    "en": "In-place replacement · sent to the text translation model",
+    "fr": "Remplacement sur place · envoyé au modèle de traduction de texte"
+  },
+  "原位替换的页：取出页面上的文字发送给文本翻译模型，译文按原字号和颜色写回原位置。": {
+    "en": "In-place pages: the text on the page is extracted and sent to the text translation model; translations are written back in place with the original size and color.",
+    "fr": "Pages en remplacement sur place : le texte de la page est extrait et envoyé au modèle de traduction de texte ; la traduction est réécrite au même endroit, dans la taille et la couleur d'origine."
+  },
+  "各翻译方式发送给模型的内容": {
+    "en": "What each translation method sends to the models",
+    "fr": "Contenu envoyé aux modèles selon la méthode de traduction"
+  },
+  "审核意见": {
+    "en": "Review comments",
+    "fr": "Remarques du contrôle"
+  },
+  "审核模型指出的问题，要求只改正这些问题，其余保持不变。": {
+    "en": "The issues found by the review model, with an instruction to fix only those and keep the rest unchanged.",
+    "fr": "Les problèmes relevés par le modèle de contrôle, avec la consigne de corriger uniquement ceux-ci et de conserver le reste."
+  },
+  "工程图纸标注的翻译要求：逐条译成简体中文，保留数字、单位、编号和缩写，由程序固定。": {
+    "en": "Rules for drawing annotations: translate each item into Simplified Chinese, keep numbers, units, codes and abbreviations. Set by the app.",
+    "fr": "Règles pour les annotations de plans : traduire chaque élément en chinois simplifié, en conservant chiffres, unités, repères et abréviations. Fixées par l'application."
+  },
+  "开启「自动识别场景」时，先读取 PDF 中的文字，由文本翻译模型写一段文档说明；扫描件没有可读文字时跳过。": {
+    "en": "With Auto-detect on, the text in the PDF is read first and the text translation model writes a document summary; skipped for scans with no readable text.",
+    "fr": "Avec la détection automatique activée, le texte du PDF est d'abord lu et le modèle de traduction de texte rédige un résumé ; étape ignorée pour les numérisations sans texte lisible."
+  },
+  "当前使用": {
+    "en": "In use",
+    "fr": "Utilisée"
+  },
+  "当前未使用": {
+    "en": "Not in use",
+    "fr": "Non utilisée"
+  },
+  "必须采用：\n- [第 1、17 条] 甲级防火门 → porte coupe-feu de classe A\n按场景选用：\n- [第 12 条] 甲：a. A（配电回路编号）；b. 原样保留（属于编号的一部分）\n本文档统一用词：\n- [第 5、9 条] 防火分区 → compartiment coupe-feu": {
+    "en": "Must apply:\n- [Items 1, 17] 甲级防火门 → porte coupe-feu de classe A\nChoose by context:\n- [Item 12] 甲: a. A (circuit number); b. Keep as is (part of a code)\nHarmonized terms for this document:\n- [Items 5, 9] 防火分区 → compartiment coupe-feu",
+    "fr": "À appliquer :\n- [Éléments 1, 17] 甲级防火门 → porte coupe-feu de classe A\nSelon le contexte :\n- [Élément 12] 甲 : a. A (numéro de circuit) ; b. Conserver tel quel (partie d'un repère)\nTermes harmonisés pour ce document :\n- [Éléments 5, 9] 防火分区 → compartiment coupe-feu"
+  },
+  "按当前设置列出处理顺序和发送给模型的内容；虚线框表示当前不发送。": {
+    "en": "Shows, for the current settings, the processing order and what is sent to the model. Dashed boxes are not sent.",
+    "fr": "Présente, selon les paramètres actuels, l'ordre de traitement et le contenu envoyé au modèle. Les cadres en pointillés ne sont pas envoyés."
+  },
+  "按页面类型分别处理：扫描页、可提取文字的页、图纸和大图各按 PDF 页面「翻译方式」中的设定；某页无法使用所选方式时改用保底方式。": {
+    "en": "Each page is handled by type: scanned pages, pages with extractable text, and drawings and large pages each follow the Translation method set on the PDF page; a page that cannot use its method uses the safety net instead.",
+    "fr": "Chaque page est traitée selon son type : pages numérisées, pages au texte extractible, plans et grands formats suivent chacun la méthode de traduction définie sur la page PDF ; une page qui ne peut pas utiliser sa méthode passe à la solution de repli."
+  },
+  "改正说明": {
+    "en": "Correction note",
+    "fr": "Note de correction"
+  },
+  "数字、编号等不需要翻译的文字不发送。": {
+    "en": "Numbers, codes and other text that needs no translation are not sent.",
+    "fr": "Les chiffres, repères et autres textes sans traduction ne sont pas envoyés."
+  },
+  "图像翻译 · 发送给图像模型": {
+    "en": "Image translation · sent to the image model",
+    "fr": "Traduction d'image pleine page · envoyé au modèle d'image"
+  },
+  "图像翻译的页：每页转成图片发送给图像模型；开启「逐页审核」时，未通过的页面附上审核意见重新生成。": {
+    "en": "Image translation pages: each page is converted to an image and sent to the image model; with Page review on, pages that fail review are regenerated with the review comments.",
+    "fr": "Pages en traduction d'image : chaque page est convertie en image et envoyée au modèle d'image ; avec le contrôle des pages activé, une page refusée est régénérée avec les remarques du contrôle."
+  },
+  "每页转成图片发送给图像模型，生成翻译后的页面；开启「逐页审核」时，未通过的页面附上审核意见重新生成。": {
+    "en": "Each page is converted to an image and sent to the image model, which generates the translated page; with Page review on, pages that fail review are regenerated with the review comments.",
+    "fr": "Chaque page est convertie en image et envoyée au modèle d'image, qui génère la page traduite ; avec le contrôle des pages activé, une page refusée est régénérée avec les remarques du contrôle."
+  },
+  "未开启逐页审核，不发送": {
+    "en": "Page review off, not sent",
+    "fr": "Contrôle des pages inactif, non envoyé"
+  },
+  "本批涉及的词条": {
+    "en": "Entries in this batch",
+    "fr": "Entrées du lot"
+  },
+  "本页取出的文字": {
+    "en": "Text extracted from this page",
+    "fr": "Texte extrait de la page"
+  },
+  "用作保底方式": {
+    "en": "Used as safety net",
+    "fr": "Solution de repli"
+  },
+  "由「自动识别场景」按本页文字生成": {
+    "en": "Written by Auto-detect from this page's text",
+    "fr": "Rédigé par la détection automatique à partir du texte de la page"
+  },
+  "记忆库中未在本批出现的词条不发送。": {
+    "en": "Translation memory entries that do not appear in the batch are not sent.",
+    "fr": "Les entrées de la mémoire de traduction absentes du lot ne sont pas envoyées."
+  },
+  "设置 · 翻译参数 · {0}": {
+    "en": "Settings · Translation options · {0}",
+    "fr": "Paramètres · Options de traduction · {0}"
+  },
+  "译文为空或不完整时，按「单段最多重试次数」重新翻译；仍失败的段落保留原文，并标记为需复核。": {
+    "en": "If a translation is empty or incomplete, the paragraph is retranslated up to the \"Max retries per paragraph\" limit; paragraphs that still fail keep their source text and are marked for review.",
+    "fr": "Si une traduction est vide ou incomplète, le paragraphe est retraduit dans la limite de « Tentatives max. par paragraphe » ; les paragraphes toujours en échec gardent le texte source et sont marqués à vérifier."
+  },
+  "译文返回后核对「始终采用」的词条；未采用时附上改正说明重新翻译，最多 {0} 次，仍未采用的位置标记为需复核。": {
+    "en": "Returned translations are checked against \"Always apply\" entries; if one was not applied, the text is retranslated with a correction note, up to {0} times, and places still not applied are marked for review.",
+    "fr": "Les traductions reçues sont vérifiées par rapport aux entrées « Toujours appliquer » ; si une entrée n'est pas appliquée, le texte est retraduit avec une note de correction, jusqu'à {0} fois, et les endroits toujours non conformes sont marqués à vérifier."
+  },
+  "译文返回后核对「始终采用」的词条；未采用的位置直接标记为需复核。": {
+    "en": "Returned translations are checked against \"Always apply\" entries; places where one was not applied are marked for review.",
+    "fr": "Les traductions reçues sont vérifiées par rapport aux entrées « Toujours appliquer » ; les endroits non conformes sont marqués à vérifier."
+  },
+  "重新排版（经 Word）· 发送给文本翻译模型": {
+    "en": "Relayout (via Word) · sent to the text translation model",
+    "fr": "Remise en page (via Word) · envoyé au modèle de traduction de texte"
+  },
+  "经 Word 重新排版的页：连续几页合成一份 Word，按 Word 的提示词设置和记忆库翻译，再转回 PDF。": {
+    "en": "Pages relaid out via Word: consecutive pages are combined into one Word file, translated with the Word prompt settings and translation memory, then converted back to PDF.",
+    "fr": "Pages remises en page via Word : les pages consécutives sont réunies dans un fichier Word, traduites selon les paramètres de prompt Word et la mémoire de traduction, puis reconverties en PDF."
+  },
+  "重试次数为 0，不发送": {
+    "en": "Retries set to 0, not sent",
+    "fr": "Tentatives à 0, non envoyé"
+  },
+  "页面翻译的通用要求和目标语言的书写规则，由程序固定，不能修改。": {
+    "en": "General page translation rules and writing rules for the target language. Set by the app and cannot be changed.",
+    "fr": "Règles générales de traduction de page et règles d'écriture de la langue cible. Fixées par l'application, non modifiables."
+  },
+  "依次为内置规则、补充要求、返回格式、文档说明、本批涉及的词条和待翻译内容。": {
+    "en": "In order: built-in rules, extra instructions, response format, document summary, entries in this batch and text to translate.",
+    "fr": "Dans l'ordre : règles intégrées, consignes supplémentaires, format de réponse, résumé du document, entrées du lot et texte à traduire."
+  },
+  "按「Word」页签的提示词设置": {
+    "en": "Follows the Word tab's prompt settings",
+    "fr": "Selon les paramètres de prompt de l'onglet Word"
+  },
+  "一键备份或导入 Excel、Word、PDF、CAD 和扩展类型的翻译参数、语言设置和领域提示词。不含模型、密钥和本机输出目录。": {
+    "en": "Back up or import translation options, language settings and domain prompts for Excel, Word, PDF, CAD and extension types in one click. Models, keys and local output folders are not included.",
+    "fr": "Sauvegardez ou importez en un clic les options de traduction, les langues et les prompts de domaine pour Excel, Word, PDF, CAO et les types d'extension. Les modèles, les clés et les dossiers de sortie locaux ne sont pas inclus."
+  },
+  "与「{0}」页右侧的目标语言是同一项设置，在任一处修改均可。默认：英文。": {
+    "en": "Same setting as the target language on the right of the {0} page; change it in either place. Default: English.",
+    "fr": "Même réglage que la langue cible à droite de la page {0} ; modifiable à l'un ou l'autre endroit. Par défaut : anglais."
+  },
+  "与「{0}」页右侧的源语言是同一项设置，在任一处修改均可。默认：自动识别。": {
+    "en": "Same setting as the source language on the right of the {0} page; change it in either place. Default: Auto-detect.",
+    "fr": "Même réglage que la langue source à droite de la page {0} ; modifiable à l'un ou l'autre endroit. Par défaut : détection automatique."
+  },
+  "每次翻译都会发送这些规则，补充要求接在它们后面。这种文件类型的内置规则可以修改；清空或点「恢复默认」即改回默认规则。返回格式（只回译文、条数与原文一致）另由程序固定附上。": {
+    "en": "These rules are sent with every translation, and additional instructions follow them. The built-in rules of this file type can be edited; clear the box or click “Restore default” to go back to the default rules. The reply format (translations only, same count as the source) is always added by the app.",
+    "fr": "Ces règles sont envoyées à chaque traduction, suivies des consignes supplémentaires. Les règles intégrées de ce type de fichier sont modifiables ; videz le champ ou cliquez sur « Rétablir par défaut » pour revenir aux règles par défaut. Le format de réponse (traductions seules, autant que de segments source) est toujours ajouté par l'application."
+  },
+  "已修改，与默认规则不同。": {
+    "en": "Edited; differs from the default rules.",
+    "fr": "Modifiées ; différentes des règles par défaut."
+  },
+  "当前使用默认规则。": {
+    "en": "Using the default rules.",
+    "fr": "Règles par défaut utilisées."
+  },
+  "恢复默认": {
+    "en": "Restore default",
+    "fr": "Rétablir par défaut"
+  },
+  "已保存内置规则。": {
+    "en": "Built-in rules saved.",
+    "fr": "Règles intégrées enregistrées."
+  },
+  "已恢复默认内置规则。": {
+    "en": "Default built-in rules restored.",
+    "fr": "Règles intégrées par défaut rétablies."
+  },
+  "速率与重试：扩展类型不单独设置，按文本翻译模型（云端或本地）使用默认值。": {
+    "en": "Speed and retries: extension types have no separate settings and use the defaults for the text translation model (cloud or local).",
+    "fr": "Débit et nouvelles tentatives : les types d'extension n'ont pas de réglage propre et utilisent les valeurs par défaut du modèle de traduction de texte (cloud ou local)."
+  },
+  "开启「自动识别场景」且内容较多时，再找出文中反复出现的词，由记忆库清洗模型（未配置时由文本翻译模型）结合文档说明定下统一译法，每份文件一次。": {
+    "en": "When “Auto-detect” is on and the file is long enough, recurring words are also identified, and the memory cleanup model (or the text translation model if none is configured) sets a single translation for each based on the document summary, once per file.",
+    "fr": "Lorsque « Détection automatique » est activée et que le fichier est assez long, les termes récurrents sont aussi repérés ; le modèle de nettoyage de la mémoire (ou, à défaut, le modèle de traduction de texte) fixe pour chacun une traduction unique à partir du résumé du document, une fois par fichier."
+  },
+  "本文档统一用词同样核对：未采用时随第一次重新翻译一并改正，仍未采用的不再重译，也不标记。": {
+    "en": "Harmonized terms are checked too: where one is not used, it is corrected in the first retranslation; if it is still not used, there is no further retranslation and no mark.",
+    "fr": "Les termes harmonisés sont aussi vérifiés : s'ils ne sont pas utilisés, ils sont corrigés lors de la première retraduction ; s'ils ne le sont toujours pas, il n'y a ni nouvelle retraduction ni marquage."
+  },
+  "模型、翻译参数、外观与数据": {
+    "en": "Models, translation options, appearance and data",
+    "fr": "Modèles, options de traduction, apparence et données"
+  },
+  "「流光」是新的默认配色；原有方案保留，可随时换回。": {
+    "en": "“Liuguang” is the new default palette; the earlier palettes are still available.",
+    "fr": "« Liuguang » est la nouvelle palette par défaut ; les palettes précédentes restent disponibles."
+  },
+  "减少": {
+    "en": "Reduced",
+    "fr": "Réduites"
+  },
+  "完整": {
+    "en": "Full",
+    "fr": "Complètes"
+  },
+  "动效": {
+    "en": "Motion",
+    "fr": "Animations"
+  },
+  "选择「减少」后，页面切换与面板展开不再使用过渡动画；系统开启「减弱动态效果」时自动生效。": {
+    "en": "With “Reduced”, page changes and panels open without transition animations. The system “Reduce motion” setting always applies.",
+    "fr": "Avec « Réduites », les changements de page et l'ouverture des panneaux se font sans animation de transition. Le réglage système « Réduire les animations » s'applique toujours."
+  },
+  "发现新版本时，左侧「设置」上将显示红点；关闭后仅在手动检查时联网查询新版本。": {
+    "en": "When a new version is found, a red dot appears on “Settings” in the sidebar. When off, new versions are only looked up when you check manually.",
+    "fr": "Lorsqu'une nouvelle version est trouvée, un point rouge s'affiche sur « Paramètres » dans la barre latérale. Désactivé, les nouvelles versions ne sont recherchées que lors d'une vérification manuelle."
+  },
+  "启动时后台检查更新": {
+    "en": "Check for updates in the background at startup",
+    "fr": "Rechercher les mises à jour en arrière-plan au démarrage"
+  },
+  "只读": {
+    "en": "Read-only",
+    "fr": "Lecture seule"
+  },
+  "可修改": {
+    "en": "Editable",
+    "fr": "Modifiables"
+  },
+  "打开": {
+    "en": "Open",
+    "fr": "Ouvrir"
+  },
+  "打开目录": {
+    "en": "Open folder",
+    "fr": "Ouvrir le dossier"
+  },
+  "按文件类型设置；记忆库对所有类型生效。": {
+    "en": "Set per file type; translation memory applies to all types.",
+    "fr": "Réglages par type de fichier ; la mémoire de traduction s'applique à tous les types."
+  },
+  "数据位置": {
+    "en": "Data location",
+    "fr": "Emplacement des données"
+  },
+  "设置、密钥、记忆库与任务记录保存在本机的应用数据目录；数据格式升级前会自动备份旧文件。": {
+    "en": "Settings, keys, translation memory and task history are stored in this computer's app data folder. Old files are backed up automatically before a data format upgrade.",
+    "fr": "Les paramètres, les clés, la mémoire de traduction et l'historique des tâches sont enregistrés dans le dossier de données de l'application sur cet ordinateur. Les anciens fichiers sont sauvegardés automatiquement avant une mise à niveau du format des données."
+  },
+  "本类型选项": {
+    "en": "Options for this type",
+    "fr": "Options de ce type"
+  },
+  "自定义语言": {
+    "en": "Custom languages",
+    "fr": "Langues personnalisées"
+  },
+  "跟随系统时，浅色与深色各用自己选定的配色。": {
+    "en": "When following the system, light and dark mode each use the palette chosen for them.",
+    "fr": "Lorsque l'apparence suit le système, les modes clair et sombre utilisent chacun la palette choisie pour eux."
+  },
+  "配色": {
+    "en": "Palette",
+    "fr": "Palette"
+  },
+  "修改后自动保存。": {
+    "en": "Changes are saved automatically.",
+    "fr": "Les modifications sont enregistrées automatiquement."
+  },
+  "支持这个项目": {
+    "en": "Support the project",
+    "fr": "Soutenir le projet"
+  },
+  "在 GitHub 上点个 Star": {
+    "en": "Star it on GitHub",
+    "fr": "Ajouter une étoile sur GitHub"
+  },
+  "觉得好用的话，欢迎到 GitHub 给项目点个 Star。Star 越多，越容易被需要的人找到，也是对作者继续维护的鼓励。": {
+    "en": "If XL Translator helps you, please star it on GitHub. More stars help other people find it and encourage the author to keep improving it.",
+    "fr": "Si XL Translator vous est utile, ajoutez-lui une étoile sur GitHub. Plus il a d’étoiles, plus il est facile à trouver, et cela encourage l’auteur à continuer."
+  },
+  "去点 Star": {
+    "en": "Star on GitHub",
+    "fr": "Mettre une étoile sur GitHub"
+  },
+  "GitHub 上的 Star 数": {
+    "en": "Stars on GitHub",
+    "fr": "Étoiles sur GitHub"
+  }
+}

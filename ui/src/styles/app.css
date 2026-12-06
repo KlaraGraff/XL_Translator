@@ -1,0 +1,1172 @@
+/*
+ * V9 组件样式 —— 迁移自 docs/archive/mockups/2026-08-06_v9_full_redesign.html。
+ * 样张里的样式是给「多屏展示页」写的（.board-bar/.jump/.theme-btn/.frame/.notes
+ * 那一层展示骨架 + 固定 1300×840、带边框圆角阴影的 .screen 卡片）。这里砍掉展示骨架，
+ * 把 .screen 改造成撑满窗口的 .app-shell；.side / .stage / .topbar / .content 及以下的
+ * 组件类名和结构原样保留，方便直接对照样张 HTML 搭视图。
+ *
+ * 明确的适配点（与样张的差异，均在对应规则旁注释标出）：
+ *   1. .screen → .app-shell：去掉固定尺寸/边框/圆角/阴影，改为 100% 撑满、position:relative
+ *      （给模态 .overlay 提供定位上下文之外的保险——overlay 实际用 fixed，不依赖它）。
+ *   2. .side-item 在样张里 cursor:default（静态截图不需要可点击视觉），应用里是真实导航项，改
+ *      cursor:pointer。
+ *   3. .overlay 从 position:absolute（相对 .screen 卡片定位）改成 position:fixed（覆盖整个
+ *      窗口），z-index 从 10 提到 200，避免被顶栏/侧栏盖住。
+ *   4. .mlabel 在样张里是浮在弹窗上沿外面的深色胶囊；2026-10 走查后改成弹窗内标题上方
+ *      的灰色小字（见 .modal .mlabel）。
+ *   5. .toast 是新增的——样张没有画这一屏，标记/复核/删除这类操作反馈仍需要它。视觉语言（顶部
+ *      居中浮层、进场动画）沿用产品里原有的 toast 规范，颜色变量与新 token 一一对应。
+ */
+
+* {
+  box-sizing: border-box;
+  margin: 0;
+  padding: 0;
+}
+
+html,
+body,
+#app {
+  height: 100%;
+}
+
+html {
+  scroll-behavior: smooth;
+}
+
+body {
+  overflow: hidden;
+  background: var(--ground);
+  color: var(--ink);
+  font-family: var(--font);
+  font-size: 13.5px;
+  line-height: 1.55;
+  -webkit-font-smoothing: antialiased;
+  /* 数字等宽：进度百分比、计时、条数在跳动时每一位一样宽，不会左右晃。 */
+  font-variant-numeric: tabular-nums;
+  /* 折行时避免最后一行只剩一个字（Chromium/WebView2 支持；旧版 WKWebView 不认，照常折行）。 */
+  text-wrap: pretty;
+  /* 中文按词换行（ui/src/word-wrap.ts 在词与词之间插 <wbr>）：汉字之间默认不断，只在 <wbr>、空格、标点处断；
+     一个词比一整行还宽时 break-word 兜底在字间断开，不伸出框外。英法文不受影响。 */
+  word-break: keep-all;
+  overflow-wrap: break-word;
+}
+/* 用户输入、代码和标了 .no-word-wrap 的地方照常在任意字间折行。 */
+textarea, pre, code, [contenteditable], .no-word-wrap { word-break: normal; }
+
+h1, h2, h3 { text-wrap: balance; }
+b, strong { font-weight: var(--fw-700); }
+
+button,
+input,
+select,
+textarea {
+  font: inherit;
+}
+
+button {
+  cursor: pointer;
+}
+
+/*
+ * 键盘焦点。WKWebView 默认的焦点圈是高饱和实心蓝框，和这套低饱和配色冲突（用户原话：
+ * 「太明显，和整体风格不符」）。全局关掉默认圈，换成 --ring 描边，且只在 :focus-visible
+ * 下出现——鼠标点击不显示，键盘 Tab 才显示，可访问性不受影响。
+ *
+ * 这里刻意不设 border-radius：outline 会自动跟随元素自身圆角，强行统一成 --r-sm 反而
+ * 会把 .chip / .status / .tk-filters .f 这类 99px 胶囊的焦点圈压成方角。
+ */
+:focus {
+  outline: none;
+}
+
+:focus-visible {
+  outline: 2px solid var(--ring);
+  outline-offset: 2px;
+}
+
+svg.ic {
+  width: 18px;
+  height: 18px;
+  flex: none;
+  stroke: currentColor;
+  fill: none;
+  stroke-width: 1.8;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  /* 夹在文字里的图标往下挪 1/8 个字高，中心和汉字、字母的中线对齐（放在 flex 里时不起作用）。 */
+  vertical-align: -.125em;
+}
+svg.ic.sm { width: 15px; height: 15px; }
+svg.ic.lg { width: 22px; height: 22px; }
+
+/* ========== 文字放不下时的两种排法（规则见 docs/UI_TEXT_FIT.md） ==========
+ * 名称（按钮、标签、标题、菜单、下拉选项、提示、报错）一律写全：先给空间，再折行，再换排法
+ *   （并排放不下就上下排、四列放不下就两列）。界面不缩字号。
+ * 内容（文件名、路径、任务名、模型名、连接名）可以单行截断：元素加 .fit-clip，鼠标停上去
+ *   显示全文（text-fit.ts）。全软件只有这一处写 text-overflow: ellipsis，
+ *   tests/test_ui_text_fit_contract.py 把关；PR 检查里的 scripts/ui_text_fit_check.mjs
+ *   在中英法界面里逐页找被截断的名称。 */
+.fit-clip { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+/* ========== 应用外壳（V10.3「流光」：灰画布 + 无边框导航栏 + 白色圆角舞台） ========== */
+.app-shell {
+  position: relative;
+  display: flex;
+  width: 100%;
+  height: 100%;
+  min-width: 980px;
+  overflow: hidden;
+  background: var(--ground);
+  padding: 10px 10px 10px 0;
+}
+
+/* ========== 侧栏 ========== */
+/* 直接放在画布上，没有底色和分隔线。选中项的淡蓝底是一块会滑动的 .side-ind（shell.ts
+   按选中项的位置移动它），各项自己只变字色。 */
+/* 法文的侧栏项（« Mémoire de traduction » 加粗时）放不进 232px，侧栏略加宽。 */
+:root[lang="fr-FR"] .side { width: 248px; }
+.side { width: 232px; flex: none; background: transparent; display: flex; flex-direction: column; padding: 14px 10px 10px; min-height: 0; }
+.brand { display: flex; align-items: center; gap: 10px; padding: 4px 8px 16px; font-size: 14px; font-weight: var(--fw-650); letter-spacing: .01em; }
+.brand-mark { width: 26px; height: 26px; border-radius: 7px; overflow: hidden; flex: none; display: block; box-shadow: 0 0 0 1px rgb(0 0 0 / 6%), var(--sh-sm); }
+.brand-mark img { display: block; width: 100%; height: 100%; }
+.brand-ver { margin-left: auto; font-size: 10.5px; font-weight: var(--fw-500); color: var(--ink-3); font-variant-numeric: tabular-nums; }
+.side-nav { position: relative; display: flex; flex-direction: column; gap: 2px; flex: 1; min-height: 0; }
+.side-ind { position: absolute; left: 0; right: 0; top: 0; height: 32px; border-radius: var(--r-sm); background: var(--tint); pointer-events: none; opacity: 0; }
+/* 第一次定位不带过渡（不然启动时会从顶端滑下来），放到位以后才加 .ready。 */
+.side-ind.ready { transition: transform var(--t-base) var(--ease-snap), height var(--t-base) var(--ease-out), opacity var(--t-fast) var(--ease-out); }
+/* 名称写全：侧栏宽度固定，更长的语言放不下就折成两行（高亮块按选中项的实际高度走，shell.ts）。 */
+.side-item { overflow-wrap: break-word; line-height: 1.3; display: flex; align-items: center; gap: 9px; min-height: 32px; padding: 6px 10px; border-radius: var(--r-sm); color: var(--ink-2); font-size: 13px; cursor: pointer; position: relative; transition: color var(--t-fast) var(--ease-out), background-color var(--t-fast) var(--ease-out); }
+.side-item:hover { background: var(--surface-3); color: var(--ink); }
+.side-item.on { background: transparent; color: var(--tint-ink); font-weight: var(--fw-600); }
+.side-item.on:hover { background: transparent; }
+/* 「翻译」分组下的子项：缩进，左边一条竖线把它们串成一组。 */
+.side-item.sub { min-height: 28px; padding-top: 5px; padding-bottom: 5px; padding-left: 22px; font-size: 12.5px; }
+.side-item.sub::before { content: ""; position: absolute; left: 17px; top: 0; width: 1px; height: 100%; background: var(--line-2); }
+.side-item.sub.on::before { background: var(--tint-line); }
+.side-badge { margin-left: auto; background: var(--accent); color: var(--on-accent); font-size: 10.5px; font-weight: var(--fw-700); border-radius: 99px; min-width: 17px; height: 17px; display: flex; align-items: center; justify-content: center; padding: 0 5px; }
+.side-dot { position: absolute; right: 10px; top: 50%; transform: translateY(-50%); width: 7px; height: 7px; border-radius: 99px; background: var(--danger); }
+.side-spacer { flex: 1; }
+/* 侧栏顶部的搜索入口（派发 "xl:cmdk"，面板另做）。英文、法文用短说法「Search…」「Rechercher…」，
+   完整的「搜索或输入路径」在悬停提示里（shell.ts），框里的字不截断。 */
+.side-search { display: flex; align-items: center; gap: 8px; height: 34px; width: calc(100% - 4px); margin: 0 2px 10px; padding: 0 10px; flex: none; border: 1px solid var(--line); border-radius: var(--r-md); background: var(--surface); color: var(--ink-3); font: inherit; font-size: 12.5px; text-align: left; cursor: pointer; transition: border-color var(--t-fast) var(--ease-out); }
+.side-search:hover { border-color: var(--line-2); }
+.side-search .lb { flex: 1; min-width: 0; white-space: nowrap; }
+.side-search kbd { flex: none; font-family: var(--font); font-size: 10.5px; border: 1px solid var(--line); border-radius: 5px; padding: 1px 5px; color: var(--ink-3); }
+
+/* ========== 窗口顶部（window-chrome.ts） ==========
+   不用系统那条单独的标题栏，画布一直铺到窗口顶上。只在真正的 Tauri 窗口里生效
+   （<html data-chrome>），浏览器开发态界面不变。
+   Mac：红绿灯浮在侧栏左上角（tauri.conf.json 的 trafficLightPosition），侧栏顶部让出一行。
+   Windows：顶部一条与画布同色，右上角自绘三个窗口按钮；侧栏从窗口最顶上开始。 */
+:root[data-chrome="mac"] .side { padding-top: 46px; }
+
+:root[data-chrome="win"] .app-shell { padding-top: 36px; }
+:root[data-chrome="win"] .side { margin-top: -36px; }
+.win-caption { position: absolute; top: 0; right: 0; z-index: 400; display: flex; }
+.win-caption-btn {
+  width: 46px; height: 36px; display: flex; align-items: center; justify-content: center;
+  border: 0; border-radius: 0; background: transparent; color: var(--ink); cursor: default;
+  font-family: "Segoe Fluent Icons", "Segoe MDL2 Assets", sans-serif; font-size: 10px; line-height: 1;
+  transition: background-color var(--t-fast) var(--ease-out), color var(--t-fast) var(--ease-out);
+}
+.win-caption-btn:hover { background: rgb(0 0 0 / 6%); }
+.win-caption-btn:active { background: rgb(0 0 0 / 10%); }
+:root[data-theme="dark"] .win-caption-btn:hover { background: rgb(255 255 255 / 8%); }
+:root[data-theme="dark"] .win-caption-btn:active { background: rgb(255 255 255 / 5%); }
+/* 关闭按钮悬停变红是 Windows 的固定样子，深浅色都一样。 */
+.win-caption-btn.close:hover { background: #c42b1c; color: #fff; }
+.win-caption-btn.close:active { background: #c84031; color: #fff; }
+
+/* ========== 顶栏与主区 ========== */
+/* position: relative —— 顶部提示栈（.toast-stack）以工作区为定位参照，这样它是相对
+   内容区居中，而不是相对整个窗口（那样会被侧栏推偏 116px）。
+   舞台：画布上唯一一张白色圆角面板，顶栏和内容都在里面，顶栏不再画分隔线。 */
+.stage { flex: 1; display: flex; flex-direction: column; min-width: 0; position: relative; background: var(--surface); border: 1px solid var(--line); border-radius: var(--r-xl); box-shadow: var(--sh-sm); overflow: hidden; }
+.topbar { min-height: 66px; flex: none; display: flex; align-items: center; gap: 14px; padding: 8px 24px; }
+.topbar h1 { font-size: 18px; font-weight: var(--fw-650); letter-spacing: -.01em; }
+.tb-sub { color: var(--ink-3); font-size: 12px; margin-top: 1px; }
+/* 英法文的标题、副标题比中文长：标题区可以收窄，放不下就折行（名称写全，顶栏跟着变高），右侧药丸不换行。 */
+.tb-title { flex: 1 1 auto; min-width: 0; overflow-wrap: break-word; }
+.tb-sub { line-height: 1.4; }
+.tb-right { margin-left: auto; display: flex; gap: 8px; align-items: center; flex: none; }
+.pill { white-space: nowrap; display: flex; align-items: center; gap: 7px; height: 30px; border: 1px solid var(--line); border-radius: 99px; padding: 0 12px; font-size: 12.5px; color: var(--ink-2); background: var(--surface); transition: background-color var(--t-fast) var(--ease-out), border-color var(--t-fast) var(--ease-out); }
+.pill:hover { background: var(--surface-2); border-color: var(--line-2); }
+.pill .dot { width: 7px; height: 7px; border-radius: 99px; background: var(--ink-3); }
+.pill.live { border-color: var(--tint-line); color: var(--tint-ink); background: var(--tint); }
+.pill.live .dot { background: var(--accent); animation: live-pulse 1.8s var(--ease-out) infinite; }
+@keyframes live-pulse { from { box-shadow: 0 0 0 0 var(--ring-soft); } 50% { box-shadow: 0 0 0 5px var(--ring-soft); } to { box-shadow: 0 0 0 7px transparent; } }
+.status { display: inline-flex; align-items: center; gap: 6px; height: 22px; font-size: 11.5px; font-weight: var(--fw-600); border-radius: 99px; padding: 0 9px; white-space: nowrap; line-height: 1; }
+.status .led { width: 6px; height: 6px; border-radius: 99px; background: currentColor; }
+.status.idle { background: var(--surface-3); color: var(--ink-2); }
+.status.run { background: var(--tint); color: var(--tint-ink); }
+.status.run .led { animation: led-blink 1.4s ease-in-out infinite; }
+@keyframes led-blink { 50% { opacity: .35; } }
+.status.ok { background: var(--ok-t); color: var(--ok); }
+.status.warn { background: var(--warn-t); color: var(--warn); }
+.status.pause { background: var(--warn-t); color: var(--warn); }
+/* 失败的任务顶栏要一眼看出是红的，不能和「需复核」共用橙色。 */
+.status.danger { background: var(--danger-t); color: var(--danger); }
+.content { flex: 1; min-height: 0; padding: 4px 24px 24px; display: flex; gap: 16px; }
+
+/* ========== 通用组件 ========== */
+/* 卡片在白色舞台上靠细线区分，不再垫阴影。 */
+.card { background: var(--surface); border: 1px solid var(--line); border-radius: var(--r-lg); }
+.btn { height: 34px; padding: 0 14px; border-radius: var(--r-md); border: 1px solid var(--line-2); background: var(--surface); color: var(--ink); font: inherit; font-size: 13px; font-weight: var(--fw-550); cursor: pointer; display: inline-flex; align-items: center; gap: 7px; justify-content: center; transition: background-color var(--t-fast) var(--ease-out), border-color var(--t-fast) var(--ease-out), box-shadow var(--t-fast) var(--ease-out), transform var(--t-press) var(--ease-out); }
+.btn:hover { border-color: var(--line-2); background: var(--surface-2); }
+/* 按下：缩到 96% 并略微变深，看得出「点到了」（以前 98.5% 肉眼看不出，容易多点几下）。
+   变深用一层内阴影压暗，不用 filter（只动透明度和位移缩放，见 docs/UI_DESIGN.md）。 */
+.btn:active:not(:disabled):not(.is-busy) { transform: scale(.96); box-shadow: inset 0 0 0 99px var(--spot); }
+/* 忙碌按钮（components.ts createBusyButton）：原文字和「转圈 + 测试中…」叠在同一格，宽度不变。
+   在忙时不响应指针，颜色照旧（不像禁用那样变淡），光标显示「等待中」。 */
+.busy-swap { display: inline-grid; gap: inherit; }
+.busy-swap > * { grid-area: 1 / 1; justify-self: center; display: inline-flex; align-items: center; gap: inherit; white-space: nowrap; }
+.busy-mark { gap: 6px; visibility: hidden; }
+.busy-mark::after { content: attr(data-label); }
+.btn.is-busy { cursor: progress; }
+.btn.is-busy > .busy-swap { pointer-events: none; }
+.btn.is-busy > .busy-swap > .busy-now { visibility: hidden; }
+.btn.is-busy > .busy-swap > .busy-mark { visibility: visible; }
+.btn-spin { flex: none; width: 11px; height: 11px; border-radius: 99px; border: 2px solid currentColor; border-top-color: transparent; }
+/* 只在忙的时候转：藏着的转圈也转会白白耗电。 */
+.btn.is-busy .btn-spin { animation: ut-sp var(--t-spin) linear infinite; }
+.btn.pri { background: linear-gradient(180deg, var(--accent), var(--accent-strong)); border-color: transparent; color: var(--on-accent); font-weight: var(--fw-600); box-shadow: inset 0 1px 0 rgb(255 255 255 / 18%), var(--sh-sm); }
+.btn.pri:hover { background: linear-gradient(180deg, var(--accent), var(--accent-strong)); transform: translateY(-1px); box-shadow: inset 0 1px 0 rgb(255 255 255 / 18%), var(--sh-md); }
+.btn.pri:active:not(:disabled):not(.is-busy) { transform: translateY(0) scale(.96); box-shadow: inset 0 0 0 99px var(--spot); }
+.btn.pri:disabled, .btn.pri.off { background: var(--ground-2); color: var(--ink-3); box-shadow: none; cursor: default; transform: none; }
+.btn:disabled { cursor: default; opacity: .6; }
+.btn.dgr { background: transparent; border-color: var(--danger-l); color: var(--danger); }
+.btn.dgr:hover { background: var(--danger-t); }
+.btn.dgr-solid { background: var(--danger); border-color: transparent; color: #fff; font-weight: var(--fw-600); }
+/* 幽灵按钮：路径栏里的「选择…」「重新读取」、列表工具区的「打开输出文件夹」，平时没有边框和底色。 */
+.btn.ghost { border-color: transparent; background: transparent; color: var(--ink-2); }
+.btn.ghost:hover:not(:disabled) { background: var(--surface-2); color: var(--ink); }
+.btn.big { height: 40px; width: 100%; font-size: 13.5px; border-radius: var(--r-md); }
+.btn.mini { height: 28px; padding: 0 10px; font-size: 12px; border-radius: 7px; }
+/* 记忆库页样式已移至 views/library.css */
+.tablecard { flex: 1; min-height: 0; display: flex; flex-direction: column; overflow: hidden; }
+.tc-head { display: flex; align-items: center; gap: 10px; padding: 11px 16px; border-bottom: 1px solid var(--line); font-size: 12.5px; color: var(--ink-2); }
+.tc-head b { color: var(--ink); font-weight: var(--fw-650); font-size: 14px; white-space: nowrap; }
+/* 卡片标题右侧的工具（按钮、筛选勾选框）不换行，英法文较长的说明文字自己折行。 */
+.tc-tools { white-space: nowrap; }
+.tc-tools { margin-left: auto; display: flex; gap: 6px; align-items: center; }
+.linklike { color: var(--tint-ink); font-size: 12.5px; cursor: pointer; text-decoration: none; }
+.linklike:hover { text-decoration: underline; }
+/* 复制成功的「✓ 已复制」（components.ts flashCopied）：对勾带一点回弹地弹出，文字跟着淡入；
+   2.5 秒后脚本换回原内容。按钮、文字链接共用。 */
+/* 原内容和「✓ 已复制」叠在同一格（reserveCopied）：宽度取两者较宽者，换字时不变宽、不改行高。 */
+.copy-swap { display: inline-grid; }
+.copy-swap > * { grid-area: 1 / 1; justify-self: center; white-space: nowrap; }
+.copy-swap > .copy-now { display: inline-flex; align-items: center; gap: inherit; }
+.copied-mark { display: inline-flex; align-items: center; gap: 4px; color: var(--ok); opacity: 0; pointer-events: none; user-select: none; }
+/* 复制成功：原内容 120ms 缩小淡出，对勾带一点回弹地弹出来；2.5 秒后两边交叉淡回（160ms）。
+   只动透明度和缩放；看不见的那一层不接收点击（整个按钮本来就是一个点击目标）。 */
+.copy-swap > .copy-now { transition: opacity var(--t-pop) var(--ease-out), transform var(--t-pop) var(--ease-out); }
+.copy-swap > .copied-mark { transition: opacity var(--t-pop) var(--ease-out); }
+.is-copied > .copy-swap > .copy-now { opacity: 0; transform: scale(.7); transition-duration: var(--t-fast); transition-timing-function: var(--ease-in); }
+.is-copied > .copy-swap > .copied-mark { opacity: 1; transition-duration: var(--t-fast); }
+.copied-mark .ic { stroke-width: 2.4; }
+.is-copied .copied-mark .ic { animation: copied-pop var(--t-slow) var(--ease-spring) both; }
+@keyframes copied-pop { from { opacity: 0; transform: scale(.4); } 60% { opacity: 1; transform: scale(1.15); } to { opacity: 1; transform: none; } }
+.btn.pri .copied-mark { color: inherit; }
+.linklike.is-copied, .linklike.is-copied:hover { text-decoration: none; cursor: default; }
+table.tbl { width: 100%; border-collapse: collapse; font-size: 13px; }
+.tbl th { font-size: 11.5px; font-weight: var(--fw-600); color: var(--ink-3); text-align: left; text-transform: uppercase; letter-spacing: .04em; padding: 8px 12px; border-bottom: 1px solid var(--line); background: var(--surface); position: sticky; top: 0; }
+.tbl td { padding: 10px 12px; border-bottom: 1px solid var(--line); vertical-align: middle; transition: background-color var(--t-fast) var(--ease-out); }
+.tbl tr:hover td { background: var(--surface-2); }
+.tbl .num { text-align: right; font-variant-numeric: tabular-nums; color: var(--ink-2); }
+/* 结果定位清单。任务详情是一块窄面板，默认的 auto 布局会按「最小内容宽度」分配，
+ * 结果是文件名被挤成一列竖排单字。这里改成 fixed 布局 + colgroup 定死比例，各列
+ * 宽度只由 <col> 决定，不再受内容长度影响。 */
+table.review-tbl { table-layout: fixed; }
+/* 整词换行；只有一个词本身比列还宽（长编号、长路径）才在词中折断。
+ * 以前用 anywhere，三列都够宽时 REVETEMENT 这类大写词也会被拦腰截断。 */
+.review-tbl td { vertical-align: top; overflow-wrap: break-word; }
+/* 位置第一行：中文按词组换行（「正文段落 2449」不在「段」「落」之间断开）。 */
+.review-tbl .loc .pos { word-break: keep-all; }
+/* 位置第二行：所在章节 / 工作表，灰色小字单行（.fit-clip，悬停看全名）。 */
+.review-tbl .loc .sub { margin-top: 2px; font-size: 11.5px; line-height: 1.45; color: var(--ink-3); }
+.review-tbl .review-act .issue { color: var(--ink); line-height: 1.45; }
+/* 章节路径（「CHAPITRE 3 › 3.2 Revêtements…」）单行截断（.fit-clip）从前面截、留尾部：最深一级才是有用的。
+ * 外层 rtl 让省略号落在左边，<bdi> 让里面的文字仍按原来的方向排。 */
+.review-tbl .loc .sub.path-tail { direction: rtl; text-align: left; }
+.review-tbl .loc .sub.path-tail bdi { direction: ltr; unicode-bidi: isolate; }
+/* 摘录旁的「复制」：文字链接样式，不抢摘录的视线。 */
+/* 复制原文：只放图标，浮在文字框右上角（maple 12-05）：不单独占一列，只有第一行字绕开它换行，
+   第二行起照常铺满整宽；内容再长图标也在开头那一行，不会被挤到下面。平时浅一些，鼠标移到这一行或这个框时变清楚。 */
+.rv-copy { float: right; margin: 0 -4px 0 6px; display: inline-grid; place-items: center; width: 22px; height: 22px; padding: 0; border: 0; border-radius: 5px; background: none; color: var(--ink-3); opacity: .55; cursor: pointer; transition: opacity var(--t-fast) var(--ease-out), color var(--t-fast) var(--ease-out), background-color var(--t-fast) var(--ease-out); }
+.rv-copy > .ic { grid-area: 1 / 1; width: 14px; height: 14px; }
+.rv-copy:hover { color: var(--accent); background: var(--line-3); opacity: 1; }
+.rv-copy:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; opacity: 1; }
+/* 和共用的复制对勾同一套：原图标缩小淡出，对勾弹出，2.5 秒后交叉淡回。 */
+.rv-copy > .ic { transition: opacity var(--t-pop) var(--ease-out), transform var(--t-pop) var(--ease-out); }
+.rv-copy > .rv-copy-ok { opacity: 0; color: var(--ok); stroke-width: 2.4; pointer-events: none; }
+.rv-copy.is-copied { opacity: 1; }
+.rv-copy.is-copied > .ic:not(.rv-copy-ok) { opacity: 0; transform: scale(.7); transition-duration: var(--t-fast); transition-timing-function: var(--ease-in); }
+.rv-copy.is-copied > .rv-copy-ok { opacity: 1; animation: copied-pop var(--t-slow) var(--ease-spring) both; }
+.review-tbl td.excerpt > .rv-copy { margin-top: -1px; }
+.review-tbl tr:hover .rv-copy, .review-tbl tr:focus-within .rv-copy { opacity: 1; }
+/* 多文件时的分组行：文件名单行截断（.fit-clip，悬停看全名）。 */
+.review-tbl tr.rv-file td { padding: 12px 12px 6px; font-size: 12px; font-weight: var(--fw-600); color: var(--ink-2); background: none; }
+.review-tbl tr.rv-file:hover td { background: none; }
+/* 文件名格单行截断（.fit-clip，悬停看全名）；table-layout: fixed 已定好列宽。 */
+/* 产物文件表：文件名单行截断（.fit-clip，悬停看全名），状态徽章不折行——窄面板里「未生成」会被挤成两行。 */
+.files-tbl .fname { max-width: 220px; }
+.files-tbl td:nth-child(2) { white-space: nowrap; }
+/* 「处理」列：第一行是两三个字的结论徽章，整句说明降级成第二行的灰色小字。
+ * 徽章本身不允许换行——.chip 是圆角胶囊，塞进一整句话就会撑破卡片。 */
+.review-act { display: flex; flex-direction: column; align-items: flex-start; gap: 4px; }
+.review-act .chip { white-space: nowrap; }
+.review-act .note { font-size: 11.5px; line-height: 1.45; color: var(--ink-3); }
+.ck { width: 15px; height: 15px; accent-color: var(--accent); vertical-align: -2px; }
+.fmt { display: inline-flex; font-size: 10.5px; font-weight: var(--fw-700); letter-spacing: .04em; border-radius: 5px; padding: 1.5px 6px; border: 1px solid var(--line-2); color: var(--ink-2); }
+.fmt.warn { border-color: var(--warn-l); background: var(--warn-t); color: var(--warn); }
+.chip { white-space: nowrap; display: inline-flex; align-items: center; gap: 5px; min-height: 22px; font-size: 11.5px; font-weight: var(--fw-600); border-radius: 99px; padding: 2.5px 9px; }
+.chip.ok { background: var(--ok-t); color: var(--ok); }
+.chip.warn { background: var(--warn-t); color: var(--warn); }
+.chip.tint { background: var(--tint); color: var(--tint-ink); }
+.chip.mute { background: var(--surface-3); color: var(--ink-2); }
+.chip.dgr { background: var(--danger-t); color: var(--danger); }
+.empty { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px; color: var(--ink-3); padding: 30px; }
+.empty .art { width: 104px; height: 84px; margin-bottom: 8px; }
+.empty b { color: var(--ink-2); font-weight: var(--fw-600); font-size: 14px; }
+.empty p { font-size: 12.5px; max-width: 300px; text-align: center; }
+/* 大块空状态放在「视觉中心」（maple 12-05）：几何正中看着偏低（下面的按钮、文字比上面的小图标重，
+   人眼的视觉中心本就略高于几何中心），整组上移所在框高度的 5%，落在约 45% 的高度上，
+   和投放区底光的中心（--gy 45%）重合。框没有确定高度时百分比按 0 算，小块空状态不受影响。 */
+.empty > *, .drop > * { position: relative; top: calc(-1 * var(--empty-lift, 5%)); }
+
+/* ========== 右栏运行面板 ========== */
+.rp-sec { font-size: 11px; font-weight: var(--fw-650); letter-spacing: .1em; color: var(--ink-3); text-transform: uppercase; margin: 16px 0 8px; }
+.rp-sec:first-of-type { margin-top: 2px; }
+.rp-sec .hint { margin-left: 6px; letter-spacing: 0; text-transform: none; }
+.field { margin-bottom: 11px; }
+.field label { display: block; font-size: 12px; color: var(--ink-2); margin-bottom: 4px; font-weight: var(--fw-550); }
+.field select, .field input[type="text"] { width: 100%; height: 32px; border: 1px solid var(--line-2); border-radius: var(--r-sm); background: var(--surface); color: var(--ink); font: inherit; font-size: 12.5px; padding: 0 10px; transition: border-color var(--t-fast) var(--ease-out), box-shadow var(--t-fast) var(--ease-out); }
+/* 带右侧下拉箭头的输入框（模型名称）：仍然是可自由输入的 input，箭头只是把候选
+ * 展开成锚定菜单。原生 <datalist> 在 WKWebView 里是一条灰条，跟这一页别的下拉不是
+ * 一套东西，用户也没法主动把它调出来。 */
+.combo { position: relative; }
+.combo input[type="text"] { padding-right: 32px; }
+.combo.no-caret input[type="text"] { padding-right: 10px; }
+.combo-caret[hidden] { display: none; }
+.combo-caret {
+  position: absolute; right: 4px; top: 0; height: 32px; width: 26px;
+  display: flex; align-items: center; justify-content: center;
+  border: 0; border-radius: var(--r-sm); background: none; color: var(--ink-3);
+  padding: 0; cursor: pointer;
+}
+.combo-caret:hover:not(:disabled) { background: var(--surface-2); color: var(--ink-2); }
+.combo-caret:disabled { cursor: default; opacity: .4; }
+.swrow { display: flex; align-items: center; gap: 9px; padding: 6.5px 0; font-size: 12.5px; color: var(--ink); }
+/* 「?」角标两套类名（右栏开关行 .hint、设置页 .swrow-hint）同一个皮肤。以前只有
+   .swrow 里的 .hint 有样式，放进 .field 标签里的就只剩一个光秃秃的问号。 */
+.hint, .swrow-hint { color: var(--ink-3); cursor: help; font-size: 11px; border: 1px solid var(--line-2); border-radius: 99px; width: 15px; height: 15px; display: inline-flex; align-items: center; justify-content: center; flex: none; vertical-align: -2px; }
+/* 文字和「?」之间留 6px。.field label 是块级，靠外边距；本身是 flex 的标签（设置页的
+   .field label、.accessbar-label）用 gap，见各自的规则。 */
+.field label > .hint, .field label > .swrow-hint { margin-left: 6px; }
+/* .sw 在应用里用真实 <button role="switch"> 实现（样张是纯展示 div），补一份控件重置。 */
+.sw { appearance: none; -webkit-appearance: none; border: 0; padding: 0; margin-left: auto; width: 30px; height: 18px; border-radius: 99px; background: var(--line-2); position: relative; flex: none; cursor: pointer; transition: background-color var(--t-base) var(--ease-out); }
+.sw::after { content: ""; position: absolute; top: 2px; left: 2px; width: 14px; height: 14px; border-radius: 99px; background: #fff; box-shadow: 0 1px 2px rgb(0 0 0 / 30%); transition: transform var(--t-base) var(--ease-spring); }
+.sw.on { background: var(--accent); }
+.sw.on::after { transform: translateX(12px); }
+.sw:disabled { cursor: default; opacity: .5; }
+/* 运行中锁定右栏：控件不可点，但「?」说明依旧要能看（否则用户在任务期间连开关的
+ * 含义都查不到——这正是原生 title 在锁定态彻底失效的那个坑）。 */
+.dis .swrow, .dis .field { opacity: .45; pointer-events: none; }
+.dis .hint, .dis .swrow-hint { pointer-events: auto; }
+/* 折叠块（「高级」「运行日志」）：上面一条发丝线，标题一行可点，右边小字说明和箭头。 */
+.fold { border-top: 1px solid var(--line); margin-top: 14px; }
+.fold-h { display: flex; align-items: center; gap: 8px; padding: 10px 0; font-size: 12.5px; font-weight: var(--fw-600); cursor: pointer; color: var(--ink-2); border-radius: 6px; transition: color var(--t-fast) var(--ease-out); }
+.fold-h:hover, .fold.open .fold-h { color: var(--ink); }
+.fold-h .fold-meta { font-weight: 400; color: var(--ink-3); font-size: 12px; line-height: 1.35; min-width: 0; }
+.fold-h svg { margin-left: auto; color: var(--ink-3); transition: transform var(--t-base) var(--ease-out); }
+.fold-b { padding: 2px 0 6px; }
+.rp-foot { flex: none; padding: 12px 0 0; border-top: 1px solid var(--line); display: flex; flex-direction: column; gap: 8px; }
+/* 分段控件（双语对照 / 仅译文、源文件旁 / 自定义）：白色滑块滑到选中项下面。
+   名称一律写全：英文、法文一行放不下就在按钮里折成两行（同一组按钮一起变高，滑块跟着撑满）。 */
+.seg { position: relative; display: flex; background: var(--surface-2); border-radius: var(--r-sm); padding: 3px; isolation: isolate; }
+.seg button { flex: 1; min-width: 0; min-height: 26px; border: 0; border-radius: 6px; background: none; font: inherit; font-size: 12px; line-height: 1.25; color: var(--ink-2); position: relative; z-index: 1; cursor: pointer; padding: 4px 6px; overflow-wrap: break-word; transition: color var(--t-fast) var(--ease-out); }
+.seg button.on { color: var(--ink); font-weight: var(--fw-600); }
+.seg button:disabled { cursor: default; }
+/* 滑块宽度按选项数算（--seg-n 由 createSegmented 写上）：只剩一项时铺满，四五项时也对得上。 */
+.seg .thumb { position: absolute; top: 3px; bottom: 3px; left: 3px; width: calc((100% - 6px) / var(--seg-n, 2)); border-radius: 6px; background: var(--surface); box-shadow: var(--sh-sm), 0 0 0 1px var(--line); transition: transform var(--t-base) var(--ease-snap); }
+.radio-row { display: flex; gap: 6px 14px; font-size: 12.5px; align-items: center; color: var(--ink); }
+/* 圆点和文字之间固定 6px：浏览器默认的 radio 外边距左右不对称，文字直接贴在圆点上。 */
+.radio-row label { display: inline-flex; align-items: center; gap: 6px; }
+.radio-row input { accent-color: var(--accent); margin: 0; flex: none; }
+
+/* 「连接方式」从连接详情卡里提出来，单独做成一张角色级横条卡，压在连接列表上面。
+   它改的是整个角色，长在详情卡里会被读成「当前选中那条连接的属性」。 */
+.accessbar { display: flex; align-items: center; gap: 14px; flex-wrap: wrap; padding: 11px 16px; }
+.accessbar-label { display: flex; align-items: center; gap: 6px; font-size: 12px; font-weight: var(--fw-550); color: var(--ink-2); flex: none; }
+
+/* 列表被锁时贴在表头下方的解释条。info＝跟随中（稳定态），pend＝连接方式改了还没保存。
+   按钮不再凭空消失，改成灰掉 + 这一条说明「为什么」和「怎么解开」。 */
+/* 下一行 .conn 自带 border-top，这里不能再画一条，否则表头下面是两条 1px 的线。 */
+.statebar { display: flex; align-items: center; gap: 12px; padding: 10px 16px; font-size: 12.5px; line-height: 1.65; }
+.statebar > span { flex: 1; }
+.statebar > .btn { flex: none; }
+.statebar.info { background: var(--tint); color: var(--tint-ink); }
+.statebar.pend { background: var(--warn-t); color: var(--warn); }
+
+/* ========== 进度 / 日志 / 监控 ========== */
+.prog-stage { display: flex; align-items: baseline; gap: 10px; margin-bottom: 8px; }
+.prog-stage b { font-size: 14px; font-weight: var(--fw-650); }
+.prog-stage span { color: var(--ink-2); font-size: 12.5px; }
+.prog-stage .pct { margin-left: auto; font-size: 19px; font-weight: var(--fw-650); font-variant-numeric: tabular-nums; color: var(--tint-ink); }
+.bar { height: 6px; border-radius: 99px; background: var(--surface-3); overflow: hidden; }
+.bar i { display: block; height: 100%; border-radius: 99px; background: linear-gradient(90deg, var(--accent), var(--glow)); transition: width var(--t-slow) var(--ease-out); position: relative; overflow: hidden; }
+/* 进行中的条上一道光往右扫；不确定进度（.indet）本来就在动，不再叠加。 */
+.bar i::after { content: ""; position: absolute; inset: 0; background: linear-gradient(90deg, transparent, var(--sheen), transparent); transform: translateX(-100%); animation: bar-sheen 1.8s linear infinite; }
+.bar.indet i::after { content: none; }
+@keyframes bar-sheen { to { transform: translateX(100%); } }
+/* 不确定进度：解包安装拿不到字节数，用来回滑动的短条代替百分比。 */
+.bar.indet i { width: 34%; animation: bar-indet 1.35s ease-in-out infinite; }
+@keyframes bar-indet { from { margin-left: -34%; } to { margin-left: 100%; } }
+.mon { display: flex; gap: 7px; flex-wrap: wrap; margin-top: 11px; }
+.log { background: var(--surface-2); border: 1px solid transparent; border-radius: var(--r-md); padding: 10px 13px; font-family: var(--mono); font-size: 11.6px; line-height: 1.85; color: var(--ink-2); overflow: auto; }
+.log .t { color: var(--ink-3); margin-right: 9px; }
+.log .w { color: var(--warn); }
+.log .g { color: var(--ok); }
+.log .a { color: var(--tint-ink); }
+/* 新来的日志行：从一点模糊、透明里晕开再对焦，一批里的几行错开几十毫秒，连成一道波。
+   哪些行算「新」、错开多少由 task-panels.ts 算好写在 animation-delay 上，整块重画也不会重播。 */
+.log .ink { animation: ink-in var(--t-page) var(--ease-out) both; animation-delay: calc(0ms - var(--ink-elapsed, 0ms)); }
+@keyframes ink-in { from { opacity: 0; filter: blur(4px); transform: translateY(2px); } to { opacity: 1; filter: none; transform: none; } }
+.filerow { display: flex; align-items: center; gap: 10px; padding: 8px 14px; border-top: 1px solid var(--line); font-size: 12.5px; }
+.filerow .nm { flex: 1; min-width: 0; }
+
+/* ========== 完成横幅 ========== */
+.banner { border: 1px solid var(--ok-l); background: var(--ok-t); border-radius: var(--r-md); padding: 13px 16px; display: flex; align-items: center; gap: 12px; }
+.banner .bi { width: 30px; height: 30px; border-radius: 99px; background: var(--ok); color: #fff; display: flex; align-items: center; justify-content: center; flex: none; }
+.banner b { font-weight: var(--fw-650); }
+.banner .sub { font-size: 12.5px; color: var(--ink-2); margin-top: 1px; }
+.banner .copy { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+/* flex:none —— 副标题里那串输出目录路径不许把按钮挤出可视区域（长路径实测会顶掉
+   「打开输出目录」整颗按钮）。窄下来时先折文字，按钮永远在。 */
+.banner .acts { margin-left: auto; display: flex; gap: 8px; align-items: center; flex: none; }
+/* 结果横幅的橙/红两套配色。.banner.warn 是扫描说明横幅的另一套布局，故意不复用。 */
+.banner.res-warn { border-color: var(--warn-l); background: var(--warn-t); }
+.banner.res-warn .bi { background: var(--warn); }
+.banner.res-err { border-color: var(--danger-l); background: var(--danger-t); }
+.banner.res-err .bi { background: var(--danger); }
+
+/* ========== 任务中心 ========== */
+.tk-list { width: 340px; flex: none; display: flex; flex-direction: column; gap: 10px; overflow: auto; }
+.tk-filters { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+/* 搜索框吃掉筛选按钮右侧剩下的宽度；窄到不足 140px（法语按钮更长）时整块换到下一行。 */
+.tk-search { flex: 1 1 140px; min-width: 140px; position: relative; display: flex; align-items: center; }
+.tk-search > svg { position: absolute; left: 10px; color: var(--ink-3); pointer-events: none; }
+.tk-search input { width: 100%; height: 27px; border: 1px solid var(--line-2); border-radius: 99px; background: var(--surface); color: var(--ink); font: inherit; font-size: 12px; padding: 0 10px 0 30px; }
+.tk-filters .f { font-size: 12px; padding: 4.5px 12px; border-radius: 99px; border: 1px solid var(--line-2); color: var(--ink-2); cursor: pointer; background: var(--surface); }
+.tk-filters .f.on { background: var(--tint); border-color: var(--tint-line); color: var(--tint-ink); font-weight: var(--fw-600); }
+.tk-detail { flex: 1; min-width: 0; display: flex; flex-direction: column; overflow: auto; padding: 18px 20px; }
+.kv { display: grid; grid-template-columns: fit-content(180px) 1fr; gap: 5px 14px; font-size: 12.5px; margin: 10px 0; }
+.kv dt { color: var(--ink-3); }
+.kv dd { color: var(--ink); min-width: 0; overflow-wrap: anywhere; }
+.kpis { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; margin: 14px 0; }
+.kpi { border: 1px solid transparent; border-radius: var(--r-md); padding: 10px 13px; background: var(--surface-2); }
+.kpi b { display: block; font-size: 19px; font-weight: var(--fw-650); }
+.kpi span { font-size: 11.5px; color: var(--ink-2); }
+.kpi.warn { border-color: var(--warn-l); background: var(--warn-t); }
+.kpi.warn b { color: var(--warn); }
+
+/* ========== 设置页 ========== */
+:root[lang="fr-FR"] .set-nav { min-width: 210px; }
+.set-nav { min-width: 188px; flex: none; display: flex; flex-direction: column; gap: 3px; }
+.set-nav .si { white-space: nowrap; padding: 8px 12px; border-radius: var(--r-sm); font-size: 13px; color: var(--ink-2); display: flex; gap: 9px; align-items: center; cursor: pointer; }
+.set-nav .si:hover { background: var(--surface-3); }
+.set-nav .si.on { background: var(--tint); color: var(--tint-ink); font-weight: var(--fw-600); }
+.set-body { flex: 1; min-width: 0; overflow: auto; display: flex; flex-direction: column; gap: 14px; }
+.segc { flex: 1; border: 1px solid var(--line); border-radius: var(--r-md); padding: 11px 14px; cursor: pointer; background: var(--surface); }
+.segc b { display: block; font-size: 13px; font-weight: var(--fw-600); }
+.segc span { font-size: 11.5px; color: var(--ink-3); }
+.segc.on { border-color: var(--tint-line); background: var(--tint); }
+.segc.on b { color: var(--tint-ink); }
+.conn { display: flex; align-items: center; gap: 10px; padding: 10px 14px; border-top: 1px solid var(--line); font-size: 13px; }
+.conn:first-child { border-top: 0; }
+.conn:last-child { border-radius: 0 0 calc(var(--r-lg) - 1px) calc(var(--r-lg) - 1px); }
+.conn .cdot { width: 8px; height: 8px; border-radius: 99px; flex: none; }
+.grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 0 16px; }
+.swatch { width: 26px; height: 26px; border-radius: 7px; border: 1px solid var(--line-2); display: inline-block; vertical-align: middle; }
+.tabs { display: flex; gap: 2px; border-bottom: 1px solid var(--line); padding: 0 4px; }
+.tab { padding: 8px 16px; font-size: 13px; color: var(--ink-2); cursor: pointer; border-bottom: 2px solid transparent; margin-bottom: -1px; }
+.tab.on { color: var(--tint-ink); font-weight: var(--fw-600); border-color: var(--accent); }
+
+/* ========== 模态（含危险操作红头样式） ========== */
+/* 适配点 3：position:absolute → fixed，z-index 10 → 200（盖过顶栏/侧栏）。 */
+.overlay { position: fixed; inset: 0; background: rgb(10 14 26 / 45%); display: flex; align-items: center; justify-content: center; gap: 36px; z-index: 200; }
+/* max-height + 正文滚动：正文再长，标题和底部按钮也永远留在视口内。 */
+.modal { position: relative; display: flex; flex-direction: column; width: 400px; max-height: calc(100vh - 72px); background: var(--surface); border-radius: var(--r-lg); box-shadow: var(--sh-lg); padding: 22px 22px 18px; }
+/* 打开时焦点落在弹窗本身（components.ts openModal），不需要焦点框。 */
+.modal:focus { outline: none; }
+.modal .mbody { overflow-y: auto; min-height: 0; overscroll-behavior: contain; }
+.modal .mbody:empty { display: none; }
+/* 长路径没有可断行的位置，不给 anywhere 就会被横向裁掉一截。 */
+.modal .mbody p { overflow-wrap: anywhere; }
+/* .modal.wide：内容较多（kv 表格 + 列表）的模态，例如导出回执、导入预览。 */
+.modal.wide { width: 512px; }
+.modal .mi { width: 38px; height: 38px; border-radius: 99px; display: flex; align-items: center; justify-content: center; margin-bottom: 12px; }
+.modal .mi.dgr { background: var(--danger-t); color: var(--danger); }
+.modal .mi.warn { background: var(--warn-t); color: var(--warn); }
+.modal .mi.ok { background: var(--ok-t); color: var(--ok); }
+.modal .mi.tint { background: var(--tint); color: var(--tint-ink); }
+.modal h3 { font-size: 15px; font-weight: var(--fw-650); margin-bottom: 7px; }
+.modal p { font-size: 13px; color: var(--ink-2); margin-bottom: 8px; }
+.modal .macts { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 9px; margin-top: 16px; }
+/* 按钮多、英法文又长时，整排换行，每个按钮保持一行写全（docs/UI_TEXT_FIT.md 规则 1：先给空间）；
+   只有单个按钮比整排还宽时才在按钮里折行，这时高度跟着文字走，不把字挤出按钮。 */
+.modal .macts .btn { flex: 0 0 auto; max-width: 100%; height: auto; min-height: 34px; padding-top: 6px; padding-bottom: 6px; }
+.modal input[type="text"] { width: 100%; height: 34px; border: 1px solid var(--line-2); border-radius: 8px; padding: 0 11px; font: inherit; background: var(--surface); color: var(--ink); margin-top: 4px; }
+/* 来源标签放进弹窗里，做成标题上方的一行灰色小字。以前它是浮在弹窗上沿外面的深色
+   胶囊，跟弹窗本身不是一套样式，深色主题下还会压到遮罩外的内容上。 */
+.modal .mlabel { display: block; font-size: 11.5px; font-weight: var(--fw-600); letter-spacing: .04em; color: var(--ink-3); margin-bottom: 3px; overflow-wrap: break-word; }
+/* 文本域（例如自定义语言的「语言说明」）和上面的单行输入框同宽同皮肤。弹窗挂在 body 上，
+   设置页 .set-body 下的文本域样式够不着它，不补就是浏览器默认的半宽小框。 */
+.modal textarea { display: block; width: 100%; min-height: 72px; resize: vertical; border: 1px solid var(--line-2); border-radius: 8px; padding: 8px 11px; font: inherit; font-size: 12.5px; line-height: 1.6; background: var(--surface); color: var(--ink); }
+/* 深色主题：卡片底色和页面底色只差一档，弹窗主要靠描边才认得出来。遮罩压暗、弹窗
+   抬到 --surface-2，让它浮在页面上面；弹窗里的输入框仍用 --surface，看上去是嵌进去的。 */
+:root[data-theme="dark"] .overlay { background: rgb(0 0 0 / 60%); }
+:root[data-theme="dark"] .modal { background: var(--surface-2); }
+
+/* ========== 「?」提示浮层（样张未覆盖，新增） ==========
+ * 原生 title tooltip 在 WKWebView 里出得慢、位置不可控，父级 pointer-events:none 时
+ * 干脆不出，所以换成自绘浮层。z-index 夹在模态(200)与 toast(300) 之间，模态里的
+ * 提示也能盖住模态本身。--tip-arrow 由 JS 写入，让箭头始终指向「?」角标。 */
+.tip {
+  position: fixed; z-index: 260; max-width: 260px; padding: 8px 11px;
+  background: var(--surface); color: var(--ink-2); border: 1px solid var(--line-2);
+  border-radius: 10px; box-shadow: var(--sh-lg);
+  font-size: 12px; line-height: 1.6; white-space: normal;
+  /* 两端对齐：中英混排时英文单词不能拆，左对齐会让每行右边参差不齐。最后一行照常靠左。
+     网址由 JS 包成 .tip-url 单独成行、在「/」后可断；break-word 兜底：一段仍放不下时
+     才在任意字符处断开，绝不伸出框外。 */
+  text-align: justify; overflow-wrap: break-word;
+  pointer-events: none; animation: tip-in var(--t-fast) var(--ease-out);
+}
+.tip .tip-url { display: block; text-align: left; }
+/* 中文不两端对齐：WebKit 会把中文行按字拉开（「三 种 方 式…」），中文本来在任意字间可断，左对齐右边也齐。
+   浮层不用全局的 text-wrap: pretty：WebKit 会把中文两行平衡成一半一半，在词中间断开。 */
+.tip { text-wrap: wrap; }
+.tip:lang(zh) { text-align: start; }
+/* 末尾带蓝色链接的提示（「查看图文说明」）：浮层要能点。点「?」钉住后才够得着。 */
+.tip.has-link { pointer-events: auto; }
+/* 链接单独成行：跟在正文后面时，放不下会整块换行，上一行被两端对齐拉开字距。 */
+.tip .tip-link { display: block; margin-top: 2px; border: 0; background: none; padding: 0; font: inherit; font-size: 12px; color: var(--accent-ink); white-space: nowrap; text-align: left; }
+.tip::after {
+  content: ""; position: absolute; left: var(--tip-arrow, 50%); margin-left: -5px;
+  width: 9px; height: 9px; background: var(--surface);
+  border-right: 1px solid var(--line-2); border-bottom: 1px solid var(--line-2);
+  transform: rotate(45deg);
+}
+.tip::after { bottom: -5.5px; }
+.tip.below::after { bottom: auto; top: -5.5px; transform: rotate(225deg); }
+@keyframes tip-in { from { opacity: 0; } to { opacity: 1; } }
+
+/* ========== 锚定小菜单（「浏览」的文件夹/文件二选一） ========== */
+.menu {
+  position: fixed; z-index: 210; min-width: 216px; padding: 5px;
+  background: var(--surface); border: 1px solid var(--line-2);
+  border-radius: var(--r-md); box-shadow: var(--sh-lg);
+}
+.menu-item {
+  display: block; width: 100%; text-align: left; padding: 7px 10px;
+  border: 0; border-radius: var(--r-sm); background: none; color: var(--ink);
+  font: inherit; font-size: 12.5px; cursor: pointer;
+}
+.menu-item b { display: block; font-weight: var(--fw-550); }
+.menu-item span { display: block; margin-top: 2px; font-size: 11.5px; color: var(--ink-3); }
+/* 选项名称后的小角标（「Beta」）：按钮和菜单里都用。 */
+.opt-tag { display: inline-block; font-style: normal; font-size: 10px; font-weight: var(--fw-600); line-height: 16px; padding: 0 5px; margin-left: 5px; border-radius: 99px; background: var(--warn-t); color: var(--warn); vertical-align: 1px; }
+.menu-item:hover { background: var(--surface-2); }
+.menu-item.selected { background: var(--tint); color: var(--tint-ink); font-weight: var(--fw-600); }
+.menu-item-row { display: flex; align-items: stretch; padding: 0; }
+.menu-item-main { flex: 1; min-width: 0; display: block; text-align: left; padding: 7px 10px; border: 0; border-radius: var(--r-sm); background: none; color: inherit; font: inherit; font-size: 12.5px; cursor: pointer; }
+.menu-item-main b { display: block; font-weight: var(--fw-550); }
+.menu-item-main:hover { background: var(--surface-2); }
+.menu-item-action { flex: none; border: 0; border-radius: var(--r-sm); background: none; color: var(--ink-3); padding: 0 9px; font: inherit; font-size: 11px; cursor: pointer; }
+.menu-item-action:hover { background: var(--danger-soft, var(--surface-2)); color: var(--danger, var(--ink)); }
+
+/* Shared visual select. The native select remains hidden as the value bridge;
+ * the anchored menu is positioned by placePopover and flips upward when needed.
+ * V10.3 起框本身是可输入的 <input role="combobox">（.dropdown-value），右边一颗展开按钮，
+ * 外框 .dropdown-btn 只管边框和聚焦光圈。 */
+.dropdown { position: relative; min-width: 0; }
+.dropdown-btn { width: 100%; min-height: 34px; display: flex; align-items: center; gap: 6px; border: 1px solid var(--line-2); border-radius: var(--r-sm); background: var(--surface); color: var(--ink); font-size: 13px; padding: 0 3px 0 11px; cursor: text; text-align: left; transition: border-color var(--t-fast) var(--ease-out), box-shadow var(--t-fast) var(--ease-out); }
+.dropdown-btn.disabled { cursor: default; }
+/* 选择器写满三层：右栏 .field input[type="text"] 那条规则（0,2,1）会给它套上自己的边框和高度。
+   输入框在 .combo-face 里和写全的 .combo-text 叠在一起，见后面「可输入下拉的选中项写全」。
+   width: 0 + min-width: 100%：输入框宽度按格子算，不按自身默认宽度（约 20 个字）撑大格子。 */
+.dropdown-btn > .combo-face > input.dropdown-value { width: 0; min-width: 100%; height: auto; align-self: stretch; border: 0; border-radius: 0; padding: 0; margin: 0; background: transparent; color: inherit; font: inherit; cursor: inherit; }
+.dropdown-value:disabled { color: inherit; opacity: 1; -webkit-text-fill-color: currentColor; }
+.dropdown-btn .opt-tag { flex: none; margin-left: 0; }
+.dropdown-caret, .lang-caret { flex: none; width: 26px; height: 26px; border: 0; border-radius: 6px; background: none; color: var(--ink-3); padding: 0; display: flex; align-items: center; justify-content: center; cursor: pointer; transition: background-color var(--t-fast) var(--ease-out); }
+.dropdown-caret:hover:not(:disabled), .lang-caret:hover:not(:disabled) { background: var(--surface-2); color: var(--ink-2); }
+.dropdown-caret:disabled, .lang-caret:disabled { cursor: default; }
+.dropdown-caret .chev, .lang-caret .chev { width: 14px; height: 14px; transition: transform var(--t-base) var(--ease-out); }
+.dropdown[data-open="true"] .dropdown-caret .chev, .lang[data-open="true"] .lang-caret .chev { transform: rotate(180deg); }
+.dropdown-menu { max-height: min(360px, calc(100vh - 16px)); overflow-y: auto; }
+/* 键盘走到的那一项（.active）与悬停同级；当前选中的值（.selected）是淡蓝底。 */
+.dropdown-menu .menu-item.active, .dropdown-menu .menu-item-row.active { background: var(--surface-2); }
+.dropdown-menu .menu-item.selected.active { background: var(--tint); }
+.dropdown-menu .menu-item-row.selected .menu-item-main { color: var(--tint-ink); font-weight: var(--fw-600); }
+.dropdown-menu mark, .lang-pop mark { background: transparent; color: var(--accent-ink); font-weight: var(--fw-700); }
+.menu-empty { padding: 12px 10px; text-align: center; font-size: 12px; color: var(--ink-3); }
+.menu-hint { display: flex; justify-content: flex-end; padding: 6px 8px 2px; margin-top: 4px; border-top: 1px solid var(--line); font-size: 11px; color: var(--ink-3); }
+.combo-keys { white-space: nowrap; }
+.dropdown-menu[data-placement="above"] { transform-origin: bottom center; }
+.dropdown-menu[data-placement="below"] { transform-origin: top center; }
+.rf-history-select { min-width: 180px; }
+/* 记忆库页样式已移至 views/library.css */
+
+/* ========== 可搜索语言选择器 ==========
+ * 迁移自 docs/archive/mockups/2026-08-06_lang-picker-focus-excel-notice.html 第 ② 节。
+ * 类名、尺寸、配色与样张逐条对齐；样张里 `.lang.static` 那组「强制展开陈列」的规则
+ * 属于陈列脚手架，没有搬过来。
+ *
+ * 唯一的结构性改动：样张的 .lang-pop 是 position:absolute 的子节点，靠 .lang 的
+ * position:relative 定位。应用里两个落点的祖先都会裁剪它——右栏的 .rp-scroll 是
+ * overflow:auto 的滚动容器（浮层会被切掉下半截），.runpanel 还额外 overflow:hidden。
+ * 提 z-index 治不了 overflow 裁剪，所以浮层改成挂在 document.body 上的 position:fixed，
+ * 位置由 JS 按按钮的 getBoundingClientRect 算，与本文件里 .tip / .menu 已有的做法一致。
+ * .lang 的 position:relative 保留：它不再承担定位，但样张的 [data-open] 焦点态还挂在
+ * 这一层，留着结构对照更清楚。 */
+.lang { position: relative; display: inline-block; }
+/* 右栏那种一列铺满的用法（样张 B 屏）；工具条里的行内用法不加这个类。 */
+.lang.block { display: block; }
+/* V10.3 起 .lang-btn 是外框，里面的 .val 是可输入的搜索框（与 .dropdown 同一套操作）。 */
+.lang-btn {
+  min-height: 34px; min-width: 150px; width: 100%; display: flex; align-items: center; gap: 6px;
+  border: 1px solid var(--line-2); border-radius: var(--r-sm); background: var(--surface); color: var(--ink);
+  font-size: 13px; padding: 0 3px 0 11px; cursor: text; text-align: left;
+  transition: border-color var(--t-fast) var(--ease-out), box-shadow var(--t-fast) var(--ease-out);
+}
+.lang-btn.disabled { cursor: default; }
+.lang-btn > .combo-face > input.val { width: 0; min-width: 100%; height: auto; align-self: stretch; border: 0; border-radius: 0; padding: 0; margin: 0; background: transparent; color: inherit; font: inherit; cursor: inherit; }
+.lang-btn .val::placeholder { color: var(--ink-3); }
+.lang-btn .val:disabled { color: inherit; opacity: 1; -webkit-text-fill-color: currentColor; }
+.lang-btn .code {
+  font: 11px/1 var(--mono); color: var(--ink-3); background: var(--ground-2); border-radius: 5px;
+  padding: 3px 5px; flex: none;
+}
+:root[data-theme="dark"] .lang-btn .code { background: var(--ground); }
+.lang-btn .chev { width: 14px; height: 14px; flex: none; color: var(--ink-3); }
+
+.lang-pop {
+  position: fixed; width: 288px; background: var(--surface);
+  border: 1px solid var(--line-2); border-radius: var(--r-md); box-shadow: var(--sh-lg);
+  /* 与 .menu 同层：盖得住普通内容，但仍在模态(200 起)之下。 */
+  z-index: 210; overflow: hidden;
+}
+.lang-search { padding: 9px; border-bottom: 1px solid var(--line); }
+/* 样张里搜索框复用它自己的 .inp；应用没有这个全局类，就地写一份等价样式。
+   聚焦态交给 app.css 顶部的全局 input:focus 规则，这里不重复定义焦点色。 */
+.lang-search input {
+  width: 100%; height: 34px; border: 1px solid var(--line-2); border-radius: var(--r-sm);
+  background: var(--surface); color: var(--ink); font: inherit; font-size: 13px; padding: 0 11px;
+  transition: border-color var(--t-fast) var(--ease-out), box-shadow var(--t-fast) var(--ease-out);
+}
+.lang-search input::placeholder { color: var(--ink-3); }
+.lang-list { max-height: 264px; overflow: auto; padding: 5px; }
+.lang-group {
+  font-size: 10.5px; letter-spacing: .06em; text-transform: uppercase; color: var(--ink-3);
+  font-weight: var(--fw-700); padding: 8px 9px 5px;
+}
+.lang-item {
+  display: flex; align-items: center; gap: 8px; padding: 7px 9px; border-radius: 7px; cursor: pointer;
+  font-size: 13px; color: var(--ink);
+}
+/* .cur = 键盘上下键走到的那一项，视觉上与 hover 同级。 */
+.lang-item:hover, .lang-item.cur { background: var(--surface-2); }
+.lang-item[aria-selected="true"] { background: var(--tint); color: var(--tint-ink); font-weight: var(--fw-600); }
+.lang-item .nm { flex: 1; min-width: 0; overflow-wrap: break-word; }
+.lang-item .nm b { color: var(--accent-ink); font-weight: var(--fw-700); }
+.lang-item .cd { font: 11px/1 var(--mono); color: var(--ink-3); flex: none; }
+.lang-item .tag {
+  font-size: 10.5px; padding: 2px 6px; border-radius: 5px; background: var(--warn-t);
+  color: var(--warn); border: 1px solid var(--warn-l); flex: none;
+}
+.lang-empty { padding: 22px 14px; text-align: center; color: var(--ink-3); font-size: 12.5px; }
+.lang-empty b { display: block; color: var(--ink-2); font-size: 13px; margin-bottom: 3px; font-weight: var(--fw-600); }
+.lang-retry {
+  /* 空态的说明文字是直接跟在 <b> 后面的文本节点，按钮不设成 block 会被卷进那段文字里
+     跟最后一行并排。 */
+  display: block; margin: 10px auto 0;
+  font: var(--fw-600) 12.5px var(--font); color: var(--tint-ink); background: var(--tint);
+  border: 1px solid var(--tint-line); border-radius: var(--r-sm); padding: 6px 16px; cursor: pointer;
+}
+.lang-retry:hover { background: var(--surface-2); }
+.lang-foot {
+  border-top: 1px solid var(--line); padding: 7px 10px; display: flex; justify-content: space-between;
+  align-items: center; font-size: 11.5px; color: var(--ink-3);
+}
+.kbd {
+  font: 10.5px/1 var(--mono); border: 1px solid var(--line-2); border-bottom-width: 2px; border-radius: 4px;
+  padding: 3px 4px; color: var(--ink-2); background: var(--surface-2);
+}
+
+/* ========== Excel「单元格外内容」提示 ==========
+ * 迁移自 docs/archive/mockups/2026-08-06_lang-picker-focus-excel-notice.html 第 ③ 节。
+ * 只有 Excel 工作区用得上：嵌入图片里的字、文本框/形状里的字目前一律不翻译，写入器
+ * 逐字节原样保留。界面必须把这件事说出来，否则用户会把「没翻」当成程序漏翻。
+ *
+ * 与样张的两处类名差异（不是审美取舍，是硬冲突）：
+ *   1. .banner 已被上面的「完成横幅」占用（绿色 ok 调，结构是 .bi/.sub/.acts）。样张这条
+ *      是黄色警示条，直接覆盖 .banner 会把完成横幅一起染黄，所以降级成修饰类 .banner.warn。
+ *   2. .chip 已被结果态徽标占用（无描边，靠 .ok/.warn/... 上色）。样张的 .chip 基础规则
+ *      自带描边和更小的字号，会污染现有全部徽标，所以降级成修饰类 .chip.oob
+ *      （oob = out of band，单元格「之外」的内容），样张的 .mut 变体挂在它下面。
+ * 除类名外，配色、尺寸、间距、结构与样张逐条对齐，颜色全部走 tokens.css，无 color-mix()。
+ */
+
+/* 记忆库页样式已移至 views/library.css */
+/* 「—」「0 / 0」这类无信息量的取值压成弱色，别和真实数字抢注意力。 */
+.dash { color: var(--ink-3); }
+
+/* B · 扫描完成后的说明横幅（只在真有图片/文本框、或有文件数不出来时出现）。 */
+.banner.warn {
+  align-items: flex-start; gap: 11px; padding: 12px 14px;
+  background: var(--warn-t); border-color: var(--warn-l); color: var(--warn);
+}
+.banner.warn .ico { flex: none; margin-top: 1px; }
+/* .tx 本身只在「无标题，图标+一段正文」的简单横幅里直接放文字（配置导出/导入弹窗）；
+   有标题的横幅（下面这处 Excel 提示）把 .tt/.bd 挂在 .tx 下面，字号在那两条规则上单独定。 */
+.banner.warn .tx { flex: 1; min-width: 0; font-size: 12.5px; line-height: 1.6; }
+.banner.warn .tt { font-weight: var(--fw-700); font-size: 13px; margin-bottom: 2px; }
+.banner.warn .bd { font-size: 12.5px; line-height: 1.6; color: var(--ink-2); }
+.banner.warn .btn { height: 28px; font-size: 12px; background: var(--surface); flex: none; }
+/* 没连模型的提示条（model-missing.ts）：栏窄时按钮换到正文下面，不把正文挤成一列一个词。 */
+.banner.warn.model-missing { flex-wrap: wrap; }
+.banner.warn.model-missing .tx { flex-basis: 220px; }
+
+/* B2 · 中性提示横幅（.banner.warn 的蓝色版），配置导出/导入弹窗里的说明条用。
+   结构比 .banner.warn 简单：只有图标 + 一段正文，没有独立标题/操作按钮。 */
+.banner.tint {
+  align-items: flex-start; gap: 11px; padding: 12px 14px;
+  background: var(--tint); border-color: var(--tint-line); color: var(--tint-ink);
+}
+.banner.tint .ico { flex: none; margin-top: 1px; }
+.banner.tint .tx { flex: 1; min-width: 0; font-size: 12.5px; line-height: 1.6; }
+
+/* C · 任务清单里的逐行标记。
+   多出「单元格外内容」这一列后，表头被挤得换行（「工作 / 表」拆成两行），补上样张
+   table.tl th 本来就有的 white-space:nowrap；表头是短词，不换行反而更省纵向空间。 */
+.tbl th { white-space: nowrap; }
+.chip.oob {
+  font-size: 11px; font-weight: var(--fw-600); gap: 4px; padding: 2px 7px; white-space: nowrap;
+  background: var(--warn-t); color: var(--warn); border: 1px solid var(--warn-l);
+}
+/* .mut = 「数不出来」，灰色而不是黄色：未知不是风险，只是还没看到。 */
+.chip.oob.mut { background: var(--ground-2); color: var(--ink-3); border-color: var(--line-2); }
+:root[data-theme="dark"] .chip.oob.mut { background: var(--ground); }
+.chip.oob + .chip.oob { margin-left: 5px; }
+
+/* D · 完成横幅下面那条「哪些内容没被翻译」的补充说明。
+   以前这里也是绿底加粗大标题，于是完成后连着出现两张一模一样的绿卡片，第二张的标题
+   还把「N 个文件」又报了一遍。绿色只留给上面那张横幅，这条改成中性底色的说明。 */
+.done {
+  display: flex; gap: 11px; align-items: flex-start; padding: 12px 15px;
+  border-radius: var(--r-md); background: var(--ground-2); border: 1px solid transparent;
+}
+.done .ico { color: var(--ink-3); flex: none; margin-top: 1px; }
+.done .tt { font-weight: var(--fw-650); font-size: 12.5px; color: var(--ink); margin-bottom: 3px; }
+.done .bd { font-size: 12.5px; color: var(--ink-2); line-height: 1.6; }
+.done .bd em { font-style: normal; color: var(--warn); font-weight: var(--fw-600); }
+
+/* ==========================================================================
+ * 顶部提示栈（shell.ts 的 .toast-stack）
+ *
+ * 浮在工作区之上，不占布局高度——提示出现时内容不会被往下挤，消失时也不会跳回来。
+ * pointer-events: none 让空白区域点得穿（提示只盖住顶栏下面一小块，底下可能正是
+ * 用户要点的东西），卡片本身再把它收回来。
+ *
+ * 栈里两格：更新卡片排在顶栏下面；一次性提示单独定位到顶栏中间（见 .ts-toast）。
+ * ========================================================================== */
+/* bottom: 0 —— 栈本身撑满工作区（点得穿，不影响下面的内容），这样卡片的
+   max-height: 100% 才有一个确定的参照：窗口有多高，卡片最多就有多高。
+   没有它时百分比高度无解，说明一长卡片就会长出窗口底边（见 .utoast）。 */
+.toast-stack {
+  position: absolute; top: 0; left: 0; right: 0; bottom: 0; z-index: 300;
+  display: flex; flex-direction: column; align-items: center; gap: 8px;
+  padding-top: 76px; padding-bottom: 16px; pointer-events: none;
+}
+/* display: contents —— 格子本身不生成盒子，卡片直接参与栈的 flex 布局；空格不占位。 */
+.toast-slot { display: contents; }
+/* 一次性提示浮在顶栏中间那段空白上。位置换过三次，每一处都踩过坑：
+   - 顶部居中、顶栏下面（和更新卡片一起）：正好压在来源栏的「浏览」按钮上，扫描完那几秒点不到；
+   - 右下角：那里是「开始翻译」；
+   - 左下角：盖住清单末尾——扫描刚结束时被盖住的恰好是「跳过了哪些文件」那一行，设置页
+     则是表单最底下的按钮和说明。
+   顶栏左边是标题、右边是两颗药丸，中间本来就空着；提示只停几秒，偶尔压到一点副标题
+   也不挡任何操作。更新卡片从顶栏下沿（padding-top: 76px）往下排，两者不会叠在一起。 */
+.toast-slot.ts-toast {
+  display: flex; flex-direction: column; align-items: center; gap: 8px;
+  position: absolute; top: 11px; left: 50%; transform: translateX(-50%);
+  width: max-content; max-width: min(440px, calc(100% - 48px)); pointer-events: none;
+}
+
+/* ========== Toast（适配点 5：样张未覆盖，新增） ========== */
+.toast { pointer-events: auto; max-width: 440px; padding: 10px 14px; border: 1px solid var(--line-2); border-radius: 10px; color: var(--ink); background: var(--surface); box-shadow: var(--sh-lg); font-size: 12px; animation: toast-in var(--t-base) var(--ease-out); }
+@keyframes toast-in { from { opacity: 0; transform: translateY(-8px); } to { opacity: 1; transform: translateY(0); } }
+.ts-toast .toast { max-width: 100%; }
+.toast.error { border-color: var(--danger-l); color: var(--danger); }
+/* 行内操作（「撤销」）：文字在前，按钮贴右，整条仍是一行。不用 :has()，见 library.css 的说明。 */
+.toast.with-act { display: flex; align-items: center; gap: 10px; }
+.toast-act {
+  flex: none; border: 0; padding: 0; background: transparent; cursor: pointer;
+  color: var(--accent); font: inherit; font-size: 12px; font-weight: var(--fw-600);
+  text-decoration: underline; text-underline-offset: 2px;
+}
+.toast-act:hover { color: var(--accent-strong); }
+.toast.error .toast-act { color: var(--danger); }
+
+/* ========== 发布说明渲染（markdown.ts 的 .rn；设置页与更新卡片共用） ==========
+   markdown.ts 只产出 h3 / p / ul / li / strong / code 六种节点，这里给全它们的样式。
+   210px 之后内部滚动：更新说明是决策依据，但不该把「下载并安装」挤出视野。
+   必须写在下面 .ut-rn 之前：两者权重相同（都是单个类），卡片里的覆盖靠的是「后写的赢」。 */
+.rn {
+  border: 1px solid transparent; border-radius: var(--r-md); background: var(--surface-2);
+  padding: 12px 14px; font-size: 12.5px; line-height: 1.75; color: var(--ink-2);
+  max-height: 210px; overflow: auto;
+}
+.rn.collapsed { max-height: 96px; overflow: hidden; }
+.rn h3 { font-size: 12.5px; font-weight: var(--fw-700); color: var(--ink); margin: 12px 0 5px; }
+.rn h3:first-child { margin-top: 0; }
+.rn p { margin: 0 0 7px; }
+.rn p:last-child { margin-bottom: 0; }
+.rn ul { margin: 0 0 8px; padding-left: 17px; }
+.rn ul:last-child { margin-bottom: 0; }
+.rn li { margin: 2px 0; }
+.rn li::marker { color: var(--ink-3); }
+.rn strong { color: var(--ink); font-weight: var(--fw-650); }
+.rn code { font: 11.5px/1.4 var(--mono); background: var(--ground-2); border-radius: 4px; padding: 1.5px 5px; color: var(--ink-2); }
+:root[data-theme="dark"] .rn code { background: var(--ground); }
+
+.rn-more {
+  align-self: flex-start; border: 0; background: none; padding: 0; font: inherit; font-size: 12px;
+  color: var(--tint-ink); cursor: pointer; font-weight: var(--fw-600);
+}
+.rn-more:hover { text-decoration: underline; }
+
+/* ==========================================================================
+ * 更新提示卡片（update-toast.ts，样张 docs/archive/mockups/2026-08-13_update-toast.html）
+ * ========================================================================== */
+/* 高度封顶 + 内部滚动：展开完整更新说明后卡片会比窗口还高，底部的「更新」按钮
+   被推出视野，而卡片是浮层，页面滚动救不了它。所以卡片自己是一列 flex——标题行和
+   按钮行固定，中间的说明区收缩并自己滚。窗口不是全屏时同理。 */
+.utoast {
+  pointer-events: auto; width: 392px; background: var(--surface); border: 1px solid var(--line-2);
+  border-radius: var(--r-md); box-shadow: var(--sh-lg); overflow: hidden;
+  font-size: 12.8px; color: var(--ink-2); animation: toast-in var(--t-base) var(--ease-out);
+  display: flex; flex-direction: column; max-height: 100%;
+}
+/* 只有说明区可以被压缩，其它几块少一行都会缺信息。 */
+.utoast > .ut-head,
+.utoast > .ut-foot,
+.utoast > .ut-blocked,
+.utoast > .ut-prog { flex: none; }
+.utoast > .ut-notes { display: flex; flex-direction: column; min-height: 0; flex: 0 1 auto; }
+/* 瞬态窄条（检查中 / 已是最新）不需要 392px 的版心。 */
+.utoast.slim { width: auto; min-width: 186px; max-width: 340px; }
+
+.ut-head { display: flex; align-items: flex-start; gap: 10px; padding: 11px 9px 11px 14px; }
+.ut-ico { flex: none; width: 16px; height: 16px; margin-top: 1px; display: flex; align-items: center; justify-content: center; }
+.ut-ico .ic { width: 15px; height: 15px; }
+.ut-tint { color: var(--tint-ink); }
+.ut-ok { color: var(--ok); }
+.ut-danger { color: var(--danger); }
+.ut-mute { color: var(--ink-3); }
+.ut-copy { flex: 1; min-width: 0; padding-top: .5px; }
+.ut-copy b { display: block; color: var(--ink); font-weight: var(--fw-650); font-size: 13px; letter-spacing: -.1px; }
+.ut-copy span { display: block; font-size: 11.8px; color: var(--ink-3); margin-top: 1.5px; line-height: 1.55; }
+.ut-x { flex: none; width: 26px; height: 26px; border: 0; border-radius: 7px; background: none; color: var(--ink-3); cursor: pointer; display: flex; align-items: center; justify-content: center; }
+.ut-x:hover { background: var(--ground-2); color: var(--ink-2); }
+.ut-x .ic { width: 13px; height: 13px; }
+
+/* 图标位上的转圈：图标库里没有 spinner 符号，用一圈缺口边框转，比塞一个新 <symbol> 省事。 */
+.ut-spin { width: 13px; height: 13px; border-radius: 99px; border: 2px solid currentColor; border-top-color: transparent; animation: ut-sp .9s linear infinite; }
+@keyframes ut-sp { to { transform: rotate(360deg); } }
+
+/* 左侧 40px 内缩 = 图标位 14 + 16 + 间距 10，让说明和进度条与标题对齐。 */
+.ut-notes { padding: 0 14px 11px 40px; }
+.ut-notes .lbl { font-size: 10.5px; font-weight: var(--fw-700); letter-spacing: .05em; color: var(--ink-3); margin-bottom: 4px; }
+/* 卡片里的发布说明去掉自己的框：外面已经有一层卡片了，双层描边会显得很挤。 */
+/* 展开态里它就是那个可滚动的区域；夹住时（.clamped）另有 6.4em 的上限。 */
+.ut-rn { border: 0; background: none; padding: 0; max-height: none; overflow: auto; min-height: 0; font-size: 12.4px; line-height: 1.72; overscroll-behavior: contain; }
+.ut-rn.clamped { position: relative; max-height: 6.4em; overflow: hidden; }
+/* 夹住时底部渐隐，明示「下面还有」。渐变终点必须是卡片底色而不是透明——Safari 会把
+   transparent 解析成 rgba(0,0,0,0)，浅色背景上会渐出一条灰边。 */
+.ut-rn.clamped::after { content: ""; position: absolute; left: 0; right: 0; bottom: 0; height: 1.6em; background: linear-gradient(to bottom, var(--surface-clear), var(--surface)); }
+.ut-blocked { padding: 0 14px 10px 40px; font-size: 11.6px; color: var(--warn); line-height: 1.6; }
+
+.ut-foot { display: flex; align-items: center; gap: 12px; padding: 8px 11px 8px 14px; border-top: 1px solid var(--line); }
+.ut-link { border: 0; background: none; padding: 0; font: inherit; font-size: 11.8px; color: var(--ink-3); cursor: pointer; display: inline-flex; align-items: center; gap: 3px; white-space: nowrap; }
+.ut-link:hover { color: var(--tint-ink); }
+.ut-link .ut-chev { width: 10px; height: 10px; }
+.ut-link .ut-chev.up { transform: rotate(180deg); }
+.ut-sp { flex: 1; }
+.ut-btn { height: 28px; padding: 0 12px; border-radius: 8px; border: 1px solid var(--line-2); background: var(--surface); color: var(--ink); font: inherit; font-size: 12px; font-weight: var(--fw-550); cursor: pointer; white-space: nowrap; }
+.ut-btn:hover { background: var(--surface-2); }
+.ut-btn.pri { background: var(--accent); border-color: transparent; color: var(--on-accent); font-weight: var(--fw-600); box-shadow: var(--sh-sm); }
+.ut-btn.pri:hover { background: var(--accent-strong); }
+
+.ut-prog { padding: 0 14px 12px 40px; }
+.ut-bar { height: 4px; border-radius: 99px; background: var(--ground-2); overflow: hidden; }
+/* 宽度走过渡：进度按整数百分比通知（见 update-controller 的节流），直接改宽度就是
+   一格一格地蹦。和任务进度条同一个时长（--t-slow），全软件的进度条走法一样。 */
+.ut-bar i { display: block; height: 100%; border-radius: 99px; background: linear-gradient(90deg, var(--accent), var(--bar-end)); transition: width var(--t-slow) var(--ease-out); }
+/* 长度未知时来回滑，而不是停在 0%——一条不动的进度条读起来就是「卡住了」。 */
+.ut-bar.indet i { width: 34%; animation: ut-slide 1.25s ease-in-out infinite alternate; }
+@keyframes ut-slide { from { margin-left: 0; } to { margin-left: 66%; } }
+.ut-meta { display: flex; margin-top: 5px; font-size: 11.3px; color: var(--ink-3); font-variant-numeric: tabular-nums; }
+.ut-meta .r { margin-left: auto; }
+
+
+/* ==========================================================================
+ * 续译（接着上次继续）
+ *
+ * 工作区文件表上方的两条（横幅 / 提示条）、状态列右边的角标，以及扫描完成弹窗里的
+ * 「找到的历史产物」方框。色值全部走 token，明暗两套自动跟随。
+ * ========================================================================== */
+
+/* 文本按钮：横幅和提示条里那种「链接样子的动作」，比 .btn 轻，比 .linklike 明确。 */
+.resume-link { border: 0; background: none; padding: 0; font: inherit; font-size: 12.5px; color: var(--tint-ink); cursor: pointer; font-weight: var(--fw-600); white-space: nowrap; }
+.resume-link:hover { text-decoration: underline; }
+.resume-link.mute { color: var(--ink-3); font-size: 14px; line-height: 1; }
+
+/* 状态 C：选了「接着上次继续」之后的横幅 */
+.resume-banner { border: 1px solid var(--tint-line); background: var(--tint); border-radius: var(--r-md); padding: 11px 14px; display: flex; gap: 11px; align-items: flex-start; }
+.resume-banner .bi { width: 30px; height: 30px; border-radius: 99px; background: var(--accent); color: var(--on-accent); display: flex; align-items: center; justify-content: center; flex: none; }
+.resume-banner .copy { flex: 1; min-width: 0; }
+.resume-banner b { font-weight: var(--fw-650); }
+.resume-banner .sub { font-size: 12.5px; color: var(--ink-2); margin-top: 2px; line-height: 1.6; overflow-wrap: anywhere; }
+.resume-banner .sub code { font: 11.5px var(--mono); }
+.resume-banner .acts { margin-left: auto; display: flex; gap: 8px; align-items: center; flex: none; }
+
+/* 状态 D：「稍后再说」之后那条安静的提示 */
+.resume-dismiss { border: 1px solid transparent; background: var(--surface-2); border-radius: var(--r-md); padding: 9px 14px; display: flex; gap: 9px; align-items: center; font-size: 12.5px; color: var(--ink-2); }
+.resume-dismiss > .ic { color: var(--ink-3); flex: none; }
+.resume-dismiss .acts { margin-left: auto; display: flex; gap: 12px; align-items: center; flex: none; }
+
+/* 弹窗内：找到的历史产物 */
+.resume-found { border: 1px solid transparent; background: var(--surface-2); border-radius: var(--r-md); padding: 10px 12px; }
+.resume-found .rf-path { display: flex; align-items: center; gap: 8px; font-size: 12.5px; color: var(--ink); }
+.resume-found .rf-path code { font: 11.5px/1.4 var(--mono); background: var(--ground-2); border-radius: 5px; padding: 2px 7px; color: var(--ink-2); }
+:root[data-theme="dark"] .resume-found .rf-path code { background: var(--ground); }
+.resume-found .rf-stats { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 8px; }
+.resume-found .rf-page { display: flex; align-items: center; gap: 10px; margin-top: 9px; }
+.resume-found .rf-page .bar { flex: 1; }
+.resume-found .rf-page span { font-size: 12px; color: var(--ink-2); font-weight: var(--fw-600); white-space: nowrap; }
+.resume-found .rf-sel { display: flex; align-items: center; gap: 7px; margin-top: 9px; padding-top: 9px; border-top: 1px dashed var(--line-2); font-size: 12px; color: var(--ink-3); }
+.resume-found .rf-sel .dropdown { max-width: 250px; }
+.resume-found .rf-sel .dropdown-btn { min-height: 26px; font-size: 12px; border-radius: 7px; padding: 0 2px 0 6px; }
+.resume-found .rf-sel .dropdown-caret { width: 20px; height: 20px; }
+
+/* 弹窗内：中断产物要逐页核对的警示 */
+.resume-warn { border: 1px solid var(--warn-l); background: var(--warn-t); border-radius: var(--r-md); padding: 9px 12px; font-size: 12.5px; color: var(--ink-2); display: flex; gap: 8px; }
+.resume-warn .ic { color: var(--warn); flex: none; margin-top: 1px; }
+
+/* 右栏开关旁的「已自动开启」角标 */
+.resume-auto { font-size: 10.5px; font-weight: var(--fw-650); color: var(--tint-ink); background: var(--tint); border-radius: 99px; padding: 1.5px 7px; flex: none; }
+
+/* CAD 右栏「译文写回 / 锁定不翻译」：附属于某个开关的设置缩进挂在开关下面（.rp-sub），
+ * 分组说明和按钮下的小字用同一种浅色小号字。 */
+.rp-sub { margin: -2px 0 10px; padding-left: 12px; border-left: 2px solid var(--line-2); }
+.rp-pair { display: flex; gap: 8px; }
+.rp-pair > .field { flex: 1; min-width: 0; margin-bottom: 4px; }
+/* 一边的名称在英文、法文里折成两行时（「Échelle minimale du texte」），两个下拉框仍然对齐：名称贴着下拉框，整组靠下。 */
+.rp-pair > .field { display: flex; flex-direction: column; justify-content: flex-end; }
+.rp-note { font-size: 11.5px; line-height: 1.5; color: var(--ink-3); margin: -2px 0 10px; }
+.rp-action { display: flex; flex-direction: column; align-items: flex-start; gap: 4px; margin: -2px 0 12px; }
+.rp-action-note { font-size: 11.5px; line-height: 1.5; color: var(--ink-3); }
+/* 多值输入：一个名字一枚标签，输入框跟在最后一枚后面。外框长得和 .field 里的输入框一样。 */
+.tag-input { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; min-height: 32px; border: 1px solid var(--line-2); border-radius: 8px; background: var(--surface); padding: 3px 5px; cursor: text; }
+.tag-input input[type="text"] { flex: 1; min-width: 90px; width: auto; height: 24px; border: 0; padding: 0 4px; background: transparent; }
+.tag { display: inline-flex; align-items: center; max-width: 100%; height: 22px; padding: 0 2px 0 8px; border-radius: 6px; background: var(--tint); color: var(--tint-ink); font-size: 12px; }
+.tag-x { border: 0; background: none; color: inherit; opacity: .6; cursor: pointer; padding: 0 5px; font-size: 14px; line-height: 1; border-radius: 4px; }
+.tag-x:hover { opacity: 1; background: rgb(0 0 0 / 6%); }
+
+/* ==========================================================================
+ * 滚动条与动效（V10.3「流光」）
+ * ========================================================================== */
+/* 细滚动条：8px 宽，滑块是带透明边的圆角条，看上去只有 4px，悬停时加深。 */
+::-webkit-scrollbar { width: 8px; height: 8px; }
+::-webkit-scrollbar-track { background: transparent; }
+::-webkit-scrollbar-thumb { background: var(--line-2); border-radius: 99px; border: 2px solid transparent; background-clip: content-box; }
+::-webkit-scrollbar-thumb:hover { background-color: var(--ink-3); }
+::-webkit-scrollbar-corner { background: transparent; }
+
+/* 换页时旧页的快照（router.ts），淡出后移除；只是一层画面，不接收任何操作。 */
+.route-leaving { z-index: 1; }
+/* 快照是克隆出来的新节点，上面的进场动画会从头再播一遍：刚离开的那页在淡出的 110ms 里
+   列表又从下往上浮一次，像是闪了一下。快照只该是离开那一刻的画面，所有动画定在播完的样子。 */
+.route-leaving, .route-leaving *, .route-leaving *::before, .route-leaving *::after { animation-delay: -60s !important; animation-play-state: paused !important; }
+
+/* 浮层（下拉、菜单、语言选择）出现时从按钮那一侧滑出：向下弹出的往下落，向上弹出的往上升
+   （placePopover 写 data-placement）。退场由 motion.ts leaveAndRemove 播，方向相反。
+   遮罩和窗体一起进场：遮罩淡入，窗体从 97% 上移 6px 淡入。 */
+.menu, .lang-pop { animation: pop-in var(--t-pop) var(--ease-out); }
+.menu[data-placement="above"], .lang-pop[data-placement="above"] { animation-name: pop-in-up; }
+.overlay { animation: overlay-in var(--t-base) var(--ease-out); }
+.modal { animation: modal-in var(--t-base) var(--ease-out); }
+@keyframes pop-in { from { opacity: 0; transform: translateY(-4px); } to { opacity: 1; transform: none; } }
+@keyframes pop-in-up { from { opacity: 0; transform: translateY(4px); } to { opacity: 1; transform: none; } }
+@keyframes overlay-in { from { opacity: 0; } to { opacity: 1; } }
+@keyframes motion-fade { from { opacity: 0; } to { opacity: 1; } }
+/* 页面里的黄条、结果横幅第一次出现时淡入（motion.ts appearOnce）；重画时 appearOnce 写负的 animation-delay 接着播。 */
+.appear-once { animation: motion-fade var(--t-base) var(--ease-out) both; }
+@keyframes modal-in { from { opacity: 0; transform: scale(.97) translateY(6px); } to { opacity: 1; transform: none; } }
+
+/* 换主题或配色的那一小会儿（motion.ts withColorFade）：颜色类属性一起过渡，不一帧跳变。
+   只在允许动效时才挂这个类，所以不用再管减少动效。 */
+:root.color-fade, :root.color-fade *, :root.color-fade *::before, :root.color-fade *::after {
+  transition: background-color var(--t-page) var(--ease-out), border-color var(--t-page) var(--ease-out), color var(--t-page) var(--ease-out), fill var(--t-page) var(--ease-out), stroke var(--t-page) var(--ease-out), box-shadow var(--t-page) var(--ease-out), outline-color var(--t-page) var(--ease-out) !important;
+}
+
+/* 减少动效：系统「减弱动态效果」或设置里选「减少」，两者由 motion.ts 合成 <html class="motion-reduced">。
+   照 macOS 的做法：位移、缩放、回弹、错落浮现、流光一律不做（压到 1ms 只剩最终状态）；
+   弹窗、弹出层、提示条、气泡、复制对勾只留 --t-fast 以内的淡入；
+   表示「正在进行」的转圈和来回滑动照常动，停了看着像卡死。 */
+:root.motion-reduced *:not(.ut-spin, .btn-spin, .pdf-fixbar .spin, .bar.indet i, .ut-bar.indet i), :root.motion-reduced *::before, :root.motion-reduced *::after { animation-duration: 1ms !important; animation-iteration-count: 1 !important; animation-delay: 0ms !important; transition-duration: 1ms !important; transition-delay: 0ms !important; }
+:root.motion-reduced :is(.overlay, .modal, .appear-once, .rve-backdrop, .rve, .menu, .lang-pop, .toast, .utoast, .tip, .is-copied .copied-mark .ic, .rv-copy.is-copied > .rv-copy-ok) { animation: motion-fade var(--t-fast) var(--ease-out) !important; }
+/* 画在 ::after 上的「正在进行」（任务步骤条当前这一步的扫光）上面一刀切停了，这里单独恢复。
+   .btn-spin 是忙碌按钮里的转圈（components.ts createBusyButton）。 */
+:root.motion-reduced .seglink.is-now::after { animation-duration: 1.4s !important; animation-iteration-count: infinite !important; }
+
+/* 路径输入框（path-input.ts showPathWithMiddleEllipsis）：放不下时不在编辑的那一刻显示省略中间的
+ * 路径，画在输入框上面一层；输入框的值始终是完整路径，聚焦后上层隐藏，编辑与普通输入框无异。 */
+.path-field { position: relative; display: flex; align-items: center; flex: 1; min-width: 0; align-self: stretch; }
+.path-field > input { flex: 1; min-width: 0; }
+.path-shown { position: absolute; top: 0; bottom: 0; display: flex; align-items: center; overflow: hidden; white-space: nowrap; pointer-events: none; visibility: hidden; }
+.path-field.is-shortened:not(:focus-within) > input { -webkit-text-fill-color: transparent; }
+.path-field.is-shortened:not(:focus-within) > .path-shown { visibility: visible; }
+
+/* ==========================================================================
+ * 输入控件的聚焦态（状态层，必须留在文件最末）
+ *
+ * 走「边框变色 + 外发光」，比外描边更贴合表单的视觉语言。用 :focus 而不是
+ * :focus-visible——鼠标点进去也要看得出光标在哪个框里。
+ *
+ * 位置不能往上挪：`input:focus` 的权重是 (0,1,1)，和 `.srcbar input`、
+ * `.field select`、`.lang-search input` 这些控件自身的规则同级甚至更低，同级时
+ * 后写的赢。放在文件开头的话 border-color 会被它们的静态边框色压掉（踩过一次：
+ * 只剩外发光、边框不变色）。新增控件样式请写在这一段之前。
+ * ========================================================================== */
+/* 输入框三档边：静止 1px --line-2，悬停 --line-3，聚焦主色边 + --ring-soft 外发光。外框式控件
+ * （可输入下拉、语言选择、路径栏、标签输入）由外框承担这一套，里面的输入框自己不再亮一圈——
+ * 以前聚焦时外框和里面的输入框各亮一圈，看上去是双层蓝框。 */
+input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):hover:not(:disabled),
+textarea:hover:not(:disabled),
+.dropdown-btn:hover:not(.disabled),
+.lang-btn:hover:not(.disabled),
+.tag-input:hover,
+.src:hover:not(.disabled) {
+  border-color: var(--line-3);
+}
+input:focus,
+select:focus,
+textarea:focus,
+.dropdown[data-open="true"] .dropdown-btn,
+.dropdown-btn:focus-within,
+.lang[data-open="true"] .lang-btn,
+.lang-btn:focus-within,
+.tag-input:focus-within,
+.src:focus-within {
+  outline: none;
+  border-color: var(--focus-edge);
+  box-shadow: 0 0 0 1px var(--focus-ring-in), 0 0 0 4px var(--focus-ring-out);
+}
+.dropdown-btn input.dropdown-value:focus,
+.lang-btn input.val:focus,
+.tag-input input:focus,
+.src input:focus {
+  box-shadow: none;
+}
+input, textarea { caret-color: var(--accent); }
+::selection { background: var(--sel); }
+/* 禁用：浅灰底、弱色字，不再整体半透明（半透明在深色下发脏）。 */
+input:not([type="checkbox"]):not([type="radio"]):disabled,
+textarea:disabled,
+.dropdown-btn.disabled,
+.lang-btn.disabled,
+.src.disabled {
+  background: var(--surface-2);
+  color: var(--ink-3);
+}
+
+/* 可输入下拉（.dropdown、.lang）里的选中项写全：.combo-face 是一格网格，单行输入框和会折行的
+   .combo-text 叠在同一格里（components.ts createComboFace）。平时显示 .combo-text，太长就折成两行、
+   框跟着变高；输入框文字透明但照样接点击。点进去或展开后换成输入框（打字、筛选），.combo-text
+   隐身但仍占着高度，框不跳。写在禁用规则后面：禁用输入框的字色不能盖过这里的透明。 */
+.combo-face { flex: 1; min-width: 0; align-self: stretch; display: grid; }
+.combo-face > * { grid-area: 1 / 1; min-width: 0; }
+.combo-text { align-self: center; padding: 4px 0; line-height: 1.35; overflow-wrap: break-word; pointer-events: none; }
+.combo-face:not(:focus-within) > input.combo-input:not(:focus) { color: transparent; -webkit-text-fill-color: transparent; }
+.combo-face:focus-within > .combo-text { visibility: hidden; }
+
+/* 筛选胶囊上的条数（记忆库页与任务页共用）。记忆库页私有样式已移至 views/library.css。 */
+.tk-filters.wrap { flex-wrap: wrap; }
+button.f { font: inherit; font-size: 12px; display: inline-flex; align-items: center; gap: 6px; }
+.tk-filters .f b { font-weight: var(--fw-600); color: var(--ink-3); }
+.tk-filters .f.on b { color: var(--tint-ink); }
+/* 记忆库页样式已移至 views/library.css */
+
+/* 任务详情「记忆库」一节（views/task-terms.ts）。 */
+.tm-report { margin: 4px 0 14px; }
+.tm-report-title { font-size: 13px; font-weight: var(--fw-650); margin: 12px 0 8px; }
+.tm-report-title span { font-weight: 400; color: var(--ink-3); font-size: 12px; }
+.tm-report-line { display: flex; gap: 10px; align-items: baseline; flex-wrap: wrap; font-size: 12.5px; line-height: 1.6; padding: 8px 12px; border-radius: var(--r-md); border: 1px solid transparent; background: var(--surface-2); color: var(--ink-2); margin-bottom: 6px; }
+.tm-report-line > span:first-child { flex: 1 1 260px; min-width: 0; }
+.tm-report-line.warn { border-color: var(--warn-l); background: var(--warn-t); color: var(--ink); }
+.tm-report-line.ok { border-color: var(--ok-l); background: var(--ok-t); color: var(--ink); }
+.tm-report-profile { font-size: 12.5px; color: var(--ink-2); margin-bottom: 8px; overflow-wrap: anywhere; }
+.tm-report-profile b { color: var(--ink); font-weight: var(--fw-600); }
+.kpis.five { grid-template-columns: repeat(auto-fit, minmax(110px, 1fr)); }
+.kpi small { display: block; font-size: 11px; color: var(--ink-3); margin-top: 2px; }
+.tm-report-tbl td { white-space: pre-line; overflow-wrap: anywhere; }
+.tm-report-acts { display: flex; gap: 6px; flex-wrap: wrap; }
+
+/* ==========================================================================
+ * 投放区的光（「翻译」入口页 .hero、类型页空状态 .drop；脚本在 drop-glow.ts）。
+ * 参考 Fluent Reveal / Vercel spotlight / Apple Intelligence 边光，没有实心光斑：
+ * (1) 指针附近的一段边框亮起（::after，1.5px 环，460px 半径的径向，软衰减）；
+ * (2) 底面一层极淡、极大的光（--spot）加一层被同一位置的遮罩揭开的点阵（::before）；
+ * (3) 拖着文件经过（.dragging）时，边框换成绕圈流动的多色边光，外圈淡淡发光，松手即停。
+ * 脚本每帧只写 --gx/--gy（位置）、--gs（范围）、--ang（边光角度）、--tx/--ty（倾斜 −1..1）。
+ * WKWebView（Safari 15.1）：mask-composite 两种写法都要；伪元素不加 will-change，免得多开图层。
+ * ========================================================================== */
+.hero, .drop { --gx: 50%; --gy: 45%; --gs: 1; --ang: 0deg; --tx: 0; --ty: 0; position: relative; isolation: isolate; transition: border-color var(--t-base) var(--ease-out), box-shadow var(--t-slow) var(--ease-out); }
+.hero::before, .drop::before {
+  content: ""; position: absolute; inset: 0; border-radius: inherit; pointer-events: none; z-index: -1; opacity: 0;
+  transition: opacity var(--t-slow) var(--ease-out);
+  background:
+    radial-gradient(calc(900px * var(--gs)) circle at var(--gx) var(--gy), var(--spot), transparent 60%),
+    radial-gradient(circle, var(--dot) 1px, transparent 1.6px) 0 0 / 22px 22px;
+  -webkit-mask: radial-gradient(calc(440px * var(--gs)) circle at var(--gx) var(--gy), #000 0%, rgb(0 0 0 / 55%) 38%, rgb(0 0 0 / 14%) 72%, transparent 100%);
+  mask: radial-gradient(calc(440px * var(--gs)) circle at var(--gx) var(--gy), #000 0%, rgb(0 0 0 / 55%) 38%, rgb(0 0 0 / 14%) 72%, transparent 100%);
+}
+.hero::after, .drop::after {
+  content: ""; position: absolute; inset: -1.5px; border-radius: inherit; pointer-events: none; padding: 1.5px; opacity: 0;
+  transition: opacity var(--t-slow) var(--ease-out);
+  background: radial-gradient(calc(460px * var(--gs)) circle at var(--gx) var(--gy), var(--glow) 0%, var(--accent) 28%, transparent 70%);
+  -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+  -webkit-mask-composite: xor;
+  mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+  mask-composite: exclude;
+}
+.hero.lit::before, .drop.lit::before, .hero.lit::after, .drop.lit::after { opacity: 1; }
+/* 亮起时虚线边改成实线，远离指针的那几条边不消失。 */
+.hero.lit, .drop.lit { border-style: solid; border-color: var(--line); }
+.hero > *, .drop > * { position: relative; z-index: 1; }
+/* 视差：图标随指针轻微倾斜与位移（±4°、±5px），标题跟一半，按钮不动。 */
+.hero .big, .drop .big { transform: perspective(700px) rotateX(calc(var(--ty) * -4deg)) rotateY(calc(var(--tx) * 4deg)) translate3d(calc(var(--tx) * 5px), calc(var(--ty) * 5px), 0); transition: box-shadow var(--t-slow) var(--ease-out), transform var(--t-base) var(--ease-out); }
+.hero h2, .drop b { transform: translate3d(calc(var(--tx) * 2px), calc(var(--ty) * 2px), 0); }
+.hero.lit .big { box-shadow: 0 16px 32px -14px var(--accent), 0 0 0 1px rgb(255 255 255 / 12%) inset; }
+/* 松手的那一刻（drop-glow.ts 挂 .snap 一帧）：边光、外圈和抬起的图标立即归位，不拖着慢慢淡出。 */
+.hero.snap, .drop.snap, .hero.snap::before, .drop.snap::before, .hero.snap::after, .drop.snap::after, .hero.snap .big, .drop.snap .big { transition: none !important; }
+/* 拖着文件经过：边光绕圈流动 + 外圈发光，点阵铺满，图标抬起。 */
+.hero.dragging, .drop.dragging { border-color: transparent; box-shadow: 0 0 0 4px var(--tint), 0 0 40px var(--glow-soft); }
+.hero.dragging::after, .drop.dragging::after { opacity: 1; padding: 2px; inset: -2px; background: conic-gradient(from var(--ang) at 50% 50%, var(--accent), var(--glow) 25%, #8b5cf6 50%, var(--glow) 75%, var(--accent)); }
+.hero.dragging::before, .drop.dragging::before { opacity: 1; -webkit-mask: none; mask: none; background: radial-gradient(circle, var(--dot) 1px, transparent 1.6px) 0 0 / 22px 22px, linear-gradient(var(--tint), var(--tint)); }
+.hero.dragging .big, .drop.dragging .big { transform: translateY(-4px) scale(1.06); }

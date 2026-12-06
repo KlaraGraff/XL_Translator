@@ -1,0 +1,4 @@
+interface:
+  display_name: "Translator 直连"
+  short_description: "按路径用命令行翻译 Excel、Word、PDF/图片和 CAD"
+  default_prompt: "Use $translator-direct to translate this file or folder and return the generated output paths."

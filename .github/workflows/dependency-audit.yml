@@ -1,0 +1,86 @@
+name: Dependency audit
+
+# 每周查一次装进安装包的 Python 依赖（constraints-release-py311.txt）和界面依赖
+# （ui/package-lock.json）有没有新公开的漏洞。发现了就开 / 更新 issue「依赖有已公开漏洞」，
+# 修法：把有漏洞的包升到能修掉的最小版本，跑完整测试，再打一次不签名测试包冒烟
+# （AGENTS.md §2：依赖锁文件单独验，不进批测）。
+# 改了这个工作流或两份锁文件的 PR 也跑一次，确认升级后已经干净。
+
+on:
+  schedule:
+    # 每周一 03:41 UTC。
+    - cron: "41 3 * * 1"
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - .github/workflows/dependency-audit.yml
+      - constraints-release-py311.txt
+      - ui/package-lock.json
+
+permissions:
+  contents: read
+
+concurrency:
+  group: dependency-audit-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  audit:
+    name: pip-audit + npm audit
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v6.0.3
+      - uses: actions/setup-python@v6.2.0
+        with:
+          python-version: "3.11"
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 22
+      - name: Install pip-audit
+        run: python -m pip install pip-audit==2.10.1
+      # --no-deps：锁文件已经列全了每个包和版本，不用再解析一遍。
+      # 去掉行尾「只在 Mac / Windows 装」的条件，三个平台的包都查。
+      - name: Python packages in the installer
+        id: pip
+        continue-on-error: true
+        run: |
+          sed 's/;.*$//' constraints-release-py311.txt > "$RUNNER_TEMP/constraints-all.txt"
+          python -m pip_audit -r "$RUNNER_TEMP/constraints-all.txt" --no-deps --disable-pip --progress-spinner off --desc on
+      - name: Interface packages
+        id: npm
+        continue-on-error: true
+        working-directory: ui
+        run: npm audit --audit-level=low
+      - name: Fail when anything was found
+        if: steps.pip.outcome == 'failure' || steps.npm.outcome == 'failure'
+        run: |
+          echo "::error::Python ${{ steps.pip.outcome }}, interface ${{ steps.npm.outcome }}: see the steps above."
+          exit 1
+
+  # 只有每周定时跑发现漏洞时才开 issue（同一个标题已开着就加一条评论，不重复开）。
+  report:
+    name: Open an issue when the weekly audit finds something
+    needs: audit
+    if: failure() && github.event_name == 'schedule'
+    runs-on: ubuntu-latest
+    permissions:
+      issues: write
+    steps:
+      - name: Open or update the issue
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          title="依赖有已公开漏洞（每周检查）"
+          body="每周依赖检查发现已公开的漏洞：${RUN_URL}（提交 ${GITHUB_SHA::7}）。把列出的包升到能修掉的最小版本，跑 Windows 完整测试并打一次不签名测试包冒烟，修好后关掉这个 issue。"
+          number=$(gh api "repos/${GITHUB_REPOSITORY}/issues?state=open&per_page=100" \
+            --jq "map(select(.pull_request == null and .title == \"${title}\")) | .[0].number // empty")
+          if [ -n "$number" ]; then
+            gh api "repos/${GITHUB_REPOSITORY}/issues/${number}/comments" -f body="$body" >/dev/null
+            echo "Commented on #${number}"
+          else
+            gh api "repos/${GITHUB_REPOSITORY}/issues" -f title="$title" -f body="$body" --jq .html_url
+          fi

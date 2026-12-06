@@ -1,0 +1,526 @@
+name: Build Translator distributions
+
+on:
+  workflow_dispatch:
+    inputs:
+      release:
+        # 只给 release.yml 用：它用 GITHUB_TOKEN 建的 tag 不会触发 push 事件，
+        # 所以由它在 tag 上 dispatch 本工作流，并打开这个开关，走与 tag push
+        # 完全相同的正式发布路径（同样只认稳定 vX.Y.Z 标签）。
+        # 手动运行保持默认 false：产出未签名测试包，不碰 Release。
+        description: "Treat this run as a tag release (used by release.yml)"
+        required: false
+        default: false
+        type: boolean
+  push:
+    tags:
+      - "v*"
+
+permissions:
+  contents: write
+
+jobs:
+  validate-release:
+    name: Validate release eligibility
+    runs-on: ubuntu-latest
+    env:
+      TAG_RELEASE: ${{ github.event_name == 'push' || (github.event_name == 'workflow_dispatch' && inputs.release) }}
+      # Secret 名与 lantern 仓库保持一致：证书走 .p12（base64），公证走
+      # Apple ID + App 专用密码 + Team ID，同一套值可在两个仓库直接复用。
+      APPLE_CERTIFICATE: ${{ secrets.APPLE_CERTIFICATE }}
+      APPLE_CERTIFICATE_PASSWORD: ${{ secrets.APPLE_CERTIFICATE_PASSWORD }}
+      APPLE_ID: ${{ secrets.APPLE_ID }}
+      APPLE_PASSWORD: ${{ secrets.APPLE_PASSWORD }}
+      APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
+      # 应用内更新的 minisign 私钥。它和 Apple 的证书是两套完全独立的信任：
+      # Apple 决定 macOS 肯不肯运行这个 app，minisign 决定已装好的 app 肯不肯
+      # 接受这份更新包。缺了它就只发安装包，不发应用内更新。
+      TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+    outputs:
+      formal_release: ${{ steps.classify.outputs.formal_release }}
+      artifact_channel: ${{ steps.classify.outputs.artifact_channel }}
+      temporary_signing: ${{ steps.classify.outputs.temporary_signing }}
+      updater_enabled: ${{ steps.classify.outputs.updater_enabled }}
+    steps:
+      - uses: actions/checkout@v6.0.3
+      - uses: actions/setup-python@v6.2.0
+        with:
+          python-version: "3.11"
+      - id: classify
+        name: Accept only stable version tags
+        shell: bash
+        run: |
+          set -euo pipefail
+          if [[ "$TAG_RELEASE" == "true" ]]; then
+            if [[ "$GITHUB_REF_TYPE" != "tag" || ! "$GITHUB_REF_NAME" =~ ^v(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$ ]]; then
+              echo "Only stable vX.Y.Z tags can create a formal release; got $GITHUB_REF_NAME." >&2
+              exit 1
+            fi
+            if [[ -n "$APPLE_CERTIFICATE" \
+              && -n "$APPLE_CERTIFICATE_PASSWORD" \
+              && -n "$APPLE_ID" \
+              && -n "$APPLE_PASSWORD" \
+              && -n "$APPLE_TEAM_ID" ]]; then
+              formal_release=1
+              channel=formal-release
+              temporary_signing=0
+            else
+              echo "::warning::Apple signing/notarization secrets are unavailable; publishing a normal release whose assets are ad-hoc signed and not notarized."
+              formal_release=0
+              channel=temporary-test
+              temporary_signing=1
+            fi
+          else
+            # A manual run is intentionally an unsigned test artifact.  It
+            # never reaches the release job, even when dispatched from a tag,
+            # unless release.yml asked for a tag release explicitly.
+            formal_release=0
+            channel=unsigned-test
+            temporary_signing=0
+          fi
+          # In-app updates are gated on a *formal* release, not merely on
+          # holding the signing key. A temporary-test build is ad-hoc signed and
+          # never notarized; publishing an update archive from it would push an
+          # unnotarized bundle onto every existing install the moment someone
+          # un-drafted that release — silently, with no download step where a
+          # person could notice.
+          if [[ "$formal_release" != "1" ]]; then
+            echo "::warning::Not a formal release; skipping in-app update artifacts and latest.json."
+            updater_enabled=0
+          elif [[ -n "$TAURI_SIGNING_PRIVATE_KEY" ]]; then
+            updater_enabled=1
+          else
+            # Fail closed. A formal release without latest.json becomes
+            # releases/latest the moment it is un-drafted, and every already
+            # installed copy keeps announcing the new version (the check goes
+            # through the GitHub API, not the manifest) while the install button
+            # can only ever fail. Shipping nothing is recoverable; shipping that
+            # is not.
+            echo "::error::TAURI_SIGNING_PRIVATE_KEY is missing on a formal release. Publishing without latest.json would break in-app update for every installed copy. Configure the secret and re-run."
+            exit 1
+          fi
+          {
+            echo "formal_release=$formal_release"
+            echo "artifact_channel=$channel"
+            echo "temporary_signing=$temporary_signing"
+            echo "updater_enabled=$updater_enabled"
+          } >> "$GITHUB_OUTPUT"
+      - name: Verify version alignment
+        shell: bash
+        run: |
+          set -euo pipefail
+          if [[ "$TAG_RELEASE" == "true" ]]; then
+            python scripts/verify_release_metadata.py --tag "$GITHUB_REF_NAME"
+          else
+            python scripts/verify_release_metadata.py
+          fi
+
+  # 测试包在 maple 的 Mac 还是 GitHub 的 Mac 上打：用本仓库的 mac-route.yml（从 Lantern 复制，
+  # 见 AGENTS.md「maple's Mac as a runner」）。每次都跑（不能跳过：被跳过的上游作业会连带跳过正式发布），
+  # 但正式发布不看它的结果。
+  mac-route:
+    permissions:
+      actions: read
+    uses: ./.github/workflows/mac-route.yml
+    with:
+      want: ${{ vars.MAC_RUNNER }}
+      label: xl-translator-mac-build
+
+  macos:
+    name: macOS ${{ matrix.architecture }} native DMG
+    needs: [validate-release, mac-route]
+    # 只有手动跑的测试包按选路走；tag 推送和 release.yml 触发的正式发布一律用 GitHub 的 Mac，
+    # 产物不依赖那台机器。打包不开窗口，在那台 Mac 上走并行道 xl-translator-mac-build。
+    # 排队时间算进超时，走 maple 的 Mac 时给 120 分钟。
+    runs-on: ${{ needs.validate-release.outputs.formal_release != '1' && needs.validate-release.outputs.temporary_signing != '1' && contains(needs.mac-route.outputs.runs-on, 'self-hosted') && fromJSON(needs.mac-route.outputs.runs-on) || matrix.runner }}
+    timeout-minutes: ${{ needs.validate-release.outputs.formal_release != '1' && needs.validate-release.outputs.temporary_signing != '1' && contains(needs.mac-route.outputs.runs-on, 'self-hosted') && 120 || 60 }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          # Apple Silicon only: the runner is native, not cross-compiled or
+          # a Rosetta build. Intel (x86_64) DMGs are no longer distributed.
+          - architecture: arm64
+            runner: macos-15
+    env:
+      MACOS_ARCH: ${{ matrix.architecture }}
+      MACOS_MINIMUM_SYSTEM_VERSION: "12.0"
+      MACOSX_DEPLOYMENT_TARGET: "12.0"
+      XL_TRANSLATOR_FORMAL_RELEASE: ${{ needs.validate-release.outputs.formal_release }}
+      XL_TRANSLATOR_TEMPORARY_SIGNING: ${{ needs.validate-release.outputs.temporary_signing }}
+    steps:
+      - uses: actions/checkout@v6.0.3
+      - name: Confirm the runner is the requested native architecture
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$(uname -s)" = "Darwin"
+          test "$(uname -m)" = "$MACOS_ARCH"
+      # maple 的 Mac（自建运行器）上 setup-python 要 sudo 装 pkg，装不了，改用不要 sudo 的 uv；
+      # GitHub 的机器（包括正式发布）照旧走 setup-python，这一步内容不变。
+      - uses: ./.github/actions/setup-python-311
+        if: runner.environment != 'github-hosted'
+      - uses: actions/setup-python@v6.2.0
+        if: runner.environment == 'github-hosted'
+        with:
+          python-version: "3.11"
+          cache: pip
+          cache-dependency-path: |
+            requirements.txt
+            requirements-build.txt
+            constraints-release-py311.txt
+      - name: Create the controlled Python 3.11 release environment
+        shell: bash
+        run: |
+          set -euo pipefail
+          python --version
+          python -m venv .venv
+          ./.venv/bin/python3 --version
+      - uses: actions/setup-node@v6
+        with:
+          node-version: "24"
+          cache: npm
+          cache-dependency-path: ui/package-lock.json
+      - uses: dtolnay/rust-toolchain@stable
+      # 手动跑的测试包才用 cargo 缓存；正式发布（tag）照旧从头编译，发版产物不受缓存影响。
+      # maple 的 Mac 上不用 rust-cache：它会设 CARGO_INCREMENTAL=0，反而关掉本机保留的增量编译。
+      - uses: Swatinem/rust-cache@v2
+        if: needs.validate-release.outputs.formal_release != '1' && needs.validate-release.outputs.temporary_signing != '1' && runner.environment == 'github-hosted'
+        with:
+          workspaces: src-tauri
+          # 自建运行器的工作目录会保留，增量编译靠它；只在 GitHub 的机器上保存（并清理）缓存。
+          save-if: ${{ runner.environment == 'github-hosted' }}
+      - name: Configure Developer ID and notarization for an official tag
+        if: needs.validate-release.outputs.formal_release == '1'
+        env:
+          APPLE_CERTIFICATE: ${{ secrets.APPLE_CERTIFICATE }}
+          APPLE_CERTIFICATE_PASSWORD: ${{ secrets.APPLE_CERTIFICATE_PASSWORD }}
+          APPLE_ID: ${{ secrets.APPLE_ID }}
+          APPLE_PASSWORD: ${{ secrets.APPLE_PASSWORD }}
+          APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          : "${APPLE_CERTIFICATE:?Missing Developer ID certificate secret}"
+          : "${APPLE_CERTIFICATE_PASSWORD:?Missing Developer ID certificate password secret}"
+          : "${APPLE_ID:?Missing Apple ID secret}"
+          : "${APPLE_PASSWORD:?Missing Apple app-specific password secret}"
+          : "${APPLE_TEAM_ID:?Missing Apple Team ID secret}"
+
+          # 临时钥匙串密码只在本 run 内有效，随机生成即可，不必占一个 secret。
+          keychain_password="$(uuidgen)"
+          keychain="$RUNNER_TEMP/translator-signing.keychain-db"
+          certificate="$RUNNER_TEMP/developer-id.p12"
+          printf '%s' "$APPLE_CERTIFICATE" | base64 -D > "$certificate"
+          security create-keychain -p "$keychain_password" "$keychain"
+          security set-keychain-settings -lut 21600 "$keychain"
+          security unlock-keychain -p "$keychain_password" "$keychain"
+          security import "$certificate" -k "$keychain" -P "$APPLE_CERTIFICATE_PASSWORD" -T /usr/bin/codesign
+          security list-keychains -d user -s "$keychain"
+          security default-keychain -s "$keychain"
+          security set-key-partition-list -S apple-tool:,apple: -s -k "$keychain_password" "$keychain"
+          identity="$(security find-identity -v -p codesigning "$keychain" | awk -F '"' '/Developer ID Application/ {print $2; exit}')"
+          test -n "$identity"
+          profile="translator-notary-${GITHUB_RUN_ID}-${MACOS_ARCH}"
+          xcrun notarytool store-credentials "$profile" --apple-id "$APPLE_ID" --password "$APPLE_PASSWORD" --team-id "$APPLE_TEAM_ID"
+          {
+            echo "XL_TRANSLATOR_MACOS_CODESIGN_IDENTITY=$identity"
+            echo "XL_TRANSLATOR_MACOS_NOTARY_PROFILE=$profile"
+          } >> "$GITHUB_ENV"
+      # quality_gate.ps1 要 PowerShell：GitHub 的 Mac 自带；maple 的 Mac（macci 不能 sudo/brew）
+      # 没有时把官方压缩包解到家目录，不要 sudo。
+      - name: PowerShell on the self-hosted Mac
+        if: runner.environment != 'github-hosted'
+        shell: bash
+        run: |
+          set -euo pipefail
+          if command -v pwsh >/dev/null 2>&1; then pwsh --version; exit 0; fi
+          version=7.4.6
+          dir="$HOME/.local/powershell-$version"
+          if [ ! -x "$dir/pwsh" ]; then
+            rm -rf "$dir" && mkdir -p "$dir"
+            curl -fsSL "https://github.com/PowerShell/PowerShell/releases/download/v$version/powershell-$version-osx-arm64.tar.gz" | tar xz -C "$dir"
+            chmod +x "$dir/pwsh"
+          fi
+          echo "$dir" >> "$GITHUB_PATH"
+          "$dir/pwsh" --version
+      - name: Install macOS release dependencies
+        run: |
+          PYTHON_BIN=./.venv/bin/python3 bash ./scripts/install_macos_dependencies.sh
+          npm ci --prefix ui
+      - name: Run quality and macOS platform checks
+        env:
+          TRANSLATOR_APP_DATA_DIR: ${{ runner.temp }}/translator-tests/app-data
+        run: |
+          pwsh ./quality_gate.ps1
+          ./.venv/bin/python3 -m pip install --requirement requirements-test.txt
+          ./.venv/bin/python3 scripts/release_env_tests.py
+          npm run check --prefix ui
+          npm run build --prefix ui
+          cargo test --manifest-path src-tauri/Cargo.toml
+          cargo check --manifest-path src-tauri/Cargo.toml
+      # 私钥绝不能写进源码，所以仓库里 core/_embedded_key.py 平时放的是一把
+      # 公开的开发用兜底密钥。这一步用加密 secret 把真实密钥写进同一个文件，
+      # 必须在打包之前完成——漏掉这一步，产物里就会带着任何人都能读出来的
+      # 开发密钥，后面的 verify_release_metadata.py --require-embedded-key
+      # 会兜底拦下来。
+      # 放在测试之后：测试跑完再注入，工作区里带真钥的时间窗口最短，也不会有
+      # 任何一个测试有机会在守卫检查通过之后把真钥改掉。
+      - name: Inject the embedded model-config encryption key
+        env:
+          XLT_EMBEDDED_KEY_ID: ${{ secrets.XLT_EMBEDDED_KEY_ID }}
+          XLT_EMBEDDED_PRIVATE_KEY_B64: ${{ secrets.XLT_EMBEDDED_PRIVATE_KEY_B64 }}
+        run: ./.venv/bin/python3 scripts/inject_embedded_key.py
+      - name: Confirm the embedded key is no longer the dev fallback
+        run: ./.venv/bin/python3 scripts/verify_release_metadata.py --require-embedded-key
+      - name: Build, scan, sign, notarize, and verify the macOS DMG
+        env:
+          # The key is withheld unless this run is a formal release, which is
+          # what keeps an unnotarized build from ever producing a signed update
+          # archive. Both packaging scripts treat an absent key as "installer
+          # only" rather than an error.
+          TAURI_SIGNING_PRIVATE_KEY: ${{ needs.validate-release.outputs.updater_enabled == '1' && secrets.TAURI_SIGNING_PRIVATE_KEY || '' }}
+          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ needs.validate-release.outputs.updater_enabled == '1' && secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD || '' }}
+        run: |
+          PYTHON_BIN=./.venv/bin/python3 bash ./scripts/build_macos_package.sh
+      # Stage into one directory first: uploading dist/ and .runtime/ paths
+      # together makes the repo root the common ancestor, so the artifact keeps
+      # a dist/ prefix and the release job cannot find the DMGs.
+      - name: Stage release assets
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p release-upload
+          cp "$MACOS_DMG" "$MACOS_DMG_SHA256" "$MACOS_RELEASE_REPORT" release-upload/
+          if [[ -n "${MACOS_UPDATER_ARCHIVE:-}" ]]; then
+            cp "$MACOS_UPDATER_ARCHIVE" "$MACOS_UPDATER_SIGNATURE" release-upload/
+          fi
+      - uses: actions/upload-artifact@v7.0.1
+        with:
+          name: Translator_macOS_${{ matrix.architecture }}_${{ needs.validate-release.outputs.artifact_channel }}
+          path: release-upload
+      # 自建运行器（maple 的 Mac）的工作目录跑完不会清掉：把注入过真实密钥的文件还原，
+      # 删掉带着真钥的引擎和安装包，只留 Rust 增量编译和依赖。
+      - name: Remove the real key and packages from the self-hosted workspace
+        if: always() && runner.environment == 'self-hosted'
+        shell: bash
+        run: |
+          set -euo pipefail
+          git checkout -- core/_embedded_key.py
+          rm -rf release-upload dist .runtime/package src-tauri/target/release/bundle src-tauri/target/release/sidecar
+          find src-tauri/resources/sidecar/translator-sidecar -mindepth 1 ! -name .gitkeep -exec rm -rf {} +
+
+  windows:
+    name: Windows x64 NSIS installer
+    needs: validate-release
+    runs-on: windows-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v6.0.3
+      - name: Confirm the runner is x64
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$PROCESSOR_ARCHITECTURE" = "AMD64"
+      - uses: actions/setup-python@v6.2.0
+        with:
+          python-version: "3.11"
+          cache: pip
+          cache-dependency-path: |
+            requirements.txt
+            requirements-build.txt
+            constraints-release-py311.txt
+      - name: Create the controlled Python 3.11 release environment
+        shell: bash
+        run: |
+          set -euo pipefail
+          python --version
+          python -m venv .venv
+          ./.venv/Scripts/python.exe --version
+      - uses: actions/setup-node@v6
+        with:
+          node-version: "24"
+          cache: npm
+          cache-dependency-path: ui/package-lock.json
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: x86_64-pc-windows-msvc
+      # 手动跑的测试包才用 cargo 缓存；正式发布（tag）照旧从头编译，发版产物不受缓存影响。
+      - uses: Swatinem/rust-cache@v2
+        if: needs.validate-release.outputs.formal_release != '1' && needs.validate-release.outputs.temporary_signing != '1'
+        with:
+          workspaces: src-tauri
+      - name: Install Windows release dependencies
+        shell: bash
+        run: |
+          set -euo pipefail
+          PYTHON_BIN=./.venv/Scripts/python.exe
+          "$PYTHON_BIN" -m pip install --upgrade --constraint constraints-release-py311.txt pip
+          "$PYTHON_BIN" -m pip install --constraint constraints-release-py311.txt --requirement requirements-build.txt
+          # The verifier checks every locked release dependency, including
+          # transitive packages that modern pip may omit when they are
+          # optional on a platform.
+          "$PYTHON_BIN" -m pip install --requirement constraints-release-py311.txt
+          "$PYTHON_BIN" scripts/verify_release_dependencies.py --constraints constraints-release-py311.txt
+          npm ci --prefix ui
+      # 同 macOS：打包前必须把真实密钥注入 core/_embedded_key.py，否则产物
+      # 会带着公开的开发用兜底密钥。每个出包的平台 job 都要单独注入一次。
+      - name: Inject the embedded model-config encryption key
+        shell: bash
+        env:
+          XLT_EMBEDDED_KEY_ID: ${{ secrets.XLT_EMBEDDED_KEY_ID }}
+          XLT_EMBEDDED_PRIVATE_KEY_B64: ${{ secrets.XLT_EMBEDDED_PRIVATE_KEY_B64 }}
+        run: ./.venv/Scripts/python.exe scripts/inject_embedded_key.py
+      - name: Confirm the embedded key is no longer the dev fallback
+        shell: bash
+        run: ./.venv/Scripts/python.exe scripts/verify_release_metadata.py --require-embedded-key
+      - name: Build the sidecar and package the NSIS installer
+        shell: bash
+        env:
+          # Same gate as macOS: no key outside a formal release, so a test
+          # channel cannot publish an installer that the updater would accept.
+          TAURI_SIGNING_PRIVATE_KEY: ${{ needs.validate-release.outputs.updater_enabled == '1' && secrets.TAURI_SIGNING_PRIVATE_KEY || '' }}
+          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ needs.validate-release.outputs.updater_enabled == '1' && secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD || '' }}
+        run: |
+          set -euo pipefail
+          ./.venv/Scripts/python.exe scripts/build_tauri_package.py \
+            --platform windows \
+            --python ./.venv/Scripts/python.exe
+      # Stage into one directory first: uploading dist/ paths directly makes
+      # the repo root the common ancestor, so the artifact would keep a
+      # dist/ prefix and the release job could not find the installer.
+      - name: Stage release assets
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p release-upload
+          cp "$WINDOWS_INSTALLER" "$WINDOWS_INSTALLER_SHA256" release-upload/
+          # The installer above *is* the Windows update payload, so only its
+          # signature is extra.
+          if [[ -n "${WINDOWS_UPDATER_SIGNATURE:-}" ]]; then
+            cp "$WINDOWS_UPDATER_SIGNATURE" release-upload/
+          fi
+      - uses: actions/upload-artifact@v7.0.1
+        with:
+          name: Translator_Windows_x64_${{ needs.validate-release.outputs.artifact_channel }}
+          path: release-upload
+
+  # Windows 完整 pytest（windows-tests.yml）：测试包和正式发布都跑一次，和打包同时进行。
+  # 正式发布要等它通过；测试包不等它，但它没过整次运行就是红的。
+  windows-tests:
+    # 被调的工作流里有「每晚失败开 issue」的任务（这里不会跑），权限要给到它声明的那么多。
+    permissions:
+      contents: read
+      issues: write
+    uses: ./.github/workflows/windows-tests.yml
+
+  release:
+    name: Publish release
+    if: needs.validate-release.outputs.formal_release == '1' || needs.validate-release.outputs.temporary_signing == '1'
+    needs:
+      - validate-release
+      - macos
+      - windows
+      - windows-tests
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6.0.3
+      - uses: actions/setup-python@v6.2.0
+        with:
+          python-version: "3.11"
+      - uses: actions/download-artifact@v8.0.0
+        with:
+          pattern: Translator_*_${{ needs.validate-release.outputs.artifact_channel }}
+          path: release-assets
+          merge-multiple: true
+      - name: Verify exactly one complete native DMG and one Windows installer
+        shell: bash
+        run: |
+          set -euo pipefail
+          version="${GITHUB_REF_NAME#v}"
+          channel="${{ needs.validate-release.outputs.artifact_channel }}"
+          if [[ "$channel" == "formal-release" ]]; then
+            expected=(
+              "Translator_macOS_arm64_${version}.dmg"
+              "Translator_macOS_arm64_${version}.dmg.sha256"
+            )
+          elif [[ "$channel" == "temporary-test" ]]; then
+            expected=(
+              "Translator_macOS_arm64_${version}_TEMP_SIGNED_TEST.dmg"
+              "Translator_macOS_arm64_${version}_TEMP_SIGNED_TEST.dmg.sha256"
+            )
+          else
+            echo "Unsupported release channel: $channel" >&2
+            exit 1
+          fi
+          # The Windows installer has no signing-state variant: it is never
+          # ad-hoc signed or notarized, so its name does not change by channel.
+          expected+=(
+            "Translator_Windows_x64_${version}_Setup.exe"
+            "Translator_Windows_x64_${version}_Setup.exe.sha256"
+          )
+          for asset in "${expected[@]}"; do
+            test -f "release-assets/$asset"
+          done
+          test "$(find release-assets -maxdepth 1 -name '*.dmg' -type f | wc -l | tr -d ' ')" -eq 1
+          test "$(find release-assets -maxdepth 1 -name '*.dmg.sha256' -type f | wc -l | tr -d ' ')" -eq 1
+          test "$(find release-assets -maxdepth 1 -name '*.exe' -type f | wc -l | tr -d ' ')" -eq 1
+          test "$(find release-assets -maxdepth 1 -name '*.exe.sha256' -type f | wc -l | tr -d ' ')" -eq 1
+          (
+            cd release-assets
+            shasum -a 256 -c "${expected[1]}"
+            shasum -a 256 -c "${expected[3]}"
+          )
+      # latest.json is what makes the in-app updater work at all. It can only be
+      # built here, in the one job that holds both platforms' signatures — and
+      # it must be built from the archives that are actually being uploaded, so
+      # a platform whose build silently dropped its archive fails the release
+      # instead of shipping a manifest that ignores it.
+      - name: Build the in-app update manifest
+        if: needs.validate-release.outputs.updater_enabled == '1'
+        shell: bash
+        run: |
+          set -euo pipefail
+          python scripts/build_updater_manifest.py \
+            --assets-dir release-assets \
+            --tag "$GITHUB_REF_NAME" \
+            --pub-date "$(date -u +%Y-%m-%dT%H:%M:%SZ)" \
+            --output release-assets/latest.json
+          cat release-assets/latest.json
+      - uses: softprops/action-gh-release@v3.0.0
+        with:
+          # 显式给出：release.yml 以 workflow_dispatch 在 tag 上触发时，也要
+          # 落到这个 tag 上（validate-release 已保证这里一定是稳定 vX.Y.Z 标签）。
+          tag_name: ${{ github.ref_name }}
+          # 工作流只产出草稿。草稿对外不可见、不占 Latest、不发通知，所以
+          # 「说明还没写」这个中间状态永远不会被用户看到；写完说明的人执行
+          # `gh release edit <tag> --draft=false` 才算发布。以前这里是直接
+          # 发布加一句占位正文，于是每一版都有一段时间挂着「整理中」的公开
+          # Release——万一写说明的人中途断了，那句占位就永久留在那儿了。
+          draft: true
+          # 每个 vX.Y.Z tag 都是正式发布：没有 Apple 密钥时仍然照常发布，
+          # 只是在说明里讲清楚这次的安装包是 ad-hoc 签名、未公证。
+          prerelease: false
+          name: Translator ${{ github.ref_name }}
+          # 正文只放一句占位，由人手工写成面向普通用户的说明后再取消草稿。
+          # 这里刻意不去拼 changelog：changelog 是写给开发者看的，直接搬上来
+          # 就是一堆术语，普通用户看不懂。占位句必须一眼看得出没写完——
+          # 之前这里是一段讲渠道和签名的固定模板，看起来像正文，于是每一版
+          # 的说明都长一个样，还出现过说明写着已签名、实物其实没签的情况。
+          # 保留渠道一行，是为了事后写说明时能查到这次到底签没签、公证没公证。
+          body: |
+            ⚠️ 发布说明整理中，稍后补上。Release notes are being written.
+
+            构建渠道 / Channel: `${{ needs.validate-release.outputs.artifact_channel }}`
+            （`formal-release` = Developer ID 签名并通过 Apple 公证；`temporary-test` = ad-hoc 签名、未公证）
+          # 只上传用户和更新器真正会下载的文件。
+          # - .sig 不上传：签名在上一步已经写进 latest.json，更新器只从那里读。
+          # - .sha256 必须上传：已安装的各版本（core/update_checker.py）找不到
+          #   安装包同名的 .sha256 就判定「新版本尚未发布」，不会提示更新。
+          files: |
+            release-assets/*.dmg
+            release-assets/*.dmg.sha256
+            release-assets/*.exe
+            release-assets/*.exe.sha256
+            release-assets/*.app.tar.gz
+            release-assets/latest.json

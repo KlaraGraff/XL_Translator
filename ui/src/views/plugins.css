@@ -1,0 +1,45 @@
+.plugins-content { display: flex; overflow: auto; }
+.plugins-column { width: 100%; display: flex; flex-direction: column; gap: 14px; }
+.plugins-card-body { padding: 18px 20px 20px; }
+/* 名称和说明至少留 260px：按钮多、法文长时，按钮整排换到下一行（靠右），不把说明挤成一个词一行。 */
+.plugins-title-row { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 14px; }
+.plugins-icon { width: 46px; height: 46px; border-radius: 13px; background: var(--tint); color: var(--tint-ink); display: grid; place-items: center; font-size: 23px; flex: none; }
+.plugins-copy { flex: 1 1 260px; min-width: 0; }
+.plugins-copy h2 { margin: 0; font-size: 16px; display: flex; align-items: center; gap: 7px; }
+.plugins-copy p { margin: 5px 0 0; color: var(--ink-3); font-size: 12.5px; }
+.plugins-copy h2 .hint { color: var(--ink-3); cursor: help; font-size: 11px; border: 1px solid var(--line-2); border-radius: 99px; width: 15px; height: 15px; display: inline-flex; align-items: center; justify-content: center; flex: none; font-weight: var(--fw-600); }
+.plugins-beta-tag { font-size: 10.5px; font-weight: var(--fw-600); color: var(--tint-ink); background: var(--tint); border-radius: 99px; padding: 1px 7px; line-height: 1.5; flex: none; }
+.plugins-actions { margin-top: 0; margin-left: auto; align-items: center; }
+.plugins-notice { margin-top: 14px; padding: 10px 12px; border-radius: var(--r-sm); font-size: 12px; line-height: 1.55; }
+.plugins-notice.ok { color: var(--ok); background: var(--ok-t); }
+.plugins-notice.warn { color: var(--warn); background: var(--warn-t); }
+.plugins-notice.danger { color: var(--danger); background: var(--danger-t); }
+.plugins-notice.plugins-progress { color: var(--ink-2); background: var(--tint); display: flex; flex-direction: column; gap: 8px; }
+.plugins-note { padding: 14px 16px; display: flex; align-items: center; gap: 10px; color: var(--ink-2); font-size: 12px; }
+@media (max-width: 720px) { .plugins-title-row { align-items: flex-start; } }
+.oda-terms-links { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 16px; margin-top: 2px; }
+.oda-terms-links .linklike { display: inline-flex; align-items: center; gap: 3px; padding: 0; border: 0; background: none; font: inherit; font-size: 12.5px; color: var(--tint-ink); cursor: pointer; }
+.oda-terms-links .linklike svg { width: 12px; height: 12px; }
+
+/* 从别的页「安装 ↗ 组件」跳过来：目标卡片描一圈强调色，停一会儿再淡掉。 */
+.plugins-column .card.plugins-focus { animation: plugins-focus 2.4s var(--ease-out); } /* motion-ok: 强调描边停留的时间，不是动效时长 */
+@keyframes plugins-focus {
+  0%, 55% { box-shadow: 0 0 0 2px var(--accent), 0 0 0 6px var(--ring-soft); }
+  100% { box-shadow: 0 0 0 2px transparent, 0 0 0 6px transparent; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .plugins-column .card.plugins-focus { animation: none; box-shadow: 0 0 0 2px var(--accent); }
+}
+
+/* 「PDF 组件」大类：收起时一行三项的状态，展开后每项一行（序号代替大图标）。 */
+.plugins-group-summary { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 14px; }
+.plugins-group-chip { display: flex; align-items: center; gap: 8px; border: 1px solid var(--line-2); border-radius: var(--r-sm); padding: 7px 11px; font-size: 13px; }
+.plugins-group-chip b { font-weight: var(--fw-600); }
+.plugins-items { margin-top: 16px; border-top: 1px solid var(--line-2); }
+.plugins-item { padding: 14px 0 14px 60px; border-bottom: 1px solid var(--line-2); }
+.plugins-item:last-child { border-bottom: 0; padding-bottom: 0; }
+.plugins-item .plugins-title-row { position: relative; }
+.plugins-item-num { position: absolute; left: -40px; top: 2px; width: 24px; height: 24px; border-radius: 99px; background: var(--tint); color: var(--tint-ink); font-size: 12px; font-weight: var(--fw-600); display: grid; place-items: center; }
+.plugins-copy h3 { margin: 0; font-size: 14.5px; display: flex; align-items: center; gap: 7px; }
+.plugins-copy h3 .hint { color: var(--ink-3); cursor: help; font-size: 11px; border: 1px solid var(--line-2); border-radius: 99px; width: 15px; height: 15px; display: inline-flex; align-items: center; justify-content: center; flex: none; font-weight: var(--fw-600); }
+@media (max-width: 720px) { .plugins-item { padding-left: 36px; } .plugins-item-num { left: -32px; } }

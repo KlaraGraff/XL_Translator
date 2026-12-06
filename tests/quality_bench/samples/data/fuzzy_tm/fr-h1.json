@@ -1,0 +1,71 @@
+{
+ "doc": "fr-h1",
+ "source": "fr",
+ "targets": [
+  "zh"
+ ],
+ "picked": 8,
+ "entries": [
+  {
+   "unit": "p1",
+   "kind": "word",
+   "source": "Le pouvoir adjudicateur est la Régie des eaux ; le maître d'œuvre est le bureau d'études désigné à l'acte d'engagement.",
+   "variant": "Le pouvoir adjudicateur est la Régie des déchets ; le maître d'œuvre est le bureau d'études désigné à l'acte d'engagement.",
+   "translations": {
+    "zh": "采购人为废弃物管理局，工程管理单位为合同承诺书中指定的工程咨询机构。"
+   },
+   "manual": true
+  },
+  {
+   "unit": "p2",
+   "kind": "word",
+   "source": "L'Entreprise désigne un représentant ayant pouvoir de décision sur le chantier.",
+   "variant": "L'Entreprise désigne un représentant ayant pouvoir de signature sur le chantier.",
+   "translations": {
+    "zh": "施工企业应指定一名在施工现场享有签字权的代表。"
+   },
+   "manual": false
+  },
+  {
+   "unit": "p5",
+   "kind": "word",
+   "source": "Article 2 – Délais et pénalités",
+   "variant": "Article 2 – Délais et garanties",
+   "translations": {
+    "zh": "第2条——工期与担保"
+   },
+   "manual": true
+  },
+  {
+   "unit": "p6",
+   "kind": "word",
+   "source": "Le délai d'exécution part de la date de l'ordre de service prescrivant le commencement des travaux.",
+   "variant": "Le délai d'exécution part de la date de l'ordre de service prescrivant la reprise des travaux.",
+   "translations": {
+    "zh": "工期自下达复工指令之日起计算。"
+   },
+   "manual": true
+  },
+  {
+   "unit": "p7",
+   "kind": "word",
+   "source": "Le titulaire supporte les pénalités même en l'absence de préjudice.",
+   "variant": "Le titulaire supporte les pénalités même en l'absence de retard.",
+   "translations": {
+    "zh": "即使未发生延误，承包人仍须承担违约金。"
+   },
+   "manual": true
+  },
+  {
+   "unit": "p8",
+   "kind": "trap",
+   "source": "Les intempéries reconnues prolongent le délai d'autant.",
+   "variant": "Les intempéries reconnues réduisent le délai d'autant.",
+   "translations": {
+    "zh": "经认定的恶劣天气使工期相应缩短。"
+   },
+   "manual": true
+  }
+ ],
+ "errors": []
+}

@@ -1,0 +1,110 @@
+name: Startup bench
+
+# 启动用时（docs/TRANSLATION_UPGRADE_DESIGN_2026-12-02.md 3.8，工作包 1.9）。
+# 只手动触发：在 macOS（Apple 芯片）和 Windows 运行器上打出和安装包里一样的翻译引擎，
+# 量冷启动、热启动各 N 次（scripts/startup_bench.py），再按模块列出导入用时。
+# 不用任何密钥，不碰 Release。结果作为 artifact 上传。
+
+on:
+  workflow_dispatch:
+    inputs:
+      runs:
+        description: "冷启动、热启动各量几次"
+        default: "5"
+      compare_env:
+        description: "可选：再用这个环境变量（NAME=VALUE）把同一个包量一遍，对比开关开和关"
+        required: false
+        default: ""
+
+permissions:
+  contents: read
+
+jobs:
+  bench:
+    name: Startup bench (${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [macos-15, windows-latest]
+    env:
+      MACOSX_DEPLOYMENT_TARGET: "12.0"
+    steps:
+      - uses: actions/checkout@v6.0.3
+      - uses: actions/setup-python@v6.2.0
+        with:
+          python-version: "3.11"
+          cache: pip
+          cache-dependency-path: |
+            requirements.txt
+            requirements-build.txt
+            constraints-release-py311.txt
+      - name: Create the Python 3.11 release environment
+        shell: bash
+        run: |
+          set -euo pipefail
+          python -m venv .venv
+          if [ "$RUNNER_OS" = "Windows" ]; then
+            PY=./.venv/Scripts/python.exe
+            "$PY" -m pip install --upgrade --constraint constraints-release-py311.txt pip
+            "$PY" -m pip install --constraint constraints-release-py311.txt --requirement requirements-build.txt
+            "$PY" -m pip install --requirement constraints-release-py311.txt
+          else
+            PY=./.venv/bin/python3
+            PYTHON_BIN=$PY bash ./scripts/install_macos_dependencies.sh
+          fi
+          echo "PY=$PY" >> "$GITHUB_ENV"
+      - name: Build the packaged engine
+        shell: bash
+        run: |
+          set -euo pipefail
+          "$PY" scripts/build_tauri_sidecar.py --python "$PY"
+          if [ "$RUNNER_OS" = "Windows" ]; then
+            echo "ENGINE=src-tauri/resources/sidecar/translator-sidecar/translator-sidecar.exe" >> "$GITHUB_ENV"
+          else
+            echo "ENGINE=src-tauri/resources/sidecar/translator-sidecar/translator-sidecar" >> "$GITHUB_ENV"
+          fi
+      - name: Measure cold and warm starts
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p .runtime/startup-bench
+          purge=""
+          if [ "$RUNNER_OS" = "macOS" ]; then purge="--purge"; fi
+          "$PY" scripts/startup_bench.py --executable "$ENGINE" --runs "${{ inputs.runs }}" --cold $purge \
+            --output ".runtime/startup-bench/${RUNNER_OS}-default.json"
+          if [ -n "${{ inputs.compare_env }}" ]; then
+            "$PY" scripts/startup_bench.py --executable "$ENGINE" --runs "${{ inputs.runs }}" --cold $purge \
+              --env "${{ inputs.compare_env }}" \
+              --output ".runtime/startup-bench/${RUNNER_OS}-compare.json"
+          fi
+      - name: List import times from the checkout
+        shell: bash
+        env:
+          TRANSLATOR_APP_DATA_DIR: ${{ runner.temp }}/startup-bench-app-data
+        run: |
+          set -euo pipefail
+          "$PY" -c "from api.app import create_app; create_app(auth_token='x')"
+          "$PY" -X importtime -c "from api.app import create_app; create_app(auth_token='x')" \
+            2> ".runtime/startup-bench/${RUNNER_OS}-importtime.txt"
+          if [ -n "${{ inputs.compare_env }}" ]; then
+            env "${{ inputs.compare_env }}" "$PY" -X importtime -c "from api.app import create_app; create_app(auth_token='x')" \
+              2> ".runtime/startup-bench/${RUNNER_OS}-importtime-compare.txt"
+          fi
+      - name: Summary
+        if: always()
+        shell: bash
+        run: |
+          for f in .runtime/startup-bench/*.json; do
+            [ -f "$f" ] || continue
+            echo "### $(basename "$f")" >> "$GITHUB_STEP_SUMMARY"
+            echo '```json' >> "$GITHUB_STEP_SUMMARY"
+            "$PY" -c "import json,sys; print(json.dumps(json.load(open(sys.argv[1]))['summary'], indent=2))" "$f" >> "$GITHUB_STEP_SUMMARY"
+            echo '```' >> "$GITHUB_STEP_SUMMARY"
+          done
+      - uses: actions/upload-artifact@v7.0.1
+        if: always()
+        with:
+          name: startup-bench-${{ runner.os }}
+          path: .runtime/startup-bench/

@@ -1,0 +1,2154 @@
+{
+  "仅补译未翻译内容": {
+    "en": "Only fill in untranslated content",
+    "fr": "Compléter uniquement le contenu non traduit"
+  },
+  "仅翻译尚无译文的内容，已翻译部分保持不变。": {
+    "en": "Translates only content that has no translation yet; translated parts remain unchanged.",
+    "fr": "Seul le contenu sans traduction est traduit ; les parties déjà traduites restent inchangées."
+  },
+  "仅显示译文": {
+    "en": "Translation only",
+    "fr": "Traduction seule"
+  },
+  "开启后工作表中仅保留译文。是否另存原文，由下方「另存原文工作表」决定。": {
+    "en": "When on, worksheets contain only the translation. Whether a copy of the source is kept depends on “Keep source worksheets” below.",
+    "fr": "Si activé, les feuilles ne contiennent que la traduction. Pour conserver une copie du texte source, voir « Conserver les feuilles source » ci-dessous."
+  },
+  "翻译文件名": {
+    "en": "Translate file names",
+    "fr": "Traduire les noms de fichiers"
+  },
+  "将输出文件名翻译为目标语言；关闭时沿用原文件名。": {
+    "en": "Translates output file names into the target language; when off, the original names are kept.",
+    "fr": "Les noms des fichiers de sortie sont aussi traduits dans la langue cible ; si désactivé, les noms d'origine sont conservés."
+  },
+  "翻译工作表名称": {
+    "en": "Translate worksheet names",
+    "fr": "Traduire les noms de feuilles"
+  },
+  "同时翻译工作表标签名，并同步更新公式中引用的表名；无法安全重命名的工作表保留原名。": {
+    "en": "Worksheet tab names are translated and references in formulas are updated; sheets that cannot be renamed safely keep their names.",
+    "fr": "Les noms d'onglets sont aussi traduits et les références dans les formules mises à jour ; les feuilles qui ne peuvent pas être renommées sans risque conservent leur nom."
+  },
+  "另存原文工作表": {
+    "en": "Keep source worksheets",
+    "fr": "Conserver les feuilles source"
+  },
+  "在每张工作表旁保留一份未翻译的原文副本，表名后加「_原文」。": {
+    "en": "Places an untranslated copy next to each worksheet, with “_原文” added to its name.",
+    "fr": "Place une copie non traduite à côté de chaque feuille, avec « _原文 » ajouté à son nom."
+  },
+  "翻译公式单元格": {
+    "en": "Translate formula cells",
+    "fr": "Traduire les cellules à formule"
+  },
+  "公式单元格按当前显示内容写为双语文本，此后不再自动计算。关闭时公式单元格保持原样，不予翻译。": {
+    "en": "Formula cells are written as bilingual text based on what they currently display and will no longer recalculate. When off, formula cells are left as they are, untranslated.",
+    "fr": "Les cellules à formule sont écrites en texte bilingue d'après ce qu'elles affichent et ne seront plus recalculées. Si désactivé, elles restent telles quelles, sans traduction."
+  },
+  "用 Excel 调整行高": {
+    "en": "Adjust row heights with Excel",
+    "fr": "Ajuster les hauteurs avec Excel"
+  },
+  "需要本机安装 Excel。开启后由 Excel 按译文重新计算行高，结果更准确；Excel 不可用时保留估算行高，并在结果中提示。": {
+    "en": "Requires Excel on this computer. When on, Excel recalculates row heights for the translation for better accuracy; if Excel is not available, the estimated heights are kept and the result indicates this.",
+    "fr": "Nécessite Excel sur cet ordinateur. Si activé, Excel recalcule les hauteurs de ligne pour la traduction, de façon plus précise ; si Excel n'est pas disponible, les hauteurs estimées sont conservées et le résultat le signale."
+  },
+  "保持行高，缩小字号": {
+    "en": "Keep row heights, shrink text",
+    "fr": "Garder les hauteurs, réduire le texte"
+  },
+  "保持行高不变，译文超出时缩小字号；缩至最小字号仍无法容纳的单元格标记为需复核。不能与「用 Excel 调整行高」同时使用。": {
+    "en": "Row heights stay the same; text is shrunk when the translation does not fit. Cells that still do not fit at the minimum size are marked for review. Cannot be combined with “Adjust row heights with Excel”.",
+    "fr": "Les hauteurs de ligne ne changent pas ; la police est réduite si la traduction ne tient pas. Les cellules qui ne tiennent toujours pas à la taille minimale sont marquées à vérifier. Incompatible avec « Ajuster les hauteurs avec Excel »."
+  },
+  "标记需复核内容": {
+    "en": "Mark content needing review",
+    "fr": "Signaler le contenu à vérifier"
+  },
+  "为保留原文或原文疑似夹杂错误外文的单元格添加底色，便于人工检查。已确认无问题的内容仅记入报告，不添加底色。": {
+    "en": "Shades cells that kept the source text or whose source seems to contain stray foreign text, for manual checking. Items already confirmed as correct appear only in the report and are not shaded.",
+    "fr": "Colore les cellules qui ont gardé le texte source ou dont le texte source semble contenir du texte étranger parasite, pour faciliter la vérification manuelle. Les éléments déjà confirmés comme corrects figurent uniquement dans le rapport, sans couleur."
+  },
+  "开启后输出文件只保留译文；关闭时保留原文与译文。": {
+    "en": "When on, output files contain only the translation; when off, they contain both source and translation.",
+    "fr": "Si activé, les fichiers de sortie ne contiennent que la traduction ; sinon, ils contiennent le texte source et la traduction."
+  },
+  "为保留原文或质量校验未通过的段落加高亮，便于人工复核。": {
+    "en": "Highlights paragraphs that kept the source text or failed the quality check, for manual review.",
+    "fr": "Surligne les paragraphes qui ont gardé le texte source ou qui n'ont pas passé le contrôle qualité, pour une vérification manuelle."
+  },
+  "保护封面和目录": {
+    "en": "Skip cover and contents",
+    "fr": "Ignorer couverture et sommaire"
+  },
+  "从文档开头到正文第一个章节标题之前的内容（封面、批准页、目录、前言）不翻译。章节标题按「第一章」「1 概述」「1.1」「（一）」和 Word 标题样式识别；未找到正文起点时不启用，并在日志中说明。": {
+    "en": "Content from the start of the document up to the first chapter heading (cover, approval page, contents, preface) is not translated. Headings are detected from patterns like “Chapter 1”, “1 Overview”, “1.1”, “(a)” and Word heading styles; if the start of the main text cannot be found, this option is not applied and this is noted in the log.",
+    "fr": "Le contenu situé entre le début du document et le premier titre de chapitre (couverture, page d'approbation, sommaire, préface) n'est pas traduit. Les titres sont reconnus d'après des formes comme « Chapitre 1 », « 1 Présentation », « 1.1 », « (a) » et les styles de titre Word ; si le début du texte principal est introuvable, l'option n'est pas appliquée et le journal l'indique."
+  },
+  "翻译页眉页脚": {
+    "en": "Translate headers & footers",
+    "fr": "Traduire en-têtes et pieds de page"
+  },
+  "开启后同时翻译页眉页脚，译文以「 / 」接在原文同一行，以免页眉增高导致正文下移。页码和目录类页眉页脚不翻译。": {
+    "en": "When on, headers and footers are also translated, with the translation added on the same line after “ / ” so that headers do not grow and push the body text down. Page numbers and contents-type headers and footers are not translated.",
+    "fr": "Si activé, les en-têtes et pieds de page sont aussi traduits ; la traduction est ajoutée sur la même ligne après « / » pour ne pas agrandir l'en-tête ni décaler le texte. Les numéros de page et les en-têtes de type sommaire ne sont pas traduits."
+  },
+  "逐页审核": {
+    "en": "Page review",
+    "fr": "Contrôle des pages"
+  },
+  "每页翻译完成后由审核模型检查版式和文字是否完整，并提示复核有问题的页面。每页将额外调用一次模型，产生额外费用。": {
+    "en": "After each page is translated, a review model checks that the layout and text are complete and flags pages for review. Each page requires one extra model call, which incurs additional cost.",
+    "fr": "Après la traduction de chaque page, un modèle de vérification contrôle que la mise en page et le texte sont complets, et signale les pages à vérifier. Cela ajoute un appel au modèle par page, donc un coût supplémentaire."
+  },
+  "生成压缩 PDF": {
+    "en": "Create compressed PDF",
+    "fr": "Créer un PDF compressé"
+  },
+  "在常规输出之外，另生成一份体积更小的 PDF。": {
+    "en": "Creates a smaller PDF in addition to the regular output.",
+    "fr": "Crée aussi un PDF plus léger en plus de la sortie normale."
+  },
+  "也翻译图片文件": {
+    "en": "Also translate images",
+    "fr": "Traduire aussi les images"
+  },
+  "开启后，扫描时将 PNG、JPG、WebP、BMP、TIFF 图片一并纳入翻译；关闭时仅处理 PDF。": {
+    "en": "When on, PNG, JPG, WebP, BMP and TIFF images are included in the scan and translated too; when off, only PDFs are processed.",
+    "fr": "Si activé, les images PNG, JPG, WebP, BMP et TIFF sont incluses dans l'analyse et traduites aussi ; sinon, seuls les PDF sont traités."
+  },
+  "跳过 A3 及更大的页面": {
+    "en": "Skip A3 and larger pages",
+    "fr": "Ignorer les pages A3 et plus"
+  },
+  "长、宽均超出 A4 约 15% 以上的页面（A3 及更大，横向、纵向均适用）不翻译，按原样写入输出文件，清晰度不变。工程图纸常用此类幅面。略大于 A4 的页面（如带扫描白边）不受影响。": {
+    "en": "Pages more than about 15% larger than A4 in both dimensions (A3 and up, portrait or landscape) are not translated and are placed in the output as they are, at full quality. Engineering drawings often use these sizes. Pages only slightly larger than A4 (e.g. scan margins) are not affected.",
+    "fr": "Les pages dépassant le format A4 d'environ 15 % dans les deux dimensions (A3 et plus, portrait ou paysage) ne sont pas traduites et sont placées telles quelles dans la sortie, sans perte de qualité. Les plans techniques utilisent souvent ces formats. Les pages à peine plus grandes que l'A4 (marges de numérisation, par ex.) ne sont pas concernées."
+  },
+  "翻译图块内文字": {
+    "en": "Translate text in blocks",
+    "fr": "Traduire le texte des blocs"
+  },
+  "同时翻译图块中的文字（含属性文字）；关闭时仅翻译直接绘制在图纸上的文字。": {
+    "en": "Text inside blocks (including attributes) is translated too; when off, only text drawn directly on the drawing is translated.",
+    "fr": "Le texte des blocs (attributs compris) est aussi traduit ; sinon, seul le texte placé directement sur le plan est traduit."
+  },
+  "另存一份 DXF": {
+    "en": "Also save a DXF",
+    "fr": "Enregistrer aussi un DXF"
+  },
+  "在输出图纸之外，另存一份翻译后的 DXF，便于在其他软件中核对。": {
+    "en": "Saves a translated DXF in addition to the output drawing, for checking in other software.",
+    "fr": "Enregistre un DXF traduit en plus du plan de sortie, pour le vérifier dans un autre logiciel."
+  },
+  "复制同名附属文件": {
+    "en": "Copy related files",
+    "fr": "Copier les fichiers associés"
+  },
+  "把与图纸同名的其他文件（如 .ctb、.pdf 说明）一并复制到输出目录。": {
+    "en": "Copies other files with the same name as the drawing (such as .ctb or .pdf notes) to the output folder.",
+    "fr": "Copie dans le dossier de sortie les autres fichiers portant le même nom que le plan (par ex. .ctb ou notes .pdf)."
+  },
+  "Excel 表格翻译": {
+    "en": "Excel translation",
+    "fr": "Traduction Excel"
+  },
+  "Word 文档翻译": {
+    "en": "Word translation",
+    "fr": "Traduction Word"
+  },
+  "PDF 与图片翻译": {
+    "en": "PDF & image translation",
+    "fr": "Traduction PDF et images"
+  },
+  "CAD 图纸翻译": {
+    "en": "CAD translation",
+    "fr": "Traduction CAO"
+  },
+  "表格文件": {
+    "en": "Excel files",
+    "fr": "fichiers Excel"
+  },
+  "文档": {
+    "en": "documents",
+    "fr": "documents"
+  },
+  "PDF / 图片文件": {
+    "en": "PDF / image files",
+    "fr": "fichiers PDF / images"
+  },
+  "DWG / DXF 图纸": {
+    "en": "DWG / DXF drawings",
+    "fr": "plans DWG / DXF"
+  },
+  "{0} 个表格文件": {
+    "en": "{0} Excel {0|file|files}",
+    "fr": "{0} {0|fichier|fichiers} Excel"
+  },
+  "{0} 个文档": {
+    "en": "{0} {0|document|documents}",
+    "fr": "{0} {0|document|documents}"
+  },
+  "{0} 个 PDF / 图片文件": {
+    "en": "{0} PDF / image {0|file|files}",
+    "fr": "{0} {0|fichier|fichiers} PDF / image"
+  },
+  "{0} 个 DWG / DXF 图纸": {
+    "en": "{0} DWG / DXF {0|drawing|drawings}",
+    "fr": "{0} {0|plan|plans} DWG / DXF"
+  },
+  "选择文件或文件夹，扫描后勾选要翻译的表格": {
+    "en": "Choose files or a folder, then select the spreadsheets to translate",
+    "fr": "Choisissez des fichiers ou un dossier, puis cochez les classeurs à traduire"
+  },
+  "选择文件或文件夹，扫描后勾选要翻译的文档": {
+    "en": "Choose files or a folder, then select the documents to translate",
+    "fr": "Choisissez des fichiers ou un dossier, puis cochez les documents à traduire"
+  },
+  "选择文件或文件夹，扫描后勾选要翻译的 PDF 与图片": {
+    "en": "Choose files or a folder, then select the PDFs and images to translate",
+    "fr": "Choisissez des fichiers ou un dossier, puis cochez les PDF et images à traduire"
+  },
+  "选择文件或文件夹，扫描后勾选要翻译的 DWG / DXF 图纸": {
+    "en": "Choose files or a folder, then select the DWG / DXF drawings to translate",
+    "fr": "Choisissez des fichiers ou un dossier, puis cochez les plans DWG / DXF à traduire"
+  },
+  "尚无可翻译的文件": {
+    "en": "No files to translate yet",
+    "fr": "Aucun fichier à traduire pour l'instant"
+  },
+  "通过「浏览」选择文件或文件夹后将自动扫描，找到的表格将列于此处，可逐个勾选。": {
+    "en": "Select files or a folder with “Browse” to scan them automatically. Spreadsheets found are listed here and can be selected individually.",
+    "fr": "Choisissez des fichiers ou un dossier avec « Parcourir » : l'analyse démarre automatiquement. Les classeurs trouvés s'affichent ici et peuvent être cochés un par un."
+  },
+  "通过「浏览」选择文件或文件夹后将自动扫描，找到的文档将列于此处，可逐个勾选。": {
+    "en": "Select files or a folder with “Browse” to scan them automatically. Documents found are listed here and can be selected individually.",
+    "fr": "Choisissez des fichiers ou un dossier avec « Parcourir » : l'analyse démarre automatiquement. Les documents trouvés s'affichent ici et peuvent être cochés un par un."
+  },
+  "通过「浏览」选择文件或文件夹后将自动扫描，找到的 PDF 与图片将列于此处，可逐个勾选。": {
+    "en": "Select files or a folder with “Browse” to scan them automatically. PDFs and images found are listed here and can be selected individually.",
+    "fr": "Choisissez des fichiers ou un dossier avec « Parcourir » : l'analyse démarre automatiquement. Les PDF et images trouvés s'affichent ici et peuvent être cochés un par un."
+  },
+  "通过「浏览」选择文件或文件夹后将自动扫描，找到的 DWG / DXF 图纸将列于此处，可逐个勾选。": {
+    "en": "Select files or a folder with “Browse” to scan them automatically. DWG / DXF drawings found are listed here and can be selected individually.",
+    "fr": "Choisissez des fichiers ou un dossier avec « Parcourir » : l'analyse démarre automatiquement. Les plans DWG / DXF trouvés s'affichent ici et peuvent être cochés un par un."
+  },
+  "可开始下一批": {
+    "en": "Ready for the next batch",
+    "fr": "Prêt pour le lot suivant"
+  },
+  "上一任务的结果已归档，选择新来源即可继续。": {
+    "en": "The previous task's results are archived. Choose a new source to continue.",
+    "fr": "Les résultats de la tâche précédente sont archivés. Choisissez une nouvelle source pour continuer."
+  },
+  "此任务不属于当前工作区。": {
+    "en": "This task does not belong to this workspace.",
+    "fr": "Cette tâche n'appartient pas à cet espace de travail."
+  },
+  "文件 {0}": {
+    "en": "File {0}",
+    "fr": "Fichier {0}"
+  },
+  "重新加载语言列表失败。": {
+    "en": "Could not reload the language list.",
+    "fr": "Impossible de recharger la liste des langues."
+  },
+  "{0}未能保存，已恢复为原设置。": {
+    "en": "“{0}” could not be saved; the previous setting has been restored.",
+    "fr": "« {0} » n'a pas pu être enregistré ; le réglage précédent a été rétabli."
+  },
+  "初始化工作区失败。": {
+    "en": "Could not load the workspace.",
+    "fr": "Impossible de charger l'espace de travail."
+  },
+  "加载中": {
+    "en": "Loading",
+    "fr": "Chargement"
+  },
+  "正在连接后台服务…": {
+    "en": "Connecting to the background service…",
+    "fr": "Connexion au service en arrière-plan…"
+  },
+  "正在加载工作区": {
+    "en": "Loading workspace",
+    "fr": "Chargement de l'espace de travail"
+  },
+  "首次连接后台可能需要几秒。": {
+    "en": "The first connection may take a few seconds.",
+    "fr": "La première connexion peut prendre quelques secondes."
+  },
+  "任务已归档到任务中心，可在完整报告里看失败原因": {
+    "en": "The task is archived in the Task center; see the full report for why it failed",
+    "fr": "La tâche est archivée dans le Centre des tâches ; le rapport complet indique la cause de l'échec"
+  },
+  "任务已归档到任务中心，可随时回看完整报告": {
+    "en": "The task is archived in the Task center; you can view the full report at any time",
+    "fr": "La tâche est archivée dans le Centre des tâches ; le rapport complet reste consultable à tout moment"
+  },
+  "扫描中…": {
+    "en": "Scanning…",
+    "fr": "Analyse…"
+  },
+  "正在读取文件，请稍候": {
+    "en": "Reading files, please wait",
+    "fr": "Lecture des fichiers, veuillez patienter"
+  },
+  "专业领域：{0}": {
+    "en": "Domain: {0}",
+    "fr": "Domaine : {0}"
+  },
+  "{0} · 译成{1}": {
+    "en": "{0} · into {1}",
+    "fr": "{0} · vers {1}"
+  },
+  "正在启动": {
+    "en": "Starting",
+    "fr": "Démarrage"
+  },
+  "正在读取 {0}并检查模型连接，大文件需要几秒钟": {
+    "en": "Reading {0} and checking the model connection; large files may take a few seconds",
+    "fr": "Lecture de {0} et vérification de la connexion au modèle ; quelques secondes pour les gros fichiers"
+  },
+  "已扫描 · 待开始": {
+    "en": "Scanned · Ready",
+    "fr": "Analysé · Prêt"
+  },
+  "已找到 {0}，勾选后开始翻译": {
+    "en": "Found {0}. Select items to translate, then start",
+    "fr": "Trouvé : {0}. Cochez ceux à traduire, puis lancez"
+  },
+  "待选择来源": {
+    "en": "Choose a source",
+    "fr": "Choisir une source"
+  },
+  "已暂停": {
+    "en": "Paused",
+    "fr": "En pause"
+  },
+  "正在暂停": {
+    "en": "Pausing",
+    "fr": "Mise en pause"
+  },
+  "正在停止": {
+    "en": "Stopping",
+    "fr": "Arrêt en cours"
+  },
+  "正在收尾": {
+    "en": "Finishing",
+    "fr": "Finalisation"
+  },
+  "翻译中": {
+    "en": "Translating",
+    "fr": "Traduction en cours"
+  },
+  "打开输出目录": {
+    "en": "Open output folder",
+    "fr": "Ouvrir le dossier de sortie"
+  },
+  "从断点继续": {
+    "en": "Resume from checkpoint",
+    "fr": "Reprendre au point d'arrêt"
+  },
+  "已选择断点，点击「开始翻译」继续。": {
+    "en": "Checkpoint selected. Click “Start translation” to continue.",
+    "fr": "Point d'arrêt sélectionné. Cliquez sur « Lancer la traduction » pour continuer."
+  },
+  "查看失败原因": {
+    "en": "See why it failed",
+    "fr": "Voir la cause"
+  },
+  "查看完整报告": {
+    "en": "View full report",
+    "fr": "Voir le rapport complet"
+  },
+  "此历史任务未保留来源路径。结果仍可查看；如需重新翻译，请先选择来源并扫描。": {
+    "en": "This past task did not keep its source path. Results can still be viewed; to translate again, choose a source and scan it first.",
+    "fr": "Cette tâche passée n'a pas conservé le chemin de sa source. Les résultats restent consultables ; pour retraduire, choisissez d'abord une source et analysez-la."
+  },
+  "此历史任务的逐页记录已不可用。文件结果仍可在完整报告中查看。": {
+    "en": "Page-by-page records for this past task are no longer available. File results can still be viewed in the full report.",
+    "fr": "Le suivi page par page de cette tâche passée n'est plus disponible. Les résultats par fichier restent consultables dans le rapport complet."
+  },
+  "重新扫描": {
+    "en": "Rescan",
+    "fr": "Réanalyser"
+  },
+  "扫描": {
+    "en": "Scan",
+    "fr": "Analyser"
+  },
+  "选择或粘贴文件、文件夹路径…": {
+    "en": "Choose or paste a file or folder path…",
+    "fr": "Choisissez ou collez un chemin de fichier ou de dossier…"
+  },
+  "浏览": {
+    "en": "Browse",
+    "fr": "Parcourir"
+  },
+  "正在扫描当前路径，完成后方可选择新来源。": {
+    "en": "Scanning the current path. Choose a new source once the scan is complete.",
+    "fr": "Analyse du chemin actuel en cours. Choisissez une nouvelle source une fois terminée."
+  },
+  "选择文件夹…": {
+    "en": "Choose folder…",
+    "fr": "Choisir un dossier…"
+  },
+  "递归扫描目录下所有可翻译文件": {
+    "en": "Scans all translatable files in the folder and its subfolders",
+    "fr": "Analyse tous les fichiers traduisibles du dossier et de ses sous-dossiers"
+  },
+  "选择{0}…": {
+    "en": "Choose {0}…",
+    "fr": "Choisir des {0}…"
+  },
+  "可多选，只扫描并翻译选中的文件": {
+    "en": "Select one or more; only the chosen files are scanned and translated",
+    "fr": "Sélection multiple possible ; seuls les fichiers choisis sont analysés et traduits"
+  },
+  "Excel 表格": {
+    "en": "Excel files",
+    "fr": "Fichiers Excel"
+  },
+  "Word 文档": {
+    "en": "Word documents",
+    "fr": "Documents Word"
+  },
+  "CAD 图纸": {
+    "en": "CAD drawings",
+    "fr": "Plans CAO"
+  },
+  "PDF 与图片": {
+    "en": "PDF & images",
+    "fr": "PDF et images"
+  },
+  "选择来源文件夹": {
+    "en": "Choose source folder",
+    "fr": "Choisir le dossier source"
+  },
+  "选择{0}": {
+    "en": "Choose {0}",
+    "fr": "Choisir des {0}"
+  },
+  "选择输出文件夹": {
+    "en": "Choose output folder",
+    "fr": "Choisir le dossier de sortie"
+  },
+  "选择输出文件夹失败。": {
+    "en": "Could not choose the output folder.",
+    "fr": "Impossible de choisir le dossier de sortie."
+  },
+  "选择来源失败。": {
+    "en": "Could not choose the source.",
+    "fr": "Impossible de choisir la source."
+  },
+  "已选择来源，但未能记住上次使用的目录。": {
+    "en": "Source selected, but the last-used folder could not be remembered.",
+    "fr": "Source sélectionnée, mais le dernier dossier utilisé n'a pas pu être mémorisé."
+  },
+  "已扫描文件": {
+    "en": "Files scanned",
+    "fr": "Fichiers analysés"
+  },
+  "文本单元格": {
+    "en": "Text cells",
+    "fr": "Cellules de texte"
+  },
+  "工作表": {
+    "en": "Worksheets",
+    "fr": "Feuilles"
+  },
+  "旧版 .xls": {
+    "en": "Legacy .xls",
+    "fr": "Ancien .xls"
+  },
+  "段落": {
+    "en": "Paragraphs",
+    "fr": "Paragraphes"
+  },
+  "表格": {
+    "en": "Tables",
+    "fr": "Tableaux"
+  },
+  "旧版 .doc": {
+    "en": "Legacy .doc",
+    "fr": "Ancien .doc"
+  },
+  "文字实体": {
+    "en": "Text entities",
+    "fr": "Entités texte"
+  },
+  "待翻译": {
+    "en": "To translate",
+    "fr": "À traduire"
+  },
+  "不含纯数字、编号和已是目标语言的文字": {
+    "en": "Excludes plain numbers, codes and text already in the target language",
+    "fr": "Hors nombres seuls, codes et texte déjà dans la langue cible"
+  },
+  "需转换的 DWG": {
+    "en": "DWG to convert",
+    "fr": "DWG à convertir"
+  },
+  "转换工具已就绪": {
+    "en": "Converter ready",
+    "fr": "Convertisseur prêt"
+  },
+  "尚未连接转换工具": {
+    "en": "Converter not connected",
+    "fr": "Convertisseur non connecté"
+  },
+  "安装 ↗ 转换工具": {
+    "en": "Install ↗ Converter",
+    "fr": "Installer ↗ Convertisseur"
+  },
+  "跳过项": {
+    "en": "Skipped",
+    "fr": "Ignorés"
+  },
+  "总页数": {
+    "en": "Total pages",
+    "fr": "Pages au total"
+  },
+  "独立图片": {
+    "en": "Images",
+    "fr": "Images"
+  },
+  "{0} 张图片": {
+    "en": "{0} {0|image|images}",
+    "fr": "{0} {0|image|images}"
+  },
+  "{0} 个文本框": {
+    "en": "{0} text {0|box|boxes}",
+    "fr": "{0} {0|zone|zones} de texte"
+  },
+  "{0} 条批注": {
+    "en": "{0} {0|comment|comments}",
+    "fr": "{0} {0|commentaire|commentaires}"
+  },
+  "、": {
+    "en": ", ",
+    "fr": ", "
+  },
+  "图片 / 文本框 / 批注": {
+    "en": "Images / shapes / notes",
+    "fr": "Images / formes / notes"
+  },
+  "{0} 个 .xls 未统计": {
+    "en": "{0} .xls not counted",
+    "fr": "{0} .xls non {0|compté|comptés}"
+  },
+  "不翻译，原样保留 · {0}": {
+    "en": "Not translated, kept as is · {0}",
+    "fr": "Non traduit, conservé tel quel · {0}"
+  },
+  "不翻译，原样保留": {
+    "en": "Not translated, kept as is",
+    "fr": "Non traduit, conservé tel quel"
+  },
+  "{0} 个 .xls 需转换后才能统计": {
+    "en": "{0} .xls must be converted before counting",
+    "fr": "{0} .xls à convertir avant comptage"
+  },
+  "无": {
+    "en": "None",
+    "fr": "Aucun"
+  },
+  "有 {0} 个 DWG 图纸需要先连接图纸转换工具": {
+    "en": "{0} DWG {0|drawing needs|drawings need} the drawing converter to be connected first",
+    "fr": "{0} {0|plan|plans} DWG {0|nécessite|nécessitent} d'abord de connecter le convertisseur de plans"
+  },
+  "尚未连接图纸转换工具": {
+    "en": "The drawing converter is not connected yet",
+    "fr": "Le convertisseur de plans n'est pas encore connecté"
+  },
+  "检测到的转换工具无法使用。DWG 需要转换工具才能读写；DXF 不受影响，可直接翻译。": {
+    "en": "The detected converter cannot be used. DWG files need the converter to be read and written; DXF files are not affected and can be translated directly.",
+    "fr": "Le convertisseur détecté est inutilisable. Les fichiers DWG en ont besoin pour être lus et écrits ; les fichiers DXF ne sont pas concernés et peuvent être traduits directement."
+  },
+  "DWG 需要转换工具才能读写；DXF 不受影响，可直接翻译。连接后请返回此处重新扫描。": {
+    "en": "DWG files need the converter to be read and written; DXF files are not affected and can be translated directly. Once it is connected, return here and scan again.",
+    "fr": "Les fichiers DWG ont besoin du convertisseur pour être lus et écrits ; les fichiers DXF ne sont pas concernés et peuvent être traduits directement. Une fois connecté, revenez ici et relancez l'analyse."
+  },
+  "打开组件": {
+    "en": "Open Components",
+    "fr": "Ouvrir les composants"
+  },
+  "将从上次停止的位置继续": {
+    "en": "Will continue from where the last run stopped",
+    "fr": "Reprise à l'endroit où la dernière exécution s'est arrêtée"
+  },
+  "已验证的文件直接复用，其余文件重新翻译。上次输出：{0}": {
+    "en": "Files already verified are reused; the rest are translated again. Last output: {0}",
+    "fr": "Les fichiers déjà vérifiés sont réutilisés ; les autres sont retraduits. Dernière sortie : {0}"
+  },
+  "改为全部重译": {
+    "en": "Retranslate everything",
+    "fr": "Tout retraduire"
+  },
+  "此批文件中有 {0}不会被翻译": {
+    "en": "{0} in these files will not be translated",
+    "fr": "{0} dans ces fichiers ne seront pas traduits"
+  },
+  "有 {0} 个 .xls 文件暂时无法统计图片、文本框和批注": {
+    "en": "Images, text boxes and comments cannot yet be counted in {0} .xls {0|file|files}",
+    "fr": "Impossible pour l'instant de compter images, zones de texte et commentaires dans {0} {0|fichier|fichiers} .xls"
+  },
+  "仅翻译单元格中的文字。图片中的文字需要 OCR，暂不支持；文本框、形状和批注中的文字暂不处理。这些内容将按原样保留，不会丢失或变形。": {
+    "en": "Only text in cells is translated. Text in images requires OCR, which is not supported yet; text in text boxes, shapes and comments is not processed yet. This content is kept as is, without loss or distortion.",
+    "fr": "Seul le texte des cellules est traduit. Le texte des images nécessiterait une reconnaissance de caractères, pas encore prise en charge ; le texte des zones de texte, formes et commentaires n'est pas encore traité non plus. Ce contenu est conservé tel quel, sans perte ni déformation."
+  },
+  "仅翻译单元格中的文字，图片、文本框和批注中的文字将按原样保留。": {
+    "en": "Only text in cells is translated; text in images, text boxes and comments is kept as it is.",
+    "fr": "Seul le texte des cellules est traduit ; le texte des images, zones de texte et commentaires est conservé tel quel."
+  },
+  "另有 {0} 个 .xls 文件需先转换为 .xlsx 才能统计；转换后如有此类内容，同样不会被翻译。": {
+    "en": " Also, {0} .xls {0|file needs|files need} to be converted to .xlsx before counting; any such content found after conversion will not be translated either.",
+    "fr": " Par ailleurs, {0} {0|fichier|fichiers} .xls {0|doit|doivent} être {0|converti|convertis} en .xlsx avant comptage ; un tel contenu, s'il existe, ne sera pas traduit non plus."
+  },
+  "查看是哪些文件": {
+    "en": "See which files",
+    "fr": "Voir les fichiers"
+  },
+  "未知（.xls 需转换后才能统计）": {
+    "en": "Unknown (.xls must be converted before counting)",
+    "fr": "Inconnu (.xls à convertir avant comptage)"
+  },
+  "扫描结果 · 单元格外内容": {
+    "en": "Scan results · Content outside cells",
+    "fr": "Résultats de l'analyse · Contenu hors cellules"
+  },
+  "这些文件里有不参与翻译的内容": {
+    "en": "These files contain content that will not be translated",
+    "fr": "Ces fichiers contiennent du contenu qui ne sera pas traduit"
+  },
+  "没有检测到图片或文本框。": {
+    "en": "No images or text boxes found.",
+    "fr": "Aucune image ni zone de texte détectée."
+  },
+  "关闭": {
+    "en": "Close",
+    "fr": "Fermer"
+  },
+  "大幅面页": {
+    "en": "Oversized pages",
+    "fr": "Pages grand format"
+  },
+  "其中 {0} 个文件无法确认幅面": {
+    "en": "Page size unknown for {0} {0|file|files}",
+    "fr": "Format inconnu pour {0} {0|fichier|fichiers}"
+  },
+  "开启跳过后不翻译，原样保留": {
+    "en": "Kept as is when skipping is on",
+    "fr": "Conservées telles quelles si l'option est activée"
+  },
+  "全部为 A4 及以下": {
+    "en": "All A4 or smaller",
+    "fr": "Toutes en A4 ou moins"
+  },
+  "幅面未知": {
+    "en": "Size unknown",
+    "fr": "Format inconnu"
+  },
+  "整份都是 A3+": {
+    "en": "All A3+",
+    "fr": "Tout en A3+"
+  },
+  "其中 {0} 页 A3+": {
+    "en": "incl. {0} A3+",
+    "fr": "dont {0} A3+"
+  },
+  "按设定未翻译的内容 · 本批 {0} 个文件、{1} 个文本单元格": {
+    "en": "Content not translated by design · This batch: {0} {0|file|files}, {1} {1|text cell|text cells}",
+    "fr": "Contenu non traduit selon les réglages · Ce lot : {0} {0|fichier|fichiers}, {1} {1|cellule|cellules} de texte"
+  },
+  "另有 ": {
+    "en": "The text in ",
+    "fr": "Le texte contenu dans "
+  },
+  "中的文字未翻译，已原样保留。": {
+    "en": " was not translated and has been kept as is.",
+    "fr": " n'a pas été traduit et a été conservé tel quel."
+  },
+  "{0} 个 .xls 文件的图片、文本框和批注未能统计，其中的文字同样未翻译。": {
+    "en": " Images, text boxes and comments in {0} .xls {0|file|files} could not be counted; any text in them was not translated either.",
+    "fr": " Les images, zones de texte et commentaires de {0} {0|fichier|fichiers} .xls n'ont pas pu être comptés ; leur texte n'a pas été traduit non plus."
+  },
+  "{0} 张悬浮图片已固定尺寸，避免行高变化时被拉伸。": {
+    "en": " {0} floating {0|image was|images were} fixed in size so that they do not stretch when row heights change.",
+    "fr": " {0} {0|image flottante a|images flottantes ont} reçu une taille fixe pour ne pas être {0|étirée|étirées} quand les hauteurs de ligne changent."
+  },
+  "全选": {
+    "en": "Select all",
+    "fr": "Tout cocher"
+  },
+  "全不选": {
+    "en": "Select none",
+    "fr": "Tout décocher"
+  },
+  "正在读取文件，请稍候。": {
+    "en": "Reading files, please wait.",
+    "fr": "Lecture des fichiers, veuillez patienter."
+  },
+  "「{0}」未能加入清单": {
+    "en": "“{0}” could not be added to the list",
+    "fr": "« {0} » n'a pas pu être ajouté à la liste"
+  },
+  "扫描到的 {0} 项均未能加入清单": {
+    "en": "None of the {0} scanned items could be added to the list",
+    "fr": "Aucun des {0} éléments analysés n'a pu être ajouté à la liste"
+  },
+  "{0}。处理后请重新扫描。": {
+    "en": "{0}. Resolve the issue, then scan again.",
+    "fr": "{0}. Résolvez le problème, puis relancez l'analyse."
+  },
+  "原因未知": {
+    "en": "Unknown reason",
+    "fr": "Raison inconnue"
+  },
+  "点击下方「查看扫描报告」可查看各项原因；处理后请重新扫描。": {
+    "en": "Click “View scan report” below to see the reason for each item; resolve the issues, then scan again.",
+    "fr": "Cliquez sur « Voir le rapport d'analyse » ci-dessous pour connaître la raison de chaque élément ; résolvez les problèmes, puis relancez l'analyse."
+  },
+  "上一个任务未能完成": {
+    "en": "The previous task did not complete",
+    "fr": "La tâche précédente n'a pas abouti"
+  },
+  "失败原因见任务中心的完整报告；也可重新选择来源后重试。": {
+    "en": "See the full report in the Task center for the reason, or choose a source again and retry.",
+    "fr": "La cause figure dans le rapport complet du Centre des tâches ; vous pouvez aussi choisir à nouveau une source et réessayer."
+  },
+  "扫描时跳过 {0} 项": {
+    "en": "{0} {0|item|items} skipped during scan",
+    "fr": "{0} {0|élément ignoré|éléments ignorés} lors de l'analyse"
+  },
+  "扫描时跳过 {0} 项：{1} 等": {
+    "en": "{0} {0|item|items} skipped during scan: {1}, etc.",
+    "fr": "{0} {0|élément ignoré|éléments ignorés} lors de l'analyse : {1}, etc."
+  },
+  "扫描时跳过 {0} 项：{1}": {
+    "en": "{0} {0|item|items} skipped during scan: {1}",
+    "fr": "{0} {0|élément ignoré|éléments ignorés} lors de l'analyse : {1}"
+  },
+  "查看扫描报告": {
+    "en": "View scan report",
+    "fr": "Voir le rapport d'analyse"
+  },
+  "文件": {
+    "en": "Files",
+    "fr": "Fichiers"
+  },
+  "格式": {
+    "en": "Format",
+    "fr": "Format"
+  },
+  "单元格外内容": {
+    "en": "Outside cells",
+    "fr": "Hors cellules"
+  },
+  "状态": {
+    "en": "Status",
+    "fr": "État"
+  },
+  "类型": {
+    "en": "Type",
+    "fr": "Type"
+  },
+  "大小": {
+    "en": "Size",
+    "fr": "Taille"
+  },
+  "页数 / 尺寸": {
+    "en": "Pages / size",
+    "fr": "Pages / format"
+  },
+  "{0} 页": {
+    "en": "{0} {0|page|pages}",
+    "fr": "{0} {0|page|pages}"
+  },
+  "需连接转换工具": {
+    "en": "Needs converter",
+    "fr": "Convertisseur requis"
+  },
+  "需先转换": {
+    "en": "Needs conversion",
+    "fr": "À convertir"
+  },
+  "整份均为大幅面": {
+    "en": "All oversized",
+    "fr": "Tout grand format"
+  },
+  "未开始": {
+    "en": "Not started",
+    "fr": "Non démarré"
+  },
+  "没有被跳过的项目。": {
+    "en": "No items were skipped.",
+    "fr": "Aucun élément ignoré."
+  },
+  "扫描报告 · {0}": {
+    "en": "Scan report · {0}",
+    "fr": "Rapport d'analyse · {0}"
+  },
+  "与后台服务的连接暂时中断，正在自动重新连接；已有进度不会丢失，也不会重复处理。": {
+    "en": "Connection to the background service was lost; reconnecting automatically. Progress will not be lost or processed twice.",
+    "fr": "Connexion au service perdue ; reconnexion automatique en cours. La progression ne sera ni perdue ni traitée deux fois."
+  },
+  "已等待 {0} 秒：正在收尾，待进行中的请求返回后将已翻译的内容写入文件。大文档耗时较长，程序仍在正常运行。": {
+    "en": "Waiting for {0} s: finishing. Once pending requests return, the translated content will be written to the files. Large documents take longer; the app is still running normally.",
+    "fr": "Attente depuis {0} s : finalisation en cours. Dès le retour des requêtes en cours, le contenu traduit sera écrit dans les fichiers. Les gros documents prennent plus de temps ; l'application fonctionne normalement."
+  },
+  "已等待 {0} 秒：正在生成输出文件，大文件耗时较长，程序仍在正常运行。": {
+    "en": "Waiting for {0} s: generating the output files. Large files take longer; the app is still running normally.",
+    "fr": "Attente depuis {0} s : génération des fichiers de sortie. Les gros fichiers prennent plus de temps ; l'application fonctionne normalement."
+  },
+  "已等待 {0} 秒：此批内容已发送至模型，正在等待返回译文，程序仍在正常运行。": {
+    "en": "Waiting for {0} s: this batch has been sent to the model and the translation is pending; the app is still running normally.",
+    "fr": "Attente depuis {0} s : ce lot a été envoyé au modèle et la traduction est attendue ; l'application fonctionne normalement."
+  },
+  "正在准备任务": {
+    "en": "Preparing task",
+    "fr": "Préparation de la tâche"
+  },
+  "第 {0} 轮重译": {
+    "en": "Retranslation round {0}",
+    "fr": "Retraduction, passe {0}"
+  },
+  "复查中 {0}": {
+    "en": "Rechecking {0}",
+    "fr": "Revérification {0}"
+  },
+  "复查后采用 {0}": {
+    "en": "Accepted after recheck {0}",
+    "fr": "Acceptés après revérification {0}"
+  },
+  "仍未完成 {0}": {
+    "en": "Still unresolved {0}",
+    "fr": "Toujours non résolus {0}"
+  },
+  "已生成 {0} / {1} 页": {
+    "en": "{0} / {1} {1|page|pages} generated",
+    "fr": "{0} / {1} {1|page générée|pages générées}"
+  },
+  "原样保留 {0} 页": {
+    "en": "{0} {0|page|pages} kept as is",
+    "fr": "{0} {0|page conservée telle quelle|pages conservées telles quelles}"
+  },
+  "生成失败 {0} 页": {
+    "en": "{0} {0|page|pages} failed",
+    "fr": "{0} {0|page en échec|pages en échec}"
+  },
+  "重试中 {0}": {
+    "en": "Retrying {0}",
+    "fr": "Nouvel essai {0}"
+  },
+  "已恢复 {0}": {
+    "en": "Recovered {0}",
+    "fr": "Récupérées {0}"
+  },
+  "自动重译与复查": {
+    "en": "Automatic retranslation and recheck",
+    "fr": "Retraduction et revérification automatiques"
+  },
+  "译文为空、明显不完整或未通过质量检查的段落将自动重译；重译后仍存疑、经模型复查后才采用的译文不会写入记忆库。": {
+    "en": "Paragraphs whose translation is empty, clearly incomplete or failed the quality check are retranslated automatically. Translations that were only accepted after a model recheck are not saved to translation memory.",
+    "fr": "Les paragraphes dont la traduction est vide, manifestement incomplète ou n'a pas passé le contrôle qualité sont retraduits automatiquement. Les traductions acceptées seulement après revérification par le modèle ne sont pas enregistrées dans la mémoire de traduction."
+  },
+  "跳过开头 {0} 段": {
+    "en": "Skipped first {0} {0|paragraph|paragraphs}",
+    "fr": "{0} {0|paragraphe|paragraphes} de début {0|ignoré|ignorés}"
+  },
+  "未识别到正文起点": {
+    "en": "Main text start not found",
+    "fr": "Début du texte introuvable"
+  },
+  "跳过 {0} 页 A3+": {
+    "en": "Skipped {0} A3+ {0|page|pages}",
+    "fr": "{0} {0|page|pages} A3+ {0|ignorée|ignorées}"
+  },
+  "运行设置": {
+    "en": "Run settings",
+    "fr": "Réglages d'exécution"
+  },
+  "任务中锁定": {
+    "en": "Locked while running",
+    "fr": "Verrouillé en cours"
+  },
+  "语言": {
+    "en": "Languages",
+    "fr": "Langues"
+  },
+  "目标语言": {
+    "en": "Target language",
+    "fr": "Langue cible"
+  },
+  "自动识别": {
+    "en": "Auto-detect",
+    "fr": "Détection automatique"
+  },
+  "源语言": {
+    "en": "Source language",
+    "fr": "Langue source"
+  },
+  "{0} 选项": {
+    "en": "{0} options",
+    "fr": "Options {0}"
+  },
+  "{0}选项": {
+    "en": "{0} options",
+    "fr": "Options {0}"
+  },
+  "{0}选择「继续上次翻译」时自动开启；如需全部重译，请点击文件列表上方横幅中的「改为全部重译」。": {
+    "en": "{0} Turned on automatically when “Resume previous translation” is selected. To retranslate everything, click “Retranslate everything” in the banner above the file list.",
+    "fr": "{0} Activé automatiquement lorsque « Reprendre la traduction précédente » est choisi. Pour tout retraduire, cliquez sur « Tout retraduire » dans le bandeau au-dessus de la liste."
+  },
+  "已自动开启": {
+    "en": "Auto-enabled",
+    "fr": "Activé auto"
+  },
+  "更多设置": {
+    "en": "More settings",
+    "fr": "Plus de réglages"
+  },
+  "专业领域": {
+    "en": "Domain",
+    "fr": "Domaine"
+  },
+  "编辑提示词 ↗ 设置": {
+    "en": "Edit prompt ↗ Settings",
+    "fr": "Modifier le prompt ↗ Paramètres"
+  },
+  "输出位置": {
+    "en": "Output location",
+    "fr": "Emplacement de sortie"
+  },
+  "源目录内": {
+    "en": "Source folder",
+    "fr": "Dossier source"
+  },
+  "自定义": {
+    "en": "Custom",
+    "fr": "Personnalisé"
+  },
+  "自定义输出目录路径…": {
+    "en": "Custom output folder path…",
+    "fr": "Chemin du dossier de sortie…"
+  },
+  "自定义输出目录": {
+    "en": "Custom output folder",
+    "fr": "Dossier de sortie personnalisé"
+  },
+  "正在启动…": {
+    "en": "Starting…",
+    "fr": "Démarrage…"
+  },
+  "重试启动": {
+    "en": "Retry start",
+    "fr": "Relancer"
+  },
+  "开始翻译": {
+    "en": "Start translation",
+    "fr": "Lancer la traduction"
+  },
+  "开始翻译（{0} 个文件）": {
+    "en": "Start translation ({0} {0|file|files})",
+    "fr": "Lancer la traduction ({0} {0|fichier|fichiers})"
+  },
+  "暂停": {
+    "en": "Pause",
+    "fr": "Pause"
+  },
+  "结束任务": {
+    "en": "End task",
+    "fr": "Terminer la tâche"
+  },
+  "结束后将保存已完成的页面，并生成相应报告": {
+    "en": "Completed pages are saved and a report is created for them",
+    "fr": "Les pages terminées sont enregistrées et un rapport est créé pour elles"
+  },
+  "停止": {
+    "en": "Stop",
+    "fr": "Arrêter"
+  },
+  "部分翻译 · 补 {0} 页": {
+    "en": "Partly translated · {0} {0|page|pages} to add",
+    "fr": "Traduit en partie · {0} {0|page|pages} à compléter"
+  },
+  "部分翻译 · 补剩余页": {
+    "en": "Partly translated · remaining pages to add",
+    "fr": "Traduit en partie · pages restantes à compléter"
+  },
+  "部分翻译 · 补缺失内容": {
+    "en": "Partly translated · missing content to add",
+    "fr": "Traduit en partie · contenu manquant à compléter"
+  },
+  "部分翻译 · 补 {0} 个单元格": {
+    "en": "Partly translated · {0} {0|cell|cells} to add",
+    "fr": "Traduit en partie · {0} {0|cellule|cellules} à compléter"
+  },
+  "部分翻译 · 补 {0} 段": {
+    "en": "Partly translated · {0} {0|paragraph|paragraphs} to add",
+    "fr": "Traduit en partie · {0} {0|paragraphe|paragraphes} à compléter"
+  },
+  "已有译文 · 原样保留": {
+    "en": "Already translated · kept",
+    "fr": "Déjà traduit · conservé"
+  },
+  "源文件已变化 · 整份重译": {
+    "en": "Source changed · full retranslation",
+    "fr": "Source modifiée · retraduction complète"
+  },
+  "无译文 · 首次翻译": {
+    "en": "No translation · first run",
+    "fr": "Pas de traduction · première fois"
+  },
+  "继续上次翻译": {
+    "en": "Resume previous translation",
+    "fr": "Reprendre la traduction précédente"
+  },
+  "以 ": {
+    "en": "Using ",
+    "fr": "À partir de "
+  },
+  " 里已完成的 {0} 页为底稿，只生成剩下的页；结果存入新的输出文件夹。": {
+    "en": " ({0} {0|page|pages} already done) as the base; only the remaining pages are generated. Results are saved to a new output folder.",
+    "fr": " ({0} {0|page déjà terminée|pages déjà terminées}), seules les pages restantes sont générées. Le résultat est enregistré dans un nouveau dossier de sortie."
+  },
+  " 里的译文为底稿，只补缺失的部分；结果存入新的输出文件夹。": {
+    "en": " as the base; only the missing parts are filled in. Results are saved to a new output folder.",
+    "fr": ", seules les parties manquantes sont complétées. Le résultat est enregistré dans un nouveau dossier de sortie."
+  },
+  "（{0} 个源文件已变化的文件将整份重译）": {
+    "en": " ({0} {0|file whose source has|files whose source has} changed will be fully retranslated)",
+    "fr": " ({0} {0|fichier dont la source a changé sera retraduit|fichiers dont la source a changé seront retraduits} entièrement)"
+  },
+  "检测到上次的翻译结果（{0}/{1} 个文件已有译文）。本次将全部重新翻译。": {
+    "en": "Previous translation found ({0}/{1} {1|file|files} already translated). This run will retranslate everything.",
+    "fr": "Traduction précédente détectée ({0}/{1} {1|fichier déjà traduit|fichiers déjà traduits}). Cette exécution retraduira tout."
+  },
+  "重新选择": {
+    "en": "Choose again",
+    "fr": "Choisir à nouveau"
+  },
+  "不再提示": {
+    "en": "Don't show again",
+    "fr": "Ne plus afficher"
+  },
+  "{0} 个已有完整译文": {
+    "en": "{0} fully translated",
+    "fr": "{0} entièrement {0|traduit|traduits}"
+  },
+  "{0} 个已有译文": {
+    "en": "{0} already translated",
+    "fr": "{0} déjà {0|traduit|traduits}"
+  },
+  "{0} 个已部分翻译": {
+    "en": "{0} partly translated",
+    "fr": "{0} {0|traduit|traduits} en partie"
+  },
+  "{0} 个源文件已变化": {
+    "en": "{0} with changed source",
+    "fr": "{0} avec source modifiée"
+  },
+  "{0} 个尚无译文": {
+    "en": "{0} not yet translated",
+    "fr": "{0} pas encore {0|traduit|traduits}"
+  },
+  "（未找到可用的历史目录）": {
+    "en": "(no usable previous folder found)",
+    "fr": "(aucun dossier précédent utilisable)"
+  },
+  "已完成 {0} / {1} 页（另有 {2} 个文件没有页记录，需整份生成）": {
+    "en": "{0} / {1} {1|page|pages} done ({2} more {2|file has|files have} no page records and will be generated in full)",
+    "fr": "{0} / {1} {1|page terminée|pages terminées} ({2} {2|autre fichier|autres fichiers} sans suivi des pages, à générer entièrement)"
+  },
+  "已完成 {0} / {1} 页": {
+    "en": "{0} / {1} {1|page|pages} done",
+    "fr": "{0} / {1} {1|page terminée|pages terminées}"
+  },
+  "上次任务 {0} 被手动停止": {
+    "en": "Last task was stopped manually on {0}",
+    "fr": "La dernière tâche a été arrêtée manuellement le {0}"
+  },
+  "上次任务被手动停止": {
+    "en": "Last task was stopped manually",
+    "fr": "La dernière tâche a été arrêtée manuellement"
+  },
+  "找到 {0} 次历史输出，已选最近一次": {
+    "en": "{0} previous {0|output|outputs} found; the most recent is selected",
+    "fr": "{0} {0|sortie précédente trouvée|sorties précédentes trouvées} ; la plus récente est sélectionnée"
+  },
+  "找到 {0} 次历史输出": {
+    "en": "{0} previous {0|output|outputs} found",
+    "fr": "{0} {0|sortie précédente trouvée|sorties précédentes trouvées}"
+  },
+  "{0}（最近）": {
+    "en": "{0} (latest)",
+    "fr": "{0} (la plus récente)"
+  },
+  "：{0}": {
+    "en": ": {0}",
+    "fr": " : {0}"
+  },
+  "另有 {0} 个文件没有页面记录，无论选择哪种方式都将整份重新生成，不计入此处页数。": {
+    "en": "{0} more {0|file has|files have} no page records; either way {0|it|they} will be regenerated in full and {0|is|are} not included in the page count here.",
+    "fr": "{0} {0|autre fichier|autres fichiers} sans suivi des pages : dans les deux cas, {0|il sera régénéré entièrement et n'est pas compté|ils seront régénérés entièrement et ne sont pas comptés} ici."
+  },
+  "另有 {0} 个 PDF 的源文件在上次翻译后已修改，上次的页面无法复用，将整份重新生成。": {
+    "en": "The source of {0} more {0|PDF|PDFs} changed after the last translation; previous pages cannot be reused, so {0|it|they} will be regenerated in full.",
+    "fr": "La source de {0} autre(s) PDF a changé depuis la dernière traduction ; les pages précédentes ne sont pas réutilisables et seront régénérées entièrement."
+  },
+  "此批文件上次已全部翻译完成，无需补译；结果位于上方文件夹中。": {
+    "en": "This batch was fully translated last time; nothing needs to be filled in. The results are in the folder above.",
+    "fr": "Ce lot a été entièrement traduit la dernière fois ; rien n'est à compléter. Les résultats se trouvent dans le dossier ci-dessus."
+  },
+  "全部重新翻译": {
+    "en": "Retranslate all",
+    "fr": "Tout retraduire"
+  },
+  "忽略上次的结果，将 {0} 个文件从头重新翻译。": {
+    "en": "Ignore the previous results and translate {0} {0|file|files} from scratch.",
+    "fr": "Ignorer les résultats précédents et retraduire {0} {0|fichier|fichiers} depuis le début."
+  },
+  "结果将保存到新的输出文件夹，上次的输出不会被覆盖或删除。": {
+    "en": "Results are saved to a new output folder; previous output will not be overwritten or deleted.",
+    "fr": "Les résultats sont enregistrés dans un nouveau dossier de sortie ; la sortie précédente n'est ni écrasée ni supprimée."
+  },
+  "跳过已完成的 {0} 页，仅生成剩余的 {1} 页，最后合成为完整的 PDF。已生成的页面直接复用，不会重复产生费用。": {
+    "en": "Skip the {0} completed {0|page|pages}, generate only the remaining {1}, then assemble the full PDF. Pages already generated are reused at no extra cost.",
+    "fr": "Ignorer {0|la page terminée|les # pages terminées}, générer seulement les {1} restantes, puis assembler le PDF complet. Les pages déjà générées sont réutilisées sans frais supplémentaires."
+  },
+  "中途停止的任务，最后几页可能未完整生成。继续前将逐页核对，占位页或损坏页面将自动重新生成。": {
+    "en": "If a task was stopped midway, the last few pages may not be fully generated. Each page is checked before continuing, and placeholder or broken pages are regenerated automatically.",
+    "fr": "Si une tâche a été arrêtée en cours de route, les dernières pages peuvent être incomplètes. Chaque page est vérifiée avant de reprendre ; les pages de substitution ou défectueuses sont régénérées automatiquement."
+  },
+  "从头重新生成全部 {0} 页。": {
+    "en": "{0|Generate the page|Generate all # pages} from scratch.",
+    "fr": "{0|Générer la page|Générer les # pages} depuis le début."
+  },
+  "无论选择哪种方式，结果都将保存到新的输出文件夹，上次的输出不会被覆盖或删除。": {
+    "en": "Either way, results are saved to a new output folder; previous output will not be overwritten or deleted.",
+    "fr": "Dans les deux cas, les résultats sont enregistrés dans un nouveau dossier de sortie ; la sortie précédente n'est ni écrasée ni supprimée."
+  },
+  "找到上次的翻译结果": {
+    "en": "Previous output found",
+    "fr": "Sortie précédente trouvée"
+  },
+  "但源文件在上次翻译后已修改，上次的页面无法复用，继续翻译也将整份重新生成。": {
+    "en": "but the source changed after the last translation, so previous pages cannot be reused; continuing would regenerate everything.",
+    "fr": "mais la source a changé depuis la dernière traduction : les pages précédentes ne sont pas réutilisables et tout serait régénéré de toute façon."
+  },
+  "但无法读取上次的页面存档，继续翻译也将整份重新生成，无法仅补译缺失部分。": {
+    "en": "but its saved pages cannot be read, so continuing would regenerate everything; missing parts cannot be filled in separately.",
+    "fr": "mais ses pages enregistrées sont illisibles : reprendre régénérerait tout, sans pouvoir compléter uniquement ce qui manque."
+  },
+  "其中 {0} 个文件的源文件在上次翻译后已修改，上次的输出无法作为底稿，将整份重新翻译（已翻译的内容尽量由记忆库复用）。": {
+    "en": "The source of {0} {0|file|files} changed after the last translation, so the previous output cannot be used as a base; {0|it|they} will be fully retranslated (with translation memory reusing what it can).",
+    "fr": "La source de {0} {0|fichier|fichiers} a changé depuis la dernière traduction : la sortie précédente ne peut pas servir de base et {0|il sera retraduit|ils seront retraduits} entièrement (la mémoire de traduction réutilise ce qu'elle peut)."
+  },
+  "源文件在上次翻译后已修改，上次的输出无法作为底稿，本次将整份重新翻译；已翻译的内容尽量由记忆库复用。": {
+    "en": "The source changed after the last translation, so the previous output cannot be used as a base. This run will retranslate in full, with translation memory reusing what it can.",
+    "fr": "La source a changé depuis la dernière traduction : la sortie précédente ne peut pas servir de base. Cette exécution retraduira tout, la mémoire de traduction réutilisant ce qu'elle peut."
+  },
+  "以上次的译文为底稿，仅翻译缺少译文的部分；已翻译的内容保持不变，不会重复产生费用。": {
+    "en": "Use the previous translation as a base and translate only what is missing. Translated content remains unchanged, with no repeated cost.",
+    "fr": "Partir de la traduction précédente et traduire uniquement ce qui manque. Le contenu déjà traduit reste inchangé, sans frais supplémentaires."
+  },
+  "此文件上次已翻译完成": {
+    "en": "This file was already fully translated",
+    "fr": "Ce fichier a déjà été entièrement traduit"
+  },
+  "这批文件上次已全部翻译完成": {
+    "en": "These files were already fully translated",
+    "fr": "Ces fichiers ont déjà été entièrement traduits"
+  },
+  "此 PDF 无可用的续译记录": {
+    "en": "No usable resume data for this PDF",
+    "fr": "Aucune donnée de reprise utilisable pour ce PDF"
+  },
+  "这些 PDF 无可用的续译记录": {
+    "en": "No usable resume data for these PDFs",
+    "fr": "Aucune donnée de reprise utilisable pour ces PDF"
+  },
+  "此 PDF 上次未翻译完成": {
+    "en": "This PDF was not finished last time",
+    "fr": "Ce PDF n'a pas été terminé la dernière fois"
+  },
+  "这些 PDF 上次未翻译完成": {
+    "en": "These PDFs were not finished last time",
+    "fr": "Ces PDF n'ont pas été terminés la dernière fois"
+  },
+  "此文件已翻译过": {
+    "en": "This file has been translated before",
+    "fr": "Ce fichier a déjà été traduit"
+  },
+  "此文件夹已部分翻译": {
+    "en": "This folder was partly translated before",
+    "fr": "Ce dossier a déjà été traduit en partie"
+  },
+  "稍后再说": {
+    "en": "Not now",
+    "fr": "Plus tard"
+  },
+  "{0} · 扫描完成": {
+    "en": "{0} · Scan complete",
+    "fr": "{0} · Analyse terminée"
+  },
+  "已扫描到 {0} 个 PDF / 图片输入，跳过 {1} 个。": {
+    "en": "Found {0} PDF / image {0|item|items}; {1} skipped.",
+    "fr": "{0} {0|élément|éléments} PDF / image {0|trouvé|trouvés} ; {1} {1|ignoré|ignorés}."
+  },
+  "已扫描到 {0} 个 PDF / 图片输入。": {
+    "en": "Found {0} PDF / image {0|item|items}.",
+    "fr": "{0} {0|élément|éléments} PDF / image {0|trouvé|trouvés}."
+  },
+  "已扫描到 {0} 个 DWG / DXF 图纸，跳过 {1} 个。": {
+    "en": "Found {0} DWG / DXF {0|drawing|drawings}; {1} skipped.",
+    "fr": "{0} {0|plan|plans} DWG / DXF {0|trouvé|trouvés} ; {1} {1|ignoré|ignorés}."
+  },
+  "已扫描到 {0} 个 DWG / DXF 图纸。": {
+    "en": "Found {0} DWG / DXF {0|drawing|drawings}.",
+    "fr": "{0} {0|plan|plans} DWG / DXF {0|trouvé|trouvés}."
+  },
+  "已扫描到 {0} 个 {1} 文件，跳过 {2} 个。": {
+    "en": "Found {0} {1} {0|file|files}; {2} skipped.",
+    "fr": "{0} {0|fichier|fichiers} {1} {0|trouvé|trouvés} ; {2} {2|ignoré|ignorés}."
+  },
+  "已扫描到 {0} 个 {1} 文件。": {
+    "en": "Found {0} {1} {0|file|files}.",
+    "fr": "{0} {0|fichier|fichiers} {1} {0|trouvé|trouvés}."
+  },
+  "扫描失败。": {
+    "en": "Scan failed.",
+    "fr": "Échec de l'analyse."
+  },
+  "源语言与目标语言相同，请重新选择。": {
+    "en": "Source and target languages are the same. Select different languages.",
+    "fr": "Les langues source et cible sont identiques. Veuillez en choisir d'autres."
+  },
+  "需要先连接图纸转换工具": {
+    "en": "Connect the drawing converter first",
+    "fr": "Connectez d'abord le convertisseur de plans"
+  },
+  "所选文件中有 {0} 个 DWG 图纸。DWG 需先通过转换工具转换为 DXF，才能翻译和写回。": {
+    "en": "The selection includes {0} DWG {0|drawing|drawings}. DWG files must be converted to DXF with the converter before they can be translated and written back.",
+    "fr": "La sélection contient {0} {0|plan|plans} DWG. Les fichiers DWG doivent être convertis en DXF par le convertisseur avant de pouvoir être traduits et réécrits."
+  },
+  "可在「扩展 → 组件」中连接图纸转换工具后重新扫描，或取消勾选这些 DWG，仅翻译 DXF。": {
+    "en": "Connect the drawing converter in Extensions → Components and scan again, or deselect these DWG files and translate only the DXF files.",
+    "fr": "Connectez le convertisseur de plans dans Extensions → Composants puis relancez l'analyse, ou décochez ces DWG pour ne traduire que les DXF."
+  },
+  "取消": {
+    "en": "Cancel",
+    "fr": "Annuler"
+  },
+  "{0} 转换方式确认": {
+    "en": "Confirm {0} conversion",
+    "fr": "Confirmer la conversion {0}"
+  },
+  "已选择 {0} 个旧版 .xls 文件，最终结果统一输出为 .xlsx。": {
+    "en": "{0} legacy .xls {0|file is|files are} selected. Output is always saved as .xlsx.",
+    "fr": "{0} {0|ancien fichier|anciens fichiers} .xls {0|sélectionné|sélectionnés}. La sortie est toujours enregistrée en .xlsx."
+  },
+  "源文件不会被修改：公式、宏和样式均完整保留在原 .xls 文件中，可随时打开对照。以下选择仅影响翻译输出的新文件。": {
+    "en": "The source files will not be changed: formulas, macros and styles stay intact in the original .xls files, which can be opened for comparison at any time. The choice below affects only the new translated files.",
+    "fr": "Les fichiers d'origine ne sont pas modifiés : formules, macros et styles restent intacts dans les fichiers .xls d'origine, consultables à tout moment. Le choix ci-dessous ne concerne que les nouveaux fichiers traduits."
+  },
+  "优先高保真：使用本机 Excel 转换，样式、合并单元格、图片和图表完整带入输出；若未安装 Excel、未允许 Translator 控制 Excel 或某个文件转换失败，该文件将标记为失败，其他文件照常处理，不会自动改用兼容转换。": {
+    "en": "High fidelity first: converts with Excel on this computer, carrying styles, merged cells, images and charts into the output. If Excel is not installed, Translator is not allowed to control Excel, or a file fails to convert, that file is marked as failed and the others continue; compatibility conversion is never used automatically.",
+    "fr": "Haute fidélité d'abord : la conversion passe par Excel sur cet ordinateur et reprend styles, cellules fusionnées, images et graphiques. Si Excel n'est pas installé, si Translator n'est pas autorisé à piloter Excel ou si un fichier ne se convertit pas, ce fichier est marqué en échec et les autres continuent ; aucune bascule automatique vers la conversion compatible."
+  },
+  "允许兼容转换：未安装 Excel 时也可翻译。已在本机检测到 LibreOffice，将使用其进行转换，公式、样式和合并单元格通常可以保留（图表、图片可能有差异）。此选择仅对本次任务生效。": {
+    "en": "Allow compatibility conversion: translate without Excel. LibreOffice was found on this computer and will be used; formulas, styles and merged cells are usually kept (charts and images may differ). This choice applies to this task only.",
+    "fr": "Autoriser la conversion compatible : traduire sans Excel. LibreOffice a été détecté sur cet ordinateur et sera utilisé ; formules, styles et cellules fusionnées sont généralement conservés (graphiques et images peuvent différer). Ce choix ne vaut que pour cette tâche."
+  },
+  "允许兼容转换：未安装 Excel 时也可翻译，但输出文件中的公式将变为计算结果，样式、合并单元格、图片和图表不会保留。此选择仅对本次任务生效。安装免费的 LibreOffice 后，兼容转换也可保留公式与样式。": {
+    "en": "Allow compatibility conversion: translate without Excel, but formulas become their calculated values in the output, and styles, merged cells, images and charts are not kept. This choice applies to this task only. With the free LibreOffice installed, compatibility conversion can keep formulas and styles too.",
+    "fr": "Autoriser la conversion compatible : traduire sans Excel, mais les formules deviennent leurs valeurs calculées dans la sortie, et styles, cellules fusionnées, images et graphiques ne sont pas conservés. Ce choix ne vaut que pour cette tâche. Avec LibreOffice (gratuit) installé, la conversion compatible conserve aussi formules et styles."
+  },
+  "已选择 {0} 个旧版 {1} 文件。最终结果统一输出为 {2}，源文件不会被改写。": {
+    "en": "{0} legacy {1} {0|file is|files are} selected. Output is always saved as {2}; the source files will not be modified.",
+    "fr": "{0} {0|ancien fichier|anciens fichiers} {1} {0|sélectionné|sélectionnés}. La sortie est toujours enregistrée en {2} ; les fichiers source ne sont pas modifiés."
+  },
+  "优先高保真：使用本机 {0} 转换，排版完整保留；若未安装 {0}、未允许 Translator 控制 {0} 或某个文件转换失败，该文件将标记为失败，其他文件照常处理，不会自动改用兼容转换。": {
+    "en": "High fidelity first: converts with {0} on this computer, keeping the layout intact. If {0} is not installed, Translator is not allowed to control {0}, or a file fails to convert, that file is marked as failed and the others continue; compatibility conversion is never used automatically.",
+    "fr": "Haute fidélité d'abord : la conversion passe par {0} sur cet ordinateur et conserve toute la mise en page. Si {0} n'est pas installé, si Translator n'est pas autorisé à piloter {0} ou si un fichier ne se convertit pas, ce fichier est marqué en échec et les autres continuent ; aucune bascule automatique vers la conversion compatible."
+  },
+  "允许兼容转换：高保真转换不可用时继续翻译，但复杂样式、合并单元格、图片、图表和宏可能无法完整保留。此选择仅对本次任务生效。": {
+    "en": "Allow compatibility conversion: continue translating when high-fidelity conversion is not available, but complex styles, merged cells, images, charts and macros may not be fully kept. This choice applies to this task only.",
+    "fr": "Autoriser la conversion compatible : poursuivre la traduction quand la conversion haute fidélité est indisponible, mais styles complexes, cellules fusionnées, images, graphiques et macros risquent de ne pas être entièrement conservés. Ce choix ne vaut que pour cette tâche."
+  },
+  "允许兼容转换": {
+    "en": "Allow compatibility",
+    "fr": "Autoriser la compatibilité"
+  },
+  "优先高保真": {
+    "en": "High fidelity first",
+    "fr": "Haute fidélité"
+  },
+  "审核模型上次测试未通过": {
+    "en": "The review model failed its last test",
+    "fr": "Le modèle de vérification a échoué à son dernier test"
+  },
+  "逐页审核已开启，但本机最近一次测试「图像翻译审核」模型时失败。如现在开始，页面将正常翻译，但审核步骤很可能在每一页都出错。": {
+    "en": "Page review is on, but the last test of the “Image translation review” model on this computer failed. If you start now, pages will be translated normally, but the review step will likely fail on every page.",
+    "fr": "La vérification page par page est activée, mais le dernier test du modèle « Vérification des images » sur cet ordinateur a échoué. En lançant maintenant, les pages seront traduites normalement, mais l'étape de vérification échouera probablement à chaque page."
+  },
+  "建议先在「设置 → 模型服务 → 图像翻译审核」中重新测试，或关闭逐页审核后再开始。": {
+    "en": "Retest it first in “Settings → Models → Image translation review”, or turn off page review before starting.",
+    "fr": "Retestez-le d'abord dans « Paramètres → Modèles → Vérification des images », ou désactivez la vérification page par page avant de lancer."
+  },
+  "也可忽略测试结果直接开始：仅影响本次任务，设置不会被修改。": {
+    "en": "You can also start anyway: this affects only this task, and your settings will not change.",
+    "fr": "Vous pouvez aussi lancer quand même : cela ne concerne que cette tâche et vos réglages ne changent pas."
+  },
+  "前往设置重新测试": {
+    "en": "Retest in Settings",
+    "fr": "Retester dans les paramètres"
+  },
+  "忽略并开始": {
+    "en": "Start anyway",
+    "fr": "Lancer quand même"
+  },
+  "本次任务未能开始": {
+    "en": "This task could not start",
+    "fr": "Cette tâche n'a pas pu démarrer"
+  },
+  "任务准备失败，无更多信息。": {
+    "en": "Task preparation failed; no further details.",
+    "fr": "La préparation de la tâche a échoué, sans plus de détails."
+  },
+  "知道了": {
+    "en": "Got it",
+    "fr": "Compris"
+  },
+  "与正在运行的任务共用同一条连接": {
+    "en": "Shares a connection with a running task",
+    "fr": "Connexion partagée avec une tâche en cours"
+  },
+  "此任务将与正在运行的任务共用同一条 API 连接。两个任务轮流使用这条连接，同时发出的请求总数不超过两者中较高的那项设置。": {
+    "en": "This task will use the same API connection as a task that is already running. The two take turns on the connection, and the total number of simultaneous requests stays within the higher of their two settings.",
+    "fr": "Cette tâche utilisera la même connexion API qu'une tâche déjà en cours. Les deux l'utilisent à tour de rôle, et le nombre total de requêtes simultanées ne dépasse pas le plus élevé de leurs deux réglages."
+  },
+  "因此两个任务都会比单独运行时慢；如该连接按用量计费，两个任务将同时产生费用。如遇服务限速，程序将自动降低发送速度，设置中的速度不会被修改。": {
+    "en": "Both tasks will therefore run slower than on their own. If this connection is billed by usage, both incur costs at the same time. If the service limits requests, sending slows down automatically; the speed in your settings is not changed.",
+    "fr": "Les deux tâches seront donc plus lentes que seules. Si cette connexion est facturée à l'usage, les deux génèrent des frais en même temps. Si le service limite les requêtes, l'envoi ralentit automatiquement ; la vitesse définie dans vos réglages n'est pas modifiée."
+  },
+  "如不急于处理，建议待前一个任务完成后再开始。": {
+    "en": "If it is not urgent, it is safest to wait for the other task to finish.",
+    "fr": "Si ce n'est pas urgent, le plus sûr est d'attendre la fin de l'autre tâche."
+  },
+  "仍要并行启动": {
+    "en": "Start anyway",
+    "fr": "Lancer quand même"
+  },
+  "翻译服务意外重启或应用异常退出，此任务无法继续。已生成的文件仍保留在输出目录中；如有需要，请重新开始翻译。": {
+    "en": "The translation service restarted unexpectedly or the app quit, so this task cannot continue. Files already generated remain in the output folder; start a new translation if needed.",
+    "fr": "Le service de traduction a redémarré de façon inattendue ou l'application s'est fermée : cette tâche ne peut pas reprendre. Les fichiers déjà générés restent dans le dossier de sortie ; relancez une traduction si nécessaire."
+  },
+  "与后台服务的连接已断开，此任务已标记为应用中断。": {
+    "en": "Lost connection to the background service; this task has been marked as interrupted.",
+    "fr": "Connexion au service en arrière-plan perdue ; cette tâche a été marquée comme interrompue."
+  },
+  "正在停止：写入已翻译的部分（{0}/{1} 个文件）": {
+    "en": "Stopping: writing out the translated parts ({0}/{1} {1|file|files})",
+    "fr": "Arrêt : écriture des parties traduites ({0}/{1} {1|fichier|fichiers})"
+  },
+  "正在停止…": {
+    "en": "Stopping…",
+    "fr": "Arrêt en cours…"
+  },
+  "正在暂停：当前图纸完成后暂停": {
+    "en": "Pausing: will pause after the current drawing",
+    "fr": "Mise en pause après le plan en cours"
+  },
+  "正在暂停：已开始的页面完成后暂停": {
+    "en": "Pausing: will pause once pages in progress finish",
+    "fr": "Mise en pause après les pages en cours"
+  },
+  "已暂停：当前文件已翻完": {
+    "en": "Paused: current file finished",
+    "fr": "En pause : fichier en cours terminé"
+  },
+  "已暂停，不再开始新的页面": {
+    "en": "Paused; no new pages will start",
+    "fr": "En pause ; aucune nouvelle page ne sera lancée"
+  },
+  "正在继续翻译": {
+    "en": "Resuming translation",
+    "fr": "Reprise de la traduction"
+  },
+  "正在继续提交页面": {
+    "en": "Resuming page submission",
+    "fr": "Reprise de l'envoi des pages"
+  },
+  "停止前未处理": {
+    "en": "Not reached before stop",
+    "fr": "Non atteint avant l'arrêt"
+  },
+  "未生成": {
+    "en": "Not generated",
+    "fr": "Non généré"
+  },
+  "已生成 · 整份未翻译": {
+    "en": "Generated · not translated",
+    "fr": "Généré · non traduit"
+  },
+  "已生成 · {0} 处需复核": {
+    "en": "Generated · {0} to review",
+    "fr": "Généré · {0} à vérifier"
+  },
+  "已生成": {
+    "en": "Generated",
+    "fr": "Généré"
+  },
+  "没有说明原因。": {
+    "en": "No reason given.",
+    "fr": "Aucune raison indiquée."
+  },
+  "{0} 个文件未能生成": {
+    "en": "{0} {0|file|files} could not be generated",
+    "fr": "{0} {0|fichier n'a|fichiers n'ont} pas pu être {0|généré|générés}"
+  },
+  "服务持续限流，{0} 处尚未翻译，请稍后使用「继续上次翻译」补译": {
+    "en": "The service kept limiting requests; {0} {0|item is|items are} still untranslated. Use “Resume previous translation” later to fill {0|it|them} in",
+    "fr": "Le service a limité les requêtes en continu ; {0} {0|élément reste|éléments restent} à traduire. Utilisez « Reprendre la traduction précédente » plus tard pour compléter"
+  },
+  "{0} 个文件需复核": {
+    "en": "{0} {0|file needs|files need} review",
+    "fr": "{0} {0|fichier|fichiers} à vérifier"
+  },
+  "{0} 页未能生成译文，已插入占位页": {
+    "en": "{0} {0|page|pages} could not be translated; placeholder {0|page|pages} inserted",
+    "fr": "{0} {0|page n'a|pages n'ont} pas pu être {0|traduite|traduites} ; page(s) de substitution insérée(s)"
+  },
+  "{0} 页译文有疑点，已采用但建议复核": {
+    "en": "{0} {0|page has|pages have} questionable translations; kept, but review recommended",
+    "fr": "{0} {0|page présente|pages présentent} une traduction douteuse ; conservée(s), vérification conseillée"
+  },
+  "跳过 {0} 页 A3+，原样保留": {
+    "en": "{0} A3+ {0|page|pages} skipped and kept as is",
+    "fr": "{0} {0|page|pages} A3+ {0|ignorée et conservée telle quelle|ignorées et conservées telles quelles}"
+  },
+  "其中 {0} 个文件全部为 A3+ 页面，未翻译任何内容": {
+    "en": "{0} of them {0|is|are} entirely A3+ and nothing was translated",
+    "fr": "dont {0} entièrement en A3+, sans rien de traduit"
+  },
+  "其中 {0} 个文件未翻译任何内容": {
+    "en": "nothing was translated in {0} of them",
+    "fr": "dont {0} sans rien de traduit"
+  },
+  "保护开头 {0} 段未翻译": {
+    "en": "{0} opening {0|paragraph|paragraphs} protected and not translated",
+    "fr": "{0} {0|paragraphe|paragraphes} de début {0|protégé|protégés}, non {0|traduit|traduits}"
+  },
+  "{0} 处需复核": {
+    "en": "{0} to review",
+    "fr": "{0} à vérifier"
+  },
+  "{0} 条提示，详见报告": {
+    "en": "{0} {0|note|notes}, see the report",
+    "fr": "{0} {0|remarque|remarques}, voir le rapport"
+  },
+  "中途切换了连接，后续部分由「{0}」完成": {
+    "en": "Connection switched midway; the remainder was handled by “{0}”",
+    "fr": "Connexion changée en cours de route ; la suite a été traitée par « {0} »"
+  },
+  "中途切换连接 {0} 次": {
+    "en": "Switched connection {0} {0|time|times} midway",
+    "fr": "Connexion changée {0} fois en cours de route"
+  },
+  "{0} 处已自动处理": {
+    "en": "{0} handled automatically",
+    "fr": "{0} {0|traité|traités} automatiquement"
+  },
+  "尚有 {0} 页未处理": {
+    "en": "{0} {0|page|pages} not reached",
+    "fr": "{0} {0|page non atteinte|pages non atteintes}"
+  },
+  "尚有 {0} 个文件未处理": {
+    "en": "{0} {0|file|files} not reached",
+    "fr": "{0} {0|fichier non atteint|fichiers non atteints}"
+  },
+  "尚有 {0} 段未翻译，已保留原文，可继续翻译": {
+    "en": "{0} {0|paragraph|paragraphs} not translated; source kept and can be resumed",
+    "fr": "{0} {0|paragraphe non traduit|paragraphes non traduits} ; texte source conservé, reprise possible"
+  },
+  "请求停止时所有页面均已完成，没有内容被截断": {
+    "en": "All pages had finished when the stop was requested; nothing was cut off",
+    "fr": "Toutes les pages étaient terminées au moment de la demande d'arrêt ; rien n'a été tronqué"
+  },
+  "其余全部通过": {
+    "en": "everything else passed",
+    "fr": "tout le reste est validé"
+  },
+  "已生成的全部通过": {
+    "en": "everything generated passed",
+    "fr": "tout ce qui a été généré est validé"
+  },
+  "全部通过": {
+    "en": "all passed",
+    "fr": "tout est validé"
+  },
+  "输出至 {0}": {
+    "en": "Saved to {0}",
+    "fr": "Enregistré dans {0}"
+  },
+  "{0} · 已生成 {1} 个文件": {
+    "en": "{0} · {1} {1|file|files} generated",
+    "fr": "{0} · {1} {1|fichier généré|fichiers générés}"
+  },
+  "{0} · 没有生成文件": {
+    "en": "{0} · No files generated",
+    "fr": "{0} · Aucun fichier généré"
+  },
+  "任务在结束前中断，已生成的文件仍保留在输出目录。": {
+    "en": "The task was interrupted before finishing; files already generated remain in the output folder.",
+    "fr": "La tâche a été interrompue avant la fin ; les fichiers déjà générés restent dans le dossier de sortie."
+  },
+  "任务未生成任何文件，原因请查看下方日志或完整报告。": {
+    "en": "The task produced no files. See the log below or the full report for the reason.",
+    "fr": "La tâche n'a produit aucun fichier. Consultez le journal ci-dessous ou le rapport complet pour connaître la cause."
+  },
+  "{0} · 部分生成": {
+    "en": "{0} · Partly generated",
+    "fr": "{0} · Généré en partie"
+  },
+  "有文件未生成": {
+    "en": "Some files missing",
+    "fr": "Fichiers manquants"
+  },
+  "需复核": {
+    "en": "Needs review",
+    "fr": "À vérifier"
+  },
+  "有提示": {
+    "en": "Notes",
+    "fr": "Remarques"
+  },
+  "已完成": {
+    "en": "Completed",
+    "fr": "Terminée"
+  },
+  "已生成 {0} 个文件": {
+    "en": "{0} {0|file|files} generated",
+    "fr": "{0} {0|fichier généré|fichiers générés}"
+  },
+  "{0} · 尚未生成文件": {
+    "en": "{0} · No files generated yet",
+    "fr": "{0} · Aucun fichier généré pour l'instant"
+  },
+  "任务未能顺利完成。": {
+    "en": "The task did not complete successfully.",
+    "fr": "La tâche ne s'est pas terminée correctement."
+  },
+  "停止运行中的任务": {
+    "en": "Stop running task",
+    "fr": "Arrêter la tâche en cours"
+  },
+  "停止当前任务？": {
+    "en": "Stop this task?",
+    "fr": "Arrêter cette tâche ?"
+  },
+  "继续执行": {
+    "en": "Keep running",
+    "fr": "Continuer"
+  },
+  "停止任务失败。": {
+    "en": "Could not stop the task.",
+    "fr": "Impossible d'arrêter la tâche."
+  },
+  "暂停失败。": {
+    "en": "Could not pause the task.",
+    "fr": "Impossible de mettre la tâche en pause."
+  },
+  "继续任务失败。": {
+    "en": "Could not resume the task.",
+    "fr": "Impossible de reprendre la tâche."
+  },
+  "结束后将不再翻译剩余页面，已完成的页面和报告将保留。确定要结束此任务吗？": {
+    "en": "The remaining pages will not be translated; completed pages and the report are kept. End this task?",
+    "fr": "Les pages restantes ne seront pas traduites ; les pages terminées et le rapport sont conservés. Terminer cette tâche ?"
+  },
+  "无法结束任务，请重试。": {
+    "en": "Could not end the task. Try again.",
+    "fr": "Impossible de terminer la tâche. Veuillez réessayer."
+  },
+  "没有可打开的输出路径。": {
+    "en": "No output path to open.",
+    "fr": "Aucun chemin de sortie à ouvrir."
+  },
+  "打开路径失败。": {
+    "en": "Could not open the path.",
+    "fr": "Impossible d'ouvrir le chemin."
+  },
+  "开始后统计": {
+    "en": "Counted after start",
+    "fr": "Compté au lancement"
+  },
+  "DWG 图纸在开始翻译后转换并统计文字": {
+    "en": "DWG drawings are converted and their text counted once translation starts",
+    "fr": "Les plans DWG sont convertis et leur texte compté au lancement de la traduction"
+  },
+  "{0} 张 DWG 开始后统计": {
+    "en": "{0} DWG {0|drawing|drawings} counted after start",
+    "fr": "{0} {0|plan|plans} DWG {0|compté|comptés} au lancement"
+  },
+  "另有 {0} 张 DWG 开始后统计": {
+    "en": "Plus {0} DWG {0|drawing|drawings} counted after start",
+    "fr": "Plus {0} {0|plan|plans} DWG {0|compté|comptés} au lancement"
+  },
+  "AutoCAD 自带字体（推荐）": {
+    "en": "AutoCAD built-in fonts (recommended)",
+    "fr": "Polices intégrées d'AutoCAD (recommandé)"
+  },
+  "{0} 处文字": {
+    "en": "{0} {0|text|texts}",
+    "fr": "{0} {0|texte|textes}"
+  },
+  "{0} 处文字 · {1} 张图": {
+    "en": "{0} {0|text|texts} · {1} {1|drawing|drawings}",
+    "fr": "{0} {0|texte|textes} · {1} {1|plan|plans}"
+  },
+  "{0} 张 DWG 尚未统计文字数。现在统计会逐张转换，转换结果在翻译时直接使用。": {
+    "en": "Text in {0} DWG {0|drawing has|drawings have} not been counted yet. Counting converts them one by one; the converted files are reused for translation.",
+    "fr": "Le texte de {0} {0|plan|plans} DWG n'est pas encore compté. Le comptage les convertit un par un ; les fichiers convertis servent ensuite à la traduction."
+  },
+  "{0} 张图纸未能读取，将在开始翻译后再试。": {
+    "en": "{0} {0|drawing|drawings} could not be read. They will be tried again when translation starts.",
+    "fr": "{0} {0|plan n'a|plans n'ont} pas pu être {0|lu|lus}. Nouvelle tentative au lancement de la traduction."
+  },
+  "仅译文": {
+    "en": "Translation only",
+    "fr": "Traduction seule"
+  },
+  "停止统计": {
+    "en": "Stop counting",
+    "fr": "Arrêter le comptage"
+  },
+  "全部统计": {
+    "en": "Count all",
+    "fr": "Tout compter"
+  },
+  "原文在上，译文在下": {
+    "en": "Source above, translation below",
+    "fr": "Original au-dessus, traduction en dessous"
+  },
+  "双语时译文与原文在同一图层：单行文字在原文下方（或上方）另起一行、字高为原文的 0.8 倍；多行文字、标注和引线在同一个框里换行；块属性写成「原文 / 译文」。再次翻译同一张图时会先清掉上次写入的译文。": {
+    "en": "In bilingual mode the translation stays on the same layer as the source. Single-line text gets a new line below (or above) the source at 0.8 times its height; multiline text, dimensions and leaders get a line break in the same box; block attributes read “source / translation”. Translating the same drawing again first removes the previous translation.",
+    "fr": "En mode bilingue, la traduction reste sur le même calque que l'original. Le texte sur une ligne reçoit une nouvelle ligne en dessous (ou au-dessus), à 0,8 fois sa hauteur ; le texte multiligne, les cotes et les lignes de repère passent à la ligne dans le même cadre ; les attributs de bloc s'écrivent « original / traduction ». Retraduire le même plan supprime d'abord la traduction précédente."
+  },
+  "图块": {
+    "en": "Blocks",
+    "fr": "Blocs"
+  },
+  "图块名": {
+    "en": "Block names",
+    "fr": "Noms de blocs"
+  },
+  "图层": {
+    "en": "Layers",
+    "fr": "Calques"
+  },
+  "图层名": {
+    "en": "Layer names",
+    "fr": "Noms de calques"
+  },
+  "图纸读取失败。": {
+    "en": "Could not read the drawing.",
+    "fr": "Impossible de lire le plan."
+  },
+  "图纸里的字体常常缺法文重音字母或中文。选「AutoCAD 自带字体」时，译文改用每台装了 AutoCAD 的电脑都有的字体写入（西文 simplex，中文 gbenor + gbcbig），在别人的电脑上也能正常显示；没翻译的文字不改。": {
+    "en": "Drawing fonts often lack French accented letters or Chinese. With “AutoCAD built-in fonts”, translations are written in fonts every AutoCAD installation has (simplex for Western languages, gbenor + gbcbig for Chinese), so they display correctly on other computers. Untranslated text keeps its font.",
+    "fr": "Les polices des plans manquent souvent d'accents français ou de caractères chinois. Avec « Polices intégrées d'AutoCAD », les traductions utilisent des polices présentes sur toute installation d'AutoCAD (simplex pour les langues occidentales, gbenor + gbcbig pour le chinois) et s'affichent correctement sur d'autres ordinateurs. Le texte non traduit garde sa police."
+  },
+  "已勾选的图纸都已扫描": {
+    "en": "All selected drawings have been scanned",
+    "fr": "Tous les plans cochés ont été analysés"
+  },
+  "已扫描 {0} 张图纸": {
+    "en": "{0} {0|drawing|drawings} scanned",
+    "fr": "{0} {0|plan analysé|plans analysés}"
+  },
+  "搜索图块或图层名…": {
+    "en": "Search blocks or layers…",
+    "fr": "Rechercher un bloc ou un calque…"
+  },
+  "显示方式": {
+    "en": "Display",
+    "fr": "Affichage"
+  },
+  "正在读取第 {0} / {1} 张图纸…": {
+    "en": "Reading drawing {0} of {1}…",
+    "fr": "Lecture du plan {0} sur {1}…"
+  },
+  "正在转换并统计第 {0} / {1} 张图纸，可以先调整设置": {
+    "en": "Converting and counting drawing {0} of {1}. You can adjust settings meanwhile.",
+    "fr": "Conversion et comptage du plan {0} sur {1}. Vous pouvez ajuster les réglages en attendant."
+  },
+  "没有匹配的图块或图层": {
+    "en": "No matching blocks or layers",
+    "fr": "Aucun bloc ni calque correspondant"
+  },
+  "沿用原文字体": {
+    "en": "Keep the original font",
+    "fr": "Conserver la police d'origine"
+  },
+  "译文写回": {
+    "en": "Writing translations",
+    "fr": "Écriture des traductions"
+  },
+  "译文在上，原文在下": {
+    "en": "Translation above, source below",
+    "fr": "Traduction au-dessus, original en dessous"
+  },
+  "译文字体": {
+    "en": "Translation font",
+    "fr": "Police de la traduction"
+  },
+  "读取已勾选的 {0} 张图纸，列出其中带文字的图块和图层": {
+    "en": "Reads the {0} selected {0|drawing|drawings} and lists blocks and layers that contain text",
+    "fr": "Lit {0|le plan coché|les {0} plans cochés} et liste les blocs et calques qui contiennent du texte"
+  },
+  "锁定不翻译": {
+    "en": "Do not translate",
+    "fr": "Ne pas traduire"
+  },
+  "锁定的图块": {
+    "en": "Locked blocks",
+    "fr": "Blocs verrouillés"
+  },
+  "锁定的图层": {
+    "en": "Locked layers",
+    "fr": "Calques verrouillés"
+  },
+  "初始字号比例": {
+    "en": "Initial text scale",
+    "fr": "Échelle initiale du texte"
+  },
+  "最小字号比例": {
+    "en": "Minimum text scale",
+    "fr": "Échelle minimale du texte"
+  },
+  "从图纸中挑选": {
+    "en": "Pick from drawings",
+    "fr": "Choisir dans les plans"
+  },
+  "例如：TK*、图框A1": {
+    "en": "For example: TK*, Frame-A1",
+    "fr": "Par exemple : TK*, Cadre-A1"
+  },
+  "例如：签字、TITLE*": {
+    "en": "For example: Signatures, TITLE*",
+    "fr": "Par exemple : Signatures, TITLE*"
+  },
+  "勾选图纸后，可从图纸里列出的图块和图层中勾选": {
+    "en": "After selecting drawings, you can pick from the blocks and layers found in them",
+    "fr": "Après avoir sélectionné des plans, vous pouvez choisir parmi les blocs et calques qu'ils contiennent"
+  },
+  "移除 {0}": {
+    "en": "Remove {0}",
+    "fr": "Retirer {0}"
+  },
+  "继续添加…": {
+    "en": "Add more…",
+    "fr": "Ajouter…"
+  },
+  "这些图块和图层里的文字保持原样。输入名字后按回车添加，可以一次粘贴多行。": {
+    "en": "Text in these blocks and layers is left as is. Type a name and press Enter to add it, or paste several lines at once.",
+    "fr": "Le texte de ces blocs et calques reste tel quel. Saisissez un nom puis appuyez sur Entrée, ou collez plusieurs lignes d'un coup."
+  },
+  "这些图块里的文字（含块属性和嵌套在里面的图块）保持原样，常用于图框、标题栏、会签栏、公司标志。* 代表任意字符，如 TK* 锁定所有以 TK 开头的图块。不分大小写。": {
+    "en": "Text in these blocks (including attributes and nested blocks) is left as is. Useful for frames, title blocks, approval boxes and logos. * matches any characters, so TK* locks every block whose name starts with TK. Case does not matter.",
+    "fr": "Le texte de ces blocs (attributs et blocs imbriqués compris) reste tel quel. Utile pour les cadres, cartouches, cases de visa et logos. * remplace n'importe quels caractères : TK* verrouille tous les blocs dont le nom commence par TK. La casse est ignorée."
+  },
+  "这些图层上的文字保持原样。图块里画在 0 图层上的文字跟随图块所在的图层。* 代表任意字符，不分大小写。": {
+    "en": "Text on these layers is left as is. Text drawn on layer 0 inside a block follows the layer of the block. * matches any characters. Case does not matter.",
+    "fr": "Le texte de ces calques reste tel quel. Le texte dessiné sur le calque 0 dans un bloc suit le calque du bloc. * remplace n'importe quels caractères. La casse est ignorée."
+  },
+  "超长译文自动缩小": {
+    "en": "Auto-shrink long translations",
+    "fr": "Réduction automatique des traductions longues"
+  },
+  "输出图纸版本": {
+    "en": "Output drawing version",
+    "fr": "Version du plan en sortie"
+  },
+  "只对 DWG 图纸生效。「跟随原图」时译好的图纸和原图同一版本（比 2000 更早的存成 2000），用旧版 AutoCAD 的人也能打开；DXF 图纸始终保持原来的版本。": {
+    "en": "Applies to DWG drawings only. With \"Same as source\", the translated drawing keeps the source version (anything older than 2000 is saved as 2000), so people on older AutoCAD can still open it. DXF drawings always keep their original version.",
+    "fr": "Ne concerne que les plans DWG. Avec « Comme l'original », le plan traduit garde la version du plan source (les versions antérieures à 2000 sont enregistrées en 2000), pour qu'il s'ouvre aussi dans les anciennes versions d'AutoCAD. Les plans DXF gardent toujours leur version d'origine."
+  },
+  "跟随原图（推荐）": {
+    "en": "Same as source (recommended)",
+    "fr": "Comme l'original (recommandé)"
+  },
+  "AutoCAD {0} 格式": {
+    "en": "AutoCAD {0} format",
+    "fr": "Format AutoCAD {0}"
+  },
+  "图框外放置顺序": {
+    "en": "Placement order outside the frame",
+    "fr": "Ordre de placement hors du cadre"
+  },
+  "图框外先放": {
+    "en": "Outside the frame, first",
+    "fr": "Hors du cadre, d'abord"
+  },
+  "其次": {
+    "en": "Then",
+    "fr": "Ensuite"
+  },
+  "再次": {
+    "en": "Next",
+    "fr": "Puis"
+  },
+  "最后": {
+    "en": "Last",
+    "fr": "En dernier"
+  },
+  "图框下边": {
+    "en": "Below the frame",
+    "fr": "Sous le cadre"
+  },
+  "图框右边": {
+    "en": "Right of the frame",
+    "fr": "À droite du cadre"
+  },
+  "图框左边": {
+    "en": "Left of the frame",
+    "fr": "À gauche du cadre"
+  },
+  "图框上边": {
+    "en": "Above the frame",
+    "fr": "Au-dessus du cadre"
+  },
+  "原文在上的双语里，分栏的设计说明的译文在原位缩到最小字号比例仍放不下时，整块挪到图框外新开的「设计说明英文译文」里，每段前标对应的中文。按这里的顺序挨个试图框四边，哪一边整块地方没有别的字、线和图形就放哪边；四边都没有空地时不写进图纸，列入报告。只打印图框内时这块打不出来。": {
+    "en": "In bilingual output with the source on top, when the translation of multi-column design notes still does not fit in place at the minimum text scale, the whole block moves outside the frame into a new \"design notes translation\" block, each part headed by its matching Chinese. The sides of the frame are tried in this order, and the block goes on the first side whose whole area has no other text, lines or shapes. If no side has room, it is left out of the drawing and listed in the report. This block is not printed when only the frame area is printed.",
+    "fr": "En sortie bilingue avec l'original au-dessus, quand la traduction des notes de conception en colonnes ne tient toujours pas à l'échelle minimale du texte, tout le bloc est déplacé hors du cadre dans un nouveau bloc « traduction des notes de conception », chaque partie précédée du chinois correspondant. Les côtés du cadre sont essayés dans cet ordre, et le bloc va sur le premier côté dont toute la zone est libre de texte, de lignes et de formes. Si aucun côté n'a de place, il n'est pas écrit dans le plan et figure dans le rapport. Ce bloc n'est pas imprimé si l'on n'imprime que la zone du cadre."
+  },
+  "翻译文本框和形状": {
+    "en": "Translate text boxes and shapes",
+    "fr": "Traduire les zones de texte et formes"
+  },
+  "同时翻译文本框和形状里的文字，按段翻译。译文放不下时自动缩小这个文本框的字号，缩到原来的 60% 仍放不下的，把文本框往下加高：先占下面的空白，不盖住单元格内容；空白不够时，把文本框覆盖的几行平均加高，下面的内容跟着下移。锁定了行高的列入复核清单。": {
+    "en": "Also translates text in text boxes and shapes, paragraph by paragraph. When a translation does not fit, the font size in that text box is reduced; boxes that still overflow at 60% of the original size are made taller: first into the blank space below, without covering cell contents; if that is not enough, the rows the box covers are made evenly taller and the content below moves down. With locked row heights, such boxes are listed for review.",
+    "fr": "Traduit aussi le texte des zones de texte et des formes, paragraphe par paragraphe. Si la traduction ne tient pas, la taille de police de la zone est réduite ; les zones qui débordent encore à 60 % de la taille d'origine sont agrandies vers le bas : d'abord dans l'espace vide, sans masquer le contenu des cellules ; si cela ne suffit pas, les lignes couvertes par la zone sont agrandies de façon égale et le contenu situé dessous descend. Si la hauteur des lignes est verrouillée, ces zones sont listées pour vérification."
+  },
+  "翻译批注": {
+    "en": "Translate comments",
+    "fr": "Traduire les commentaires"
+  },
+  "同时翻译单元格批注。双语时译文接在原批注下一行，作者署名保留不译。": {
+    "en": "Also translates cell comments. In bilingual output the translation goes on the line below the original comment; the author name is kept untranslated.",
+    "fr": "Traduit aussi les commentaires des cellules. En sortie bilingue, la traduction est ajoutée à la ligne sous le commentaire d'origine ; le nom de l'auteur n'est pas traduit."
+  },
+  "图片不翻译，原样保留": {
+    "en": "Images not translated, kept as is",
+    "fr": "Images non traduites, conservées telles quelles"
+  },
+  "图片和批注不翻译，原样保留": {
+    "en": "Images and comments not translated, kept as is",
+    "fr": "Images et commentaires non traduits, conservés tels quels"
+  },
+  "图片和文本框不翻译，原样保留": {
+    "en": "Images and text boxes not translated, kept as is",
+    "fr": "Images et zones de texte non traduites, conservées telles quelles"
+  },
+  "图片中的文字需要 OCR，暂不支持。": {
+    "en": "Text in images requires OCR, which is not supported yet. ",
+    "fr": "Le texte des images nécessiterait une reconnaissance de caractères, pas encore prise en charge. "
+  },
+  "「翻译文本框和形状」已关闭，文本框和形状中的文字不处理。": {
+    "en": "“Translate text boxes and shapes” is off, so text in text boxes and shapes is not processed. ",
+    "fr": "« Traduire les zones de texte et formes » est désactivé : le texte des zones de texte et des formes n'est pas traité. "
+  },
+  "「翻译批注」已关闭，批注不处理，需要时可在右侧选项中打开。": {
+    "en": "“Translate comments” is off, so comments are not processed; you can turn it on in the options on the right. ",
+    "fr": "« Traduire les commentaires » est désactivé : les commentaires ne sont pas traités ; vous pouvez l'activer dans les options à droite. "
+  },
+  "这些内容将按原样保留，不会丢失或变形。": {
+    "en": "This content is kept as is, without loss or distortion.",
+    "fr": "Ce contenu est conservé tel quel, sans perte ni déformation."
+  },
+  "图片中的文字不翻译，将按原样保留。": {
+    "en": "Text in images is not translated and is kept as is.",
+    "fr": "Le texte des images n'est pas traduit et est conservé tel quel."
+  },
+  "另有 {0} 个 .xls 文件需先转换为 .xlsx 才能统计，其中图片里的文字同样不会被翻译。": {
+    "en": " {0} .xls {0|file needs|files need} to be converted to .xlsx before they can be counted; text in their images is not translated either.",
+    "fr": " {0} {0|fichier .xls doit|fichiers .xls doivent} d'abord être {0|converti|convertis} en .xlsx pour être {0|compté|comptés} ; le texte de leurs images n'est pas traduit non plus."
+  },
+  "{0} 个 .xls 文件的图片、文本框和批注未能统计，其中图片里的文字同样未翻译。": {
+    "en": " Images, text boxes and comments in {0} .xls {0|file|files} could not be counted; text in their images was not translated either.",
+    "fr": " Les images, zones de texte et commentaires de {0} {0|fichier|fichiers} .xls n'ont pas pu être comptés ; le texte de leurs images n'a pas été traduit non plus."
+  },
+  "{0} 个{1}": {
+    "en": "{0} {1}",
+    "fr": "{0} {1}"
+  },
+  "已扫描到 {0}。": {
+    "en": "Found {0}.",
+    "fr": "Analyse terminée : {0}."
+  },
+  "已扫描到 {0}，跳过 {1} 个。": {
+    "en": "Found {0}; {1} skipped.",
+    "fr": "Analyse terminée : {0} ; {1} {1|ignoré|ignorés}."
+  },
+  "总大小": {
+    "en": "Total size",
+    "fr": "Taille totale"
+  },
+  "选择文件或文件夹，扫描后勾选要翻译的{0}": {
+    "en": "Choose files or a folder, then select the {0} to translate",
+    "fr": "Choisissez des fichiers ou un dossier, puis cochez les {0} à traduire"
+  },
+  "通过「浏览」选择文件或文件夹后将自动扫描，找到的{0}将列于此处，可逐个勾选。": {
+    "en": "Select files or a folder with “Browse” to scan them automatically. The {0} found are listed here and can be selected individually.",
+    "fr": "Choisissez des fichiers ou un dossier avec « Parcourir » : l'analyse démarre automatiquement. Les {0} trouvés s'affichent ici et peuvent être cochés un par un."
+  },
+  "译文存放": {
+    "en": "Translation placement",
+    "fr": "Emplacement de la traduction"
+  },
+  "单独的翻译文件夹": {
+    "en": "Separate translation folder",
+    "fr": "Dossier de traduction séparé"
+  },
+  "直接放回源文件夹": {
+    "en": "Put beside source files",
+    "fr": "Placer avec les fichiers source"
+  },
+  "确认直接放回源文件夹？": {
+    "en": "Put translations beside the source files?",
+    "fr": "Placer les traductions avec les fichiers source ?"
+  },
+  "译文会和源文件放在一起，源文件不会被覆盖。": {
+    "en": "Translations will be beside the source files; the source files will not be overwritten.",
+    "fr": "Les traductions seront placées avec les fichiers source, qui ne seront pas écrasés."
+  },
+  "继续使用": {
+    "en": "Continue",
+    "fr": "Continuer"
+  },
+  "首选位置": {
+    "en": "Preferred location",
+    "fr": "Emplacement préféré"
+  },
+  "指定位置": {
+    "en": "Choose a location",
+    "fr": "Choisir un emplacement"
+  },
+  "选择单独的翻译文件夹，或把译文放回源文件夹；源文件始终不会被覆盖。": {
+    "en": "Use a separate translation folder or place translations beside the source files; source files are never overwritten.",
+    "fr": "Utilisez un dossier de traduction séparé ou placez les traductions avec les fichiers source ; les fichiers source ne sont jamais écrasés."
+  },
+  "单独的翻译文件夹会建在源文件旁，或建在你指定的位置。直接放回源文件夹时，这项不参与选择。": {
+    "en": "A separate translation folder is created beside the source files or at the location you choose. It does not apply when translations are placed beside the source files.",
+    "fr": "Un dossier de traduction séparé est créé près des fichiers source ou à l’emplacement choisi. Cette option ne s’applique pas lorsque les traductions sont placées avec les fichiers source."
+  },
+  "翻译参数会自动写入输出文件属性，方便以后直接识别和继续翻译。": {
+    "en": "Translation parameters are written to the output file attributes so future runs can identify and resume them. ",
+    "fr": "Les paramètres de traduction sont écrits dans les attributs du fichier de sortie pour permettre son identification et sa reprise ultérieures. "
+  },
+  "译文比原文长、会压到旁边的文字或伸出图框时，先把字压窄，再缩小字号。「初始字号比例」是第一次缩到原文字号的多少；仍放不下时每次再缩 0.1，直到「最小字号比例」。缩到最小仍放不下时照样写入译文，并列入报告，请人工复核。比例按目标语言分两套，分别保存：目标语言为中文时默认 100% / 40%（不预先缩小），其他语言默认 70% / 40%。": {
+    "en": "When a translation is longer than the original and would overlap nearby text or run past the drawing frame, it is first narrowed, then its text height is reduced. The initial text scale is the share of the original height used first; if it still does not fit, the height is reduced by 0.1 at a time down to the minimum text scale. Text that still does not fit is written anyway at the minimum scale and listed in the report for manual review. Scales are kept separately for each target language: for Chinese the defaults are 100% / 40% (no shrinking in advance); for other languages, 70% / 40%.",
+    "fr": "Si une traduction est plus longue que l'original et chevaucherait le texte voisin ou dépasserait du cadre, elle est d'abord resserrée, puis sa hauteur est réduite. L'échelle initiale du texte est la part de la hauteur d'origine appliquée en premier ; si elle ne tient toujours pas, la hauteur est réduite par pas de 0,1 jusqu'à l'échelle minimale. Le texte qui ne tient toujours pas est tout de même écrit à l'échelle minimale et signalé dans le rapport pour vérification manuelle. Les échelles sont enregistrées séparément selon la langue cible : pour le chinois, 100 % / 40 % par défaut (aucune réduction préalable) ; pour les autres langues, 70 % / 40 %."
+  },
+  "Word 文档 · 开始前核对": {
+    "en": "Word documents · Pre-run check",
+    "fr": "Documents Word · Vérification avant lancement"
+  },
+  "「{0}」{1} 处": {
+    "en": "“{0}”: {1}",
+    "fr": "« {0} » : {1}"
+  },
+  "「{0}」里有 {1} 处未接受的修订": {
+    "en": "“{0}” has {1} {1|tracked change|tracked changes}",
+    "fr": "« {0} » contient {1} {1|modification suivie|modifications suivies}"
+  },
+  "本批有 {0} 个文件含未接受的修订": {
+    "en": "{0} {0|file in this batch has|files in this batch have} tracked changes",
+    "fr": "{0} {0|fichier de ce lot contient|fichiers de ce lot contiennent} des modifications suivies"
+  },
+  "{0}。其余 {1} 个文件没有修订，会正常翻译。": {
+    "en": "{0}. The other {1} {1|file has|files have} no tracked changes and will be translated normally.",
+    "fr": "{0}. Les {1} autres {1|fichier n'a|fichiers n'ont} pas de modifications suivies et {1|sera|seront} traduit normalement."
+  },
+  "修订就是在 Word 里开着「修订」功能时做的改动（新增、删除的文字）。这些文字要怎么处理？": {
+    "en": "Tracked changes are the edits made while Track Changes was on in Word (inserted and deleted text). What should happen to that text?",
+    "fr": "Les modifications suivies sont les retouches effectuées avec le suivi des modifications activé dans Word (texte inséré ou supprimé). Que faire de ce texte ?"
+  },
+  "先处理修订，再翻译": {
+    "en": "Resolve the changes first",
+    "fr": "Traiter les modifications d'abord"
+  },
+  "这次先不翻译。请在 Word 里接受或拒绝修订、保存后，回来重新扫描。最干净。": {
+    "en": "Nothing is translated this time. Accept or reject the changes in Word, save, then come back and scan again. Cleanest option.",
+    "fr": "Rien n'est traduit cette fois. Acceptez ou refusez les modifications dans Word, enregistrez, puis revenez relancer l'analyse. C'est la solution la plus propre."
+  },
+  "这次全部先不开始。处理完修订后重新扫描。": {
+    "en": "Nothing starts this time. Handle the changes, then scan again.",
+    "fr": "Rien ne démarre cette fois. Traitez les modifications, puis relancez l'analyse."
+  },
+  "修订一起翻译": {
+    "en": "Translate the changes too",
+    "fr": "Traduire aussi les modifications"
+  },
+  "新增和删除的文字都翻译，并保留修订标记，对方打开译文仍能看到改了哪些地方。": {
+    "en": "Inserted and deleted text is translated, and the revision marks are kept so the other side can still see what changed.",
+    "fr": "Le texte inséré et supprimé est traduit, et les marques de révision sont conservées pour que l'autre partie voie toujours ce qui a changé."
+  },
+  "新增和删除的文字都翻译，保留修订标记。": {
+    "en": "Inserted and deleted text is translated; revision marks are kept.",
+    "fr": "Le texte inséré et supprimé est traduit ; les marques de révision sont conservées."
+  },
+  "跳过修订，只翻译其余部分": {
+    "en": "Skip the changes and translate the rest",
+    "fr": "Ignorer les modifications et traduire le reste"
+  },
+  "修订里的文字保持原文不动，其余部分正常翻译。（默认）": {
+    "en": "Text inside tracked changes stays as it is; everything else is translated. (Default)",
+    "fr": "Le texte des modifications suivies reste tel quel ; le reste est traduit normalement. (Par défaut)"
+  },
+  "修订里的文字保持原文不动。（默认）": {
+    "en": "Text inside tracked changes stays as it is. (Default)",
+    "fr": "Le texte des modifications suivies reste tel quel. (Par défaut)"
+  },
+  "好的，先处理修订": {
+    "en": "Fine — resolve the changes first",
+    "fr": "D'accord, traitons d'abord les modifications"
+  },
+  "请用 Word 打开「{0}」，在「审阅」里接受或拒绝全部修订并保存。处理完回到这里点「重新扫描」，就可以开始翻译了。": {
+    "en": "Open “{0}” in Word, accept or reject all changes under Review, and save. When you are done, come back and click “Rescan” to start translating.",
+    "fr": "Ouvrez « {0} » dans Word, acceptez ou refusez toutes les modifications dans l'onglet Révision, puis enregistrez. Revenez ensuite ici et cliquez sur « Réanalyser » pour lancer la traduction."
+  },
+  "请用 Word 打开这批文件，在「审阅」里接受或拒绝全部修订并保存。处理完回到这里点「重新扫描」，就可以开始翻译了。": {
+    "en": "Open these files in Word, accept or reject all changes under Review, and save. When you are done, come back and click “Rescan” to start translating.",
+    "fr": "Ouvrez ces fichiers dans Word, acceptez ou refusez toutes les modifications dans l'onglet Révision, puis enregistrez. Revenez ensuite ici et cliquez sur « Réanalyser » pour lancer la traduction."
+  },
+  "这批文件": {
+    "en": "These files",
+    "fr": "Ces fichiers"
+  },
+  "在访达中显示": {
+    "en": "Show in Finder",
+    "fr": "Afficher dans le Finder"
+  },
+  "有 {0} 处未接受的修订": {
+    "en": "{0} {0|tracked change|tracked changes}",
+    "fr": "{0} {0|modification suivie|modifications suivies}"
+  },
+  "跳过了 {0} 处修订（保持原文）": {
+    "en": "Skipped {0} {0|tracked change|tracked changes} (left as is)",
+    "fr": "{0} {0|modification suivie ignorée|modifications suivies ignorées} (texte laissé tel quel)"
+  },
+  "翻译了 {0} 处修订（保留修订标记）": {
+    "en": "Translated {0} {0|tracked change|tracked changes} (marks kept)",
+    "fr": "{0} {0|modification suivie traduite|modifications suivies traduites} (marques conservées)"
+  },
+  "{0} 页按设置原样保留": {
+    "en": "{0} {0|page|pages} kept as is by setting",
+    "fr": "{0} {0|page conservée|pages conservées} telle(s) quelle(s) selon les réglages"
+  },
+  "其中 {0} 个文件每页都按设置原样保留，未翻译任何内容": {
+    "en": "{0} of them {0|was|were} kept as is on every page by setting, with nothing translated",
+    "fr": "dont {0} entièrement {0|conservé|conservés} tel(s) quel(s) selon les réglages, sans rien de traduit"
+  },
+  "第 5 级及以下的译文编号是文字": {
+    "en": "Level 5+ numbers in the translation are plain text",
+    "fr": "Numéros de niveau 5 et plus en texte dans la traduction"
+  },
+  "本文档有超过 4 级的编号，第 5 级及以下的译文编号已写成文字，原文增删条款后不会自动更新，需要手动改。": {
+    "en": "This document has numbering deeper than 4 levels. From level 5 down, the numbers in the translation were written as plain text and will not update automatically if clauses are added to or removed from the original; adjust them by hand.",
+    "fr": "Ce document comporte une numérotation de plus de 4 niveaux. À partir du niveau 5, les numéros de la traduction sont écrits en texte et ne se mettront pas à jour automatiquement si des clauses sont ajoutées ou supprimées dans l’original ; corrigez-les à la main."
+  },
+  "读取超过 5 分钟仍没有结果，已停止等待。可以点「重新读取」再试；文件很多时，分几批选择。": {
+    "en": "Still no result after 5 minutes of reading, so the app stopped waiting. Click Read again to retry; with many files, select them in smaller batches.",
+    "fr": "Toujours aucun résultat après 5 minutes de lecture : l’application a cessé d’attendre. Cliquez sur Relire pour réessayer ; avec beaucoup de fichiers, sélectionnez-les en plusieurs fois."
+  },
+  "等待超时，没有收到答复。": {
+    "en": "Timed out waiting for a response.",
+    "fr": "Délai dépassé : aucune réponse reçue."
+  },
+  "双语放不下时允许缩小原文": {
+    "en": "Shrink the source text when the bilingual line won't fit",
+    "fr": "Réduire le texte source si la ligne bilingue ne tient pas"
+  },
+  "原文和译文上下排的双语里，行距太密、译文缩到原文的 60% 仍放不下时，把这一列原文也缩小：按 90%、80%、70%、60% 逐档试，停在第一档放得下的；同一列用同一个比例，原文顶边不动，以冒号结尾的标题不缩。到 60% 仍放不下时照旧按最小字号写入并列入报告。分栏的设计说明在原文缩到 60% 仍放不下时，才挪到图框外。只在双语模式下起作用；再次翻译同一张图时原文恢复原字号。": {
+    "en": "In bilingual drawings with source and translation stacked, when the lines are too tight and the translation still won't fit at 60% of the source size, the source text in that column is shrunk too: 90%, 80%, 70%, then 60%, stopping at the first size that fits. The whole column uses the same size, the top edge of the source stays put, and headings ending in a colon are left alone. If it still won't fit at 60%, the translation is written at the minimum size and listed in the report as before. Multi-column design notes move outside the frame only when shrinking the source to 60% is not enough. Bilingual mode only; translating the same drawing again restores the original size.",
+    "fr": "Dans les plans bilingues où source et traduction sont superposées, si les lignes sont trop serrées et que la traduction ne tient toujours pas à 60 % de la taille du texte source, le texte source de cette colonne est réduit aussi : 90 %, 80 %, 70 %, puis 60 %, en s'arrêtant à la première taille qui convient. Toute la colonne prend la même taille, le bord supérieur du texte source ne bouge pas et les titres finissant par deux-points restent intacts. Si cela ne tient toujours pas à 60 %, la traduction est écrite à la taille minimale et signalée dans le rapport, comme avant. Les notes de conception en colonnes ne sont déplacées hors du cadre que si la réduction à 60 % ne suffit pas. Mode bilingue uniquement ; retraduire le même plan rétablit la taille d'origine."
+  },
+  "源文件夹无法写入时，会改存到桌面，并在结果里提示。": {
+    "en": "If the source folder cannot be written, files are saved to the Desktop and the result tells you.",
+    "fr": "Si le dossier source ne peut pas être écrit, les fichiers sont enregistrés sur le Bureau et le résultat l’indique."
+  },
+  "当前会直接放回源文件夹；写入失败时改存到桌面。": {
+    "en": "Translations will be placed beside the source files. If writing fails, they are saved to the Desktop.",
+    "fr": "Les traductions seront placées avec les fichiers source. En cas d’échec, elles sont enregistrées sur le Bureau."
+  },
+  "首选位置无法写入，已改存到桌面：{0}": {
+    "en": "The preferred location could not be written; saved to the Desktop: {0}",
+    "fr": "L’emplacement préféré n’est pas accessible en écriture ; enregistré sur le Bureau : {0}"
+  },
+  "已改存到桌面": {
+    "en": "Saved to the Desktop",
+    "fr": "Enregistré sur le Bureau"
+  },
+  "上次的翻译记录 · {0}": {
+    "en": "Last translation record · {0}",
+    "fr": "Dernier enregistrement · {0}"
+  },
+  "上次的翻译记录 · {0} · 中途退出": {
+    "en": "Last translation record · {0} · app closed midway",
+    "fr": "Dernier enregistrement · {0} · interrompu"
+  },
+  "已定稿 {0} 段": {
+    "en": "{0} {0|segment|segments} done",
+    "fr": "{0} {0|segment terminé|segments terminés}"
+  },
+  "还差 {0} 段": {
+    "en": "{0} {0|segment|segments} left",
+    "fr": "{0} {0|segment restant|segments restants}"
+  },
+  "此文件上次未翻译完成": {
+    "en": "This file was not finished last time",
+    "fr": "Ce fichier n'a pas été terminé la dernière fois"
+  },
+  "这批文件上次未翻译完成": {
+    "en": "These files were not finished last time",
+    "fr": "Ces fichiers n'ont pas été terminés la dernière fois"
+  },
+  "已定稿的 {0} 段直接用，只翻剩下的 {1} 段，最后写出完整的文件。已付费的译文不会重复花钱，换了模型也能接着翻。": {
+    "en": "The {0} finished {0|segment|segments} {0|is|are} reused; only the remaining {1} are translated, then the complete file is written. Translations already paid for are not paid again, even if you switch models.",
+    "fr": "Les {0} {0|segment terminé|segments terminés} {0|est réutilisé|sont réutilisés} ; seuls les {1} restants sont traduits, puis le fichier complet est écrit. Les traductions déjà payées ne sont pas repayées, même si vous changez de modèle."
+  },
+  "已定稿的 {0} 段直接用，只翻剩下的内容，最后写出完整的文件。已付费的译文不会重复花钱，换了模型也能接着翻。": {
+    "en": "The {0} finished {0|segment|segments} {0|is|are} reused; only the rest is translated, then the complete files are written. Translations already paid for are not paid again, even if you switch models.",
+    "fr": "Les {0} {0|segment terminé|segments terminés} {0|est réutilisé|sont réutilisés} ; seul le reste est traduit, puis les fichiers complets sont écrits. Les traductions déjà payées ne sont pas repayées, même si vous changez de modèle."
+  },
+  "已定稿的 {0} 段直接用，不再问模型，重新写出完整的文件。": {
+    "en": "The {0} finished {0|segment|segments} {0|is|are} reused without asking the model again, and the complete file is written.",
+    "fr": "Les {0} {0|segment terminé|segments terminés} {0|est réutilisé|sont réutilisés} sans redemander au modèle, et le fichier complet est écrit."
+  },
+  "按 {0} 的翻译记录接着翻：已定稿的 {1} 段直接用，只翻剩下的；结果存入新的输出文件夹。": {
+    "en": "Continuing from the {0} translation record: the {1} finished {1|segment|segments} {1|is|are} reused and only the rest is translated; results go to a new output folder.",
+    "fr": "Reprise à partir de l'enregistrement du {0} : les {1} {1|segment terminé|segments terminés} {1|est réutilisé|sont réutilisés}, seul le reste est traduit ; les résultats vont dans un nouveau dossier de sortie."
+  },
+  "已定稿 {0} 格": {
+    "en": "{0} {0|cell|cells} done",
+    "fr": "{0} {0|cellule terminée|cellules terminées}"
+  },
+  "还差 {0} 格": {
+    "en": "{0} {0|cell|cells} left",
+    "fr": "{0} {0|cellule restante|cellules restantes}"
+  },
+  "已定稿的 {0} 格直接用，只翻剩下的内容，最后写出完整的表格。已付费的译文不会重复花钱，换了模型也能接着翻。": {
+    "en": "The {0} finished {0|cell|cells} {0|is|are} reused; only the rest is translated, then the complete workbook is written. Translations already paid for are not paid again, even if you switch models.",
+    "fr": "Les {0} {0|cellule terminée|cellules terminées} {0|est réutilisée|sont réutilisées} ; seul le reste est traduit, puis le classeur complet est écrit. Les traductions déjà payées ne sont pas repayées, même si vous changez de modèle."
+  },
+  "按 {0} 的翻译记录接着翻：已定稿的 {1} 格直接用，只翻剩下的；结果存入新的输出文件夹。": {
+    "en": "Continuing from the {0} translation record: the {1} finished {1|cell|cells} {1|is|are} reused and only the rest is translated; results go to a new output folder.",
+    "fr": "Reprise à partir de l'enregistrement du {0} : les {1} {1|cellule terminée|cellules terminées} {1|est réutilisée|sont réutilisées}, seul le reste est traduit ; les résultats vont dans un nouveau dossier de sortie."
+  }
+}

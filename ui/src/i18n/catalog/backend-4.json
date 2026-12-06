@@ -1,0 +1,1538 @@
+{
+  "本文件全部 {0} 页均因幅面过大被跳过，未翻译任何内容，输出 PDF 与源文件一致。如需翻译这些页面，请关闭「跳过 A3 及更大的页面」后重新翻译。": {
+    "en": "All {0} {0|page|pages} of this file were skipped as oversized, so nothing was translated and the output PDF is identical to the source. To translate these pages, turn off “Skip A3 and larger pages” and translate again.",
+    "fr": "Les {0} {0|page|pages} de ce fichier ont été ignorées car trop grandes : rien n'a été traduit et le PDF de sortie est identique au fichier source. Pour traduire ces pages, désactivez « Ignorer les pages A3 et plus », puis relancez la traduction."
+  },
+  "审核未通过": {
+    "en": "Review failed",
+    "fr": "Vérification non réussie"
+  },
+  "已生成（自动修正了比例）": {
+    "en": "Generated (aspect ratio corrected automatically)",
+    "fr": "Générée (proportions corrigées automatiquement)"
+  },
+  "失败占位页": {
+    "en": "Failed (placeholder page)",
+    "fr": "Échec (page de substitution)"
+  },
+  "失败，待生成占位页": {
+    "en": "Failed, placeholder page pending",
+    "fr": "Échec, page de substitution en attente"
+  },
+  "大幅面，未翻译": {
+    "en": "Oversized, not translated",
+    "fr": "Grand format, non traduite"
+  },
+  "未通过": {
+    "en": "Failed",
+    "fr": "Non réussie"
+  },
+  "未完成 PDF": {
+    "en": "Unfinished PDF",
+    "fr": "PDF non terminé"
+  },
+  "未生成": {
+    "en": "Not generated",
+    "fr": "Non généré"
+  },
+  "未知": {
+    "en": "Unknown",
+    "fr": "Inconnu"
+  },
+  "未完成图片": {
+    "en": "Unfinished image",
+    "fr": "Image non terminée"
+  },
+  "已完成 PDF": {
+    "en": "PDF completed",
+    "fr": "PDF terminé"
+  },
+  "未完成 PDF，已保留页面素材": {
+    "en": "Unfinished PDF, page assets kept",
+    "fr": "PDF non terminé, ressources des pages conservées"
+  },
+  "未生成（未完成，不生成占位版）": {
+    "en": "Not generated (unfinished, no placeholder version created)",
+    "fr": "Non généré (non terminé, aucune version de substitution créée)"
+  },
+  "图片翻译失败，未生成译图；已保留源图、页面素材和报告。": {
+    "en": "Image translation failed and no translated image was created. The source image, page assets and report have been kept.",
+    "fr": "La traduction de l'image a échoué et aucune image traduite n'a été créée. L'image source, les ressources de page et le rapport ont été conservés."
+  },
+  "全部页面生成失败，未生成译文 PDF；已保留源页、失败页素材和报告。": {
+    "en": "All pages failed, so no translated PDF was created. The source pages, failed-page assets and report have been kept.",
+    "fr": "Toutes les pages ont échoué : aucun PDF traduit n'a été créé. Les pages source, les ressources des pages en échec et le rapport ont été conservés."
+  },
+  "首个错误：{0}": {
+    "en": "First error: {0}",
+    "fr": "Première erreur : {0}"
+  },
+  "尚未处理任何页面": {
+    "en": "No pages processed yet",
+    "fr": "Aucune page traitée pour l'instant"
+  },
+  "全部页面": {
+    "en": "All pages",
+    "fr": "Toutes les pages"
+  },
+  "# PDF 翻译报告": {
+    "en": "# PDF translation report",
+    "fr": "# Rapport de traduction PDF"
+  },
+  "- 结束原因：{0}": {
+    "en": "- Reason for ending: {0}",
+    "fr": "- Motif de fin : {0}"
+  },
+  "- 目标语言：{0}": {
+    "en": "- Target language: {0}",
+    "fr": "- Langue cible : {0}"
+  },
+  "- 总页数：{0}": {
+    "en": "- Total pages: {0}",
+    "fr": "- Nombre total de pages : {0}"
+  },
+  "- 已完成 PDF 文件：{0}": {
+    "en": "- Completed PDF files: {0}",
+    "fr": "- Fichiers PDF terminés : {0}"
+  },
+  "- 未完成 PDF 文件：{0}": {
+    "en": "- Unfinished PDF files: {0}",
+    "fr": "- Fichiers PDF non terminés : {0}"
+  },
+  "- 已完成图片文件：{0}": {
+    "en": "- Completed image files: {0}",
+    "fr": "- Fichiers image terminés : {0}"
+  },
+  "- 未完成图片文件：{0}": {
+    "en": "- Unfinished image files: {0}",
+    "fr": "- Fichiers image non terminés : {0}"
+  },
+  "- 已生成高清 PDF：{0}": {
+    "en": "- High-quality PDFs generated: {0}",
+    "fr": "- PDF haute qualité générés : {0}"
+  },
+  "- 已生成压缩 PDF：{0}": {
+    "en": "- Compressed PDFs generated: {0}",
+    "fr": "- PDF compressés générés : {0}"
+  },
+  "- 已生成译图：{0}": {
+    "en": "- Translated images generated: {0}",
+    "fr": "- Images traduites générées : {0}"
+  },
+  "- 压缩输出：{0}": {
+    "en": "- Compressed output: {0}",
+    "fr": "- Sortie compressée : {0}"
+  },
+  "- 失败占位页：{0}": {
+    "en": "- Failed (placeholder) pages: {0}",
+    "fr": "- Pages en échec (substitution) : {0}"
+  },
+  "- 大幅面页（未翻译，原样保留）：{0}": {
+    "en": "- Oversized pages (not translated, kept as is): {0}",
+    "fr": "- Pages grand format (non traduites, conservées telles quelles) : {0}"
+  },
+  "- 自动修正比例的页：{0}": {
+    "en": "- Pages with aspect ratio corrected automatically: {0}",
+    "fr": "- Pages aux proportions corrigées automatiquement : {0}"
+  },
+  "- 重试次数：{0}": {
+    "en": "- Retries: {0}",
+    "fr": "- Nouvelles tentatives : {0}"
+  },
+  "- 逐页审核：{0}": {
+    "en": "- Page-by-page review: {0}",
+    "fr": "- Vérification page par page : {0}"
+  },
+  "- 审核通过页：{0}": {
+    "en": "- Pages that passed review: {0}",
+    "fr": "- Pages validées : {0}"
+  },
+  "- 审核修复页：{0}": {
+    "en": "- Pages fixed after review: {0}",
+    "fr": "- Pages corrigées après vérification : {0}"
+  },
+  "- 审核未通过页：{0}": {
+    "en": "- Pages that failed review: {0}",
+    "fr": "- Pages non validées : {0}"
+  },
+  "- 审核重试次数：{0}": {
+    "en": "- Review retries: {0}",
+    "fr": "- Nouvelles tentatives de vérification : {0}"
+  },
+  "- 审核轻微建议：{0}": {
+    "en": "- Minor review suggestions: {0}",
+    "fr": "- Suggestions mineures de la vérification : {0}"
+  },
+  "- 因模型繁忙而降速的次数：{0}": {
+    "en": "- Times slowed down because the model was busy: {0}",
+    "fr": "- Ralentissements dus à un modèle surchargé : {0}"
+  },
+  "- 保留部分素材：{0}": {
+    "en": "- Partial assets kept: {0}",
+    "fr": "- Ressources partielles conservées : {0}"
+  },
+  "- 页面素材目录：{0}": {
+    "en": "- Page assets folder: {0}",
+    "fr": "- Dossier des ressources de page : {0}"
+  },
+  "## 文件明细": {
+    "en": "## File details",
+    "fr": "## Détail des fichiers"
+  },
+  "已完成译图": {
+    "en": "Translated image completed",
+    "fr": "Image traduite terminée"
+  },
+  "未完成图片，已保留页面素材": {
+    "en": "Unfinished image, page assets kept",
+    "fr": "Image non terminée, ressources de page conservées"
+  },
+  "未生成（未完成，不生成失败译图）": {
+    "en": "Not generated (unfinished, no failed image created)",
+    "fr": "Non générée (non terminée, aucune image d'échec créée)"
+  },
+  "全部页面因幅面过大被跳过，未翻译": {
+    "en": "All pages skipped as oversized; nothing translated",
+    "fr": "Toutes les pages ont été ignorées car trop grandes ; rien n'a été traduit"
+  },
+  "{0} 页自动检查发现问题，待复核": {
+    "en": "{0} {0|page|pages} flagged by automatic checks, needs review",
+    "fr": "{0} {0|page signalée|pages signalées} par les contrôles automatiques, à vérifier"
+  },
+  "压缩版生成失败": {
+    "en": "Compressed version could not be generated",
+    "fr": "Échec de la génération de la version compressée"
+  },
+  "用户结束了任务": {
+    "en": "Task ended by user",
+    "fr": "Tâche terminée par l'utilisateur"
+  },
+  "用户停止了任务": {
+    "en": "Task stopped by user",
+    "fr": "Tâche arrêtée par l'utilisateur"
+  },
+  "出错失败": {
+    "en": "Failed with an error",
+    "fr": "Échec suite à une erreur"
+  },
+  "已完成，有页面需要复核": {
+    "en": "Completed, some pages need review",
+    "fr": "Terminée, certaines pages sont à vérifier"
+  },
+  "正常完成": {
+    "en": "Completed normally",
+    "fr": "Terminée normalement"
+  },
+  "未命名 PDF": {
+    "en": "Untitled PDF",
+    "fr": "PDF sans titre"
+  },
+  "- 类型：{0}": {
+    "en": "- Type: {0}",
+    "fr": "- Type : {0}"
+  },
+  "- 源{0}：{1}": {
+    "en": "- Source ({0}): {1}",
+    "fr": "- Source ({0}) : {1}"
+  },
+  "- 高清 PDF：{0}": {
+    "en": "- High-quality PDF: {0}",
+    "fr": "- PDF haute qualité : {0}"
+  },
+  "- 压缩 PDF：{0}": {
+    "en": "- Compressed PDF: {0}",
+    "fr": "- PDF compressé : {0}"
+  },
+  "- 译图：{0}": {
+    "en": "- Translated image: {0}",
+    "fr": "- Image traduite : {0}"
+  },
+  "- 模型输出格式：{0}": {
+    "en": "- Model output format: {0}",
+    "fr": "- Format de sortie du modèle : {0}"
+  },
+  "- 源文件体积：{0}": {
+    "en": "- Source file size: {0}",
+    "fr": "- Taille du fichier source : {0}"
+  },
+  "- 高清版体积：{0}": {
+    "en": "- High-quality version size: {0}",
+    "fr": "- Taille de la version haute qualité : {0}"
+  },
+  "- 压缩版体积：{0}": {
+    "en": "- Compressed version size: {0}",
+    "fr": "- Taille de la version compressée : {0}"
+  },
+  "- 页数：{0}": {
+    "en": "- Pages: {0}",
+    "fr": "- Pages : {0}"
+  },
+  "- 已生成页面：{0}": {
+    "en": "- Pages generated: {0}",
+    "fr": "- Pages générées : {0}"
+  },
+  "- 已连续处理到页码：{0}": {
+    "en": "- Processed without gaps up to page: {0}",
+    "fr": "- Traitement continu jusqu'à la page : {0}"
+  },
+  "- 未开始页面：{0}": {
+    "en": "- Pages not started: {0}",
+    "fr": "- Pages non commencées : {0}"
+  },
+  "- 源{0}素材：{1}": {
+    "en": "- Source assets ({0}): {1}",
+    "fr": "- Ressources source ({0}) : {1}"
+  },
+  "- 译后{0}素材：{1}": {
+    "en": "- Translated assets ({0}): {1}",
+    "fr": "- Ressources traduites ({0}) : {1}"
+  },
+  "- 大幅面页处理：本文件 {0} 页判定为大幅面，将原样保留；{1} 页参与翻译": {
+    "en": "- Oversized pages: {0} {0|page|pages} in this file detected as oversized and kept as is; {1} {1|page|pages} translated",
+    "fr": "- Pages grand format : {0} {0|page détectée|pages détectées} comme grand format dans ce fichier et {0|conservée telle quelle|conservées telles quelles} ; {1} {1|page traduite|pages traduites}"
+  },
+  "- 自动检查发现问题、待复核的页：{0}": {
+    "en": "- Pages flagged by automatic checks, needing review: {0}",
+    "fr": "- Pages signalées par les contrôles automatiques, à vérifier : {0}"
+  },
+  "- 补白边保持比例的页：{0}": {
+    "en": "- Pages padded with margins to keep the aspect ratio: {0}",
+    "fr": "- Pages complétées de marges pour conserver les proportions : {0}"
+  },
+  "- 因页面过大降低清晰度的页：{0}": {
+    "en": "- Pages rendered at lower resolution because they were too large: {0}",
+    "fr": "- Pages rendues en résolution réduite car trop grandes : {0}"
+  },
+  "- 审核候选图：{0}": {
+    "en": "- Review candidate images: {0}",
+    "fr": "- Images candidates à la vérification : {0}"
+  },
+  "- 错误：{0}": {
+    "en": "- Error: {0}",
+    "fr": "- Erreur : {0}"
+  },
+  "- 压缩提示：{0}": {
+    "en": "- Compression note: {0}",
+    "fr": "- Remarque sur la compression : {0}"
+  },
+  "是": {
+    "en": "Yes",
+    "fr": "Oui"
+  },
+  "否": {
+    "en": "No",
+    "fr": "Non"
+  },
+  "| 页码 | 状态 | 审核 | 失败页编号 | 摘要 | 原始页图像 | 译后页图像 |": {
+    "en": "| Page | Status | Review | Failed page no. | Summary | Source page image | Translated page image |",
+    "fr": "| Page | Statut | Vérification | N° de page en échec | Résumé | Image de la page source | Image de la page traduite |"
+  },
+  "整份文件": {
+    "en": "Whole file",
+    "fr": "Fichier entier"
+  },
+  "全部页面因幅面过大跳过，未翻译": {
+    "en": "All pages skipped as oversized; nothing translated",
+    "fr": "Toutes les pages ignorées car trop grandes ; rien n'a été traduit"
+  },
+  "；轻微建议：": {
+    "en": "; minor suggestions: ",
+    "fr": " ; suggestions mineures : "
+  },
+  "图片文件": {
+    "en": "Image file",
+    "fr": "Fichier image"
+  },
+  "审核未通过，占位待人工复核": {
+    "en": "Failed review; placeholder awaiting manual review",
+    "fr": "Vérification non réussie ; page de substitution à vérifier manuellement"
+  },
+  "图片": {
+    "en": "Image",
+    "fr": "Image"
+  },
+  "页": {
+    "en": "Page",
+    "fr": "Page"
+  },
+  "已自动修正页面比例": {
+    "en": "Page aspect ratio corrected automatically",
+    "fr": "Proportions de la page corrigées automatiquement"
+  },
+  "自动检查发现问题，待复核": {
+    "en": "Flagged by automatic checks, needs review",
+    "fr": "Signalée par les contrôles automatiques, à vérifier"
+  },
+  "＋ 自定义语言": {
+    "en": "+ Custom language",
+    "fr": "+ Langue personnalisée"
+  },
+  "英文": {
+    "en": "English",
+    "fr": "Anglais"
+  },
+  "简体中文": {
+    "en": "Simplified Chinese",
+    "fr": "Chinois simplifié"
+  },
+  "繁體中文": {
+    "en": "Traditional Chinese",
+    "fr": "Chinois traditionnel"
+  },
+  "法文": {
+    "en": "French",
+    "fr": "Français"
+  },
+  "德文": {
+    "en": "German",
+    "fr": "Allemand"
+  },
+  "阿拉伯语": {
+    "en": "Arabic",
+    "fr": "Arabe"
+  },
+  "越南语": {
+    "en": "Vietnamese",
+    "fr": "Vietnamien"
+  },
+  "西班牙语": {
+    "en": "Spanish",
+    "fr": "Espagnol"
+  },
+  "葡萄牙语": {
+    "en": "Portuguese",
+    "fr": "Portugais"
+  },
+  "日语": {
+    "en": "Japanese",
+    "fr": "Japonais"
+  },
+  "韩语": {
+    "en": "Korean",
+    "fr": "Coréen"
+  },
+  "柬埔寨语（高棉语）": {
+    "en": "Cambodian (Khmer)",
+    "fr": "Cambodgien (khmer)"
+  },
+  "菲律宾语（他加禄语）": {
+    "en": "Filipino (Tagalog)",
+    "fr": "Philippin (tagalog)"
+  },
+  "印度尼西亚语": {
+    "en": "Indonesian",
+    "fr": "Indonésien"
+  },
+  "马来语": {
+    "en": "Malay",
+    "fr": "Malais"
+  },
+  "泰语": {
+    "en": "Thai",
+    "fr": "Thaï"
+  },
+  "波斯语": {
+    "en": "Persian",
+    "fr": "Persan"
+  },
+  "荷兰语": {
+    "en": "Dutch",
+    "fr": "Néerlandais"
+  },
+  "缅甸语": {
+    "en": "Burmese",
+    "fr": "Birman"
+  },
+  "汉语": {
+    "en": "Chinese",
+    "fr": "Chinois"
+  },
+  "汉文": {
+    "en": "Chinese",
+    "fr": "Chinois"
+  },
+  "华语": {
+    "en": "Chinese",
+    "fr": "Chinois"
+  },
+  "普通话": {
+    "en": "Mandarin Chinese",
+    "fr": "Chinois mandarin"
+  },
+  "国语": {
+    "en": "Mandarin Chinese",
+    "fr": "Chinois mandarin"
+  },
+  "中国话": {
+    "en": "Chinese",
+    "fr": "Chinois"
+  },
+  "中国语": {
+    "en": "Chinese",
+    "fr": "Chinois"
+  },
+  "英语": {
+    "en": "English",
+    "fr": "Anglais"
+  },
+  "法语": {
+    "en": "French",
+    "fr": "Français"
+  },
+  "德语": {
+    "en": "German",
+    "fr": "Allemand"
+  },
+  "阿语": {
+    "en": "Arabic",
+    "fr": "Arabe"
+  },
+  "阿文": {
+    "en": "Arabic",
+    "fr": "Arabe"
+  },
+  "越语": {
+    "en": "Vietnamese",
+    "fr": "Vietnamien"
+  },
+  "越文": {
+    "en": "Vietnamese",
+    "fr": "Vietnamien"
+  },
+  "西语": {
+    "en": "Spanish",
+    "fr": "Espagnol"
+  },
+  "西文": {
+    "en": "Spanish",
+    "fr": "Espagnol"
+  },
+  "葡语": {
+    "en": "Portuguese",
+    "fr": "Portugais"
+  },
+  "葡文": {
+    "en": "Portuguese",
+    "fr": "Portugais"
+  },
+  "日文": {
+    "en": "Japanese",
+    "fr": "Japonais"
+  },
+  "日本语": {
+    "en": "Japanese",
+    "fr": "Japonais"
+  },
+  "韩文": {
+    "en": "Korean",
+    "fr": "Coréen"
+  },
+  "韩国语": {
+    "en": "Korean",
+    "fr": "Coréen"
+  },
+  "朝鲜语": {
+    "en": "Korean",
+    "fr": "Coréen"
+  },
+  "柬埔寨语": {
+    "en": "Cambodian",
+    "fr": "Cambodgien"
+  },
+  "高棉语": {
+    "en": "Khmer",
+    "fr": "Khmer"
+  },
+  "菲律宾语": {
+    "en": "Filipino",
+    "fr": "Philippin"
+  },
+  "他加禄语": {
+    "en": "Tagalog",
+    "fr": "Tagalog"
+  },
+  "印尼语": {
+    "en": "Indonesian",
+    "fr": "Indonésien"
+  },
+  "马来文": {
+    "en": "Malay",
+    "fr": "Malais"
+  },
+  "泰文": {
+    "en": "Thai",
+    "fr": "Thaï"
+  },
+  "波斯文": {
+    "en": "Persian",
+    "fr": "Persan"
+  },
+  "法尔西语": {
+    "en": "Farsi",
+    "fr": "Farsi"
+  },
+  "荷语": {
+    "en": "Dutch",
+    "fr": "Néerlandais"
+  },
+  "荷文": {
+    "en": "Dutch",
+    "fr": "Néerlandais"
+  },
+  "缅语": {
+    "en": "Burmese",
+    "fr": "Birman"
+  },
+  "请输入自定义语言名称。": {
+    "en": "Enter a name for the custom language.",
+    "fr": "Saisissez un nom pour la langue personnalisée."
+  },
+  "自定义语言名称不能超过 {0} 个字符。": {
+    "en": "The custom language name cannot exceed {0} characters.",
+    "fr": "Le nom de la langue personnalisée ne peut pas dépasser {0} caractères."
+  },
+  "该名称与内置操作项冲突，请使用其他名称。": {
+    "en": "This name conflicts with a built-in option. Choose another name.",
+    "fr": "Ce nom est en conflit avec une option intégrée. Choisissez-en un autre."
+  },
+  "系统已将该语言识别为：{0}。您输入的是：{1}。无需将其添加为自定义语言。": {
+    "en": "This language is already recognized as: {0}. You entered: {1}. It does not need to be added as a custom language.",
+    "fr": "Cette langue est déjà reconnue comme : {0}. Vous avez saisi : {1}. Inutile de l'ajouter comme langue personnalisée."
+  },
+  "该自定义语言已存在：{0}。您输入的是：{1}。请勿重复添加。": {
+    "en": "This custom language already exists: {0}. You entered: {1}. Do not add it again.",
+    "fr": "Cette langue personnalisée existe déjà : {0}. Vous avez saisi : {1}. Ne l'ajoutez pas une seconde fois."
+  },
+  "自定义语言名称不能为空": {
+    "en": "Custom language name cannot be empty",
+    "fr": "Le nom de la langue personnalisée ne peut pas être vide"
+  },
+  "该语言已包含在内置列表中：{0}。您输入的是：{1}。请从下拉列表中选择。": {
+    "en": "This language is already in the built-in list: {0}. You entered: {1}. Select it from the drop-down list.",
+    "fr": "Cette langue figure déjà dans la liste intégrée : {0}. Vous avez saisi : {1}. Sélectionnez-la dans la liste déroulante."
+  },
+  "自动识别必须先解析为实际源语言，不能用于记忆库语言对。": {
+    "en": "Auto-detect must be resolved to an actual source language first; it cannot be used as a translation memory language pair.",
+    "fr": "La détection automatique doit d'abord être résolue en une langue source réelle ; elle ne peut pas servir de paire de langues pour la mémoire de traduction."
+  },
+  "源语言和目标语言不能为空。": {
+    "en": "Source and target languages cannot be empty.",
+    "fr": "Les langues source et cible ne peuvent pas être vides."
+  },
+  "自动识别": {
+    "en": "Auto-detect",
+    "fr": "Détection automatique"
+  },
+  "自动检测": {
+    "en": "Auto-detect",
+    "fr": "Détection automatique"
+  },
+  "{0} 等 {1} 个文件": {
+    "en": "{0} and others ({1} files)",
+    "fr": "{0} et autres ({1} fichiers)"
+  },
+  "{0} 个文件": {
+    "en": "{0} {0|file|files}",
+    "fr": "{0} {0|fichier|fichiers}"
+  },
+  "同类翻译已有任务正在进行（包括已暂停和正在停止的任务），请待其结束后再开始。": {
+    "en": "A task of this type is already in progress (including paused or stopping tasks). Wait for it to finish before starting a new one.",
+    "fr": "Une tâche de ce type est déjà en cours (y compris en pause ou en cours d'arrêt). Attendez qu'elle se termine avant d'en lancer une autre."
+  },
+  "请先选择要翻译的文件或文件夹。": {
+    "en": "Select a file or folder to translate first.",
+    "fr": "Sélectionnez d'abord un fichier ou un dossier à traduire."
+  },
+  "找不到「{0}」，可能已被移动或删除。": {
+    "en": "Could not find “{0}”. It may have been moved or deleted.",
+    "fr": "Impossible de trouver « {0} ». Il a peut-être été déplacé ou supprimé."
+  },
+  "源语言必须是内置语言或自动识别；自定义语言只能作为目标语言。": {
+    "en": "The source language must be a built-in language or Auto-detect; custom languages can only be used as target languages.",
+    "fr": "La langue source doit être une langue intégrée ou la détection automatique ; les langues personnalisées ne peuvent servir que de langue cible."
+  },
+  "未找到可翻译的文件，请选择其他文件或文件夹，或检查文件格式。": {
+    "en": "No translatable files were found. Choose another file or folder, or check the file format.",
+    "fr": "Aucun fichier traduisible n'a été trouvé. Choisissez un autre fichier ou dossier, ou vérifiez le format du fichier."
+  },
+  "同类翻译已有任务正在进行，请待其结束后再开始。": {
+    "en": "A task of this type is already in progress. Wait for it to finish before starting a new one.",
+    "fr": "Une tâche de ce type est déjà en cours. Attendez qu'elle se termine avant d'en lancer une autre."
+  },
+  "确认后正在运行的任务发生了变化，请重新点击开始。": {
+    "en": "The running tasks changed after you confirmed. Click Start again.",
+    "fr": "Les tâches en cours ont changé depuis votre confirmation. Cliquez à nouveau sur Lancer."
+  },
+  "此任务不支持暂停。": {
+    "en": "This task cannot be paused.",
+    "fr": "Cette tâche ne peut pas être mise en pause."
+  },
+  "当前任务不支持继续。": {
+    "en": "This task cannot be resumed.",
+    "fr": "Cette tâche ne peut pas être reprise."
+  },
+  "此任务暂停后无法直接结束，请点击「停止」。": {
+    "en": "This task cannot be ended directly while paused. Click “Stop”.",
+    "fr": "Cette tâche ne peut pas être terminée directement pendant la pause. Cliquez sur « Arrêter »."
+  },
+  "此 PDF 任务不支持撤回已安排的单页操作。": {
+    "en": "This PDF task does not support withdrawing a queued page action.",
+    "fr": "Cette tâche PDF ne permet pas d'annuler une action de page programmée."
+  },
+  "此页只能选择「重新生成」或「跳过」。": {
+    "en": "For this page, you can only choose “Regenerate” or “Skip”.",
+    "fr": "Pour cette page, vous ne pouvez choisir que « Régénérer » ou « Passer »."
+  },
+  "此任务的逐页记录已释放，无法再重新生成单页。": {
+    "en": "This task's page-by-page records have been released, so individual pages can no longer be regenerated.",
+    "fr": "Les données page par page de cette tâche ont été libérées : il n'est plus possible de régénérer une page."
+  },
+  "此任务的逐页记录已释放，无法再切换回上一版。": {
+    "en": "This task's page-by-page records have been released, so you can no longer switch back to the previous version.",
+    "fr": "Les données page par page de cette tâche ont été libérées : il n'est plus possible de revenir à la version précédente."
+  },
+  "只有 PDF 与图片翻译任务有逐页审核记录。": {
+    "en": "Only PDF & image translation tasks have page-by-page review records.",
+    "fr": "Seules les tâches de traduction PDF et images ont un historique de vérification page par page."
+  },
+  "此 PDF 任务没有逐页审核记录。": {
+    "en": "This PDF task has no page-by-page review records.",
+    "fr": "Cette tâche PDF n'a pas d'historique de vérification page par page."
+  },
+  "本次确认已过期，请重新点击开始。": {
+    "en": "This confirmation has expired. Click Start again.",
+    "fr": "Cette confirmation a expiré. Cliquez à nouveau sur Lancer."
+  },
+  "确认后任务设置已更改，请重新点击开始。": {
+    "en": "The task settings changed after you confirmed. Click Start again.",
+    "fr": "Les paramètres de la tâche ont changé depuis votre confirmation. Cliquez à nouveau sur Lancer."
+  },
+  "此任务将与正在运行的任务共用同一条模型连接，请确认后再开始。": {
+    "en": "This task will share a model connection with a task that is already running. Confirm before starting.",
+    "fr": "Cette tâche partagera une connexion de modèle avec une tâche déjà en cours. Confirmez avant de lancer."
+  },
+  "请先选择要清洗的语言方向。": {
+    "en": "Select the language direction to clean up first.",
+    "fr": "Sélectionnez d'abord la direction de langue à nettoyer."
+  },
+  "语言对 {0}": {
+    "en": "Language pair {0}",
+    "fr": "Paire de langues {0}"
+  },
+  "任务未能开始，请稍后重新点击开始。": {
+    "en": "The task could not start. Click Start again in a moment.",
+    "fr": "La tâche n'a pas pu démarrer. Cliquez à nouveau sur Lancer dans un instant."
+  },
+  "两个任务共用同一条模型连接，可能出现变慢、排队或超时，且均会计费。": {
+    "en": "The two tasks share one model connection. They may slow down, queue or time out, and both will be billed.",
+    "fr": "Les deux tâches partagent une même connexion de modèle : elles peuvent ralentir, attendre leur tour ou expirer, et les deux seront facturées."
+  },
+  "任务历史无法写入，暂时无法清空记录。": {
+    "en": "Task history cannot be written at the moment, so records cannot be cleared.",
+    "fr": "L'historique des tâches ne peut pas être écrit pour le moment : impossible de vider l'historique."
+  },
+  "任务仍在运行，请先停止，再删除这条记录。": {
+    "en": "The task is still running. Stop it before deleting this record.",
+    "fr": "La tâche est toujours en cours. Arrêtez-la avant de supprimer cet enregistrement."
+  },
+  "任务历史无法写入，暂时无法删除记录。": {
+    "en": "Task history cannot be written at the moment, so records cannot be deleted.",
+    "fr": "L'historique des tâches ne peut pas être écrit pour le moment : impossible de supprimer l'enregistrement."
+  },
+  "任务当前无法暂停。": {
+    "en": "The task cannot be paused at the moment.",
+    "fr": "La tâche ne peut pas être mise en pause pour le moment."
+  },
+  "任务已结束，无法继续。": {
+    "en": "The task has already ended and cannot be resumed.",
+    "fr": "La tâche est déjà terminée et ne peut pas être reprise."
+  },
+  "只有已暂停的任务可以继续。": {
+    "en": "Only paused tasks can be resumed.",
+    "fr": "Seules les tâches en pause peuvent être reprises."
+  },
+  "只有已暂停的任务可以结束。": {
+    "en": "Only paused tasks can be ended.",
+    "fr": "Seules les tâches en pause peuvent être terminées."
+  },
+  "任务已结束，无法再进行单页操作。": {
+    "en": "The task has ended; single-page actions are no longer available.",
+    "fr": "La tâche est terminée : les actions sur une page ne sont plus possibles."
+  },
+  "只有已暂停的 PDF 与图片任务可以单独处理某一页。": {
+    "en": "Only paused PDF & image tasks allow working on a single page.",
+    "fr": "Seules les tâches PDF et images en pause permettent d'agir sur une page précise."
+  },
+  "应用正在关闭，请重新打开后再操作。": {
+    "en": "The app is closing. Reopen it and try again.",
+    "fr": "L'application est en cours de fermeture. Rouvrez-la puis réessayez."
+  },
+  "任务尚未结束；运行中的任务请先暂停，再进行单页操作。": {
+    "en": "The task has not ended yet. Pause the running task before acting on a single page.",
+    "fr": "La tâche n'est pas terminée. Mettez-la en pause avant d'agir sur une page précise."
+  },
+  "有 PDF 与图片翻译任务正在进行，请待其结束后再重新生成此页。": {
+    "en": "A PDF & image translation task is in progress. Wait for it to finish before regenerating this page.",
+    "fr": "Une tâche de traduction PDF et images est en cours. Attendez qu'elle se termine pour régénérer cette page."
+  },
+  "此任务正在将一页切换回上一版，请稍候几秒再删除此记录。": {
+    "en": "This task is switching a page back to its previous version. Wait a few seconds before deleting this record.",
+    "fr": "Cette tâche est en train de rétablir la version précédente d'une page. Patientez quelques secondes avant de supprimer cet enregistrement."
+  },
+  "此任务正在重新生成某一页，请待其完成后再删除此记录。": {
+    "en": "This task is regenerating a page. Wait for it to finish before deleting this record.",
+    "fr": "Cette tâche est en train de régénérer une page. Attendez la fin avant de supprimer cet enregistrement."
+  },
+  "应用中途关闭，任务未完成。已生成的文件和报告仍保留在输出目录中，可重新开始翻译。": {
+    "en": "The app closed before the task finished. Files and reports already generated remain in the output folder, and you can start the translation again.",
+    "fr": "L'application s'est fermée avant la fin de la tâche. Les fichiers et rapports déjà générés restent dans le dossier de sortie ; vous pouvez relancer la traduction."
+  },
+  "此任务正在将一页切换回上一版，即将完成，请稍候再重新生成。": {
+    "en": "This task is switching a page back to its previous version. It is almost done; wait a moment before regenerating.",
+    "fr": "Cette tâche est en train de rétablir la version précédente d'une page. L'opération est presque terminée ; patientez un instant avant de régénérer."
+  },
+  "此任务已有一页正在重新生成，请待其完成后再操作下一页。": {
+    "en": "A page of this task is already being regenerated. Wait for it to finish before working on the next page.",
+    "fr": "Une page de cette tâche est déjà en cours de régénération. Attendez la fin avant de passer à la suivante."
+  },
+  "此页未能开始重新生成，请稍后重试。": {
+    "en": "Could not start regenerating this page. Try again later.",
+    "fr": "Impossible de lancer la régénération de cette page. Réessayez plus tard."
+  },
+  "此任务正在将另一页切换回上一版，即将完成，请稍候再操作。": {
+    "en": "This task is switching another page back to its previous version. It is almost done; wait a moment and try again.",
+    "fr": "Cette tâche est en train de rétablir la version précédente d'une autre page. L'opération est presque terminée ; patientez un instant, puis réessayez."
+  },
+  "此任务有一页正在重新生成，请待其完成后再切换回上一版。": {
+    "en": "A page of this task is being regenerated. Wait for it to finish before switching back to the previous version.",
+    "fr": "Une page de cette tâche est en cours de régénération. Attendez la fin avant de revenir à la version précédente."
+  },
+  "翻译意外中止，请重试。": {
+    "en": "The translation ended unexpectedly. Try again.",
+    "fr": "La traduction s'est arrêtée de manière inattendue. Réessayez."
+  },
+  "等待关闭超时，单页操作尚未确认结束。": {
+    "en": "Timed out while waiting to close; the single-page action has not confirmed it finished.",
+    "fr": "Délai d'attente de fermeture dépassé : l'action sur la page n'a pas confirmé sa fin."
+  },
+  "任务运行时发生意外问题，请重试或查看运行日志。": {
+    "en": "An unexpected problem occurred while the task was running. Try again or check the activity log.",
+    "fr": "Un problème inattendu est survenu pendant la tâche. Réessayez ou consultez le journal d'activité."
+  },
+  "任务因意外问题未能启动，请重试。": {
+    "en": "The task could not start because of an unexpected problem. Try again.",
+    "fr": "La tâche n'a pas pu démarrer à cause d'un problème inattendu. Réessayez."
+  },
+  "文档翻译模型": {
+    "en": "Document translation model",
+    "fr": "Modèle de traduction de documents"
+  },
+  "文本翻译模型": {
+    "en": "Text translation model",
+    "fr": "Modèle de traduction de texte"
+  },
+  "记忆库清洗模型": {
+    "en": "Memory cleanup model",
+    "fr": "Modèle de nettoyage de la mémoire"
+  },
+  "独立配置": {
+    "en": "Configure separately",
+    "fr": "Configuration indépendante"
+  },
+  "跟随文档翻译模型": {
+    "en": "Same as document translation model",
+    "fr": "Identique au modèle de traduction de documents"
+  },
+  "跟随文本翻译模型": {
+    "en": "Same as text translation model",
+    "fr": "Identique au modèle de traduction de texte"
+  },
+  "跟随记忆库清洗模型": {
+    "en": "Same as memory cleanup model",
+    "fr": "Identique au modèle de nettoyage de la mémoire"
+  },
+  "跟随 PDF 与图片翻译模型": {
+    "en": "Same as PDF & image translation model",
+    "fr": "Identique au modèle de traduction PDF et images"
+  },
+  "跟随图像翻译模型": {
+    "en": "Same as image translation model",
+    "fr": "Identique au modèle de traduction d'images"
+  },
+  "跟随 PDF 与图片审核模型": {
+    "en": "Same as PDF & image review model",
+    "fr": "Identique au modèle de vérification PDF et images"
+  },
+  "跟随图像翻译审核模型": {
+    "en": "Same as image translation review model",
+    "fr": "Identique au modèle de vérification des images"
+  },
+  "跟随文本翻译（Excel / Word / CAD）": {
+    "en": "Same as text translation (Excel / Word / CAD)",
+    "fr": "Identique à la traduction de texte (Excel / Word / CAD)"
+  },
+  "跟随文档翻译（Excel / Word / CAD）": {
+    "en": "Same as text translation (Excel / Word / CAD)",
+    "fr": "Identique à la traduction de texte (Excel / Word / CAD)"
+  },
+  "跟随图像翻译": {
+    "en": "Same as image translation",
+    "fr": "Identique à la traduction d'images"
+  },
+  "跟随PDF 与图片翻译": {
+    "en": "Same as image translation",
+    "fr": "Identique à la traduction d'images"
+  },
+  "跟随图像翻译审核": {
+    "en": "Same as image translation review",
+    "fr": "Identique à la vérification des images"
+  },
+  "跟随PDF 与图片审核": {
+    "en": "Same as image translation review",
+    "fr": "Identique à la vérification des images"
+  },
+  "翻译文字": {
+    "en": "text translation",
+    "fr": "la traduction de texte"
+  },
+  "生成图片": {
+    "en": "image generation",
+    "fr": "la génération d'images"
+  },
+  "看图审核": {
+    "en": "image review",
+    "fr": "la vérification d'images"
+  },
+  "{0}不能跟随{1}，请改为独立配置。": {
+    "en": "{0} cannot use the same settings as {1}. Configure it separately instead.",
+    "fr": "{0} ne peut pas reprendre la configuration de {1}. Configurez-le de façon indépendante."
+  },
+  "跟随来源不可用：{0}当前是本地模型，请改为独立云端配置。\n原因：{1}": {
+    "en": "Cannot follow this source: {0} currently uses a local model. Configure a separate cloud model instead.\nReason: {1}",
+    "fr": "Source suivie indisponible : {0} utilise actuellement un modèle local. Configurez un modèle cloud indépendant.\nMotif : {1}"
+  },
+  "所需功能": {
+    "en": "the required capability",
+    "fr": "la fonction requise"
+  },
+  "未选择的服务商": {
+    "en": "No provider selected",
+    "fr": "Aucun fournisseur sélectionné"
+  },
+  "{0}只能独立配置，不能与其他用途共用连接。\n原因：图像生成模型无法用于译文审核或文档翻译，共用连接会导致其中一方被发送到无法处理该请求的服务器。": {
+    "en": "{0} must be configured separately and cannot share a connection with other uses.\nReason: image generation models cannot be used for translation review or document translation, so sharing a connection would send one of them to a server that cannot handle it.",
+    "fr": "{0} doit être configuré de façon indépendante et ne peut pas partager sa connexion avec d'autres usages.\nMotif : les modèles de génération d'images ne servent ni à la vérification des traductions ni à la traduction de documents ; partager une connexion enverrait l'un des deux vers un serveur incapable de le traiter."
+  },
+  "{0}只能独立配置，不能与其他用途共用连接。\n原因：图像生成模型无法用于译文审核或文本翻译，共用连接会导致其中一方被发送到无法处理该请求的服务器。": {
+    "en": "{0} must be configured separately and cannot share a connection with other uses.\nReason: image generation models cannot be used for translation review or text translation, so sharing a connection would send one of them to a server that cannot handle it.",
+    "fr": "{0} doit être configuré de façon indépendante et ne peut pas partager sa connexion avec d'autres usages.\nMotif : les modèles de génération d'images ne servent ni à la vérification des traductions ni à la traduction de texte ; partager une connexion enverrait l'un des deux vers un serveur incapable de le traiter."
+  },
+  "{0}只支持云端模型。": {
+    "en": "{0} only supports cloud models.",
+    "fr": "{0} ne prend en charge que les modèles cloud."
+  },
+  "跟随来源": {
+    "en": "The followed model",
+    "fr": "Le modèle suivi"
+  },
+  "未知模型用途：{0}": {
+    "en": "Unknown model use: {0}",
+    "fr": "Usage de modèle inconnu : {0}"
+  },
+  "{0}没有可用的连接。": {
+    "en": "{0} has no available connection.",
+    "fr": "{0} n'a aucune connexion disponible."
+  },
+  "找不到要修改的连接。": {
+    "en": "Could not find the connection to edit.",
+    "fr": "Impossible de trouver la connexion à modifier."
+  },
+  "找不到要删除的连接。": {
+    "en": "Could not find the connection to delete.",
+    "fr": "Impossible de trouver la connexion à supprimer."
+  },
+  "{0}至少要保留一条连接。": {
+    "en": "{0} must keep at least one connection.",
+    "fr": "{0} doit conserver au moins une connexion."
+  },
+  "排序必须包含且只包含当前的全部连接。": {
+    "en": "The order must include all current connections, and only those.",
+    "fr": "L'ordre doit inclure toutes les connexions actuelles, et elles seules."
+  },
+  "{0}不能跟随自己，请选择其他角色或独立配置。": {
+    "en": "{0} cannot follow itself. Choose another model or configure it separately.",
+    "fr": "{0} ne peut pas se suivre lui-même. Choisissez un autre modèle ou configurez-le de façon indépendante."
+  },
+  "{0}只能使用云端模型（需要{1}），不能使用本地模型。": {
+    "en": "{0} can only use cloud models (it needs {1}), not local models.",
+    "fr": "{0} ne peut utiliser que des modèles cloud (il nécessite {1}), pas de modèle local."
+  },
+  "模型配置来源存在循环，请改为独立配置。": {
+    "en": "The model settings follow each other in a loop. Configure them separately instead.",
+    "fr": "Les configurations de modèle se suivent en boucle. Configurez-les de façon indépendante."
+  },
+  "未知连接方式。": {
+    "en": "Unknown connection type.",
+    "fr": "Type de connexion inconnu."
+  },
+  "{0}不能跟随已经跟随其他模型的{1}，请直接选择最终来源。": {
+    "en": "{0} cannot follow {1}, which itself follows another model. Choose the final source directly.",
+    "fr": "{0} ne peut pas suivre {1}, qui suit lui-même un autre modèle. Choisissez directement la source finale."
+  },
+  "记忆库清洗需要云端文本模型。": {
+    "en": "Memory cleanup needs a cloud text model.",
+    "fr": "Le nettoyage de la mémoire nécessite un modèle de texte cloud."
+  },
+  "PDF 与图片翻译需要支持图片生成的云端模型。": {
+    "en": "PDF & image translation needs a cloud model that can generate images.",
+    "fr": "La traduction PDF et images nécessite un modèle cloud capable de générer des images."
+  },
+  "图像翻译需要支持图片生成的云端模型。": {
+    "en": "Image translation needs a cloud model that can generate images.",
+    "fr": "La traduction d'images nécessite un modèle cloud capable de générer des images."
+  },
+  "PDF 与图片审核需要支持图片识别的云端模型。": {
+    "en": "PDF & image review needs a cloud model that can read images.",
+    "fr": "La vérification PDF et images nécessite un modèle cloud capable d'analyser des images."
+  },
+  "图像翻译审核需要支持图片识别的云端模型。": {
+    "en": "Image translation review needs a cloud model that can read images.",
+    "fr": "La vérification des images nécessite un modèle cloud capable d'analyser des images."
+  },
+  "系统未授权本程序控制 Office。请在「系统设置 › 隐私与安全性 › 自动化」中授权后重试。": {
+    "en": "The system has not allowed this app to control Office. Grant access in “System Settings › Privacy & Security › Automation” and try again.",
+    "fr": "Le système n'a pas autorisé cette application à contrôler Office. Accordez l'autorisation dans « Réglages Système › Confidentialité et sécurité › Automatisation », puis réessayez."
+  },
+  "本机 Office 不支持这项自动化操作。": {
+    "en": "The Office installed on this computer does not support this automation.",
+    "fr": "La version d'Office installée sur cet ordinateur ne prend pas en charge cette automatisation."
+  },
+  "本机 Office 无响应。": {
+    "en": "Office on this computer is not responding.",
+    "fr": "Office ne répond pas sur cet ordinateur."
+  },
+  "macOS 找不到可启动的 Microsoft Excel，可能是 Excel 安装或系统注册异常；请先手动打开一次 Excel，如仍失败，请修复或重新安装 Office。": {
+    "en": "macOS cannot find a Microsoft Excel app it can launch. Excel may be installed incorrectly or not registered with the system. Open Excel manually once; if it still fails, repair or reinstall Office.",
+    "fr": "macOS ne trouve aucune application Microsoft Excel à lancer. Excel est peut-être mal installé ou mal enregistré dans le système. Ouvrez Excel une fois manuellement ; si le problème persiste, réparez ou réinstallez Office."
+  },
+  "本机未安装 Microsoft Office。": {
+    "en": "Microsoft Office is not installed on this computer.",
+    "fr": "Microsoft Office n'est pas installé sur cet ordinateur."
+  },
+  "无法打开此文件，可能已损坏，或扩展名与实际格式不符。": {
+    "en": "This file cannot be opened. It may be damaged, or its extension does not match its actual format.",
+    "fr": "Impossible d'ouvrir ce fichier. Il est peut-être endommagé, ou son extension ne correspond pas à son format réel."
+  },
+  "此文件为旧版 .xls 格式，需先转换为 .xlsx 才能翻译。": {
+    "en": "This is the older .xls format. Convert it to .xlsx before translating.",
+    "fr": "Ce fichier est à l'ancien format .xls. Convertissez-le en .xlsx avant de le traduire."
+  },
+  "无法打开此文件，可能已损坏或设置了打开密码。": {
+    "en": "This file cannot be opened. It may be damaged or password-protected.",
+    "fr": "Impossible d'ouvrir ce fichier. Il est peut-être endommagé ou protégé par un mot de passe."
+  },
+  "此文件受密码保护，无法读取。请先移除密码后重试。": {
+    "en": "This file is password-protected and cannot be read. Remove the password and try again.",
+    "fr": "Ce fichier est protégé par un mot de passe et ne peut pas être lu. Retirez le mot de passe, puis réessayez."
+  },
+  "文件不存在或已被移动，请重新选择来源。": {
+    "en": "The file does not exist or has been moved. Select the source again.",
+    "fr": "Le fichier n'existe pas ou a été déplacé. Sélectionnez à nouveau la source."
+  },
+  "文件被其他程序占用，或没有读写权限。请关闭占用该文件的程序后重试。": {
+    "en": "The file is in use by another program, or you do not have permission to read or write it. Close the program using it and try again.",
+    "fr": "Le fichier est utilisé par un autre programme, ou vous n'avez pas l'autorisation de le lire ou de l'écrire. Fermez le programme qui l'utilise, puis réessayez."
+  },
+  "磁盘空间不足，无法写出结果文件。": {
+    "en": "Not enough disk space to write the output file.",
+    "fr": "Espace disque insuffisant pour écrire le fichier de sortie."
+  },
+  "无法连接网络：无法解析接口地址，请检查网络、代理以及接口地址是否正确。": {
+    "en": "Cannot connect: the API address could not be resolved. Check your network, proxy, and that the API address is correct.",
+    "fr": "Connexion impossible : l'adresse de l'API est introuvable. Vérifiez le réseau, le proxy et l'exactitude de l'adresse de l'API."
+  },
+  "安全连接校验未通过，通常是代理或安全软件拦截了加密流量。": {
+    "en": "The secure connection check failed. This is usually caused by a proxy or security software intercepting encrypted traffic.",
+    "fr": "La vérification de la connexion sécurisée a échoué. Cela vient généralement d'un proxy ou d'un logiciel de sécurité qui intercepte le trafic chiffré."
+  },
+  "接口拒绝了连接，请检查网络，以及这条连接的地址是否可用。": {
+    "en": "The API refused the connection. Check your network and that this connection's address is reachable.",
+    "fr": "L'API a refusé la connexion. Vérifiez le réseau et que l'adresse de cette connexion est accessible."
+  },
+  "模型服务响应超时，重试通常即可解决；如反复超时，多为该连接的服务端正在排队。": {
+    "en": "The model service took too long to respond. Retrying usually resolves this; repeated timeouts usually mean the service behind this connection is busy.",
+    "fr": "Le service du modèle a mis trop de temps à répondre. Une nouvelle tentative suffit souvent ; des dépassements répétés signifient en général que le service de cette connexion est saturé."
+  },
+  "接口拒绝了此 API 密钥，请在设置中检查该连接的密钥是否正确。": {
+    "en": "The API rejected this API key. Check this connection's key in Settings.",
+    "fr": "L'API a refusé cette clé API. Vérifiez la clé de cette connexion dans les paramètres."
+  },
+  "该账号的接口额度或余额不足，请充值或更换连接。": {
+    "en": "This account has run out of quota or credit. Top it up or use another connection.",
+    "fr": "Ce compte a épuisé son quota ou son crédit. Rechargez-le ou utilisez une autre connexion."
+  },
+  "接口拒绝了本次请求，可能是该 API 密钥没有此模型的访问权限。": {
+    "en": "The API rejected this request. This API key may not have access to the model.",
+    "fr": "L'API a refusé cette requête. Cette clé API n'a peut-être pas accès à ce modèle."
+  },
+  "接口上找不到此模型，请在设置中确认模型名称是否正确。": {
+    "en": "The API could not find this model. Check the model name in Settings.",
+    "fr": "L'API ne trouve pas ce modèle. Vérifiez le nom du modèle dans les paramètres."
+  },
+  "接口反馈请求过于频繁（被限流）。": {
+    "en": "The API reported too many requests (rate limited).",
+    "fr": "L'API a signalé trop de requêtes (limite de débit atteinte)."
+  },
+  "接口网关暂时异常，请稍后重试。": {
+    "en": "The API gateway is having temporary issues. Try again later.",
+    "fr": "La passerelle de l'API rencontre un problème temporaire. Réessayez plus tard."
+  },
+  "模型服务返回错误，请稍后重试。": {
+    "en": "The model service returned an error. Try again later.",
+    "fr": "Le service du modèle a renvoyé une erreur. Réessayez plus tard."
+  },
+  "Excel 复核标记": {
+    "en": "Excel review marks",
+    "fr": "Marques de vérification Excel"
+  },
+  "Word 复核标记": {
+    "en": "Word review marks",
+    "fr": "Marques de vérification Word"
+  },
+  "Word 批次与重试": {
+    "en": "Word batches & retries",
+    "fr": "Lots et nouvelles tentatives Word"
+  },
+  "Word 预处理": {
+    "en": "Word preprocessing",
+    "fr": "Prétraitement Word"
+  },
+  "PDF 参数": {
+    "en": "PDF parameters",
+    "fr": "Paramètres PDF"
+  },
+  "翻译记忆库参数": {
+    "en": "Translation memory parameters",
+    "fr": "Paramètres de la mémoire de traduction"
+  },
+  "输出选项": {
+    "en": "Output options",
+    "fr": "Options de sortie"
+  },
+  "Excel 输出选项": {
+    "en": "Excel output options",
+    "fr": "Options de sortie Excel"
+  },
+  "Word 输出选项": {
+    "en": "Word output options",
+    "fr": "Options de sortie Word"
+  },
+  "PDF 输出选项": {
+    "en": "PDF output options",
+    "fr": "Options de sortie PDF"
+  },
+  "语言设置": {
+    "en": "Language settings",
+    "fr": "Paramètres de langue"
+  },
+  "领域与提示词": {
+    "en": "Domain & prompt",
+    "fr": "Domaine et prompt"
+  },
+  "导入的文件必须是一个 JSON 对象。": {
+    "en": "The imported file must be a JSON object.",
+    "fr": "Le fichier importé doit être un objet JSON."
+  },
+  "此文件不是文档翻译配置，无法导入。模型服务的配置请在「模型服务」页导入。": {
+    "en": "This file is not a document translation configuration and cannot be imported. Import model service settings on the “Models” page.",
+    "fr": "Ce fichier n'est pas une configuration de traduction de documents et ne peut pas être importé. Importez la configuration des services de modèles depuis la page « Modèles »."
+  },
+  "此文件缺少版本号，可能不是本应用导出的文档翻译配置，请重新导出。": {
+    "en": "This file has no version number and may not be a document translation configuration exported by this app. Export it again.",
+    "fr": "Ce fichier n'a pas de numéro de version et n'est peut-être pas une configuration de traduction exportée par cette application. Exportez-la à nouveau."
+  },
+  "此文档翻译配置来自更高版本的应用，当前版本无法读取。请先将应用升级到最新版本后再导入。": {
+    "en": "This document translation configuration comes from a newer version of the app and cannot be read by this one. Update the app to the latest version, then import it.",
+    "fr": "Cette configuration de traduction provient d'une version plus récente de l'application et ne peut pas être lue par celle-ci. Mettez l'application à jour, puis importez-la."
+  },
+  "文件中没有 document 段，无可导入的内容。": {
+    "en": "The file has no “document” section, so there is nothing to import.",
+    "fr": "Le fichier ne contient pas de section « document » : rien à importer."
+  },
+  "此文件中没有可导入的文档翻译配置。": {
+    "en": "This file contains no document translation configuration to import.",
+    "fr": "Ce fichier ne contient aucune configuration de traduction de documents à importer."
+  },
+  "局部修正": {
+    "en": "Partial fix",
+    "fr": "Correction partielle"
+  },
+  "整句重译": {
+    "en": "Full sentence retranslation",
+    "fr": "Retraduction de la phrase entière"
+  },
+  "重译结果为空": {
+    "en": "The retranslation is empty",
+    "fr": "La retraduction est vide"
+  },
+  "重译结果与原文相同": {
+    "en": "The retranslation is identical to the source text",
+    "fr": "La retraduction est identique au texte source"
+  },
+  "重译结果遗漏或修改了原文中的数字：{0}": {
+    "en": "The retranslation dropped or changed numbers from the source text: {0}",
+    "fr": "La retraduction a omis ou modifié des nombres du texte source : {0}"
+  },
+  "当前翻译连接不支持自动补译": {
+    "en": "The current translation connection does not support filling in missing translations automatically",
+    "fr": "La connexion de traduction actuelle ne permet pas de compléter automatiquement les traductions"
+  },
+  "重译后仍有未翻译的部分：": {
+    "en": "Some parts are still untranslated after retranslation: ",
+    "fr": "Certaines parties restent non traduites après la retraduction : "
+  },
+  "数字加中文单位（如「2026年」）按规则不自动重译": {
+    "en": "Numbers with Chinese units (such as “2026年”) are not retranslated automatically by design",
+    "fr": "Les nombres suivis d'une unité chinoise (comme « 2026年 ») ne sont pas retraduits automatiquement, par principe"
+  },
+  "无法确定编号的写法，不交由模型推测": {
+    "en": "Could not determine how the numbering should be written, so the model was not asked to guess",
+    "fr": "Impossible de déterminer l'écriture de la numérotation ; le modèle n'a pas été autorisé à deviner"
+  },
+  "局部修正：模型未按要求的格式回复": {
+    "en": "Partial fix: the model did not reply in the required format",
+    "fr": "Correction partielle : le modèle n'a pas répondu au format demandé"
+  },
+  "修正结果未通过自动检查": {
+    "en": "The fix did not pass the automatic checks",
+    "fr": "La correction n'a pas passé les contrôles automatiques"
+  },
+  "局部修正未通过：{0}": {
+    "en": "Partial fix failed: {0}",
+    "fr": "Échec de la correction partielle : {0}"
+  },
+  "整句重译：模型未按要求的格式回复": {
+    "en": "Full sentence retranslation: the model did not reply in the required format",
+    "fr": "Retraduction de la phrase entière : le modèle n'a pas répondu au format demandé"
+  },
+  "整句重译未通过：{0}": {
+    "en": "Full sentence retranslation failed: {0}",
+    "fr": "Échec de la retraduction de la phrase entière : {0}"
+  },
+  "{0} 不支持混合语言结构化调用": {
+    "en": "{0} does not support structured mixed-language requests",
+    "fr": "{0} ne prend pas en charge les requêtes structurées multilingues"
+  },
+  "混合语言响应不是 JSON 数组": {
+    "en": "The mixed-language response is not a JSON array",
+    "fr": "La réponse multilingue n'est pas un tableau JSON"
+  },
+  "混合语言响应缺少 {0} 条结果": {
+    "en": "The mixed-language response is missing {0} {0|result|results}",
+    "fr": "Il manque {0} {0|résultat|résultats} dans la réponse multilingue"
+  },
+  "混合语言响应项不是对象": {
+    "en": "A mixed-language response item is not an object",
+    "fr": "Un élément de la réponse multilingue n'est pas un objet"
+  },
+  "混合语言响应包含未知 id：{0}": {
+    "en": "The mixed-language response contains an unknown ID: {0}",
+    "fr": "La réponse multilingue contient un identifiant inconnu : {0}"
+  },
+  "混合语言响应重复 id：{0}": {
+    "en": "The mixed-language response contains a duplicate ID: {0}",
+    "fr": "La réponse multilingue contient un identifiant en double : {0}"
+  },
+  "混合语言 action 无效：{0}": {
+    "en": "Invalid mixed-language action: {0}",
+    "fr": "Action multilingue non valide : {0}"
+  },
+  "混合语言 action={0} 缺少译文": {
+    "en": "Mixed-language action={0} is missing its translation",
+    "fr": "Action multilingue={0} sans traduction"
+  },
+  "混合语言单条解析失败，已保留原文：{0}... | {1}": {
+    "en": "Could not read a mixed-language result; source text kept: {0}... | {1}",
+    "fr": "Impossible de lire un résultat multilingue ; texte source conservé : {0}... | {1}"
+  },
+  "混合语言": {
+    "en": "Mixed-language text",
+    "fr": "Texte multilingue"
+  },
+  "混合语言批次响应无法解析，已缩小批次重试（{0} -> {1}+{2}）：{3}": {
+    "en": "Could not read the mixed-language batch response; retrying with smaller batches ({0} -> {1}+{2}): {3}",
+    "fr": "Impossible de lire la réponse du lot multilingue ; nouvel essai avec des lots plus petits ({0} -> {1}+{2}) : {3}"
+  },
+  "混合语言重试": {
+    "en": "Mixed-language retry",
+    "fr": "Nouvel essai multilingue"
+  },
+  "混合语言恢复分支失败：{0}": {
+    "en": "Mixed-language recovery failed: {0}",
+    "fr": "Échec de la reprise multilingue : {0}"
+  },
+  "请在设置里检查这条连接。": {
+    "en": "Check this connection in Settings.",
+    "fr": "Vérifiez cette connexion dans les paramètres."
+  },
+  "请至少选择一个 PDF 或图片文件。": {
+    "en": "Select at least one PDF or image file.",
+    "fr": "Sélectionnez au moins un fichier PDF ou image."
+  },
+  "请先选择 PDF 与图片翻译的目标语言。": {
+    "en": "Select the target language for PDF & image translation first.",
+    "fr": "Sélectionnez d'abord la langue cible de la traduction PDF et images."
+  },
+  "请先填写 PDF 与图片翻译模型的名称。": {
+    "en": "Enter the name of the PDF & image translation model first.",
+    "fr": "Saisissez d'abord le nom du modèle de traduction PDF et images."
+  },
+  "请先填写图像翻译模型的名称。": {
+    "en": "Enter the name of the image translation model first.",
+    "fr": "Saisissez d'abord le nom du modèle de traduction d'images."
+  },
+  "PDF 与图片翻译模型还没有填写 API 密钥。": {
+    "en": "The PDF & image translation model has no API key yet.",
+    "fr": "Aucune clé API n'a encore été saisie pour le modèle de traduction PDF et images."
+  },
+  "图像翻译模型还没有填写 API 密钥。": {
+    "en": "The image translation model has no API key yet.",
+    "fr": "Aucune clé API n'a encore été saisie pour le modèle de traduction d'images."
+  },
+  "已开启逐页审核，请先填写 PDF 与图片审核模型的名称。": {
+    "en": "Page-by-page review is on. Enter the name of the PDF & image review model first.",
+    "fr": "La vérification page par page est activée. Saisissez d'abord le nom du modèle de vérification PDF et images."
+  },
+  "已开启逐页审核，请先填写图像翻译审核模型的名称。": {
+    "en": "Page-by-page review is on. Enter the name of the image translation review model first.",
+    "fr": "La vérification page par page est activée. Saisissez d'abord le nom du modèle de vérification des images."
+  },
+  "已开启逐页审核，请先给 PDF 与图片审核模型填写 API 密钥。": {
+    "en": "Page-by-page review is on. Enter an API key for the PDF & image review model first.",
+    "fr": "La vérification page par page est activée. Saisissez d'abord une clé API pour le modèle de vérification PDF et images."
+  },
+  "已开启逐页审核，请先给图像翻译审核模型填写 API 密钥。": {
+    "en": "Page-by-page review is on. Enter an API key for the image translation review model first.",
+    "fr": "La vérification page par page est activée. Saisissez d'abord une clé API pour le modèle de vérification des images."
+  },
+  "PDF 与图片审核模型上次测试未通过；请重新测试、关闭审核，或确认继续。": {
+    "en": "The PDF & image review model failed its last test. Test it again, turn off review, or confirm that you want to continue anyway.",
+    "fr": "Le modèle de vérification PDF et images a échoué à son dernier test. Testez-le à nouveau, désactivez la vérification ou confirmez que vous souhaitez continuer."
+  },
+  "图像翻译审核模型上次测试未通过；请重新测试、关闭审核，或确认继续。": {
+    "en": "The image translation review model failed its last test. Test it again, turn off review, or confirm that you want to continue anyway.",
+    "fr": "Le modèle de vérification des images a échoué à son dernier test. Testez-le à nouveau, désactivez la vérification ou confirmez que vous souhaitez continuer."
+  },
+  "PDF 与图片翻译模型的设置不可用：{0}": {
+    "en": "The PDF & image translation model settings cannot be used: {0}",
+    "fr": "Les paramètres du modèle de traduction PDF et images sont inutilisables : {0}"
+  },
+  "图像翻译模型的设置不可用：{0}": {
+    "en": "The image translation model settings cannot be used: {0}",
+    "fr": "Les paramètres du modèle de traduction d'images sont inutilisables : {0}"
+  },
+  "PDF 与图片翻译模型": {
+    "en": "PDF & image translation model",
+    "fr": "Modèle de traduction PDF et images"
+  },
+  "图像翻译模型": {
+    "en": "Image translation model",
+    "fr": "Modèle de traduction d'images"
+  },
+  "PDF 与图片审核模型的设置不可用：{0}": {
+    "en": "The PDF & image review model settings cannot be used: {0}",
+    "fr": "Les paramètres du modèle de vérification PDF et images sont inutilisables : {0}"
+  },
+  "图像翻译审核模型的设置不可用：{0}": {
+    "en": "The image translation review model settings cannot be used: {0}",
+    "fr": "Les paramètres du modèle de vérification des images sont inutilisables : {0}"
+  },
+  "补译复核": {
+    "en": "Missing-translation check",
+    "fr": "Vérification des traductions manquantes"
+  },
+  "{0} 处改为重新翻译": {
+    "en": "{0} {0|segment|segments} will be retranslated",
+    "fr": "{0} {0|segment sera retraduit|segments seront retraduits}"
+  },
+  "（其中 {0} 处未获得确认结果，为稳妥起见重新翻译）": {
+    "en": " ({0} of them got no confirmation and will be retranslated to be safe)",
+    "fr": " (dont {0} sans confirmation, {0|retraduit|retraduits} par précaution)"
+  },
+  "（分 {0} 批）": {
+    "en": " (in {0} {0|batch|batches})",
+    "fr": " (en {0} {0|lot|lots})"
+  },
+  "  → 核对已有译文：共 {0} 处，其中 {1} 处交给模型确认{2}，{3}。": {
+    "en": "  → Checking existing translations: {0} in total, {1} sent to the model for confirmation{2}; {3}.",
+    "fr": "  → Vérification des traductions existantes : {0} au total, dont {1} soumis au modèle pour confirmation{2} ; {3}."
+  },
+  "  → 需确认的已有译文过多，超出部分的 {0} 处未交给模型，保留已有译文。": {
+    "en": "  → Too many existing translations to confirm; the extra {0} {0|segment was|segments were} not sent to the model and kept as is.",
+    "fr": "  → Trop de traductions existantes à confirmer : {0} {0|segment excédentaire n'a pas été soumis au modèle et est conservé tel quel|segments excédentaires n'ont pas été soumis au modèle et sont conservés tels quels}."
+  },
+  "  → {0}：{1} 处原判定为已有译文，经核对改为补译。": {
+    "en": "  → {0}: {1} {1|segment|segments} initially treated as translated will be filled in after checking.",
+    "fr": "  → {0} : {1} {1|segment|segments} d'abord {1|considéré|considérés} comme {1|traduit|traduits} {1|sera complété|seront complétés} après vérification."
+  },
+  "  → {0}：核对已有译文未能完成，本文件按原判断处理：": {
+    "en": "  → {0}: could not finish checking existing translations; this file is handled as originally assessed: ",
+    "fr": "  → {0} : la vérification des traductions existantes n'a pas pu aboutir ; ce fichier est traité selon l'évaluation initiale : "
+  },
+  "  → 正在由模型确认 {0} 处已有译文是否与原文对应（分 {1} 批），请稍候。": {
+    "en": "  → Asking the model to confirm whether {0} existing {0|translation matches|translations match} the source text (in {1} {1|batch|batches}). Please wait.",
+    "fr": "  → Le modèle vérifie si {0} {0|traduction existante correspond|traductions existantes correspondent} au texte source (en {1} {1|lot|lots}). Veuillez patienter."
+  },
+  "  → 核对已有译文：有一批 {0} 处未获得确认结果，为稳妥起见重新翻译此批：": {
+    "en": "  → Checking existing translations: a batch of {0} got no confirmation and will be retranslated to be safe: ",
+    "fr": "  → Vérification des traductions existantes : un lot de {0} n'a pas reçu de confirmation et sera retraduit par précaution : "
+  },
+  "不支持的维护类别。": {
+    "en": "Unsupported maintenance category.",
+    "fr": "Catégorie de maintenance non prise en charge."
+  },
+  "此操作需要明确确认。": {
+    "en": "This action requires explicit confirmation.",
+    "fr": "Cette action nécessite une confirmation explicite."
+  },
+  "完整重置需要勾选确认并输入 RESET。": {
+    "en": "A full reset requires ticking the confirmation box and typing RESET.",
+    "fr": "Une réinitialisation complète nécessite de cocher la confirmation et de saisir RESET."
+  },
+  "该任务没有诊断记录（可能由早期版本运行，或已被自动清理），无可导出的内容。": {
+    "en": "This task has no diagnostic record (it may have run on an earlier version, or the record was cleaned up automatically). There is nothing to export.",
+    "fr": "Cette tâche n'a aucun rapport de diagnostic (elle a peut-être été exécutée avec une version antérieure, ou le rapport a été supprimé automatiquement). Il n'y a rien à exporter."
+  },
+  "任务诊断记录写入失败；任务本身不受影响。": {
+    "en": "Could not write the task's diagnostic record. The task itself is not affected.",
+    "fr": "Impossible d'écrire le rapport de diagnostic de la tâche. La tâche elle-même n'est pas affectée."
+  },
+  "找不到这条诊断记录，可能已被清除。": {
+    "en": "Could not find this diagnostic record. It may have been cleared.",
+    "fr": "Impossible de trouver ce rapport de diagnostic. Il a peut-être été effacé."
+  },
+  "此后台服务不是由应用启动的，无法从此处关闭。": {
+    "en": "This background service was not started by the app and cannot be shut down from here.",
+    "fr": "Ce service d'arrière-plan n'a pas été lancé par l'application et ne peut pas être arrêté d'ici."
+  },
+  "此诊断记录的文件已被清理，无可导出的内容。": {
+    "en": "The files for this diagnostic record have been cleaned up, so there is nothing to export.",
+    "fr": "Les fichiers de ce rapport de diagnostic ont été supprimés : rien à exporter."
+  },
+  "本次暂不在后台检查更新。": {
+    "en": "Skipping the background update check this time.",
+    "fr": "Pas de recherche de mises à jour en arrière-plan pour cette fois."
+  },
+  "模型最近几次均未返回可用结果，请稍后重试，或在设置中检查记忆库清洗模型。": {
+    "en": "The model did not return usable results in the last few attempts. Try again later, or check the memory cleanup model in Settings.",
+    "fr": "Le modèle n'a renvoyé aucun résultat exploitable lors des dernières tentatives. Réessayez plus tard ou vérifiez le modèle de nettoyage de la mémoire dans les paramètres."
+  },
+  "记忆库清洗有 {0} 批未成功（共 {1} 批）：{2}": {
+    "en": "Memory cleanup: {0} of {1} {1|batch|batches} failed: {2}",
+    "fr": "Nettoyage de la mémoire : {0} {0|lot sur|lots sur} {1} {0|a échoué|ont échoué} : {2}"
+  },
+  "未知错误": {
+    "en": "Unknown error",
+    "fr": "Erreur inconnue"
+  },
+  "{0}响应解析失败 (无法匹配为包含 {1} 条记录的数组)，大模型原始内容：{2}": {
+    "en": "Could not read the {0} response (it is not an array of {1} {1|item|items}). Raw model output: {2}",
+    "fr": "Impossible de lire la réponse de {0} (ce n'est pas un tableau de {1} {1|élément|éléments}). Réponse brute du modèle : {2}"
+  },
+  "{0}响应解析失败：数组长度必须为 {1}": {
+    "en": "Could not read the {0} response: the array must contain {1} {1|item|items}",
+    "fr": "Impossible de lire la réponse de {0} : le tableau doit contenir {1} {1|élément|éléments}"
+  },
+  "{0} 不支持 chat() 方法": {
+    "en": "{0} does not support chat requests",
+    "fr": "{0} ne prend pas en charge les requêtes de conversation"
+  },
+  "{0}响应解析失败：不是 JSON 数组": {
+    "en": "Could not read the {0} response: it is not a JSON array",
+    "fr": "Impossible de lire la réponse de {0} : ce n'est pas un tableau JSON"
+  },
+  "{0}响应解析失败：第 {1} 项译文缺失或不是字符串（{2}），违反协议约定": {
+    "en": "Could not read the {0} response: translation for item {1} is missing or is not text ({2})",
+    "fr": "Impossible de lire la réponse de {0} : la traduction de l'élément {1} est absente ou n'est pas du texte ({2})"
+  },
+  "跟随连接必须选择来源。": {
+    "en": "A following connection must have a source selected.",
+    "fr": "Une connexion qui en suit une autre doit avoir une source sélectionnée."
+  },
+  "独立连接不能同时指定跟随来源。": {
+    "en": "A separate connection cannot also follow another source.",
+    "fr": "Une connexion indépendante ne peut pas suivre une autre source."
+  },
+  "解锁口令不正确。": {
+    "en": "Incorrect unlock passphrase.",
+    "fr": "Phrase de déverrouillage incorrecte."
+  },
+  "跟随来源的主用连接也在跟随其他模型，请直接选择最终来源。": {
+    "en": "The primary connection of the followed source also follows another model. Choose the final source directly.",
+    "fr": "La connexion principale de la source suivie suit elle-même un autre modèle. Choisissez directement la source finale."
+  },
+  "API 密钥已变化，请重新测试这条连接。": {
+    "en": "The API key changed. Test this connection again.",
+    "fr": "La clé API a changé. Testez à nouveau cette connexion."
+  },
+  "翻译任务异常结束：未收到完成消息。": {
+    "en": "The translation task ended abnormally: no completion message was received.",
+    "fr": "La tâche de traduction s'est terminée anormalement : aucun message de fin n'a été reçu."
+  },
+  "不支持的目标语言：{0}。可用项：{1}": {
+    "en": "Unsupported target language: {0}. Available: {1}",
+    "fr": "Langue cible non prise en charge : {0}. Disponibles : {1}"
+  },
+  "不支持的源语言：{0}。可用项：{1}": {
+    "en": "Unsupported source language: {0}. Available: {1}",
+    "fr": "Langue source non prise en charge : {0}. Disponibles : {1}"
+  },
+  "未在路径中发现可处理的 Excel 文件：{0}": {
+    "en": "No Excel files that can be processed were found at: {0}",
+    "fr": "Aucun fichier Excel exploitable trouvé à l'emplacement : {0}"
+  },
+  "任务资源预约已释放": {
+    "en": "The task's reserved resources have been released",
+    "fr": "Les ressources réservées par la tâche ont été libérées"
+  },
+  "API 请求在获得并发槽位前已取消": {
+    "en": "The API request was cancelled before it could start",
+    "fr": "La requête API a été annulée avant de pouvoir démarrer"
+  },
+  "API 请求在等待并发槽位期间已取消": {
+    "en": "The API request was cancelled while waiting its turn",
+    "fr": "La requête API a été annulée pendant son attente"
+  },
+  "包含未翻译的原文：": {
+    "en": "Contains untranslated source text: ",
+    "fr": "Contient du texte source non traduit : "
+  },
+  "存入记忆库前，已统一 {0} 条译文的编号或标题写法。": {
+    "en": "Before saving to translation memory, numbering or heading style was standardized in {0} {0|translation|translations}.",
+    "fr": "Avant l'enregistrement dans la mémoire de traduction, la numérotation ou le style des titres a été harmonisé dans {0} {0|traduction|traductions}."
+  },
+  "有 {0} 条译文中仍夹杂未翻译的原文，未写入记忆库：{1}": {
+    "en": "{0} {0|translation still contains|translations still contain} untranslated source text and {0|was|were} not saved to translation memory: {1}",
+    "fr": "{0} {0|traduction contient|traductions contiennent} encore du texte source non traduit et n'{0|a|ont} pas été {0|enregistrée|enregistrées} dans la mémoire de traduction : {1}"
+  },
+  "找不到这个任务，可能已被清除。": {
+    "en": "Could not find this task. It may have been cleared.",
+    "fr": "Impossible de trouver cette tâche. Elle a peut-être été effacée."
+  },
+  "请先选择 {0} 目标语言。": {
+    "en": "Select a target language for {0} first.",
+    "fr": "Sélectionnez d'abord la langue cible pour {0}."
+  },
+  "未找到该模型用途，请刷新页面后重试。": {
+    "en": "Could not find this model use. Refresh the page and try again.",
+    "fr": "Impossible de trouver cet usage de modèle. Actualisez la page, puis réessayez."
+  },
+  "原判为已有译文，经复核下一段并非本段译文，已改为补译。": {
+    "en": "Initially judged as already translated, but the check found that the next paragraph is not its translation, so it will be translated.",
+    "fr": "Considéré au départ comme déjà traduit, mais la vérification a établi que le paragraphe suivant n'en est pas la traduction : il sera donc traduit."
+  },
+  "{0}的{1}功能尚未接入本软件。如需使用，请在设置中为{2}改用「自定义配置」，填写兼容 OpenAI 接口的地址。": {
+    "en": "The {1} feature of {0} is not yet supported by this app. To use it, switch the {2} to “Custom configuration” in Settings and enter an OpenAI-compatible endpoint.",
+    "fr": "La fonction {1} de {0} n'est pas encore prise en charge par cette application. Pour l'utiliser, choisissez « Configuration personnalisée » pour le {2} dans les paramètres et saisissez une adresse compatible OpenAI."
+  }
+}

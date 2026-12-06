@@ -1,0 +1,38 @@
+{
+  "未统计": {
+    "en": "Not counted",
+    "fr": "Non compté"
+  },
+  "正在统计第 {0} / {1} 个文件的内容，可以先调整设置": {
+    "en": "Counting the content of file {0} of {1}. You can adjust the settings meanwhile.",
+    "fr": "Comptage du contenu du fichier {0} sur {1}. Vous pouvez ajuster les réglages en attendant."
+  },
+  "{0} 个文件尚未统计内容，不影响开始翻译。": {
+    "en": "{0} {0|file has|files have} not been counted yet. You can still start translating.",
+    "fr": "{0} {0|fichier n’a|fichiers n’ont} pas encore été {0|compté|comptés}. Vous pouvez quand même lancer la traduction."
+  },
+  "继续统计": {
+    "en": "Resume counting",
+    "fr": "Reprendre le comptage"
+  },
+  "另有 {0} 个文件统计中": {
+    "en": "{0} more {0|file|files} being counted",
+    "fr": "{0} {0|autre fichier|autres fichiers} en cours de comptage"
+  },
+  "无法读取此文件。": {
+    "en": "This file cannot be read.",
+    "fr": "Impossible de lire ce fichier."
+  },
+  "统计已停止，未开始翻译。": {
+    "en": "Counting stopped. Translation was not started.",
+    "fr": "Comptage arrêté. La traduction n’a pas été lancée."
+  },
+  "{0} 个文件未能读取，已移到「扫描时跳过」。": {
+    "en": "{0} {0|file|files} could not be read and {0|was|were} moved to the skipped items.",
+    "fr": "{0} {0|fichier n’a|fichiers n’ont} pas pu être {0|lu|lus} et {0|a été déplacé|ont été déplacés} dans les éléments ignorés."
+  },
+  "统计没能继续，可以稍后点「继续统计」再试。": {
+    "en": "Counting could not continue. Click “Resume counting” to try again later.",
+    "fr": "Le comptage n’a pas pu continuer. Cliquez sur « Reprendre le comptage » pour réessayer plus tard."
+  }
+}

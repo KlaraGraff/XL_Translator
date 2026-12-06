@@ -1,0 +1,247 @@
+"""「按修改写回」：按记录把整个任务重新写一遍，覆盖上次的输出文件。不调用模型、不花钱。
+
+做法和 CAD 对照表（``core.cad_review.rewrite_files``）同一个思路：建一个和原任务一模一样的执行器，
+挂上 :class:`core.review_edit.replay.Plan` 跑一遍。核心不翻译，译文从记录里取（改过的换成改后的），
+核心以外的模型请求按记录原样交回，所以写出来的文件和「直接用改后的译文翻译」一样。先写到一个临时
+文件夹，全部写好、核对过后再覆盖原输出文件；覆盖前每个文件留一份上一版。
+
+写回前拦住的情况：
+- 原文件在翻译之后改过（和记录里的 sha256 不一样）→ 不写，提示重新翻译；
+- 输出文件正被 Word / Excel 打开（Windows 上会锁住）→ 提示先关掉；
+- 写回时要问模型的请求记录里没有 → 不覆盖，提示重新翻译。
+"""
+
+from __future__ import annotations
+
+import os
+import shutil
+import tempfile
+import time
+from collections.abc import Callable, Mapping
+from dataclasses import asdict, dataclass, field, is_dataclass, replace
+from pathlib import Path
+from typing import Any
+
+from loguru import logger
+
+from core.review_edit import core_state, store
+from core.review_edit.replay import Plan
+
+_RUN_TIMEOUT_SECONDS = 1800
+
+
+class RewriteError(Exception):
+    """写不回：消息直接给用户看。"""
+
+
+@dataclass
+class RewriteOutcome:
+    written: list[str] = field(default_factory=list)
+    #: 写回后任务结果要换掉的部分（统计、复核清单、文件列表）。
+    result: dict[str, Any] = field(default_factory=dict)
+    applied: dict[str, dict[str, str]] = field(default_factory=dict)
+
+
+def _locked(path: Path) -> bool:
+    """Windows 上 Word / Excel 打开的文件写不进去：试着以读写方式打开一下。"""
+    if not path.exists():
+        return False
+    try:
+        with path.open("r+b"):
+            return False
+    except PermissionError:
+        return True
+    except OSError as exc:
+        logger.debug(f"[复核译文] 打不开输出文件，当作被占用：{exc!r}")
+        return True
+
+
+def check_files(ledger: Mapping[str, Any]) -> None:
+    """写回前的检查：原文件没改过、输出文件没被占用。"""
+    for entry in ledger.get("files") or []:
+        source = Path(str(entry.get("path") or ""))
+        name = str(entry.get("name") or source.name)
+        if not source.is_file():
+            raise RewriteError(f"找不到原文件「{name}」，可能已被移动或删除，无法写回。")
+        expected = str(entry.get("source_sha256") or "")
+        if expected and store.sha256_of(source) != expected:
+            raise RewriteError(f"原文件「{name}」在翻译之后改过，译文记录已经对不上。请重新翻译这个文件。")
+        output = Path(str(entry.get("output_path") or ""))
+        if not output.parent.is_dir():
+            raise RewriteError(f"「{name}」的译文所在文件夹已被移动或删除，无法写回。")
+        if _locked(output):
+            raise RewriteError(f"「{output.name}」正在 Word / Excel 里打开着，请先关掉它再写回。")
+
+
+def plan_edits(ledger: Mapping[str, Any], edits: Mapping[str, Mapping[str, str]]) -> dict[str, Any]:
+    """记录里已写回过的修改 + 这次的修改，按核心的原文键排好（见 ``Plan``）。"""
+    merged: dict[str, dict[str, str]] = {}
+    for entry in ledger.get("files") or []:
+        key = str(entry.get("key"))
+        current = {
+            str(row["key"]): str(row["applied"])
+            for row in entry.get("rows") or []
+            if row.get("applied") is not None
+        }
+        for row_key, value in (edits.get(key) or {}).items():
+            original = next((row for row in entry.get("rows") or [] if row.get("key") == row_key), None)
+            if original is not None and value == original.get("translation"):
+                current.pop(row_key, None)  # 改回了模型译文：撤销以前写回的那次修改
+            else:
+                current[row_key] = value
+        merged[key] = current
+    if ledger.get("flow") == "task":
+        flat: dict[str, str] = {}
+        for value in merged.values():
+            flat.update(value)
+        return {"task": flat, "by_file": merged}
+    paths = {str(entry.get("key")): str(entry.get("path")) for entry in ledger.get("files") or []}
+    return {"files": {paths[key]: value for key, value in merged.items() if key in paths}, "by_file": merged}
+
+
+def _message_payload(message: Any) -> dict[str, Any]:
+    if is_dataclass(message) and not isinstance(message, type):
+        return asdict(message)
+    return dict(message) if isinstance(message, Mapping) else {}
+
+
+def _run(runner: Any, *, stop_requested: Callable[[], bool] | None) -> Any:
+    from core.task_runner_messages import DoneMsg, ErrorMsg, StoppedMsg
+
+    runner.start()
+    deadline = time.monotonic() + _RUN_TIMEOUT_SECONDS
+    while time.monotonic() < deadline:
+        if stop_requested is not None and stop_requested():
+            runner.stop()
+        message = runner.get_message(timeout=0.2)
+        if isinstance(message, (DoneMsg, ErrorMsg, StoppedMsg)):
+            return message
+        if message is None and not runner.needs_poll():
+            break
+    runner.stop()
+    raise RewriteError("写回没有完成，请重试。")
+
+
+def _replace_paths(value: Any, old: str, new: str) -> Any:
+    if isinstance(value, str):
+        return value.replace(old, new) if old and old in value else value
+    if isinstance(value, list):
+        return [_replace_paths(item, old, new) for item in value]
+    if isinstance(value, dict):
+        return {key: _replace_paths(item, old, new) for key, item in value.items()}
+    return value
+
+
+def rewrite(
+    task_id: str,
+    *,
+    build_runner: Callable[..., Any],
+    stop_requested: Callable[[], bool] | None = None,
+) -> RewriteOutcome:
+    """按「已写回过的 + 这次的」修改重新写出这个任务的全部文件。"""
+    ledger = store.load_ledger(task_id)
+    replay = store.load_replay(task_id)
+    if ledger is None or replay is None or not ledger.get("rewritable"):
+        raise RewriteError("这次任务没有留下可以写回的译文记录，请重新翻译后再改。")
+    check_files(ledger)
+    edits = store.load_edits(task_id)
+    planned = plan_edits(ledger, edits)
+    plan = Plan(replay, planned)
+    request = dict(replay.get("request") or {})
+    with tempfile.TemporaryDirectory(prefix="xl-review-rewrite-") as temporary:
+        staging = Path(temporary) / "out"
+        staging.mkdir()
+        options = request.get("options")
+        if options is not None:
+            options = replace(options, batch_output_dir=str(staging), resume_output_dir=None, untranslated_only=False)
+        runner = build_runner(
+            surface=request.get("surface"),
+            files=list(replay.get("files") or []),
+            settings=request.get("settings"),
+            source_root=Path(str(request.get("source_root") or "")),
+            options=options,
+            source_lang=str(request.get("source_lang") or ""),
+        )
+        runner.review_replay_plan = plan
+        message = _run(runner, stop_requested=stop_requested)
+        payload = _message_payload(message)
+        if type(message).__name__ != "DoneMsg":
+            raise RewriteError("写回没有完成：" + str(payload.get("message") or "出现意外问题") + "。输出文件没有改动。")
+        if plan.misses:
+            logger.warning(f"[复核译文] 写回时有 {len(plan.misses)} 次请求记录里没有：{sorted(set(plan.misses))}")
+            raise RewriteError("这份文件写回时还需要重新问模型（多半是改过的文字牵动了文件名、页眉等），没有写回。请重新翻译。")
+        outputs: list[tuple[Path, Path]] = []
+        original_dir = str(ledger.get("output_dir") or "")
+        for entry in ledger.get("files") or []:
+            output = Path(str(entry.get("output_path") or ""))
+            original_dir = original_dir or str(output.parent)
+            staged = _find_staged(staging, output, payload)
+            if staged is None:
+                raise RewriteError(f"「{output.name}」没有重新生成出来，输出文件没有改动。")
+            outputs.append((staged, output))
+        # 先全部检查一遍再动手：中途发现被占用时一个都不覆盖。
+        for _staged, output in outputs:
+            if _locked(output):
+                raise RewriteError(f"「{output.name}」正在 Word / Excel 里打开着，请先关掉它再写回。")
+        written: list[str] = []
+        for (staged, output), entry in zip(outputs, ledger.get("files") or [], strict=False):
+            store.back_up_previous(task_id, str(entry.get("key")), output)
+            publish = output.with_name(f".{output.name}.review-rewrite")
+            shutil.copy2(staged, publish)
+            os.replace(publish, output)
+            written.append(output.name)
+        result = _replace_paths(payload, str(staging), original_dir)
+    return RewriteOutcome(written=written, result=result, applied=planned["by_file"])
+
+
+def _find_staged(staging: Path, output: Path, payload: Mapping[str, Any]) -> Path | None:
+    candidate = staging / output.name
+    if candidate.is_file():
+        return candidate
+    matches = [path for path in staging.rglob(output.name) if path.is_file()]
+    if len(matches) == 1:
+        return matches[0]
+    for entry in payload.get("file_results") or []:
+        value = str(entry.get("output_path") or entry.get("output") or "") if isinstance(entry, Mapping) else ""
+        if value and Path(value).name == output.name and Path(value).is_file():
+            return Path(value)
+    return None
+
+
+def drop_confirmed(result: dict[str, Any], sources: set[str]) -> dict[str, Any]:
+    """用户在「复核译文」里改过或确认保留原文的那几段，不再算需复核。
+
+    写文件之后的成品体检（输出里还有没译的原文……）不知道「保留原文」是用户定的，会再报一遍；
+    这里按原文把这些条目从复核清单里拿掉，计数跟着改。
+    """
+    if not sources:
+        return result
+    out = dict(result)
+
+    def keep(item: Any) -> bool:
+        return not any(core_state.issue_is_about(item, source) for source in sources)
+
+    removed = 0
+    if isinstance(out.get("issues"), list):
+        out["issues"] = [item for item in out["issues"] if keep(item)]
+    if isinstance(out.get("review_items"), list):
+        out["review_items"] = [item for item in out["review_items"] if keep(item)]
+    review = out.get("review")
+    if isinstance(review, dict) and isinstance(review.get("items"), list):
+        review = dict(review)
+        items = [item for item in review["items"] if keep(item)]
+        removed = len(review["items"]) - len(items)
+        review["items"] = items
+        if "total_count" in review:
+            review["total_count"] = len(items)
+        if isinstance(review.get("counts"), dict):
+            counts: dict[str, int] = {}
+            for item in items:
+                severity = str(item.get("severity") or "") if isinstance(item, dict) else ""
+                counts[severity] = counts.get(severity, 0) + 1
+            review["counts"] = counts
+        out["review"] = review
+    kpi = out.get("kpi")
+    if removed and isinstance(kpi, dict) and isinstance(kpi.get("review_text_count"), int):
+        out["kpi"] = {**kpi, "review_text_count": max(0, kpi["review_text_count"] - removed)}
+    return out

@@ -1,0 +1,477 @@
+"""只看文字本身的规则（细则 10.6 第一类）：所有格式通用，条件不带标签。
+
+每个函数收一个 :class:`~core.translation_core.job.FileJob`，读写它的字段。阈值、词表、
+提示语在各自的共用模块里（``core.translation_filter``、``core.mixed_language``、
+``core.typography_rules`` …），这里只是把它们接到接入点上。
+"""
+
+from __future__ import annotations
+
+import re
+from collections import Counter
+from collections.abc import Callable
+from typing import Any
+
+from loguru import logger
+
+from core.aligned_quality_steps import ServiceQualitySteps, residual_reason
+from core.document_profile import is_context_sensitive
+from core.internal_switches import TYPOGRAPHY_RULES, is_enabled
+from core.key_info_check import review_detail
+from core.language_preflight import AUTO_SOURCE_LANG
+from core.mixed_language import (
+    DEFAULT_MIXED_MAX_BATCH_CHARS,
+    MIXED_ACTION_EXISTING_BILINGUAL,
+    MIXED_ACTION_FOREIGN_NOISE,
+    MIXED_ACTION_TRANSLATE,
+    MIXED_ACTION_UNCERTAIN,
+    MixedLanguageResult,
+    MixedLanguageRunStats,
+    collapse_echoed_repeat,
+    split_mixed_language_sources,
+    translate_mixed_language_texts,
+)
+from core.residual_pipeline import run_residual_pass
+from core.review_context import contexts_by_block, sent_blocks
+from core.translation_core.job import FileJob
+from core.translation_core.rules_memory import final_for_session
+from core.translation_core.rules_units import same_text, unit_label
+from core.translation_core.wording import (
+    REASON_KEY_INFO,
+    REASON_MIXED_KEPT,
+    REASON_MIXED_LEFTOVER,
+    REASON_MIXED_NOISE,
+    REASON_MIXED_UNCERTAIN,
+    REASON_RESIDUAL,
+    REASON_TERM,
+)
+from core.translation_coverage import looks_like_source_text
+from core.translation_filter import is_standalone_literal
+from core import typography_step
+from engines.base_engine import engine_supports_chat
+from translator_adapter import MODE_TRANSLATION_ONLY, TextUnit
+
+
+def lang_base(code: str) -> str:
+    return re.split(r"[-_]", str(code or "").strip().lower(), maxsplit=1)[0]
+
+
+# ── ① 翻不翻 ───────────────────────────────────────────────────────────────
+
+
+def document_terms_in_memory_session(job: FileJob) -> None:
+    """R7.1 按文件走的那一份：不在主流程里跑。
+
+    执行器开任务时按登记表里这一条的条件把定词工具交给记忆库会话（``adapter_runner._term_picker_option``），
+    会话在每个文件读完后定词、随批附上；主流程按文件走不访问 ``Position.PREPARE``。
+    """
+
+
+def skip_literal(job: FileJob, unit: TextUnit) -> bool:
+    """R1.1：整段只是型号代码、标准号、网址路径的，原样写回，不送翻译。"""
+    shell = job.shell
+    if is_standalone_literal(unit.text, shell.target_lang, shell.source_lang):
+        job.skipped[unit.id] = "literal"
+        return True
+    return False
+
+
+def skip_target_language(job: FileJob, unit: TextUnit) -> bool:
+    """R1.2：已经是目标语言的段落（中译英的 PPT 里本来就是英文的那几页）原样写回，不送翻译。
+
+    和 Excel、Word、CAD 同一套判断：``core.translation_coverage``（像原文的一定翻、像译文才可能跳过）加
+    ``core.text_language.classify_text_language``（要有目标语言独有的词或文字作证据）。三者都说是目标语言才跳过，
+    拿不准的照常翻——模型原样还回时 R5.8 不会把它当没翻（不像原文）。原文语言是「自动识别」、目标是中文时，
+    只有汉字的段落分不出是中文还是日文，照常翻。
+    """
+    from core.text_language import TARGET, classify_text_language
+    from core.translation_coverage import (
+        contains_cjk,
+        looks_like_target_text,
+        resolve_coverage_source_lang,
+    )
+
+    shell = job.shell
+    target = shell.target_lang
+    source = resolve_coverage_source_lang(shell.source_lang)
+    if lang_base(source) == lang_base(target):
+        return False
+    text = unit.text
+    if source == AUTO_SOURCE_LANG and lang_base(target) == "zh" and contains_cjk(text):
+        return False
+    if looks_like_source_text(text, source_lang=source, target_lang=target):
+        return False
+    if not looks_like_target_text(text, source_lang=source, target_lang=target):
+        return False
+    if classify_text_language(text, target) != TARGET:
+        return False
+    job.skipped[unit.id] = "target_language"
+    return True
+
+
+def route_mixed(job: FileJob) -> None:
+    """R1.4：仅译文模式下，原文是中文、已经夹着外文的内容分出来单独翻，不用记忆库。
+
+    判据与 Excel、Word 相同（``split_mixed_language_sources``，只认原文为中文）；原文语言为
+    「自动识别」时看这个文件的预检结果里有没有中文。引擎不能按结构化 JSON 回答时不分流。
+    """
+    shell = job.shell
+    if shell.mode != MODE_TRANSLATION_ONLY or not job.texts:
+        return
+    if shell.source_lang != AUTO_SOURCE_LANG:
+        candidates = [shell.source_lang]
+    else:
+        candidates = shell.languages.get(job.name) or []
+    if not any(lang_base(lang) == "zh" for lang in candidates):
+        return
+    if not engine_supports_chat(shell.service.engine()):
+        return
+    _normal, mixed = split_mixed_language_sources(job.texts, target_lang=shell.target_lang, source_lang="zh")
+    job.mixed = list(mixed)
+    if job.mixed:
+        shell.log("INFO", f"有 {len(job.mixed)} 处内容夹杂多种语言，会单独翻译，不使用记忆库。")
+
+
+def translate_mixed(
+    job: FileJob,
+    *,
+    prompt: str,
+    progress: Any,
+    on_error: Any,
+    retranslate: Callable[[list[str]], Any],
+) -> None:
+    """R1.4 的专门通道，带 R6.6（原文重复一遍的折叠掉）和 R6.7（「已有双语」的整体再翻一遍）。"""
+    shell = job.shell
+    service = shell.service
+    stop = shell.stop_event
+    stats = MixedLanguageRunStats()
+    outcomes: dict[str, MixedLanguageResult] = translate_mixed_language_texts(
+        job.mixed,
+        engine=service.engine(),
+        target_lang=shell.target_lang,
+        system_prompt=prompt,
+        source_lang="zh",
+        concurrency=service.rate.concurrency,
+        max_items_per_batch=service.rate.batch_items,
+        max_chars_per_batch=max(DEFAULT_MIXED_MAX_BATCH_CHARS, service.rate.batch_chars),
+        retry_attempts=service.rate.item_retry,
+        progress_callback=progress,
+        error_callback=on_error,
+        should_stop=stop.is_set,
+        api_scheduler=service.api_scheduler,
+        stats=stats,
+        translation_only=True,
+    )
+    shell.add_api_calls(stats.mixed_batch_count + stats.retry_count)
+    stopped = stop.is_set()
+    kept_bilingual: list[str] = []
+    leftover = 0
+    for text in job.mixed:
+        outcome = outcomes.get(text)
+        if outcome is None or (stopped and outcome.note in ("stopped", "missing_result")):
+            continue  # 停止时没发出去：不算复核，计入「停止时尚未翻译」
+        if outcome.action == MIXED_ACTION_EXISTING_BILINGUAL:
+            kept_bilingual.append(text)
+        elif outcome.action in (MIXED_ACTION_TRANSLATE, MIXED_ACTION_FOREIGN_NOISE) and outcome.translation.strip():
+            job.translations[text] = outcome.translation.strip()
+            job.origins[text] = "model"
+            if outcome.action == MIXED_ACTION_FOREIGN_NOISE:
+                job.reasons[text] = REASON_MIXED_NOISE
+            elif outcome.leftover:
+                job.reasons[text] = REASON_MIXED_LEFTOVER
+                leftover += 1
+        else:
+            job.reasons[text] = REASON_MIXED_UNCERTAIN
+    if leftover:
+        shell.log("WARN", f"仅输出译文：{leftover} 处译文中仍夹带未翻译的外文，已标记需复核。")
+    if kept_bilingual and not stop.is_set():
+        # 输出只留译文时，原样保留「中文 + 外文」，用户看到的就是没翻（反馈 FB-20261013-UVW95F）：
+        # 整段当普通内容再翻一遍。
+        shell.log("INFO", f"仅输出译文：{len(kept_bilingual)} 处已含两种语言的内容改为整体翻成目标语言。")
+        again = retranslate(kept_bilingual)
+        for text in kept_bilingual:
+            value = collapse_echoed_repeat(str(again.get(text) or "").strip(), text)
+            if value and not same_text(value, text):
+                job.translations[text] = value
+                job.origins[text] = "model"
+            elif value or not stop.is_set():
+                job.reasons[text] = REASON_MIXED_KEPT
+    shell.log(
+        "INFO",
+        f"夹杂多种语言的内容 {stats.input_count} 处："
+        f"已有双语 {stats.action_counts.get(MIXED_ACTION_EXISTING_BILINGUAL, 0)} 处，"
+        f"原文疑似有误 {stats.action_counts.get(MIXED_ACTION_FOREIGN_NOISE, 0)} 处，"
+        f"待人工确认 {stats.action_counts.get(MIXED_ACTION_UNCERTAIN, 0)} 处，"
+        f"复查后采用 {stats.semantic_accepted_count} 处",
+    )
+
+
+# ── ③ 上下文 ───────────────────────────────────────────────────────────────
+
+
+def review_neighbours(job: FileJob) -> None:
+    """R3.2：复查时带前后各 3 条原文（与 Word 同一个取法），按文件里的先后取。
+
+    格式给了块（协议第 2 版的 ``TextUnit.block``：一页幻灯片、一节）时只在同一块里取，
+    别的幻灯片上的字不当前后文。没给块就是整个文件一块，和以前一样。
+    """
+    job.review_contexts = contexts_by_block(job.texts, sent_blocks(job.units, job.sent))
+
+
+# ── ⑤ 收下模型译文前 ───────────────────────────────────────────────────────
+
+
+def _echo_source_langs(job: FileJob) -> list[str]:
+    """按哪种源语言判断：选了就是它；自动识别时用这个文件的预检结果，没有结果按原文语言未知判断。
+
+    与目标语言相同的不算（英译英表里的英文本来就不用翻）。
+    """
+    shell = job.shell
+    if shell.source_lang != AUTO_SOURCE_LANG:
+        candidates = [shell.source_lang]
+    else:
+        candidates = shell.languages.get(job.name) or [AUTO_SOURCE_LANG]
+    target = lang_base(shell.target_lang)
+    return [lang for lang in candidates if lang_base(lang) != target]
+
+
+def reject_echoes(job: FileJob) -> None:
+    """R5.8：模型原样还回了原文，原文又确实是要翻的源语言文字：不算译文，保留原文、计入需复核。
+
+    判据与 Excel、Word 的「未译源文」相同（``looks_like_source_text``）。中译英文档里夹的英文行
+    原样回来是对的，不算。复查后采用的不看。
+    """
+    shell = job.shell
+    langs: list[str] | None = None
+    for text, value in list(job.received.items()):
+        if text in job.accepted or not same_text(text, value):
+            continue
+        if langs is None:
+            langs = _echo_source_langs(job)
+        if any(looks_like_source_text(text, source_lang=lang, target_lang=shell.target_lang) for lang in langs):
+            job.echoed.add(text)
+            del job.received[text]
+    if job.echoed:
+        shell.log("WARN", f"{job.name}：{len(job.echoed)} 段模型返回的译文与原文相同，已保留原文并标记需复核")
+
+
+# ── ⑥ 修复 ─────────────────────────────────────────────────────────────────
+
+
+def repair_residuals(job: FileJob) -> None:
+    """R6.2 残留修复阶梯（含 R5.13 体检、R6.1 确定性修复）：修好的直接改，修不好的保留译文、计入需复核。
+
+    只留了「万」「亿」的（12万 m²）Excel、Word 记一条提示放行；这里没有那份报告，一并计入需复核。
+    """
+    shell = job.shell
+    translations, reasons = job.translations, job.reasons
+    repaired = ServiceQualitySteps(shell.service).repair_residuals(
+        # 复查几轮仍没通过的最后一版已经标了需复核，不再补译。
+        [(text, translations[text]) for text in job.texts if text in translations and text not in job.review_drafts],
+        target_lang=shell.target_lang,
+        document_note=job.profile,
+        should_stop=shell.stop_event.is_set,
+        log=shell.log,
+        label=job.name,
+    )
+    if repaired.requests:
+        shell.add_api_calls(repaired.requests)
+    translations.update(repaired.fixes)
+    job.convention = repaired.convention
+    for source, spans in repaired.remaining.items():
+        reasons.setdefault(source, residual_reason(spans, REASON_RESIDUAL))
+    for report_item in repaired.released:
+        reasons.setdefault(report_item.source_text, REASON_RESIDUAL)
+
+
+def residual_pass(job: FileJob) -> None:
+    """R5.13 + R6.1（残留修复阶梯关着时）：序号前缀之类能确定修好的直接改，改不了的保留译文、计入需复核。"""
+    shell = job.shell
+    translations = job.translations
+    residual = run_residual_pass(
+        [(text, translations[text]) for text in job.texts if text in translations],
+        target_lang=shell.target_lang,
+    )
+    translations.update(residual.fixes)
+    for report_item in (*residual.needs_review, *residual.released_notes):
+        job.reasons.setdefault(report_item.source_text, REASON_RESIDUAL)
+    if residual.auto_fixed:
+        shell.log("INFO", f"{job.name}：残留序号已自动修复 {len(residual.auto_fixed)} 段")
+
+
+def typography(job: FileJob) -> None:
+    """Q7 排印规则（按目标语言，``core.typography_step``）：定稿前把标点和空格归一，不调模型。
+
+    排在残留修复之后、数字和关键信息核对之前。记忆库里拿来的译文不碰。模型带回的段内格式版本
+    同样归一，免得两边对不上又去请模型补标记；归一后仍对不上的照旧补标记。
+    """
+    shell = job.shell
+    engine = job.mark_engine
+    changed = typography_step.apply(
+        job.translations,
+        shell.target_lang,
+        skip={text for text, origin in job.origins.items() if origin == "memory"},
+        marked=engine.marked_translations if engine is not None else None,
+    )
+    if changed:
+        shell.log("INFO", f"{job.name}：{typography_step.log_line(len(changed))}")
+
+
+# ── ⑦ 全文级 ───────────────────────────────────────────────────────────────
+
+
+def full_review(job: FileJob) -> None:
+    """R7.7 全文审校（按文件走）：和 Excel、Word 同一个审校（``core.full_review_step``），按文件里的先后、
+    按格式给的块（一张幻灯片、一节）切窗口，只改窗口里看得出的问题，改动过了把关才采用。
+
+    - 记忆库整段套用的、沿用前面文件定稿的、夹杂多种语言另走一路翻的、带受保护片段标记 ⟦n⟧ 的：只给模型看，不许改；
+    - 已标需复核的、复查几轮仍没通过写最后一版的、模型原样还回的、停止时没翻的：不进窗口；
+    - 改过的段落带段内格式的，补标记那一步（R2.2）发现对不上会请模型重补，不用这里管。
+    审校出错、被停止：译文保持原样，任务照常往下走（细则 9.9）。
+    """
+    from core import full_review_step
+    from core.unit_order import UnitOrder
+    from core.api_concurrency_control import ApiKeyTemporarilyUnavailableError
+    from translator_adapter.labels import normalize_label
+
+    shell = job.shell
+    if shell.stop_event.is_set() or not job.translations:
+        return
+    order = UnitOrder()
+    counts: Counter[str] = Counter()
+    where: dict[str, str] = {}
+    for unit in job.units:
+        text = job.sent.get(unit.id)
+        if text is None:
+            continue
+        counts[text] += 1
+        if order.add(
+            text,
+            file=0,
+            block=(str(getattr(unit, "block", "") or ""),),
+            parent=(str(getattr(unit, "parent", "") or ""),),
+            kind=normalize_label(unit.kind),
+        ):
+            where[text] = unit_label(unit)
+    # 记忆库套用的、沿用前面文件定稿的（整个任务去重）：改了就和别处对不上。
+    readonly = {text for text, origin in job.origins.items() if origin in ("memory", "task", "resume")}
+    readonly.update(job.mixed)
+    readonly.update(text for text in job.translations if "⟦" in text)
+    skip = {*job.reasons, *job.review_drafts, *job.echoed, *job.unfinished}
+    service = shell.service
+    rate = getattr(service, "rate", None)
+    settings = getattr(service, "settings", None)
+    try:
+        result = full_review_step.run_step(
+            engine=service.engine(),
+            translations=job.translations,
+            unit_order=order,
+            occurrences=lambda text: counts.get(text, 1),
+            readonly=readonly,
+            skip=skip,
+            term_session=job.session,
+            source_lang=shell.source_lang,
+            target_lang=shell.target_lang,
+            document_note=job.profile,
+            retry_prompt=job.prompt,
+            api_scheduler=getattr(service, "api_scheduler", None),
+            should_stop=shell.stop_event.is_set,
+            # 和补译同一个并发：按翻译的并发设置，本地模型一次一个。
+            concurrency=1 if getattr(rate, "mode", "") == "local" else int(getattr(rate, "concurrency", 1) or 1),
+            reason_lang=str(getattr(settings, "ui_language", "zh") or "zh"),
+            log=lambda level, message: shell.log(level, f"{job.name}：{message}"),
+        )
+    except ApiKeyTemporarilyUnavailableError:
+        raise
+    except Exception as exc:  # noqa: BLE001 - review is optional; the translations stay as they are
+        logger.warning(f"[{shell.label or '扩展'}] {job.name} 全文审校出错（保持原译文）：{exc!r}")
+        shell.log("WARN", f"{job.name}：全文审校没有完成，保持原译文。")
+        return
+    report = full_review_step.report(result, location=lambda source: where.get(source, ""))
+    if report is None:
+        return
+    adopted = list(result.adopted_by_source()) if result is not None else []
+    if adopted and is_enabled(TYPOGRAPHY_RULES):
+        # 排印规则（Q7）在修复那一步已经做过；审校改过的这几条再归一一次，和其余译文一样。
+        reviewed = {source: job.translations[source] for source in adopted if source in job.translations}
+        typography_step.apply(reviewed, shell.target_lang)
+        job.translations.update(reviewed)
+    keep = getattr(shell, "add_full_review", None)
+    if callable(keep):
+        keep(job.path, report)
+    if result is not None and result.too_many_changes:
+        shell.log("WARN", f"{job.name}：全文审校改动偏多，建议抽查任务详情里列出的改动。")
+
+
+# ── ⑤ 定稿后的检查 ─────────────────────────────────────────────────────────
+
+
+def terms_not_applied(job: FileJob) -> None:
+    """R5.11：「始终采用」的词条没采用（已重译仍不符）：保留译文、计入需复核。"""
+    session = job.session
+    if session is None:
+        return
+    for text in session.not_applied_texts():
+        if text in job.translations:
+            detail = str(session.not_applied_detail(text) or "").strip()
+            job.add_reason(text, f"{REASON_TERM}：{detail}" if detail else REASON_TERM)
+
+
+def key_info(job: FileJob) -> None:
+    """R5.12：证件号、日期、人名与原文对不上的：保留译文、计入需复核，不改、不重译。"""
+    session = job.session
+    if session is None:
+        return
+    final = {text: job.translations[text] for text in job.texts if text in job.translations}
+    for text, issues in session.check_key_info(final, source_lang=job.shell.source_lang).items():
+        job.add_reason(text, f"{REASON_KEY_INFO}：{review_detail(issues)}")
+
+
+# ── ⑨ 进不进记忆库 ─────────────────────────────────────────────────────────
+
+
+def store_sentences(job: FileJob) -> None:
+    """R9.1、R9.2：整句最终译文存进记忆库（与 Excel、Word 相同），下次翻同一句直接复用。
+
+    不存：需复核的（含未采用设定译法、关键信息对不上、仍有残留）、复查后才采用的、写最后一版的、
+    夹杂多种语言的（不在 ``remaining`` 里）、带受保护片段标记的、「自动识别场景」下离开上下文会
+    译错的短词（它们另存成带备注的词条）。
+    """
+    shell, session = job.shell, job.session
+    if session is None:
+        return
+    translations = job.translations
+    smart = bool(getattr(shell.service, "smart_mode", False))
+    pairs = {
+        text: translations[text]
+        for text in job.remaining
+        if text in translations
+        and job.origins.get(text) == "model"
+        and text not in job.reasons
+        and text not in job.review_accepted
+        and text not in job.review_drafts
+        and "⟦" not in text
+        and not (smart and is_context_sensitive(text))
+    }
+    if not pairs:
+        return
+    ServiceQualitySteps(shell.service).store_sentences(
+        pairs,
+        pair_for_text=shell.term_memory.pair_for(session),
+        target_lang=shell.target_lang,
+        convention=job.convention,
+        log=lambda level, message: shell.log(level, f"{job.name}：{message}"),
+    )
+
+
+def close_memory_session(job: FileJob) -> None:
+    """R9.3、R9.5：收尾记忆库会话。「自动识别场景」下模型新译的短词自动保存成带备注的词条；
+    复查后才采用的、写最后一版的这次可以用，但不当作以后复用的标准译法。夹杂多种语言的不交。
+    """
+    session = job.session
+    if session is None:
+        return
+    mixed = set(job.mixed)
+    job.shell.term_memory.close(
+        session, final_for_session(job), counts=Counter(text for text in job.sent.values() if text not in mixed)
+    )

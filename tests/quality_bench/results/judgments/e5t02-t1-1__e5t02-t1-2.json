@@ -1,0 +1,3978 @@
+{
+ "cache": {
+  "fr-a1/p11@zh#6ac0425662f695f4": {
+   "answers": [
+    "new",
+    "new"
+   ],
+   "direction": "fr-zh",
+   "half": "dev",
+   "reasons": [
+    "更准确表达沿整个楼层高度一次浇筑",
+    "准确体现沿整个楼层高度一次浇筑"
+   ],
+   "winner": "new"
+  },
+  "fr-a1/p12@zh#83353b9686cb8413": {
+   "answers": [
+    "old",
+    "old"
+   ],
+   "direction": "fr-zh",
+   "half": "holdout",
+   "reasons": [
+    "准确体现本合同工程负责设置",
+    "“本合同工程”更准确对应présent lot"
+   ],
+   "winner": "old"
+  },
+  "fr-a1/p13@zh#eb0adea3c34181c4": {
+   "answers": [
+    "old",
+    "old"
+   ],
+   "direction": "fr-zh",
+   "half": "dev",
+   "reasons": [
+    "准确表达预留钢筋需留出50厘米",
+    "“留出”更准确体现attentes的预留含义"
+   ],
+   "winner": "old"
+  },
+  "fr-a1/p15@zh#3e07aec15988135a": {
+   "answers": [
+    "tie",
+    "tie"
+   ],
+   "direction": "fr-zh",
+   "half": "holdout",
+   "reasons": [
+    "两译意思和表达均基本一致",
+    "两译文意思和表达均准确自然"
+   ],
+   "winner": "tie"
+  },
+  "fr-a1/p16@zh#78c4cbd2a79ff854": {
+   "answers": [
+    "old",
+    "old"
+   ],
+   "direction": "fr-zh",
+   "half": "dev",
+   "reasons": [
+    "“提交审核”更符合visa的技术语境",
+    "“审核”更贴合visa的技术审查含义"
+   ],
+   "winner": "old"
+  },
+  "fr-a1/p2@zh#df2f81563d7758dd": {
+   "answers": [
+    "old",
+    "new"
+   ],
+   "direction": "fr-zh",
+   "half": "dev",
+   "reasons": [
+    "准确保留“项目业主”及“任何订单”的含义",
+    "“业主”对应MOA，避免增译“项目”"
+   ],
+   "winner": "tie"
+  },
+  "fr-a1/p8@zh#0076b3923cc55fb9": {
+   "answers": [
+    "new",
+    "new"
+   ],
+   "direction": "fr-zh",
+   "half": "holdout",
+   "reasons": [
+    "准确体现“最迟”及三十天期限",
+    "明确对应“最迟”这一时限要求"
+   ],
+   "winner": "new"
+  },
+  "fr-a2/p12@zh#9aa0f46cca0cfabd": {
+   "answers": [
+    "new",
+    "new"
+   ],
+   "direction": "fr-zh",
+   "half": "dev",
+   "reasons": [
+    "“正式催告”更准确体现mise en demeure的法律含义",
+    "“正式催告”更准确体现mise en demeure的法律含义"
+   ],
+   "winner": "new"
+  },
+  "fr-a2/p14@zh#b4d98d50ca8f37c2": {
+   "answers": [
+    "tie",
+    "tie"
+   ],
+   "direction": "fr-zh",
+   "half": "holdout",
+   "reasons": [
+    "两译均准确，仅“可以”与“可”风格差异",
+    "两者均准确通顺，仅“可”和“可以”有风格差异"
+   ],
+   "winner": "tie"
+  },
+  "fr-a2/p15@zh#ecb5e3beacc2cf8f": {
+   "answers": [
+    "new",
+    "new"
+   ],
+   "direction": "fr-zh",
+   "half": "dev",
+   "reasons": [
+    "“解除”较接近levées，译文1误译为缺陷修复",
+    "原文指保留意见被解除，译文2误译为缺陷修复"
+   ],
+   "winner": "new"
+  },
+  "fr-a2/p17@zh#c8200eaafdfbe50c": {
+   "answers": [
+    "old",
+    "old"
+   ],
+   "direction": "fr-zh",
+   "half": "holdout",
+   "reasons": [
+    "titulaire在此指承包人，译文1术语准确",
+    "titulaire在工程语境中应译为“承包人”"
+   ],
+   "winner": "old"
+  },
+  "fr-a2/p18@zh#38493b54663ea8d7": {
+   "answers": [
+    "new",
+    "tie"
+   ],
+   "direction": "fr-zh",
+   "half": "dev",
+   "reasons": [
+    "“按……执行”更符合合同条款习惯",
+    "两者均准确表达按CCAG Travaux执行"
+   ],
+   "winner": "tie"
+  },
+  "fr-a2/p2@zh#75196ab32461fce0": {
+   "answers": [
+    "old",
+    "old"
+   ],
+   "direction": "fr-zh",
+   "half": "dev",
+   "reasons": [
+    "“建筑工程责任保险”表述更完整准确",
+    "“建筑工程责任保险”术语更完整自然"
+   ],
+   "winner": "old"
+  },
+  "fr-a2/p3@zh#6dbb279f86482d09": {
+   "answers": [
+    "old",
+    "old"
+   ],
+   "direction": "fr-zh",
+   "half": "holdout",
+   "reasons": [
+    "“合同承包方”更准确对应 titulaire。",
+    "“合同承包方”更准确对应titulaire"
+   ],
+   "winner": "old"
+  },
+  "fr-a2/p5@zh#8d383bb5050a5318": {
+   "answers": [
+    "old",
+    "new"
+   ],
+   "direction": "fr-zh",
+   "half": "dev",
+   "reasons": [
+    "明确OPC为施工计划编制、管理和协调单位。",
+    "忠实保留OPC指称，避免不必要扩写"
+   ],
+   "winner": "tie"
+  },
+  "fr-a2/p7@zh#fcd7917d150bbae7": {
+   "answers": [
+    "old",
+    "tie"
+   ],
+   "direction": "fr-zh",
+   "half": "holdout",
+   "reasons": [
+    "表述更自然，准确体现价格不得调整。",
+    "两译均准确通顺，含义一致"
+   ],
+   "winner": "tie"
+  },
+  "fr-a2/p9@zh#52eff43e96d602d2": {
+   "answers": [
+    "new",
+    "new"
+   ],
+   "direction": "fr-zh",
+   "half": "dev",
+   "reasons": [
+    "明确“该预付款”及“进度款”，指代更清晰。",
+    "明确指代预付款，且“进度款”更规范"
+   ],
+   "winner": "new"
+  },
+  "fr-a2/t0r1c1@zh#bb9db085783e39e8": {
+   "answers": [
+    "new",
+    "tie"
+   ],
+   "direction": "fr-zh",
+   "half": "dev",
+   "reasons": [
+    "“日”更符合合同表格中的正式表达。",
+    "“日”和“天”均准确，表述差异不影响含义"
+   ],
+   "winner": "tie"
+  },
+  "fr-d1/s0!B3@zh#d004710ac248634d": {
+   "answers": [
+    "new",
+    "old"
+   ],
+   "direction": "fr-zh",
+   "half": "dev",
+   "reasons": [
+    "Bordure de trottoir通常译为路缘石",
+    "Bordure de trottoir指人行道缘石"
+   ],
+   "winner": "tie"
+  },
+  "fr-d1/s0!C2@zh#629257261b15a62d": {
+   "answers": [
+    "new",
+    "new"
+   ],
+   "direction": "fr-zh",
+   "half": "dev",
+   "reasons": [
+    "ff指包干总价，译2更准确",
+    "ff表示包干总价，译为总价包干更准确"
+   ],
+   "winner": "new"
+  },
+  "fr-d1/s0!F3@zh#db3f48c6bc1fbaad": {
+   "answers": [
+    "old",
+    "new"
+   ],
+   "direction": "fr-zh",
+   "half": "dev",
+   "reasons": [
+    "VRD通常指道路及管网工程",
+    "VRD含道路及各类管线工程"
+   ],
+   "winner": "tie"
+  },
+  "fr-d1/s0!F5@zh#9f7ad2f1c2917220": {
+   "answers": [
+    "new",
+    "new"
+   ],
+   "direction": "fr-zh",
+   "half": "dev",
+   "reasons": [
+    "CFO为专业缩写，译1误作首席财务官",
+    "译文2误解为首席财务官"
+   ],
+   "winner": "new"
+  },
+  "fr-d1/s0!F6@zh#1d5abcd200aa3e65": {
+   "answers": [
+    "new",
+    "new"
+   ],
+   "direction": "fr-zh",
+   "half": "dev",
+   "reasons": [
+    "CFA为缩写，译文1完全误译",
+    "CFA为缩写，应保留原文"
+   ],
+   "winner": "new"
+  },
+  "fr-d1/s1!A3@zh#9e820482429c2b9a": {
+   "answers": [
+    "new",
+    "new"
+   ],
+   "direction": "fr-zh",
+   "half": "dev",
+   "reasons": [
+    "Mise en eau指注水，不是浸水",
+    "Mise en eau指注水，不是浸水"
+   ],
+   "winner": "new"
+  },
+  "fr-d2/s0!D3@zh#97dedea3d2ee7d71": {
+   "answers": [
+    "new",
+    "new"
+   ],
+   "direction": "fr-zh",
+   "half": "holdout",
+   "reasons": [
+    "chef在此指主管，非特指班长",
+    "chef对应主管，非班长"
+   ],
+   "winner": "new"
+  },
+  "fr-d2/s0!D7@zh#dead92d50e87c743": {
+   "answers": [
+    "new",
+    "new"
+   ],
+   "direction": "fr-zh",
+   "half": "dev",
+   "reasons": [
+    "译文1误作计量表读数，译文2较接近",
+    "账户流量较接近原意，非计量表读数"
+   ],
+   "winner": "new"
+  },
+  "fr-d2/s1!A8@zh#4b566ec5a2c91697": {
+   "answers": [
+    "new",
+    "old"
+   ],
+   "direction": "fr-zh",
+   "half": "dev",
+   "reasons": [
+    "更准确体现完工后的质量保证含义",
+    "“完工保修期”更符合惯用说法"
+   ],
+   "winner": "tie"
+  },
+  "fr-e/p0@zh#8a904f5b676331b7": {
+   "answers": [
+    "old",
+    "old"
+   ],
+   "direction": "fr-zh",
+   "half": "dev",
+   "reasons": [
+    "“运行说明”较忠实，译文2扩大为操作手册。",
+    "“运行说明”比“操作手册”更贴合原文"
+   ],
+   "winner": "old"
+  },
+  "fr-e/p10@zh#54ed069bcb541624": {
+   "answers": [
+    "tie",
+    "old"
+   ],
+   "direction": "fr-zh",
+   "half": "dev",
+   "reasons": [
+    "两译均准确表达仅所有者可取下",
+    "表述更简洁自然，含义与原文一致"
+   ],
+   "winner": "tie"
+  },
+  "fr-e/p11@zh#ec401d5084444014": {
+   "answers": [
+    "old",
+    "old"
+   ],
+   "direction": "fr-zh",
+   "half": "holdout",
+   "reasons": [
+    "“验电”是电气安全领域的规范说法",
+    "“验电”更符合电气安全领域的习惯说法，且指代更明确"
+   ],
+   "winner": "old"
+  },
+  "fr-e/p13@zh#e3475616b2a7da44": {
+   "answers": [
+    "new",
+    "new"
+   ],
+   "direction": "fr-zh",
+   "half": "holdout",
+   "reasons": [
+    "数量和配备关系表达更明确自然",
+    "准确体现单数“一辆”公务用车，表达更自然"
+   ],
+   "winner": "new"
+  },
+  "fr-e/p14@zh#9175181ed26732ea": {
+   "answers": [
+    "new",
+    "new"
+   ],
+   "direction": "fr-zh",
+   "half": "dev",
+   "reasons": [
+    "准确体现“回拨”及逐级联系关系",
+    "“监督员”“回拨”更贴近原文的职责和联络关系"
+   ],
+   "winner": "new"
+  },
+  "fr-e/p16@zh#77a0272fd96c0725": {
+   "answers": [
+    "new",
+    "new"
+   ],
+   "direction": "fr-zh",
+   "half": "dev",
+   "reasons": [
+    "补充说明不减损效力，含义更准确",
+    "补充了 derogate 的含义，译意相对完整"
+   ],
+   "winner": "new"
+  },
+  "fr-e/p1@zh#0d58fbaee3289908": {
+   "answers": [
+    "new",
+    "tie"
+   ],
+   "direction": "fr-zh",
+   "half": "holdout",
+   "reasons": [
+    "“高峰流量下”更符合中文技术表达，含义一致",
+    "两者均准确表达峰值流量下的接触时间"
+   ],
+   "winner": "tie"
+  },
+  "fr-e/p2@zh#07b3deac41362195": {
+   "answers": [
+    "old",
+    "old"
+   ],
+   "direction": "fr-zh",
+   "half": "dev",
+   "reasons": [
+    "“出厂水”及“应……要求”更自然准确",
+    "“出厂水”及“应……要求”更自然准确"
+   ],
+   "winner": "old"
+  },
+  "fr-e/p3@zh#21d4008f95e0e55f": {
+   "answers": [
+    "old",
+    "new"
+   ],
+   "direction": "fr-zh",
+   "half": "holdout",
+   "reasons": [
+    "译文2末尾多余逗号，译文1标点规范",
+    "保留逗号，衔接后文更准确"
+   ],
+   "winner": "tie"
+  },
+  "fr-e/p4@zh#a57e4face264d438": {
+   "answers": [
+    "old",
+    "tie"
+   ],
+   "direction": "fr-zh",
+   "half": "dev",
+   "reasons": [
+    "“始终保持”更准确对应 permanent",
+    "两者均准确表达持续保持目视联系"
+   ],
+   "winner": "tie"
+  },
+  "fr-e/p5@zh#9ee157a3e6ea0bed": {
+   "answers": [
+    "new",
+    "new"
+   ],
+   "direction": "fr-zh",
+   "half": "holdout",
+   "reasons": [
+    "“中和塔”更准确对应 tour de neutralisation",
+    "“中和塔”准确对应tour de neutralisation"
+   ],
+   "winner": "new"
+  },
+  "fr-e/p6@zh#d12e8aec891b70b3": {
+   "answers": [
+    "new",
+    "new"
+   ],
+   "direction": "fr-zh",
+   "half": "dev",
+   "reasons": [
+    "“固定链须保持就位”准确体现原文状态",
+    "“保持就位”准确对应chaînes en place，未改变语气"
+   ],
+   "winner": "new"
+  },
+  "fr-e/p7@zh#9dcba707066523ba": {
+   "answers": [
+    "old",
+    "old"
+   ],
+   "direction": "fr-zh",
+   "half": "holdout",
+   "reasons": [
+    "“隔离挂牌”更准确体现consignation及后文术语",
+    "“隔离挂牌”更符合consignation的安全术语"
+   ],
+   "winner": "old"
+  },
+  "fr-e/p8@zh#1b589e90671357dd": {
+   "answers": [
+    "old",
+    "new"
+   ],
+   "direction": "fr-zh",
+   "half": "dev",
+   "reasons": [
+    "“验电”是确认无电压的规范术语",
+    "“确认无电压”忠实对应vérification d'absence de tension"
+   ],
+   "winner": "tie"
+  },
+  "fr-e/p9@zh#d2f98074d7bd251d": {
+   "answers": [
+    "tie",
+    "tie"
+   ],
+   "direction": "fr-zh",
+   "half": "holdout",
+   "reasons": [
+    "两译意思准确，仅属措辞差异",
+    "两译均准确通顺，仅措辞略有差异"
+   ],
+   "winner": "tie"
+  },
+  "zh-a1/p12@en#932f5f2e0c021045": {
+   "answers": [
+    "old",
+    "old"
+   ],
+   "direction": "zh-en",
+   "half": "dev",
+   "reasons": [
+    "concrete cover是保护层厚度的规范说法",
+    "钢筋工程中“concrete cover”是保护层的规范说法。"
+   ],
+   "winner": "old"
+  },
+  "zh-a1/p12@fr#b7ba3bce30743c09": {
+   "answers": [
+    "new",
+    "new"
+   ],
+   "direction": "zh-fr",
+   "half": "dev",
+   "reasons": [
+    "“exposé à l’eau”指向更明确，表述更自然。",
+    "“迎水面”译为exposé à l’eau更准确"
+   ],
+   "winner": "new"
+  },
+  "zh-a1/p13@en#f2d0c3df56a755df": {
+   "answers": [
+    "new",
+    "new"
+   ],
+   "direction": "zh-en",
+   "half": "holdout",
+   "reasons": [
+    "load-bearing更准确对应受力钢筋",
+    "“受力钢筋”不等同于范围更窄的“tension reinforcement”。"
+   ],
+   "winner": "new"
+  },
+  "zh-a1/p13@fr#baf5ef8388c25d45": {
+   "answers": [
+    "old",
+    "old"
+   ],
+   "direction": "zh-fr",
+   "half": "holdout",
+   "reasons": [
+    "“受力钢筋”不应译为“armatures tendues”，“zone de recouvrement”也偏义。",
+    "“连接区段”和“受力钢筋”对应更准确"
+   ],
+   "winner": "old"
+  },
+  "zh-a1/p15@fr#57136fe78c909661": {
+   "answers": [
+    "old",
+    "old"
+   ],
+   "direction": "zh-fr",
+   "half": "dev",
+   "reasons": [
+    "指代清晰，法语表达更自然；译文2的“leur”指代不明。",
+    "指代清晰，法语表达更自然"
+   ],
+   "winner": "old"
+  },
+  "zh-a1/p23@fr#0f9faf7b4575e96d": {
+   "answers": [
+    "old",
+    "new"
+   ],
+   "direction": "zh-fr",
+   "half": "holdout",
+   "reasons": [
+    "“joint d’étanchéité en tôle d’acier”准确自然，避免生硬外来词。",
+    "waterstop准确对应钢板止水带"
+   ],
+   "winner": "tie"
+  },
+  "zh-a1/p28@en#2dcd6360b8ef5670": {
+   "answers": [
+    "new",
+    "new"
+   ],
+   "direction": "zh-en",
+   "half": "holdout",
+   "reasons": [
+    "明确指代为起重机轨道，表达更清晰",
+    "明确指代起重机轨道，表达更清晰"
+   ],
+   "winner": "new"
+  },
+  "zh-a1/p28@fr#39747e6c57537b54": {
+   "answers": [
+    "old",
+    "old"
+   ],
+   "direction": "zh-fr",
+   "half": "holdout",
+   "reasons": [
+    "“déclarés conformes”准确表达检测合格，译文2搭配不自然。",
+    "明确表达已检测并判定合格"
+   ],
+   "winner": "old"
+  },
+  "zh-a1/p30@en#faacac064c1ec8ee": {
+   "answers": [
+    "new",
+    "new"
+   ],
+   "direction": "zh-en",
+   "half": "dev",
+   "reasons": [
+    "建设单位在此处对应项目业主",
+    "建设单位应译为项目业主，非施工单位"
+   ],
+   "winner": "new"
+  },
+  "zh-a1/p30@fr#773da081698c894e": {
+   "answers": [
+    "tie",
+    "new"
+   ],
+   "direction": "zh-fr",
+   "half": "dev",
+   "reasons": [
+    "两译意思准确，表达均自然",
+    "更完整准确地体现“负责”关系"
+   ],
+   "winner": "tie"
+  },
+  "zh-a1/p31@en#9ba7d56c22bd57a6": {
+   "answers": [
+    "old",
+    "new"
+   ],
+   "direction": "zh-en",
+   "half": "holdout",
+   "reasons": [
+    "“其余”对应其他要求，更准确自然",
+    "“其余”应译为其他事项，未缩窄含义"
+   ],
+   "winner": "tie"
+  },
+  "zh-a1/p3@en#a74ee6d1878d2c69": {
+   "answers": [
+    "new",
+    "new"
+   ],
+   "direction": "zh-en",
+   "half": "dev",
+   "reasons": [
+    "discharge pipe更符合泵站专业术语",
+    "“discharge pipe”是出水管的规范常用译法。"
+   ],
+   "winner": "new"
+  },
+  "zh-a1/p3@fr#f564480b8013b6ef": {
+   "answers": [
+    "old",
+    "new"
+   ],
+   "direction": "zh-fr",
+   "half": "dev",
+   "reasons": [
+    "“pour maintenance”更符合技术法语习惯",
+    "法语中“pour la maintenance”更自然规范"
+   ],
+   "winner": "tie"
+  },
+  "zh-a1/p5@en#e1227673e9c66f45": {
+   "answers": [
+    "new",
+    "old"
+   ],
+   "direction": "zh-en",
+   "half": "holdout",
+   "reasons": [
+    "液位对应liquid level，表述更准确",
+    "结合集水井语境，“water level”更具体自然。"
+   ],
+   "winner": "tie"
+  },
+  "zh-a1/p9@en#fdae7db95dcdfc2e": {
+   "answers": [
+    "old",
+    "old"
+   ],
+   "direction": "zh-en",
+   "half": "holdout",
+   "reasons": [
+    "power feeder更准确对应电源回路",
+    "“power feeders”和“standby redundancy”更符合电气工程习惯。"
+   ],
+   "winner": "old"
+  },
+  "zh-a1/p9@fr#31e0b145635127c9": {
+   "answers": [
+    "old",
+    "old"
+   ],
+   "direction": "zh-fr",
+   "half": "holdout",
+   "reasons": [
+    "准确表达两路电源互为备用关系",
+    "明确体现两回路互为备用关系"
+   ],
+   "winner": "old"
+  },
+  "zh-a2/p12@en#408f02b9289392bb": {
+   "answers": [
+    "new",
+    "new"
+   ],
+   "direction": "zh-en",
+   "half": "holdout",
+   "reasons": [
+    "准确表达核定后再整定，未误指核定主体",
+    "原文仅称供电部门核定，未称由其负责整定。"
+   ],
+   "winner": "new"
+  },
+  "zh-a2/p12@fr#c698e3e92863070d": {
+   "answers": [
+    "old",
+    "old"
+   ],
+   "direction": "zh-fr",
+   "half": "holdout",
+   "reasons": [
+    "保留“核定后整定”的先后关系，未改变责任主体",
+    "准确体现经供电部门核定后确定"
+   ],
+   "winner": "old"
+  },
+  "zh-a2/p14@en#1e29c90568c75698": {
+   "answers": [
+    "old",
+    "old"
+   ],
+   "direction": "zh-en",
+   "half": "dev",
+   "reasons": [
+    "“sealed against water ingress”准确自然",
+    "“sealed against water ingress”更自然明确。"
+   ],
+   "winner": "old"
+  },
+  "zh-a2/p14@fr#dc1da4b6ad21f586": {
+   "answers": [
+    "old",
+    "old"
+   ],
+   "direction": "zh-fr",
+   "half": "dev",
+   "reasons": [
+    "“jonctions”更符合电缆接头语境，表述自然",
+    "jonctions更符合电缆接头的专业说法"
+   ],
+   "winner": "old"
+  },
+  "zh-a2/p16@en#62709f49b4e2b0bf": {
+   "answers": [
+    "old",
+    "new"
+   ],
+   "direction": "zh-en",
+   "half": "holdout",
+   "reasons": [
+    "完整包含隐蔽工程的检查和验收",
+    "译文忠实，未额外扩展“inspection”含义。"
+   ],
+   "winner": "tie"
+  },
+  "zh-a2/p16@fr#7a21ffb430394610": {
+   "answers": [
+    "old",
+    "old"
+   ],
+   "direction": "zh-fr",
+   "half": "holdout",
+   "reasons": [
+    "“travaux”准确对应隐蔽工程，整体更贴合原意",
+    "准确表达测试合格及隐蔽工程"
+   ],
+   "winner": "old"
+  },
+  "zh-a2/p21@en#fd4648ddeb67fedf": {
+   "answers": [
+    "new",
+    "new"
+   ],
+   "direction": "zh-en",
+   "half": "holdout",
+   "reasons": [
+    "“surface course”是路面工程惯用术语",
+    "“surface course”是路面面层的专业术语。"
+   ],
+   "winner": "new"
+  },
+  "zh-a2/p21@fr#3f34fdb98853580d": {
+   "answers": [
+    "old",
+    "new"
+   ],
+   "direction": "zh-fr",
+   "half": "holdout",
+   "reasons": [
+    "“aménagés”更符合设置缩缝的工程表达",
+    "réalisés更符合缩缝施工的惯用表达"
+   ],
+   "winner": "tie"
+  },
+  "zh-a2/p25@en#71dd5eb5005b4ec6": {
+   "answers": [
+    "old",
+    "new"
+   ],
+   "direction": "zh-en",
+   "half": "holdout",
+   "reasons": [
+    "明确指未达成活率要求的苗木，指代更准确",
+    "“补植”对应replant，且指代要求更准确"
+   ],
+   "winner": "tie"
+  },
+  "zh-a2/p25@fr#df6a2a754a5c049e": {
+   "answers": [
+    "old",
+    "old"
+   ],
+   "direction": "zh-fr",
+   "half": "holdout",
+   "reasons": [
+    "“des plantations”更符合泛指补植的法语习惯",
+    "“procéder à des”搭配更自然规范"
+   ],
+   "winner": "old"
+  },
+  "zh-a2/p27@en#e5c66c6a95662973": {
+   "answers": [
+    "old",
+    "old"
+   ],
+   "direction": "zh-en",
+   "half": "holdout",
+   "reasons": [
+    "准确译出“其他”未尽事宜",
+    "“其他”对应原文“其他未尽事宜”"
+   ],
+   "winner": "old"
+  },
+  "zh-a2/p27@fr#5116f818aceebd14": {
+   "answers": [
+    "new",
+    "new"
+   ],
+   "direction": "zh-fr",
+   "half": "holdout",
+   "reasons": [
+    "“其他”对应“autre”，语义更完整",
+    "准确体现“其他”未尽事宜"
+   ],
+   "winner": "new"
+  },
+  "zh-a2/p2@en#bb2d761f213efed6": {
+   "answers": [
+    "old",
+    "old"
+   ],
+   "direction": "zh-en",
+   "half": "dev",
+   "reasons": [
+    "施工组织设计的专业对应更准确",
+    "施工组织设计是工程领域固定术语"
+   ],
+   "winner": "old"
+  },
+  "zh-a2/p2@fr#ba6e8899ce9a222c": {
+   "answers": [
+    "new",
+    "old"
+   ],
+   "direction": "zh-fr",
+   "half": "dev",
+   "reasons": [
+    "entrepreneur更符合施工合同中“承包人”的惯用译法",
+    "titulaire更符合合同语境"
+   ],
+   "winner": "tie"
+  },
+  "zh-a2/p4@en#393a7f6a1111c31a": {
+   "answers": [
+    "new",
+    "new"
+   ],
+   "direction": "zh-en",
+   "half": "holdout",
+   "reasons": [
+    "明确指代监理人，避免代词歧义",
+    "明确指代监理人，避免代词歧义"
+   ],
+   "winner": "new"
+  },
+  "zh-a2/p6@en#1ab194cc0aad9a80": {
+   "answers": [
+    "new",
+    "new"
+   ],
+   "direction": "zh-en",
+   "half": "dev",
+   "reasons": [
+    "acceptance of completion表达更自然",
+    "表达更自然，准确体现竣工验收日期"
+   ],
+   "winner": "new"
+  },
+  "zh-a2/p6@fr#44d8c4ffb983844f": {
+   "answers": [
+    "old",
+    "old"
+   ],
+   "direction": "zh-fr",
+   "half": "dev",
+   "reasons": [
+    "réception définitive是“竣工验收”的规范表达",
+    "réception définitive更符合竣工验收术语"
+   ],
+   "winner": "old"
+  },
+  "zh-a2/p9@fr#384ab30c876f48f5": {
+   "answers": [
+    "new",
+    "new"
+   ],
+   "direction": "zh-fr",
+   "half": "dev",
+   "reasons": [
+    "明确对应“上述全部费用”，指代更准确",
+    "完整对应“上述费用”，指代更明确"
+   ],
+   "winner": "new"
+  },
+  "zh-a2/t0r1c2@en#646a230fd54eaef3": {
+   "answers": [
+    "tie",
+    "tie"
+   ],
+   "direction": "zh-en",
+   "half": "dev",
+   "reasons": [
+    "两译均准确自然，语义无差异",
+    "两种译法均准确自然"
+   ],
+   "winner": "tie"
+  },
+  "zh-a2/t0r2c1@en#253084aeb88b8f03": {
+   "answers": [
+    "old",
+    "old"
+   ],
+   "direction": "zh-en",
+   "half": "holdout",
+   "reasons": [
+    "“Same as on the left”更符合英语表格习惯",
+    "“Same as on the left”表达更自然准确。"
+   ],
+   "winner": "old"
+  },
+  "zh-a2/t0r2c1@fr#644fd73183c04ea3": {
+   "answers": [
+    "new",
+    "new"
+   ],
+   "direction": "zh-fr",
+   "half": "holdout",
+   "reasons": [
+    "语法完整，明确指左侧对应项",
+    "完整表达“与左侧相同”，法语更自然"
+   ],
+   "winner": "new"
+  },
+  "zh-d1/s0!C4@fr#beb6635ad7c47ef4": {
+   "answers": [
+    "old",
+    "old"
+   ],
+   "direction": "zh-fr",
+   "half": "holdout",
+   "reasons": [
+    "“montage apparent”更完整自然，适合作为安装方式",
+    "更符合安装方式栏的名词表达"
+   ],
+   "winner": "old"
+  },
+  "zh-d1/s0!C5@en#353cbbaddcfde9cd": {
+   "answers": [
+    "old",
+    "old"
+   ],
+   "direction": "zh-en",
+   "half": "holdout",
+   "reasons": [
+    "“Concealed-mounted”准确对应暗装，未引入齐平安装含义",
+    "“Concealed-mounted”更准确对应暗装"
+   ],
+   "winner": "old"
+  },
+  "zh-d1/s0!C5@fr#aad2a721e363930c": {
+   "answers": [
+    "old",
+    "old"
+   ],
+   "direction": "zh-fr",
+   "half": "holdout",
+   "reasons": [
+    "“montage encastré”表述完整，符合安装方式栏目",
+    "更符合安装方式栏的规范表达"
+   ],
+   "winner": "old"
+  },
+  "zh-d1/s0!D2@fr#3cf852060b44a0d7": {
+   "answers": [
+    "old",
+    "new"
+   ],
+   "direction": "zh-fr",
+   "half": "dev",
+   "reasons": [
+    "“en secours”更符合设备备用状态的技术说法",
+    "“en réserve”更准确表示备用状态"
+   ],
+   "winner": "tie"
+  },
+  "zh-d1/s0!D4@en#35a425caf1ccf76a": {
+   "answers": [
+    "old",
+    "old"
+   ],
+   "direction": "zh-en",
+   "half": "dev",
+   "reasons": [
+    "“Continuously lit”更符合运行状态的常用表达",
+    "“Continuously lit”更自然地表达灯具常亮状态"
+   ],
+   "winner": "old"
+  },
+  "zh-d1/s0!D4@fr#64390c6df1b2e2dd": {
+   "answers": [
+    "new",
+    "new"
+   ],
+   "direction": "zh-fr",
+   "half": "dev",
+   "reasons": [
+    "准确表达灯具处于持续点亮状态",
+    "准确表示持续处于点亮状态"
+   ],
+   "winner": "new"
+  },
+  "zh-d1/s0!D5@en#e85e1359a13350c1": {
+   "answers": [
+    "old",
+    "old"
+   ],
+   "direction": "zh-en",
+   "half": "dev",
+   "reasons": [
+    "“Energized”准确表示设备处于带电状态",
+    "“Energized”是设备带电状态的规范说法"
+   ],
+   "winner": "old"
+  },
+  "zh-d1/s1!A2@fr#fe6f72fe322ad58f": {
+   "answers": [
+    "old",
+    "old"
+   ],
+   "direction": "zh-fr",
+   "half": "holdout",
+   "reasons": [
+    "“mise à la terre”是接地的规范术语",
+    "“mise à la terre”是规范术语"
+   ],
+   "winner": "old"
+  },
+  "zh-d1/s1!A5@en#b49cae9a33281cf3": {
+   "answers": [
+    "old",
+    "old"
+   ],
+   "direction": "zh-en",
+   "half": "dev",
+   "reasons": [
+    "“Leak Tightness Test”比“Leak Test”更准确完整",
+    "“Leak Tightness Test”准确体现严密性"
+   ],
+   "winner": "old"
+  },
+  "zh-d1/s1!D5@en#fbf4efed7b0b16f2": {
+   "answers": [
+    "new",
+    "new"
+   ],
+   "direction": "zh-en",
+   "half": "holdout",
+   "reasons": [
+    "“Failed”更符合检测结论中的常用表达",
+    "“Failed”用于检测结论更自然"
+   ],
+   "winner": "new"
+  },
+  "zh-d2/s0!C3@en#06a9b1611730b2ec": {
+   "answers": [
+    "old",
+    "new"
+   ],
+   "direction": "zh-en",
+   "half": "dev",
+   "reasons": [
+    "表示开关的物理位置，Up更准确",
+    "开关位置中“上”表示开启"
+   ],
+   "winner": "tie"
+  },
+  "zh-d2/s0!E10@en#3a1e3ad993143bfe": {
+   "answers": [
+    "old",
+    "old"
+   ],
+   "direction": "zh-en",
+   "half": "holdout",
+   "reasons": [
+    "表示已退场状态，Returned更符合语境",
+    "状态栏应表示已退场"
+   ],
+   "winner": "old"
+  },
+  "zh-d2/s0!F3@fr#3a422035d9d631f4": {
+   "answers": [
+    "new",
+    "new"
+   ],
+   "direction": "zh-fr",
+   "half": "holdout",
+   "reasons": [
+    "评定等级中“优”对应Excellent",
+    "评定等级“优”对应Excellent"
+   ],
+   "winner": "new"
+  },
+  "zh-d2/s1!C4@en#a64432c69ce35b4a": {
+   "answers": [
+    "old",
+    "old"
+   ],
+   "direction": "zh-en",
+   "half": "holdout",
+   "reasons": [
+    "导线标识中“零”指中性线",
+    "导线标识中“零”指零线"
+   ],
+   "winner": "old"
+  },
+  "zh-d2/s1!C4@fr#4ecc0b20c6a632e9": {
+   "answers": [
+    "old",
+    "old"
+   ],
+   "direction": "zh-fr",
+   "half": "holdout",
+   "reasons": [
+    "导线标识中“零”指中性线",
+    "导线标识中“零”指中性线"
+   ],
+   "winner": "old"
+  },
+  "zh-d2/s2!D2@fr#85b5bbd4524d730a": {
+   "answers": [
+    "old",
+    "old"
+   ],
+   "direction": "zh-fr",
+   "half": "holdout",
+   "reasons": [
+    "“通过”在验收语境中对应Accepté",
+    "验收语境中“通过”对应Accepté"
+   ],
+   "winner": "old"
+  },
+  "zh-e/p0@fr#2c85acf2ef1945e5": {
+   "answers": [
+    "new",
+    "new"
+   ],
+   "direction": "zh-fr",
+   "half": "dev",
+   "reasons": [
+    "products chimiques更贴合“加药”语境",
+    "“化学品”比“试剂”涵盖范围更准确"
+   ],
+   "winner": "new"
+  },
+  "zh-e/p10@en#a60d85ec4c1e4b49": {
+   "answers": [
+    "tie",
+    "tie"
+   ],
+   "direction": "zh-en",
+   "half": "dev",
+   "reasons": [
+    "两译均准确自然，含义无实质差异",
+    "两译均准确表达核对、签字及当面问清"
+   ],
+   "winner": "tie"
+  },
+  "zh-e/p10@fr#e6046785093baabd": {
+   "answers": [
+    "old",
+    "old"
+   ],
+   "direction": "zh-fr",
+   "half": "dev",
+   "reasons": [
+    "“当面问清”准确译为当面询问",
+    "“en personne”准确表达“当面”"
+   ],
+   "winner": "old"
+  },
+  "zh-e/p11@en#389d6b7b480f9840": {
+   "answers": [
+    "new",
+    "new"
+   ],
+   "direction": "zh-en",
+   "half": "holdout",
+   "reasons": [
+    "明确指接班人员不得事后签字",
+    "明确保留接班人员这一行为主体"
+   ],
+   "winner": "new"
+  },
+  "zh-e/p11@fr#dfc4226b0c82caea": {
+   "answers": [
+    "old",
+    "old"
+   ],
+   "direction": "zh-fr",
+   "half": "holdout",
+   "reasons": [
+    "“人员离开”译法更简洁自然",
+    "“personnel sortant”更自然简洁"
+   ],
+   "winner": "old"
+  },
+  "zh-e/p12@en#e747b74ea89d2c0e": {
+   "answers": [
+    "new",
+    "new"
+   ],
+   "direction": "zh-en",
+   "half": "dev",
+   "reasons": [
+    "“in two consecutive shifts”更符合语境",
+    "“in two consecutive shifts”更准确自然"
+   ],
+   "winner": "new"
+  },
+  "zh-e/p12@fr#3182badf9f32be17": {
+   "answers": [
+    "old",
+    "old"
+   ],
+   "direction": "zh-fr",
+   "half": "dev",
+   "reasons": [
+    "“quart”是“班次”在工业语境中的规范说法。",
+    "“quart”更准确对应“班次”"
+   ],
+   "winner": "old"
+  },
+  "zh-e/p14@en#fb6298cdc7a26255": {
+   "answers": [
+    "new",
+    "new"
+   ],
+   "direction": "zh-en",
+   "half": "dev",
+   "reasons": [
+    "表达更自然，含义完全一致",
+    "表达更自然，准确传达开启电伴热要求"
+   ],
+   "winner": "new"
+  },
+  "zh-e/p14@fr#89079492d4317adc": {
+   "answers": [
+    "new",
+    "old"
+   ],
+   "direction": "zh-fr",
+   "half": "dev",
+   "reasons": [
+    "“température extérieure”和“dosage”更准确自然。",
+    "“气温”和“伴热电流”对应更明确"
+   ],
+   "winner": "tie"
+  },
+  "zh-e/p15@en#84d7778ce6d2db06": {
+   "answers": [
+    "new",
+    "new"
+   ],
+   "direction": "zh-en",
+   "half": "holdout",
+   "reasons": [
+    "更准确体现“停用”和“冻裂”",
+    "“冻裂”对应更准确，术语更贴切"
+   ],
+   "winner": "new"
+  },
+  "zh-e/p15@fr#5b45c416559422fa": {
+   "answers": [
+    "old",
+    "tie"
+   ],
+   "direction": "zh-fr",
+   "half": "holdout",
+   "reasons": [
+    "“en position semi-ouverte”更符合阀门技术表达。",
+    "两译均准确自然，差异仅属措辞"
+   ],
+   "winner": "tie"
+  },
+  "zh-e/p16@en#9e79723cfbe7bed9": {
+   "answers": [
+    "new",
+    "new"
+   ],
+   "direction": "zh-en",
+   "half": "dev",
+   "reasons": [
+    "补出系统作充水对象，表达更自然",
+    "补足系统作宾语，句意清晰自然"
+   ],
+   "winner": "new"
+  },
+  "zh-e/p17@en#a62da09ec5357637": {
+   "answers": [
+    "new",
+    "new"
+   ],
+   "direction": "zh-en",
+   "half": "holdout",
+   "reasons": [
+    "requirements更贴合“规定”及严格要求",
+    "requirements更贴合“规定”，未缩窄含义"
+   ],
+   "winner": "new"
+  },
+  "zh-e/p17@fr#ba59bc233c8ea2bb": {
+   "answers": [
+    "new",
+    "new"
+   ],
+   "direction": "zh-fr",
+   "half": "holdout",
+   "reasons": [
+    "“direction de l’usine”准确对应“厂部”。",
+    "“direction de l’usine”准确对应“厂部”"
+   ],
+   "winner": "new"
+  },
+  "zh-e/p1@en#f3a0b29fcb41496f": {
+   "answers": [
+    "old",
+    "new"
+   ],
+   "direction": "zh-en",
+   "half": "holdout",
+   "reasons": [
+    "“配水井”应译为 water distribution well，信息更完整",
+    "“distribution well”更符合配水井的常用术语"
+   ],
+   "winner": "tie"
+  },
+  "zh-e/p1@fr#3e3d0f947de3facb": {
+   "answers": [
+    "old",
+    "old"
+   ],
+   "direction": "zh-fr",
+   "half": "holdout",
+   "reasons": [
+    "译文1忠实对应“混凝沉淀”，译文2增加了絮凝",
+    "准确对应“混凝沉淀”，未额外引入絮凝"
+   ],
+   "winner": "old"
+  },
+  "zh-e/p2@en#065985af90e9f8cf": {
+   "answers": [
+    "new",
+    "new"
+   ],
+   "direction": "zh-en",
+   "half": "dev",
+   "reasons": [
+    "条件表达更自然，含义与原文一致",
+    "表达更自然，准确传达浊度条件"
+   ],
+   "winner": "new"
+  },
+  "zh-e/p2@fr#91b64ef21409be14": {
+   "answers": [
+    "old",
+    "old"
+   ],
+   "direction": "zh-fr",
+   "half": "dev",
+   "reasons": [
+    "译文1表达更自然，准确体现由值班人员确定",
+    "“投加量”前后一致，技术表述更自然"
+   ],
+   "winner": "old"
+  },
+  "zh-e/p3@en#9cfe97451c7fc555": {
+   "answers": [
+    "new",
+    "old"
+   ],
+   "direction": "zh-en",
+   "half": "holdout",
+   "reasons": [
+    "表达更简洁自然，技术含义一致",
+    "句式更自然流畅，含义一致"
+   ],
+   "winner": "tie"
+  },
+  "zh-e/p3@fr#bc909e715f62126b": {
+   "answers": [
+    "old",
+    "new"
+   ],
+   "direction": "zh-fr",
+   "half": "holdout",
+   "reasons": [
+    "明确体现配制药剂，信息更完整准确",
+    "准确表达配制溶液，未将其泛化为药剂"
+   ],
+   "winner": "tie"
+  },
+  "zh-e/p4@en#6a4f4bd9115e6c63": {
+   "answers": [
+    "old",
+    "old"
+   ],
+   "direction": "zh-en",
+   "half": "dev",
+   "reasons": [
+    "drained更符合池体排空的技术表达",
+    "“drained simultaneously”更符合排空的技术表达"
+   ],
+   "winner": "old"
+  },
+  "zh-e/p4@fr#67bc0a576e51a366": {
+   "answers": [
+    "old",
+    "old"
+   ],
+   "direction": "zh-fr",
+   "half": "dev",
+   "reasons": [
+    "准确自然，未额外强化原文含义",
+    "准确简洁对应“任何时候都不得”"
+   ],
+   "winner": "old"
+  },
+  "zh-e/p5@en#f50b2f204b3be5c0": {
+   "answers": [
+    "old",
+    "new"
+   ],
+   "direction": "zh-en",
+   "half": "holdout",
+   "reasons": [
+    "may be adjusted更符合技术手册的许可语气",
+    "“can be adjusted”更准确对应“可调节”"
+   ],
+   "winner": "tie"
+  },
+  "zh-e/p5@fr#297e3b85a7b2c483": {
+   "answers": [
+    "old",
+    "old"
+   ],
+   "direction": "zh-fr",
+   "half": "holdout",
+   "reasons": [
+    "表达更自然，完整准确传达停泵要求",
+    "句式衔接更自然，信息完整准确"
+   ],
+   "winner": "old"
+  },
+  "zh-e/p6@en#7d7d78b03f76967e": {
+   "answers": [
+    "tie",
+    "tie"
+   ],
+   "direction": "zh-en",
+   "half": "dev",
+   "reasons": [
+    "两译意思准确，表达均自然",
+    "两译意思准确，表达均自然"
+   ],
+   "winner": "tie"
+  },
+  "zh-e/p6@fr#21f2be8e3443abb7": {
+   "answers": [
+    "old",
+    "old"
+   ],
+   "direction": "zh-fr",
+   "half": "dev",
+   "reasons": [
+    "“vanne”比“clapet”更准确对应背压阀",
+    "“vanne de contre-pression”更符合术语习惯"
+   ],
+   "winner": "old"
+  },
+  "zh-e/p7@fr#ae88afd65e30bfe4": {
+   "answers": [
+    "new",
+    "new"
+   ],
+   "direction": "zh-fr",
+   "half": "holdout",
+   "reasons": [
+    "准确体现“溅到皮肤上”的情形",
+    "“projection”准确对应“溅到”"
+   ],
+   "winner": "new"
+  },
+  "zh-e/p9@en#40996140e458db05": {
+   "answers": [
+    "new",
+    "new"
+   ],
+   "direction": "zh-en",
+   "half": "holdout",
+   "reasons": [
+    "“on-duty personnel”更准确对应值班人员",
+    "“on-duty personnel”更准确对应值班人员"
+   ],
+   "winner": "new"
+  },
+  "zh-e/p9@fr#0d2ef0ce040dc7cc": {
+   "answers": [
+    "old",
+    "old"
+   ],
+   "direction": "zh-fr",
+   "half": "holdout",
+   "reasons": [
+    "“值班人员”和“加药量”对应更准确",
+    "“niveau de liquide”和“quart”对应更准确"
+   ],
+   "winner": "old"
+  }
+ },
+ "errors": 0,
+ "judge": "gpt-6.2-sol",
+ "new": "e5t02-t1-2",
+ "old": "e5t02-t1-1",
+ "verdicts": {
+  "fr-a1/p11@zh": {
+   "answers": [
+    "new",
+    "new"
+   ],
+   "direction": "fr-zh",
+   "half": "dev",
+   "reasons": [
+    "更准确表达沿整个楼层高度一次浇筑",
+    "准确体现沿整个楼层高度一次浇筑"
+   ],
+   "winner": "new"
+  },
+  "fr-a1/p12@zh": {
+   "answers": [
+    "old",
+    "old"
+   ],
+   "direction": "fr-zh",
+   "half": "holdout",
+   "reasons": [
+    "准确体现本合同工程负责设置",
+    "“本合同工程”更准确对应présent lot"
+   ],
+   "winner": "old"
+  },
+  "fr-a1/p13@zh": {
+   "answers": [
+    "old",
+    "old"
+   ],
+   "direction": "fr-zh",
+   "half": "dev",
+   "reasons": [
+    "准确表达预留钢筋需留出50厘米",
+    "“留出”更准确体现attentes的预留含义"
+   ],
+   "winner": "old"
+  },
+  "fr-a1/p15@zh": {
+   "answers": [
+    "tie",
+    "tie"
+   ],
+   "direction": "fr-zh",
+   "half": "holdout",
+   "reasons": [
+    "两译意思和表达均基本一致",
+    "两译文意思和表达均准确自然"
+   ],
+   "winner": "tie"
+  },
+  "fr-a1/p16@zh": {
+   "answers": [
+    "old",
+    "old"
+   ],
+   "direction": "fr-zh",
+   "half": "dev",
+   "reasons": [
+    "“提交审核”更符合visa的技术语境",
+    "“审核”更贴合visa的技术审查含义"
+   ],
+   "winner": "old"
+  },
+  "fr-a1/p17@zh": {
+   "answers": [
+    "same"
+   ],
+   "direction": "fr-zh",
+   "half": "holdout",
+   "winner": "tie"
+  },
+  "fr-a1/p19@zh": {
+   "answers": [
+    "same"
+   ],
+   "direction": "fr-zh",
+   "half": "dev",
+   "winner": "tie"
+  },
+  "fr-a1/p22@zh": {
+   "answers": [
+    "same"
+   ],
+   "direction": "fr-zh",
+   "half": "holdout",
+   "winner": "tie"
+  },
+  "fr-a1/p23@zh": {
+   "answers": [
+    "same"
+   ],
+   "direction": "fr-zh",
+   "half": "dev",
+   "winner": "tie"
+  },
+  "fr-a1/p25@zh": {
+   "answers": [
+    "same"
+   ],
+   "direction": "fr-zh",
+   "half": "holdout",
+   "winner": "tie"
+  },
+  "fr-a1/p26@zh": {
+   "answers": [
+    "same"
+   ],
+   "direction": "fr-zh",
+   "half": "dev",
+   "winner": "tie"
+  },
+  "fr-a1/p2@zh": {
+   "answers": [
+    "old",
+    "new"
+   ],
+   "direction": "fr-zh",
+   "half": "dev",
+   "reasons": [
+    "准确保留“项目业主”及“任何订单”的含义",
+    "“业主”对应MOA，避免增译“项目”"
+   ],
+   "winner": "tie"
+  },
+  "fr-a1/p4@zh": {
+   "answers": [
+    "same"
+   ],
+   "direction": "fr-zh",
+   "half": "holdout",
+   "winner": "tie"
+  },
+  "fr-a1/p6@zh": {
+   "answers": [
+    "same"
+   ],
+   "direction": "fr-zh",
+   "half": "dev",
+   "winner": "tie"
+  },
+  "fr-a1/p8@zh": {
+   "answers": [
+    "new",
+    "new"
+   ],
+   "direction": "fr-zh",
+   "half": "holdout",
+   "reasons": [
+    "准确体现“最迟”及三十天期限",
+    "明确对应“最迟”这一时限要求"
+   ],
+   "winner": "new"
+  },
+  "fr-a2/p11@zh": {
+   "answers": [
+    "same"
+   ],
+   "direction": "fr-zh",
+   "half": "holdout",
+   "winner": "tie"
+  },
+  "fr-a2/p12@zh": {
+   "answers": [
+    "new",
+    "new"
+   ],
+   "direction": "fr-zh",
+   "half": "dev",
+   "reasons": [
+    "“正式催告”更准确体现mise en demeure的法律含义",
+    "“正式催告”更准确体现mise en demeure的法律含义"
+   ],
+   "winner": "new"
+  },
+  "fr-a2/p14@zh": {
+   "answers": [
+    "tie",
+    "tie"
+   ],
+   "direction": "fr-zh",
+   "half": "holdout",
+   "reasons": [
+    "两译均准确，仅“可以”与“可”风格差异",
+    "两者均准确通顺，仅“可”和“可以”有风格差异"
+   ],
+   "winner": "tie"
+  },
+  "fr-a2/p15@zh": {
+   "answers": [
+    "new",
+    "new"
+   ],
+   "direction": "fr-zh",
+   "half": "dev",
+   "reasons": [
+    "“解除”较接近levées，译文1误译为缺陷修复",
+    "原文指保留意见被解除，译文2误译为缺陷修复"
+   ],
+   "winner": "new"
+  },
+  "fr-a2/p17@zh": {
+   "answers": [
+    "old",
+    "old"
+   ],
+   "direction": "fr-zh",
+   "half": "holdout",
+   "reasons": [
+    "titulaire在此指承包人，译文1术语准确",
+    "titulaire在工程语境中应译为“承包人”"
+   ],
+   "winner": "old"
+  },
+  "fr-a2/p18@zh": {
+   "answers": [
+    "new",
+    "tie"
+   ],
+   "direction": "fr-zh",
+   "half": "dev",
+   "reasons": [
+    "“按……执行”更符合合同条款习惯",
+    "两者均准确表达按CCAG Travaux执行"
+   ],
+   "winner": "tie"
+  },
+  "fr-a2/p2@zh": {
+   "answers": [
+    "old",
+    "old"
+   ],
+   "direction": "fr-zh",
+   "half": "dev",
+   "reasons": [
+    "“建筑工程责任保险”表述更完整准确",
+    "“建筑工程责任保险”术语更完整自然"
+   ],
+   "winner": "old"
+  },
+  "fr-a2/p3@zh": {
+   "answers": [
+    "old",
+    "old"
+   ],
+   "direction": "fr-zh",
+   "half": "holdout",
+   "reasons": [
+    "“合同承包方”更准确对应 titulaire。",
+    "“合同承包方”更准确对应titulaire"
+   ],
+   "winner": "old"
+  },
+  "fr-a2/p5@zh": {
+   "answers": [
+    "old",
+    "new"
+   ],
+   "direction": "fr-zh",
+   "half": "dev",
+   "reasons": [
+    "明确OPC为施工计划编制、管理和协调单位。",
+    "忠实保留OPC指称，避免不必要扩写"
+   ],
+   "winner": "tie"
+  },
+  "fr-a2/p7@zh": {
+   "answers": [
+    "old",
+    "tie"
+   ],
+   "direction": "fr-zh",
+   "half": "holdout",
+   "reasons": [
+    "表述更自然，准确体现价格不得调整。",
+    "两译均准确通顺，含义一致"
+   ],
+   "winner": "tie"
+  },
+  "fr-a2/p9@zh": {
+   "answers": [
+    "new",
+    "new"
+   ],
+   "direction": "fr-zh",
+   "half": "dev",
+   "reasons": [
+    "明确“该预付款”及“进度款”，指代更清晰。",
+    "明确指代预付款，且“进度款”更规范"
+   ],
+   "winner": "new"
+  },
+  "fr-a2/t0r1c1@zh": {
+   "answers": [
+    "new",
+    "tie"
+   ],
+   "direction": "fr-zh",
+   "half": "dev",
+   "reasons": [
+    "“日”更符合合同表格中的正式表达。",
+    "“日”和“天”均准确，表述差异不影响含义"
+   ],
+   "winner": "tie"
+  },
+  "fr-a2/t0r2c2@zh": {
+   "answers": [
+    "same"
+   ],
+   "direction": "fr-zh",
+   "half": "holdout",
+   "winner": "tie"
+  },
+  "fr-d1/s0!B3@zh": {
+   "answers": [
+    "new",
+    "old"
+   ],
+   "direction": "fr-zh",
+   "half": "dev",
+   "reasons": [
+    "Bordure de trottoir通常译为路缘石",
+    "Bordure de trottoir指人行道缘石"
+   ],
+   "winner": "tie"
+  },
+  "fr-d1/s0!C2@zh": {
+   "answers": [
+    "new",
+    "new"
+   ],
+   "direction": "fr-zh",
+   "half": "dev",
+   "reasons": [
+    "ff指包干总价，译2更准确",
+    "ff表示包干总价，译为总价包干更准确"
+   ],
+   "winner": "new"
+  },
+  "fr-d1/s0!C3@zh": {
+   "answers": [
+    "same"
+   ],
+   "direction": "fr-zh",
+   "half": "holdout",
+   "winner": "tie"
+  },
+  "fr-d1/s0!C6@zh": {
+   "answers": [
+    "same"
+   ],
+   "direction": "fr-zh",
+   "half": "holdout",
+   "winner": "tie"
+  },
+  "fr-d1/s0!F2@zh": {
+   "answers": [
+    "same"
+   ],
+   "direction": "fr-zh",
+   "half": "holdout",
+   "winner": "tie"
+  },
+  "fr-d1/s0!F3@zh": {
+   "answers": [
+    "old",
+    "new"
+   ],
+   "direction": "fr-zh",
+   "half": "dev",
+   "reasons": [
+    "VRD通常指道路及管网工程",
+    "VRD含道路及各类管线工程"
+   ],
+   "winner": "tie"
+  },
+  "fr-d1/s0!F4@zh": {
+   "answers": [
+    "same"
+   ],
+   "direction": "fr-zh",
+   "half": "holdout",
+   "winner": "tie"
+  },
+  "fr-d1/s0!F5@zh": {
+   "answers": [
+    "new",
+    "new"
+   ],
+   "direction": "fr-zh",
+   "half": "dev",
+   "reasons": [
+    "CFO为专业缩写，译1误作首席财务官",
+    "译文2误解为首席财务官"
+   ],
+   "winner": "new"
+  },
+  "fr-d1/s0!F6@zh": {
+   "answers": [
+    "new",
+    "new"
+   ],
+   "direction": "fr-zh",
+   "half": "dev",
+   "reasons": [
+    "CFA为缩写，译文1完全误译",
+    "CFA为缩写，应保留原文"
+   ],
+   "winner": "new"
+  },
+  "fr-d1/s1!A2@zh": {
+   "answers": [
+    "same"
+   ],
+   "direction": "fr-zh",
+   "half": "holdout",
+   "winner": "tie"
+  },
+  "fr-d1/s1!A3@zh": {
+   "answers": [
+    "new",
+    "new"
+   ],
+   "direction": "fr-zh",
+   "half": "dev",
+   "reasons": [
+    "Mise en eau指注水，不是浸水",
+    "Mise en eau指注水，不是浸水"
+   ],
+   "winner": "new"
+  },
+  "fr-d1/s1!A4@zh": {
+   "answers": [
+    "same"
+   ],
+   "direction": "fr-zh",
+   "half": "holdout",
+   "winner": "tie"
+  },
+  "fr-d1/s1!D4@zh": {
+   "answers": [
+    "same"
+   ],
+   "direction": "fr-zh",
+   "half": "dev",
+   "winner": "tie"
+  },
+  "fr-d2/s0!A3@zh": {
+   "answers": [
+    "same"
+   ],
+   "direction": "fr-zh",
+   "half": "dev",
+   "winner": "tie"
+  },
+  "fr-d2/s0!A6@zh": {
+   "answers": [
+    "same"
+   ],
+   "direction": "fr-zh",
+   "half": "dev",
+   "winner": "tie"
+  },
+  "fr-d2/s0!D3@zh": {
+   "answers": [
+    "new",
+    "new"
+   ],
+   "direction": "fr-zh",
+   "half": "holdout",
+   "reasons": [
+    "chef在此指主管，非特指班长",
+    "chef对应主管，非班长"
+   ],
+   "winner": "new"
+  },
+  "fr-d2/s0!D6@zh": {
+   "answers": [
+    "same"
+   ],
+   "direction": "fr-zh",
+   "half": "holdout",
+   "winner": "tie"
+  },
+  "fr-d2/s0!D7@zh": {
+   "answers": [
+    "new",
+    "new"
+   ],
+   "direction": "fr-zh",
+   "half": "dev",
+   "reasons": [
+    "译文1误作计量表读数，译文2较接近",
+    "账户流量较接近原意，非计量表读数"
+   ],
+   "winner": "new"
+  },
+  "fr-d2/s1!A5@zh": {
+   "answers": [
+    "same"
+   ],
+   "direction": "fr-zh",
+   "half": "holdout",
+   "winner": "tie"
+  },
+  "fr-d2/s1!A6@zh": {
+   "answers": [
+    "same"
+   ],
+   "direction": "fr-zh",
+   "half": "holdout",
+   "winner": "tie"
+  },
+  "fr-d2/s1!A8@zh": {
+   "answers": [
+    "new",
+    "old"
+   ],
+   "direction": "fr-zh",
+   "half": "dev",
+   "reasons": [
+    "更准确体现完工后的质量保证含义",
+    "“完工保修期”更符合惯用说法"
+   ],
+   "winner": "tie"
+  },
+  "fr-d2/s1!B2@zh": {
+   "answers": [
+    "same"
+   ],
+   "direction": "fr-zh",
+   "half": "holdout",
+   "winner": "tie"
+  },
+  "fr-d2/s1!C5@zh": {
+   "answers": [
+    "same"
+   ],
+   "direction": "fr-zh",
+   "half": "dev",
+   "winner": "tie"
+  },
+  "fr-d2/s1!D2@zh": {
+   "answers": [
+    "same"
+   ],
+   "direction": "fr-zh",
+   "half": "dev",
+   "winner": "tie"
+  },
+  "fr-e/p0@zh": {
+   "answers": [
+    "old",
+    "old"
+   ],
+   "direction": "fr-zh",
+   "half": "dev",
+   "reasons": [
+    "“运行说明”较忠实，译文2扩大为操作手册。",
+    "“运行说明”比“操作手册”更贴合原文"
+   ],
+   "winner": "old"
+  },
+  "fr-e/p10@zh": {
+   "answers": [
+    "tie",
+    "old"
+   ],
+   "direction": "fr-zh",
+   "half": "dev",
+   "reasons": [
+    "两译均准确表达仅所有者可取下",
+    "表述更简洁自然，含义与原文一致"
+   ],
+   "winner": "tie"
+  },
+  "fr-e/p11@zh": {
+   "answers": [
+    "old",
+    "old"
+   ],
+   "direction": "fr-zh",
+   "half": "holdout",
+   "reasons": [
+    "“验电”是电气安全领域的规范说法",
+    "“验电”更符合电气安全领域的习惯说法，且指代更明确"
+   ],
+   "winner": "old"
+  },
+  "fr-e/p12@zh": {
+   "answers": [
+    "same"
+   ],
+   "direction": "fr-zh",
+   "half": "dev",
+   "winner": "tie"
+  },
+  "fr-e/p13@zh": {
+   "answers": [
+    "new",
+    "new"
+   ],
+   "direction": "fr-zh",
+   "half": "holdout",
+   "reasons": [
+    "数量和配备关系表达更明确自然",
+    "准确体现单数“一辆”公务用车，表达更自然"
+   ],
+   "winner": "new"
+  },
+  "fr-e/p14@zh": {
+   "answers": [
+    "new",
+    "new"
+   ],
+   "direction": "fr-zh",
+   "half": "dev",
+   "reasons": [
+    "准确体现“回拨”及逐级联系关系",
+    "“监督员”“回拨”更贴近原文的职责和联络关系"
+   ],
+   "winner": "new"
+  },
+  "fr-e/p15@zh": {
+   "answers": [
+    "same"
+   ],
+   "direction": "fr-zh",
+   "half": "holdout",
+   "winner": "tie"
+  },
+  "fr-e/p16@zh": {
+   "answers": [
+    "new",
+    "new"
+   ],
+   "direction": "fr-zh",
+   "half": "dev",
+   "reasons": [
+    "补充说明不减损效力，含义更准确",
+    "补充了 derogate 的含义，译意相对完整"
+   ],
+   "winner": "new"
+  },
+  "fr-e/p1@zh": {
+   "answers": [
+    "new",
+    "tie"
+   ],
+   "direction": "fr-zh",
+   "half": "holdout",
+   "reasons": [
+    "“高峰流量下”更符合中文技术表达，含义一致",
+    "两者均准确表达峰值流量下的接触时间"
+   ],
+   "winner": "tie"
+  },
+  "fr-e/p2@zh": {
+   "answers": [
+    "old",
+    "old"
+   ],
+   "direction": "fr-zh",
+   "half": "dev",
+   "reasons": [
+    "“出厂水”及“应……要求”更自然准确",
+    "“出厂水”及“应……要求”更自然准确"
+   ],
+   "winner": "old"
+  },
+  "fr-e/p3@zh": {
+   "answers": [
+    "old",
+    "new"
+   ],
+   "direction": "fr-zh",
+   "half": "holdout",
+   "reasons": [
+    "译文2末尾多余逗号，译文1标点规范",
+    "保留逗号，衔接后文更准确"
+   ],
+   "winner": "tie"
+  },
+  "fr-e/p4@zh": {
+   "answers": [
+    "old",
+    "tie"
+   ],
+   "direction": "fr-zh",
+   "half": "dev",
+   "reasons": [
+    "“始终保持”更准确对应 permanent",
+    "两者均准确表达持续保持目视联系"
+   ],
+   "winner": "tie"
+  },
+  "fr-e/p5@zh": {
+   "answers": [
+    "new",
+    "new"
+   ],
+   "direction": "fr-zh",
+   "half": "holdout",
+   "reasons": [
+    "“中和塔”更准确对应 tour de neutralisation",
+    "“中和塔”准确对应tour de neutralisation"
+   ],
+   "winner": "new"
+  },
+  "fr-e/p6@zh": {
+   "answers": [
+    "new",
+    "new"
+   ],
+   "direction": "fr-zh",
+   "half": "dev",
+   "reasons": [
+    "“固定链须保持就位”准确体现原文状态",
+    "“保持就位”准确对应chaînes en place，未改变语气"
+   ],
+   "winner": "new"
+  },
+  "fr-e/p7@zh": {
+   "answers": [
+    "old",
+    "old"
+   ],
+   "direction": "fr-zh",
+   "half": "holdout",
+   "reasons": [
+    "“隔离挂牌”更准确体现consignation及后文术语",
+    "“隔离挂牌”更符合consignation的安全术语"
+   ],
+   "winner": "old"
+  },
+  "fr-e/p8@zh": {
+   "answers": [
+    "old",
+    "new"
+   ],
+   "direction": "fr-zh",
+   "half": "dev",
+   "reasons": [
+    "“验电”是确认无电压的规范术语",
+    "“确认无电压”忠实对应vérification d'absence de tension"
+   ],
+   "winner": "tie"
+  },
+  "fr-e/p9@zh": {
+   "answers": [
+    "tie",
+    "tie"
+   ],
+   "direction": "fr-zh",
+   "half": "holdout",
+   "reasons": [
+    "两译意思准确，仅属措辞差异",
+    "两译均准确通顺，仅措辞略有差异"
+   ],
+   "winner": "tie"
+  },
+  "zh-a1/p12@en": {
+   "answers": [
+    "old",
+    "old"
+   ],
+   "direction": "zh-en",
+   "half": "dev",
+   "reasons": [
+    "concrete cover是保护层厚度的规范说法",
+    "钢筋工程中“concrete cover”是保护层的规范说法。"
+   ],
+   "winner": "old"
+  },
+  "zh-a1/p12@fr": {
+   "answers": [
+    "new",
+    "new"
+   ],
+   "direction": "zh-fr",
+   "half": "dev",
+   "reasons": [
+    "“exposé à l’eau”指向更明确，表述更自然。",
+    "“迎水面”译为exposé à l’eau更准确"
+   ],
+   "winner": "new"
+  },
+  "zh-a1/p13@en": {
+   "answers": [
+    "new",
+    "new"
+   ],
+   "direction": "zh-en",
+   "half": "holdout",
+   "reasons": [
+    "load-bearing更准确对应受力钢筋",
+    "“受力钢筋”不等同于范围更窄的“tension reinforcement”。"
+   ],
+   "winner": "new"
+  },
+  "zh-a1/p13@fr": {
+   "answers": [
+    "old",
+    "old"
+   ],
+   "direction": "zh-fr",
+   "half": "holdout",
+   "reasons": [
+    "“受力钢筋”不应译为“armatures tendues”，“zone de recouvrement”也偏义。",
+    "“连接区段”和“受力钢筋”对应更准确"
+   ],
+   "winner": "old"
+  },
+  "zh-a1/p15@en": {
+   "answers": [
+    "same"
+   ],
+   "direction": "zh-en",
+   "half": "dev",
+   "winner": "tie"
+  },
+  "zh-a1/p15@fr": {
+   "answers": [
+    "old",
+    "old"
+   ],
+   "direction": "zh-fr",
+   "half": "dev",
+   "reasons": [
+    "指代清晰，法语表达更自然；译文2的“leur”指代不明。",
+    "指代清晰，法语表达更自然"
+   ],
+   "winner": "old"
+  },
+  "zh-a1/p18@en": {
+   "answers": [
+    "same"
+   ],
+   "direction": "zh-en",
+   "half": "dev",
+   "winner": "tie"
+  },
+  "zh-a1/p18@fr": {
+   "answers": [
+    "same"
+   ],
+   "direction": "zh-fr",
+   "half": "dev",
+   "winner": "tie"
+  },
+  "zh-a1/p20@en": {
+   "answers": [
+    "same"
+   ],
+   "direction": "zh-en",
+   "half": "holdout",
+   "winner": "tie"
+  },
+  "zh-a1/p20@fr": {
+   "answers": [
+    "same"
+   ],
+   "direction": "zh-fr",
+   "half": "holdout",
+   "winner": "tie"
+  },
+  "zh-a1/p21@en": {
+   "answers": [
+    "same"
+   ],
+   "direction": "zh-en",
+   "half": "dev",
+   "winner": "tie"
+  },
+  "zh-a1/p21@fr": {
+   "answers": [
+    "same"
+   ],
+   "direction": "zh-fr",
+   "half": "dev",
+   "winner": "tie"
+  },
+  "zh-a1/p23@en": {
+   "answers": [
+    "same"
+   ],
+   "direction": "zh-en",
+   "half": "holdout",
+   "winner": "tie"
+  },
+  "zh-a1/p23@fr": {
+   "answers": [
+    "old",
+    "new"
+   ],
+   "direction": "zh-fr",
+   "half": "holdout",
+   "reasons": [
+    "“joint d’étanchéité en tôle d’acier”准确自然，避免生硬外来词。",
+    "waterstop准确对应钢板止水带"
+   ],
+   "winner": "tie"
+  },
+  "zh-a1/p26@en": {
+   "answers": [
+    "same"
+   ],
+   "direction": "zh-en",
+   "half": "dev",
+   "winner": "tie"
+  },
+  "zh-a1/p26@fr": {
+   "answers": [
+    "same"
+   ],
+   "direction": "zh-fr",
+   "half": "dev",
+   "winner": "tie"
+  },
+  "zh-a1/p28@en": {
+   "answers": [
+    "new",
+    "new"
+   ],
+   "direction": "zh-en",
+   "half": "holdout",
+   "reasons": [
+    "明确指代为起重机轨道，表达更清晰",
+    "明确指代起重机轨道，表达更清晰"
+   ],
+   "winner": "new"
+  },
+  "zh-a1/p28@fr": {
+   "answers": [
+    "old",
+    "old"
+   ],
+   "direction": "zh-fr",
+   "half": "holdout",
+   "reasons": [
+    "“déclarés conformes”准确表达检测合格，译文2搭配不自然。",
+    "明确表达已检测并判定合格"
+   ],
+   "winner": "old"
+  },
+  "zh-a1/p30@en": {
+   "answers": [
+    "new",
+    "new"
+   ],
+   "direction": "zh-en",
+   "half": "dev",
+   "reasons": [
+    "建设单位在此处对应项目业主",
+    "建设单位应译为项目业主，非施工单位"
+   ],
+   "winner": "new"
+  },
+  "zh-a1/p30@fr": {
+   "answers": [
+    "tie",
+    "new"
+   ],
+   "direction": "zh-fr",
+   "half": "dev",
+   "reasons": [
+    "两译意思准确，表达均自然",
+    "更完整准确地体现“负责”关系"
+   ],
+   "winner": "tie"
+  },
+  "zh-a1/p31@en": {
+   "answers": [
+    "old",
+    "new"
+   ],
+   "direction": "zh-en",
+   "half": "holdout",
+   "reasons": [
+    "“其余”对应其他要求，更准确自然",
+    "“其余”应译为其他事项，未缩窄含义"
+   ],
+   "winner": "tie"
+  },
+  "zh-a1/p31@fr": {
+   "answers": [
+    "same"
+   ],
+   "direction": "zh-fr",
+   "half": "holdout",
+   "winner": "tie"
+  },
+  "zh-a1/p3@en": {
+   "answers": [
+    "new",
+    "new"
+   ],
+   "direction": "zh-en",
+   "half": "dev",
+   "reasons": [
+    "discharge pipe更符合泵站专业术语",
+    "“discharge pipe”是出水管的规范常用译法。"
+   ],
+   "winner": "new"
+  },
+  "zh-a1/p3@fr": {
+   "answers": [
+    "old",
+    "new"
+   ],
+   "direction": "zh-fr",
+   "half": "dev",
+   "reasons": [
+    "“pour maintenance”更符合技术法语习惯",
+    "法语中“pour la maintenance”更自然规范"
+   ],
+   "winner": "tie"
+  },
+  "zh-a1/p5@en": {
+   "answers": [
+    "new",
+    "old"
+   ],
+   "direction": "zh-en",
+   "half": "holdout",
+   "reasons": [
+    "液位对应liquid level，表述更准确",
+    "结合集水井语境，“water level”更具体自然。"
+   ],
+   "winner": "tie"
+  },
+  "zh-a1/p5@fr": {
+   "answers": [
+    "same"
+   ],
+   "direction": "zh-fr",
+   "half": "holdout",
+   "winner": "tie"
+  },
+  "zh-a1/p7@en": {
+   "answers": [
+    "same"
+   ],
+   "direction": "zh-en",
+   "half": "dev",
+   "winner": "tie"
+  },
+  "zh-a1/p7@fr": {
+   "answers": [
+    "same"
+   ],
+   "direction": "zh-fr",
+   "half": "dev",
+   "winner": "tie"
+  },
+  "zh-a1/p9@en": {
+   "answers": [
+    "old",
+    "old"
+   ],
+   "direction": "zh-en",
+   "half": "holdout",
+   "reasons": [
+    "power feeder更准确对应电源回路",
+    "“power feeders”和“standby redundancy”更符合电气工程习惯。"
+   ],
+   "winner": "old"
+  },
+  "zh-a1/p9@fr": {
+   "answers": [
+    "old",
+    "old"
+   ],
+   "direction": "zh-fr",
+   "half": "holdout",
+   "reasons": [
+    "准确表达两路电源互为备用关系",
+    "明确体现两回路互为备用关系"
+   ],
+   "winner": "old"
+  },
+  "zh-a1/t0r2c1@en": {
+   "answers": [
+    "same"
+   ],
+   "direction": "zh-en",
+   "half": "holdout",
+   "winner": "tie"
+  },
+  "zh-a1/t0r2c1@fr": {
+   "answers": [
+    "same"
+   ],
+   "direction": "zh-fr",
+   "half": "holdout",
+   "winner": "tie"
+  },
+  "zh-a2/p12@en": {
+   "answers": [
+    "new",
+    "new"
+   ],
+   "direction": "zh-en",
+   "half": "holdout",
+   "reasons": [
+    "准确表达核定后再整定，未误指核定主体",
+    "原文仅称供电部门核定，未称由其负责整定。"
+   ],
+   "winner": "new"
+  },
+  "zh-a2/p12@fr": {
+   "answers": [
+    "old",
+    "old"
+   ],
+   "direction": "zh-fr",
+   "half": "holdout",
+   "reasons": [
+    "保留“核定后整定”的先后关系，未改变责任主体",
+    "准确体现经供电部门核定后确定"
+   ],
+   "winner": "old"
+  },
+  "zh-a2/p14@en": {
+   "answers": [
+    "old",
+    "old"
+   ],
+   "direction": "zh-en",
+   "half": "dev",
+   "reasons": [
+    "“sealed against water ingress”准确自然",
+    "“sealed against water ingress”更自然明确。"
+   ],
+   "winner": "old"
+  },
+  "zh-a2/p14@fr": {
+   "answers": [
+    "old",
+    "old"
+   ],
+   "direction": "zh-fr",
+   "half": "dev",
+   "reasons": [
+    "“jonctions”更符合电缆接头语境，表述自然",
+    "jonctions更符合电缆接头的专业说法"
+   ],
+   "winner": "old"
+  },
+  "zh-a2/p16@en": {
+   "answers": [
+    "old",
+    "new"
+   ],
+   "direction": "zh-en",
+   "half": "holdout",
+   "reasons": [
+    "完整包含隐蔽工程的检查和验收",
+    "译文忠实，未额外扩展“inspection”含义。"
+   ],
+   "winner": "tie"
+  },
+  "zh-a2/p16@fr": {
+   "answers": [
+    "old",
+    "old"
+   ],
+   "direction": "zh-fr",
+   "half": "holdout",
+   "reasons": [
+    "“travaux”准确对应隐蔽工程，整体更贴合原意",
+    "准确表达测试合格及隐蔽工程"
+   ],
+   "winner": "old"
+  },
+  "zh-a2/p18@en": {
+   "answers": [
+    "same"
+   ],
+   "direction": "zh-en",
+   "half": "dev",
+   "winner": "tie"
+  },
+  "zh-a2/p18@fr": {
+   "answers": [
+    "same"
+   ],
+   "direction": "zh-fr",
+   "half": "dev",
+   "winner": "tie"
+  },
+  "zh-a2/p21@en": {
+   "answers": [
+    "new",
+    "new"
+   ],
+   "direction": "zh-en",
+   "half": "holdout",
+   "reasons": [
+    "“surface course”是路面工程惯用术语",
+    "“surface course”是路面面层的专业术语。"
+   ],
+   "winner": "new"
+  },
+  "zh-a2/p21@fr": {
+   "answers": [
+    "old",
+    "new"
+   ],
+   "direction": "zh-fr",
+   "half": "holdout",
+   "reasons": [
+    "“aménagés”更符合设置缩缝的工程表达",
+    "réalisés更符合缩缝施工的惯用表达"
+   ],
+   "winner": "tie"
+  },
+  "zh-a2/p23@en": {
+   "answers": [
+    "same"
+   ],
+   "direction": "zh-en",
+   "half": "dev",
+   "winner": "tie"
+  },
+  "zh-a2/p23@fr": {
+   "answers": [
+    "same"
+   ],
+   "direction": "zh-fr",
+   "half": "dev",
+   "winner": "tie"
+  },
+  "zh-a2/p25@en": {
+   "answers": [
+    "old",
+    "new"
+   ],
+   "direction": "zh-en",
+   "half": "holdout",
+   "reasons": [
+    "明确指未达成活率要求的苗木，指代更准确",
+    "“补植”对应replant，且指代要求更准确"
+   ],
+   "winner": "tie"
+  },
+  "zh-a2/p25@fr": {
+   "answers": [
+    "old",
+    "old"
+   ],
+   "direction": "zh-fr",
+   "half": "holdout",
+   "reasons": [
+    "“des plantations”更符合泛指补植的法语习惯",
+    "“procéder à des”搭配更自然规范"
+   ],
+   "winner": "old"
+  },
+  "zh-a2/p26@en": {
+   "answers": [
+    "same"
+   ],
+   "direction": "zh-en",
+   "half": "dev",
+   "winner": "tie"
+  },
+  "zh-a2/p26@fr": {
+   "answers": [
+    "same"
+   ],
+   "direction": "zh-fr",
+   "half": "dev",
+   "winner": "tie"
+  },
+  "zh-a2/p27@en": {
+   "answers": [
+    "old",
+    "old"
+   ],
+   "direction": "zh-en",
+   "half": "holdout",
+   "reasons": [
+    "准确译出“其他”未尽事宜",
+    "“其他”对应原文“其他未尽事宜”"
+   ],
+   "winner": "old"
+  },
+  "zh-a2/p27@fr": {
+   "answers": [
+    "new",
+    "new"
+   ],
+   "direction": "zh-fr",
+   "half": "holdout",
+   "reasons": [
+    "“其他”对应“autre”，语义更完整",
+    "准确体现“其他”未尽事宜"
+   ],
+   "winner": "new"
+  },
+  "zh-a2/p2@en": {
+   "answers": [
+    "old",
+    "old"
+   ],
+   "direction": "zh-en",
+   "half": "dev",
+   "reasons": [
+    "施工组织设计的专业对应更准确",
+    "施工组织设计是工程领域固定术语"
+   ],
+   "winner": "old"
+  },
+  "zh-a2/p2@fr": {
+   "answers": [
+    "new",
+    "old"
+   ],
+   "direction": "zh-fr",
+   "half": "dev",
+   "reasons": [
+    "entrepreneur更符合施工合同中“承包人”的惯用译法",
+    "titulaire更符合合同语境"
+   ],
+   "winner": "tie"
+  },
+  "zh-a2/p4@en": {
+   "answers": [
+    "new",
+    "new"
+   ],
+   "direction": "zh-en",
+   "half": "holdout",
+   "reasons": [
+    "明确指代监理人，避免代词歧义",
+    "明确指代监理人，避免代词歧义"
+   ],
+   "winner": "new"
+  },
+  "zh-a2/p4@fr": {
+   "answers": [
+    "same"
+   ],
+   "direction": "zh-fr",
+   "half": "holdout",
+   "winner": "tie"
+  },
+  "zh-a2/p6@en": {
+   "answers": [
+    "new",
+    "new"
+   ],
+   "direction": "zh-en",
+   "half": "dev",
+   "reasons": [
+    "acceptance of completion表达更自然",
+    "表达更自然，准确体现竣工验收日期"
+   ],
+   "winner": "new"
+  },
+  "zh-a2/p6@fr": {
+   "answers": [
+    "old",
+    "old"
+   ],
+   "direction": "zh-fr",
+   "half": "dev",
+   "reasons": [
+    "réception définitive是“竣工验收”的规范表达",
+    "réception définitive更符合竣工验收术语"
+   ],
+   "winner": "old"
+  },
+  "zh-a2/p8@en": {
+   "answers": [
+    "same"
+   ],
+   "direction": "zh-en",
+   "half": "holdout",
+   "winner": "tie"
+  },
+  "zh-a2/p8@fr": {
+   "answers": [
+    "same"
+   ],
+   "direction": "zh-fr",
+   "half": "holdout",
+   "winner": "tie"
+  },
+  "zh-a2/p9@en": {
+   "answers": [
+    "same"
+   ],
+   "direction": "zh-en",
+   "half": "dev",
+   "winner": "tie"
+  },
+  "zh-a2/p9@fr": {
+   "answers": [
+    "new",
+    "new"
+   ],
+   "direction": "zh-fr",
+   "half": "dev",
+   "reasons": [
+    "明确对应“上述全部费用”，指代更准确",
+    "完整对应“上述费用”，指代更明确"
+   ],
+   "winner": "new"
+  },
+  "zh-a2/t0r1c2@en": {
+   "answers": [
+    "tie",
+    "tie"
+   ],
+   "direction": "zh-en",
+   "half": "dev",
+   "reasons": [
+    "两译均准确自然，语义无差异",
+    "两种译法均准确自然"
+   ],
+   "winner": "tie"
+  },
+  "zh-a2/t0r1c2@fr": {
+   "answers": [
+    "same"
+   ],
+   "direction": "zh-fr",
+   "half": "dev",
+   "winner": "tie"
+  },
+  "zh-a2/t0r2c1@en": {
+   "answers": [
+    "old",
+    "old"
+   ],
+   "direction": "zh-en",
+   "half": "holdout",
+   "reasons": [
+    "“Same as on the left”更符合英语表格习惯",
+    "“Same as on the left”表达更自然准确。"
+   ],
+   "winner": "old"
+  },
+  "zh-a2/t0r2c1@fr": {
+   "answers": [
+    "new",
+    "new"
+   ],
+   "direction": "zh-fr",
+   "half": "holdout",
+   "reasons": [
+    "语法完整，明确指左侧对应项",
+    "完整表达“与左侧相同”，法语更自然"
+   ],
+   "winner": "new"
+  },
+  "zh-d1/s0!C4@en": {
+   "answers": [
+    "same"
+   ],
+   "direction": "zh-en",
+   "half": "holdout",
+   "winner": "tie"
+  },
+  "zh-d1/s0!C4@fr": {
+   "answers": [
+    "old",
+    "old"
+   ],
+   "direction": "zh-fr",
+   "half": "holdout",
+   "reasons": [
+    "“montage apparent”更完整自然，适合作为安装方式",
+    "更符合安装方式栏的名词表达"
+   ],
+   "winner": "old"
+  },
+  "zh-d1/s0!C5@en": {
+   "answers": [
+    "old",
+    "old"
+   ],
+   "direction": "zh-en",
+   "half": "holdout",
+   "reasons": [
+    "“Concealed-mounted”准确对应暗装，未引入齐平安装含义",
+    "“Concealed-mounted”更准确对应暗装"
+   ],
+   "winner": "old"
+  },
+  "zh-d1/s0!C5@fr": {
+   "answers": [
+    "old",
+    "old"
+   ],
+   "direction": "zh-fr",
+   "half": "holdout",
+   "reasons": [
+    "“montage encastré”表述完整，符合安装方式栏目",
+    "更符合安装方式栏的规范表达"
+   ],
+   "winner": "old"
+  },
+  "zh-d1/s0!D2@en": {
+   "answers": [
+    "same"
+   ],
+   "direction": "zh-en",
+   "half": "dev",
+   "winner": "tie"
+  },
+  "zh-d1/s0!D2@fr": {
+   "answers": [
+    "old",
+    "new"
+   ],
+   "direction": "zh-fr",
+   "half": "dev",
+   "reasons": [
+    "“en secours”更符合设备备用状态的技术说法",
+    "“en réserve”更准确表示备用状态"
+   ],
+   "winner": "tie"
+  },
+  "zh-d1/s0!D4@en": {
+   "answers": [
+    "old",
+    "old"
+   ],
+   "direction": "zh-en",
+   "half": "dev",
+   "reasons": [
+    "“Continuously lit”更符合运行状态的常用表达",
+    "“Continuously lit”更自然地表达灯具常亮状态"
+   ],
+   "winner": "old"
+  },
+  "zh-d1/s0!D4@fr": {
+   "answers": [
+    "new",
+    "new"
+   ],
+   "direction": "zh-fr",
+   "half": "dev",
+   "reasons": [
+    "准确表达灯具处于持续点亮状态",
+    "准确表示持续处于点亮状态"
+   ],
+   "winner": "new"
+  },
+  "zh-d1/s0!D5@en": {
+   "answers": [
+    "old",
+    "old"
+   ],
+   "direction": "zh-en",
+   "half": "dev",
+   "reasons": [
+    "“Energized”准确表示设备处于带电状态",
+    "“Energized”是设备带电状态的规范说法"
+   ],
+   "winner": "old"
+  },
+  "zh-d1/s0!D5@fr": {
+   "answers": [
+    "same"
+   ],
+   "direction": "zh-fr",
+   "half": "dev",
+   "winner": "tie"
+  },
+  "zh-d1/s0!D6@en": {
+   "answers": [
+    "same"
+   ],
+   "direction": "zh-en",
+   "half": "holdout",
+   "winner": "tie"
+  },
+  "zh-d1/s0!D6@fr": {
+   "answers": [
+    "same"
+   ],
+   "direction": "zh-fr",
+   "half": "holdout",
+   "winner": "tie"
+  },
+  "zh-d1/s0!D7@en": {
+   "answers": [
+    "same"
+   ],
+   "direction": "zh-en",
+   "half": "dev",
+   "winner": "tie"
+  },
+  "zh-d1/s0!D7@fr": {
+   "answers": [
+    "same"
+   ],
+   "direction": "zh-fr",
+   "half": "dev",
+   "winner": "tie"
+  },
+  "zh-d1/s0!I2@en": {
+   "answers": [
+    "same"
+   ],
+   "direction": "zh-en",
+   "half": "holdout",
+   "winner": "tie"
+  },
+  "zh-d1/s0!I2@fr": {
+   "answers": [
+    "same"
+   ],
+   "direction": "zh-fr",
+   "half": "holdout",
+   "winner": "tie"
+  },
+  "zh-d1/s0!I3@en": {
+   "answers": [
+    "same"
+   ],
+   "direction": "zh-en",
+   "half": "dev",
+   "winner": "tie"
+  },
+  "zh-d1/s0!I3@fr": {
+   "answers": [
+    "same"
+   ],
+   "direction": "zh-fr",
+   "half": "dev",
+   "winner": "tie"
+  },
+  "zh-d1/s1!A2@en": {
+   "answers": [
+    "same"
+   ],
+   "direction": "zh-en",
+   "half": "holdout",
+   "winner": "tie"
+  },
+  "zh-d1/s1!A2@fr": {
+   "answers": [
+    "old",
+    "old"
+   ],
+   "direction": "zh-fr",
+   "half": "holdout",
+   "reasons": [
+    "“mise à la terre”是接地的规范术语",
+    "“mise à la terre”是规范术语"
+   ],
+   "winner": "old"
+  },
+  "zh-d1/s1!A5@en": {
+   "answers": [
+    "old",
+    "old"
+   ],
+   "direction": "zh-en",
+   "half": "dev",
+   "reasons": [
+    "“Leak Tightness Test”比“Leak Test”更准确完整",
+    "“Leak Tightness Test”准确体现严密性"
+   ],
+   "winner": "old"
+  },
+  "zh-d1/s1!A5@fr": {
+   "answers": [
+    "same"
+   ],
+   "direction": "zh-fr",
+   "half": "dev",
+   "winner": "tie"
+  },
+  "zh-d1/s1!D5@en": {
+   "answers": [
+    "new",
+    "new"
+   ],
+   "direction": "zh-en",
+   "half": "holdout",
+   "reasons": [
+    "“Failed”更符合检测结论中的常用表达",
+    "“Failed”用于检测结论更自然"
+   ],
+   "winner": "new"
+  },
+  "zh-d1/s1!D5@fr": {
+   "answers": [
+    "same"
+   ],
+   "direction": "zh-fr",
+   "half": "holdout",
+   "winner": "tie"
+  },
+  "zh-d2/s0!C3@en": {
+   "answers": [
+    "old",
+    "new"
+   ],
+   "direction": "zh-en",
+   "half": "dev",
+   "reasons": [
+    "表示开关的物理位置，Up更准确",
+    "开关位置中“上”表示开启"
+   ],
+   "winner": "tie"
+  },
+  "zh-d2/s0!C3@fr": {
+   "answers": [
+    "same"
+   ],
+   "direction": "zh-fr",
+   "half": "dev",
+   "winner": "tie"
+  },
+  "zh-d2/s0!C6@en": {
+   "answers": [
+    "same"
+   ],
+   "direction": "zh-en",
+   "half": "holdout",
+   "winner": "tie"
+  },
+  "zh-d2/s0!C6@fr": {
+   "answers": [
+    "same"
+   ],
+   "direction": "zh-fr",
+   "half": "holdout",
+   "winner": "tie"
+  },
+  "zh-d2/s0!E10@en": {
+   "answers": [
+    "old",
+    "old"
+   ],
+   "direction": "zh-en",
+   "half": "holdout",
+   "reasons": [
+    "表示已退场状态，Returned更符合语境",
+    "状态栏应表示已退场"
+   ],
+   "winner": "old"
+  },
+  "zh-d2/s0!E10@fr": {
+   "answers": [
+    "same"
+   ],
+   "direction": "zh-fr",
+   "half": "holdout",
+   "winner": "tie"
+  },
+  "zh-d2/s0!E9@en": {
+   "answers": [
+    "same"
+   ],
+   "direction": "zh-en",
+   "half": "dev",
+   "winner": "tie"
+  },
+  "zh-d2/s0!E9@fr": {
+   "answers": [
+    "same"
+   ],
+   "direction": "zh-fr",
+   "half": "dev",
+   "winner": "tie"
+  },
+  "zh-d2/s0!F3@en": {
+   "answers": [
+    "same"
+   ],
+   "direction": "zh-en",
+   "half": "holdout",
+   "winner": "tie"
+  },
+  "zh-d2/s0!F3@fr": {
+   "answers": [
+    "new",
+    "new"
+   ],
+   "direction": "zh-fr",
+   "half": "holdout",
+   "reasons": [
+    "评定等级中“优”对应Excellent",
+    "评定等级“优”对应Excellent"
+   ],
+   "winner": "new"
+  },
+  "zh-d2/s0!F5@en": {
+   "answers": [
+    "same"
+   ],
+   "direction": "zh-en",
+   "half": "dev",
+   "winner": "tie"
+  },
+  "zh-d2/s0!F5@fr": {
+   "answers": [
+    "same"
+   ],
+   "direction": "zh-fr",
+   "half": "dev",
+   "winner": "tie"
+  },
+  "zh-d2/s1!C4@en": {
+   "answers": [
+    "old",
+    "old"
+   ],
+   "direction": "zh-en",
+   "half": "holdout",
+   "reasons": [
+    "导线标识中“零”指中性线",
+    "导线标识中“零”指零线"
+   ],
+   "winner": "old"
+  },
+  "zh-d2/s1!C4@fr": {
+   "answers": [
+    "old",
+    "old"
+   ],
+   "direction": "zh-fr",
+   "half": "holdout",
+   "reasons": [
+    "导线标识中“零”指中性线",
+    "导线标识中“零”指中性线"
+   ],
+   "winner": "old"
+  },
+  "zh-d2/s1!D2@en": {
+   "answers": [
+    "same"
+   ],
+   "direction": "zh-en",
+   "half": "dev",
+   "winner": "tie"
+  },
+  "zh-d2/s1!D2@fr": {
+   "answers": [
+    "same"
+   ],
+   "direction": "zh-fr",
+   "half": "dev",
+   "winner": "tie"
+  },
+  "zh-d2/s2!A8@en": {
+   "answers": [
+    "same"
+   ],
+   "direction": "zh-en",
+   "half": "dev",
+   "winner": "tie"
+  },
+  "zh-d2/s2!A8@fr": {
+   "answers": [
+    "same"
+   ],
+   "direction": "zh-fr",
+   "half": "dev",
+   "winner": "tie"
+  },
+  "zh-d2/s2!A9@en": {
+   "answers": [
+    "same"
+   ],
+   "direction": "zh-en",
+   "half": "holdout",
+   "winner": "tie"
+  },
+  "zh-d2/s2!A9@fr": {
+   "answers": [
+    "same"
+   ],
+   "direction": "zh-fr",
+   "half": "holdout",
+   "winner": "tie"
+  },
+  "zh-d2/s2!D1@en": {
+   "answers": [
+    "same"
+   ],
+   "direction": "zh-en",
+   "half": "dev",
+   "winner": "tie"
+  },
+  "zh-d2/s2!D1@fr": {
+   "answers": [
+    "same"
+   ],
+   "direction": "zh-fr",
+   "half": "dev",
+   "winner": "tie"
+  },
+  "zh-d2/s2!D2@en": {
+   "answers": [
+    "same"
+   ],
+   "direction": "zh-en",
+   "half": "holdout",
+   "winner": "tie"
+  },
+  "zh-d2/s2!D2@fr": {
+   "answers": [
+    "old",
+    "old"
+   ],
+   "direction": "zh-fr",
+   "half": "holdout",
+   "reasons": [
+    "“通过”在验收语境中对应Accepté",
+    "验收语境中“通过”对应Accepté"
+   ],
+   "winner": "old"
+  },
+  "zh-e/p0@en": {
+   "answers": [
+    "same"
+   ],
+   "direction": "zh-en",
+   "half": "dev",
+   "winner": "tie"
+  },
+  "zh-e/p0@fr": {
+   "answers": [
+    "new",
+    "new"
+   ],
+   "direction": "zh-fr",
+   "half": "dev",
+   "reasons": [
+    "products chimiques更贴合“加药”语境",
+    "“化学品”比“试剂”涵盖范围更准确"
+   ],
+   "winner": "new"
+  },
+  "zh-e/p10@en": {
+   "answers": [
+    "tie",
+    "tie"
+   ],
+   "direction": "zh-en",
+   "half": "dev",
+   "reasons": [
+    "两译均准确自然，含义无实质差异",
+    "两译均准确表达核对、签字及当面问清"
+   ],
+   "winner": "tie"
+  },
+  "zh-e/p10@fr": {
+   "answers": [
+    "old",
+    "old"
+   ],
+   "direction": "zh-fr",
+   "half": "dev",
+   "reasons": [
+    "“当面问清”准确译为当面询问",
+    "“en personne”准确表达“当面”"
+   ],
+   "winner": "old"
+  },
+  "zh-e/p11@en": {
+   "answers": [
+    "new",
+    "new"
+   ],
+   "direction": "zh-en",
+   "half": "holdout",
+   "reasons": [
+    "明确指接班人员不得事后签字",
+    "明确保留接班人员这一行为主体"
+   ],
+   "winner": "new"
+  },
+  "zh-e/p11@fr": {
+   "answers": [
+    "old",
+    "old"
+   ],
+   "direction": "zh-fr",
+   "half": "holdout",
+   "reasons": [
+    "“人员离开”译法更简洁自然",
+    "“personnel sortant”更自然简洁"
+   ],
+   "winner": "old"
+  },
+  "zh-e/p12@en": {
+   "answers": [
+    "new",
+    "new"
+   ],
+   "direction": "zh-en",
+   "half": "dev",
+   "reasons": [
+    "“in two consecutive shifts”更符合语境",
+    "“in two consecutive shifts”更准确自然"
+   ],
+   "winner": "new"
+  },
+  "zh-e/p12@fr": {
+   "answers": [
+    "old",
+    "old"
+   ],
+   "direction": "zh-fr",
+   "half": "dev",
+   "reasons": [
+    "“quart”是“班次”在工业语境中的规范说法。",
+    "“quart”更准确对应“班次”"
+   ],
+   "winner": "old"
+  },
+  "zh-e/p13@en": {
+   "answers": [
+    "same"
+   ],
+   "direction": "zh-en",
+   "half": "holdout",
+   "winner": "tie"
+  },
+  "zh-e/p13@fr": {
+   "answers": [
+    "same"
+   ],
+   "direction": "zh-fr",
+   "half": "holdout",
+   "winner": "tie"
+  },
+  "zh-e/p14@en": {
+   "answers": [
+    "new",
+    "new"
+   ],
+   "direction": "zh-en",
+   "half": "dev",
+   "reasons": [
+    "表达更自然，含义完全一致",
+    "表达更自然，准确传达开启电伴热要求"
+   ],
+   "winner": "new"
+  },
+  "zh-e/p14@fr": {
+   "answers": [
+    "new",
+    "old"
+   ],
+   "direction": "zh-fr",
+   "half": "dev",
+   "reasons": [
+    "“température extérieure”和“dosage”更准确自然。",
+    "“气温”和“伴热电流”对应更明确"
+   ],
+   "winner": "tie"
+  },
+  "zh-e/p15@en": {
+   "answers": [
+    "new",
+    "new"
+   ],
+   "direction": "zh-en",
+   "half": "holdout",
+   "reasons": [
+    "更准确体现“停用”和“冻裂”",
+    "“冻裂”对应更准确，术语更贴切"
+   ],
+   "winner": "new"
+  },
+  "zh-e/p15@fr": {
+   "answers": [
+    "old",
+    "tie"
+   ],
+   "direction": "zh-fr",
+   "half": "holdout",
+   "reasons": [
+    "“en position semi-ouverte”更符合阀门技术表达。",
+    "两译均准确自然，差异仅属措辞"
+   ],
+   "winner": "tie"
+  },
+  "zh-e/p16@en": {
+   "answers": [
+    "new",
+    "new"
+   ],
+   "direction": "zh-en",
+   "half": "dev",
+   "reasons": [
+    "补出系统作充水对象，表达更自然",
+    "补足系统作宾语，句意清晰自然"
+   ],
+   "winner": "new"
+  },
+  "zh-e/p16@fr": {
+   "answers": [
+    "same"
+   ],
+   "direction": "zh-fr",
+   "half": "dev",
+   "winner": "tie"
+  },
+  "zh-e/p17@en": {
+   "answers": [
+    "new",
+    "new"
+   ],
+   "direction": "zh-en",
+   "half": "holdout",
+   "reasons": [
+    "requirements更贴合“规定”及严格要求",
+    "requirements更贴合“规定”，未缩窄含义"
+   ],
+   "winner": "new"
+  },
+  "zh-e/p17@fr": {
+   "answers": [
+    "new",
+    "new"
+   ],
+   "direction": "zh-fr",
+   "half": "holdout",
+   "reasons": [
+    "“direction de l’usine”准确对应“厂部”。",
+    "“direction de l’usine”准确对应“厂部”"
+   ],
+   "winner": "new"
+  },
+  "zh-e/p1@en": {
+   "answers": [
+    "old",
+    "new"
+   ],
+   "direction": "zh-en",
+   "half": "holdout",
+   "reasons": [
+    "“配水井”应译为 water distribution well，信息更完整",
+    "“distribution well”更符合配水井的常用术语"
+   ],
+   "winner": "tie"
+  },
+  "zh-e/p1@fr": {
+   "answers": [
+    "old",
+    "old"
+   ],
+   "direction": "zh-fr",
+   "half": "holdout",
+   "reasons": [
+    "译文1忠实对应“混凝沉淀”，译文2增加了絮凝",
+    "准确对应“混凝沉淀”，未额外引入絮凝"
+   ],
+   "winner": "old"
+  },
+  "zh-e/p2@en": {
+   "answers": [
+    "new",
+    "new"
+   ],
+   "direction": "zh-en",
+   "half": "dev",
+   "reasons": [
+    "条件表达更自然，含义与原文一致",
+    "表达更自然，准确传达浊度条件"
+   ],
+   "winner": "new"
+  },
+  "zh-e/p2@fr": {
+   "answers": [
+    "old",
+    "old"
+   ],
+   "direction": "zh-fr",
+   "half": "dev",
+   "reasons": [
+    "译文1表达更自然，准确体现由值班人员确定",
+    "“投加量”前后一致，技术表述更自然"
+   ],
+   "winner": "old"
+  },
+  "zh-e/p3@en": {
+   "answers": [
+    "new",
+    "old"
+   ],
+   "direction": "zh-en",
+   "half": "holdout",
+   "reasons": [
+    "表达更简洁自然，技术含义一致",
+    "句式更自然流畅，含义一致"
+   ],
+   "winner": "tie"
+  },
+  "zh-e/p3@fr": {
+   "answers": [
+    "old",
+    "new"
+   ],
+   "direction": "zh-fr",
+   "half": "holdout",
+   "reasons": [
+    "明确体现配制药剂，信息更完整准确",
+    "准确表达配制溶液，未将其泛化为药剂"
+   ],
+   "winner": "tie"
+  },
+  "zh-e/p4@en": {
+   "answers": [
+    "old",
+    "old"
+   ],
+   "direction": "zh-en",
+   "half": "dev",
+   "reasons": [
+    "drained更符合池体排空的技术表达",
+    "“drained simultaneously”更符合排空的技术表达"
+   ],
+   "winner": "old"
+  },
+  "zh-e/p4@fr": {
+   "answers": [
+    "old",
+    "old"
+   ],
+   "direction": "zh-fr",
+   "half": "dev",
+   "reasons": [
+    "准确自然，未额外强化原文含义",
+    "准确简洁对应“任何时候都不得”"
+   ],
+   "winner": "old"
+  },
+  "zh-e/p5@en": {
+   "answers": [
+    "old",
+    "new"
+   ],
+   "direction": "zh-en",
+   "half": "holdout",
+   "reasons": [
+    "may be adjusted更符合技术手册的许可语气",
+    "“can be adjusted”更准确对应“可调节”"
+   ],
+   "winner": "tie"
+  },
+  "zh-e/p5@fr": {
+   "answers": [
+    "old",
+    "old"
+   ],
+   "direction": "zh-fr",
+   "half": "holdout",
+   "reasons": [
+    "表达更自然，完整准确传达停泵要求",
+    "句式衔接更自然，信息完整准确"
+   ],
+   "winner": "old"
+  },
+  "zh-e/p6@en": {
+   "answers": [
+    "tie",
+    "tie"
+   ],
+   "direction": "zh-en",
+   "half": "dev",
+   "reasons": [
+    "两译意思准确，表达均自然",
+    "两译意思准确，表达均自然"
+   ],
+   "winner": "tie"
+  },
+  "zh-e/p6@fr": {
+   "answers": [
+    "old",
+    "old"
+   ],
+   "direction": "zh-fr",
+   "half": "dev",
+   "reasons": [
+    "“vanne”比“clapet”更准确对应背压阀",
+    "“vanne de contre-pression”更符合术语习惯"
+   ],
+   "winner": "old"
+  },
+  "zh-e/p7@en": {
+   "answers": [
+    "same"
+   ],
+   "direction": "zh-en",
+   "half": "holdout",
+   "winner": "tie"
+  },
+  "zh-e/p7@fr": {
+   "answers": [
+    "new",
+    "new"
+   ],
+   "direction": "zh-fr",
+   "half": "holdout",
+   "reasons": [
+    "准确体现“溅到皮肤上”的情形",
+    "“projection”准确对应“溅到”"
+   ],
+   "winner": "new"
+  },
+  "zh-e/p8@en": {
+   "answers": [
+    "same"
+   ],
+   "direction": "zh-en",
+   "half": "dev",
+   "winner": "tie"
+  },
+  "zh-e/p8@fr": {
+   "answers": [
+    "same"
+   ],
+   "direction": "zh-fr",
+   "half": "dev",
+   "winner": "tie"
+  },
+  "zh-e/p9@en": {
+   "answers": [
+    "new",
+    "new"
+   ],
+   "direction": "zh-en",
+   "half": "holdout",
+   "reasons": [
+    "“on-duty personnel”更准确对应值班人员",
+    "“on-duty personnel”更准确对应值班人员"
+   ],
+   "winner": "new"
+  },
+  "zh-e/p9@fr": {
+   "answers": [
+    "old",
+    "old"
+   ],
+   "direction": "zh-fr",
+   "half": "holdout",
+   "reasons": [
+    "“值班人员”和“加药量”对应更准确",
+    "“niveau de liquide”和“quart”对应更准确"
+   ],
+   "winner": "old"
+  }
+ }
+}

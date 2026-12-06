@@ -1,0 +1,21 @@
+{
+  "Translator 模型配置": {"en": "Translator model settings", "fr": "Configuration des modèles Translator"},
+  "Translator 翻译参数": {"en": "Translator translation settings", "fr": "Paramètres de traduction Translator"},
+  "Translator 提示词": {"en": "Translator prompts", "fr": "Instructions Translator"},
+  "Translator 记忆库备份": {"en": "Translator memory backup", "fr": "Sauvegarde de la mémoire Translator"},
+  "Translator 记忆库（单个语言对）": {"en": "Translator memory (one language pair)", "fr": "Mémoire Translator (une paire de langues)"},
+  "「{0}」不是 Translator 的配置文件，没有导入。": {"en": "“{0}” is not a Translator settings file and was not imported.", "fr": "« {0} » n’est pas un fichier de configuration Translator ; il n’a pas été importé."},
+  "「{0}」无法读取，文件可能已损坏，没有导入。": {"en": "“{0}” could not be read and may be damaged. It was not imported.", "fr": "« {0} » est illisible et peut-être endommagé ; il n’a pas été importé."},
+  "「{0}」的后缀表示{1}，但文件内容是{2}，没有导入。": {"en": "The extension of “{0}” means {1}, but the file contains {2}. It was not imported.", "fr": "L’extension de « {0} » indique {1}, mais le fichier contient {2} ; il n’a pas été importé."},
+  "完整记忆库备份": {"en": "a full translation memory backup", "fr": "une sauvegarde complète de la mémoire de traduction"},
+  "模型配置": {"en": "model settings", "fr": "une configuration des modèles"},
+  "翻译参数或提示词": {"en": "translation settings or prompts", "fr": "des paramètres de traduction ou des instructions"},
+  "记忆库（单个语言对）": {"en": "translation memory for one language pair", "fr": "une mémoire de traduction pour une paire de langues"},
+  "未知内容": {"en": "unknown content", "fr": "un contenu inconnu"},
+  "导出 Translator 格式": {"en": "Export in Translator format", "fr": "Exporter au format Translator"},
+  "恢复完整备份": {"en": "Restore full backup", "fr": "Restaurer la sauvegarde complète"},
+  "无法读取拖入的配置文件 {0}：{1}": {"en": "Could not read the dropped settings file {0}: {1}", "fr": "Impossible de lire le fichier de configuration déposé {0} : {1}"},
+  "这不是 Translator 导出的记忆库文件。": {"en": "This is not a translation memory file exported by Translator.", "fr": "Ce fichier n’est pas une mémoire de traduction exportée par Translator."},
+  "导回本软件时，拖进窗口任何位置即可。": {"en": "To bring it back into Translator, drop it anywhere on the window.", "fr": "Pour le réimporter dans Translator, déposez-le n’importe où dans la fenêtre."},
+  "通用格式，方便其他软件读取。": {"en": "A common format that other software can read.", "fr": "Un format courant, lisible par d’autres logiciels."}
+}

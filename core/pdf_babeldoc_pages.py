@@ -1,0 +1,506 @@
+"""PDF「按页自动选择」里段落重排（BabelDOC）的部分：哪些页交给它、译完逐页检查、不过的页改走转 Word。
+
+装了「段落重排组件」时，可提取文字的页在转 Word 之前先把这些页一次交给 BabelDOC（子进程，见
+core/babeldoc_component.py），它在原 PDF 上按段落排入译文。每一页再拿原文页比一遍
+（core/pdf_babeldoc_check.py：数字、缩字、残留标记、列表、重叠、漏翻……），通过的页另存成单页
+PDF，装订时导入；没通过的页，以及模型不支持、整份出错时的全部页（没装组件时不交给它），照旧转 Word
+（转不成再原位替换、保底，见 _decide_page_route）。
+
+翻译走用户设置的文本翻译模型：BabelDOC 拼好的提示词原样作为用户消息，系统消息是内置规则 +
+补充要求 + 目标语言说明；数字、日期、代码原样照抄的要求另外写进 BabelDOC 的提示词；记忆库里
+「始终采用」的词条作为 BabelDOC 的术语表。
+
+PdfImageTranslationRunner 继承 PdfBabelDocPagesMixin；这里用到的 self 上的状态（_babeldoc_pages、
+_babeldoc_reason、_pretranslated_pages）都在 runner 的 __init__ 里建好。
+"""
+from __future__ import annotations
+
+import time
+from pathlib import Path
+from typing import Any
+
+from loguru import logger
+
+from core.pdf_models import PDF_OUTPUT_STATE_FAILED, SOURCE_TYPE_IMAGE, _PreparedPdfFile
+from core.pdf_route_pick import problem_cost
+from core.pdf_routes import KIND_TEXT, ROUTE_BABELDOC, inplace_target_supported, page_route
+from core.task_runner import StatusMsg, user_facing_reason
+
+#: 没通过检查的页写在页面说明里的开头
+BABELDOC_CHECK_FAILED = "段落重排没通过检查"
+BABELDOC_DONE_NOTE = "这一页在原 PDF 上重新排版（段落重排组件），公式、图和表格线原样保留"
+#: 接统一核心时，一份文件段落重排的进度里核心翻译占的份额（取段很快，余下是排版）。
+_CORE_SHARE = 0.6
+# 原文语言认不出时告诉 BabelDOC 的（只影响它提示词里的「从……译成」）
+_FALLBACK_SOURCE = "en"
+
+
+class PdfBabelDocPagesMixin:
+    # PdfImageTranslationRunner 提供（这里只写给类型检查看）
+    _settings: Any
+    _babeldoc_pages: dict[tuple[str, int], dict[str, Any]]
+    _babeldoc_reason: str | None
+    _pretranslated_pages: int
+    _document_kinds: dict[str, Any]
+    _inplace_hooks: Any
+    _stop_event: Any
+    _queue: Any
+    _log: Any
+    _send_translation_progress: Any
+    _wait_while_paused: Any
+    _record_api_call: Any
+    _shared_document_profile: Any
+    #: 段落重排接统一核心时这次任务的记忆库会话（_reflow_term_memory）；收尾时并进「记忆库」一节。
+    _reflow_memory: Any = None
+    #: (源文件路径, 页码) → 这一页接统一核心翻出的需复核段数。
+    _reflow_review: dict[tuple[str, int], int]
+
+    # ── 哪些页 ───────────────────────────────────────────────────────────
+
+    def _babeldoc_route_chosen(self) -> bool:
+        """按页自动选择、且装了「段落重排组件」：文字页先交给它。没装时文字页直接转 Word，
+        页面说明里不写「段落重排没用上」——不是用户选的，装不装由用户在扩展页决定。"""
+        from core.babeldoc_component import component_paths
+
+        return (getattr(self._settings.pdf, "translation_route", "image") == "auto"
+                and component_paths() is not None)
+
+    def _planned_babeldoc_pages(self, prepared: _PreparedPdfFile) -> list[int]:
+        """首选段落重排的页：可提取文字、放得进 Word 的页（大页面按图纸处理），不含「整页大图上
+        叠着表格线」的页（字在图片里）和「继续上次翻译」已经复用的页。"""
+        record = prepared.record
+        if (not self._babeldoc_route_chosen() or record.source_type == SOURCE_TYPE_IMAGE
+                or record.status == PDF_OUTPUT_STATE_FAILED):
+            return []
+        kind = self._document_kinds.get(str(prepared.item.path))
+        if kind is None:
+            return []
+        reused = {page.page_number for page in record.pages}
+        return [item.page_number for item in sorted(kind.pages, key=lambda page: page.page_number)
+                if item.kind == KIND_TEXT and not item.image_grid and item.page_number not in reused
+                and page_route(self._settings.pdf, oversized_a3=False, oversized=item.oversized,
+                               page_kind=item.kind) == ROUTE_BABELDOC]
+
+    def _babeldoc_unavailable(self) -> str:
+        """段落重排用不了的原因（这台电脑、这次任务的设置）；能用返回空串。只查一次。"""
+        if self._babeldoc_reason is None:
+            self._babeldoc_reason = self._find_babeldoc_reason()
+        return self._babeldoc_reason
+
+    def _find_babeldoc_reason(self) -> str:
+        hooks = self._inplace_hooks
+        if hooks is None or getattr(hooks, "chat", None) is None:
+            return "所选的文本翻译模型不支持段落重排"
+        supported = getattr(hooks, "chat_supported", None)
+        try:
+            if supported is not None and not supported():
+                return "所选的文本翻译模型不支持段落重排"
+        except Exception as exc:  # noqa: BLE001 - no engine: Word reports the real error for these pages
+            logger.debug(f"[PDF] 段落重排：文本翻译引擎建不起来：{exc!r}")
+            return "文本翻译模型不可用"
+        if not inplace_target_supported(self._settings.pdf.target_lang):
+            # 与原位替换同一条：要连写排版的文字（阿拉伯文、泰文……）BabelDOC 也排不好。
+            return "段落重排暂不支持该目标语言（文字需连写排版）"
+        return ""
+
+    # ── 翻译 ─────────────────────────────────────────────────────────────
+
+    def _babeldoc_translate_fn(self):
+        """BabelDOC 每次要译文时调它：(kind, text) -> 译文。"""
+        from core.babeldoc_component import reflow_rules
+        from core.pdf_vector.classify import target_language_name
+
+        hooks = self._inplace_hooks
+        chat = hooks.chat
+        system = str(getattr(hooks, "chat_system_prompt", "") or "")
+        retries = max(0, int(getattr(hooks, "chat_retries", 2) or 0))
+        language = target_language_name(self._settings.pdf.target_lang)
+        rules = reflow_rules()
+        stop = self._stop_event
+
+        def translate(kind: str, text: str) -> str:
+            if kind == "plain":
+                # BabelDOC 整批的回答解析不了时，改成一段一段问。
+                user = (f"Translate the following text into {language}. Keep every placeholder such as "
+                        "{v1}, <style id='1'> and </style> unchanged and in place. "
+                        f"{rules} Output only the translation, without any explanation.\n\n{text}")
+            else:
+                user = text
+            for attempt in range(retries + 1):
+                if stop.is_set():
+                    raise RuntimeError("任务已停止")
+                try:
+                    reply = chat(system, user)
+                except Exception as exc:  # noqa: BLE001 - retried, then BabelDOC decides
+                    if attempt >= retries:
+                        raise
+                    logger.debug(f"[PDF] 段落重排的一次请求失败，稍后重试：{exc!r}")
+                    time.sleep(min(8.0, 2.0 * (attempt + 1)))
+                    continue
+                if str(reply or "").strip():
+                    return str(reply)
+                if attempt >= retries:
+                    raise RuntimeError("模型返回了空内容")
+            raise RuntimeError("模型没有返回译文")
+
+        return translate
+
+    def _babeldoc_source_lang(self, source: Path, pages: list[int]) -> str:
+        """原文语言：设置里选了就用它，否则从前几页的文字认。"""
+        chosen = str(getattr(self._settings, "source_lang", "") or "").strip()
+        if chosen and chosen != "auto":
+            return chosen
+        try:
+            from core.pdf_component import require_fitz
+            from core.pdf_vector.runner import guess_language
+
+            fitz = require_fitz()
+            with fitz.open(str(source)) as doc:
+                texts = [doc[number - 1].get_text() for number in pages[:5] if 0 < number <= doc.page_count]
+            return guess_language(texts, fallback=_FALLBACK_SOURCE)
+        except Exception as exc:  # noqa: BLE001 - only the wording of BabelDOC's prompt depends on it
+            logger.debug(f"[PDF] 段落重排认原文语言失败，按英文：{exc!r}")
+            return _FALLBACK_SOURCE
+
+    def _run_babeldoc_pages(self, prepared_files: list[_PreparedPdfFile], *, total_pages: int = 0) -> None:
+        """按页自动选择、装了段落重排组件时：在转 Word 之前，每份文件的文字页一次交给 BabelDOC，逐页检查。
+
+        结果记在 ``_babeldoc_pages``：(源文件路径, 页码) → {status: done|failed|stopped, message,
+        pdf_path}。转 Word 只转没 done 的页（PdfWordSegmentsMixin._planned_word_pages）。"""
+        from core.babeldoc_component import reflow_rules, translate_pdf
+        from core.pdf_babeldoc_check import check_pages
+        from core.pdf_word_segments import _extract_pdf_pages
+
+        plans = [(prepared, self._planned_babeldoc_pages(prepared)) for prepared in prepared_files]
+        plans = [(prepared, pages) for prepared, pages in plans if pages]
+        if not plans:
+            return
+        reason = self._babeldoc_unavailable()
+        if reason:
+            for prepared, pages in plans:
+                self._mark_babeldoc_pages(str(prepared.item.path), pages, "failed", reason)
+            count = sum(len(pages) for _prepared, pages in plans)
+            self._log("WARN", f"{reason}：{count} 页可提取文字的页改经 Word 重新排版。")
+            return
+        hooks = self._inplace_hooks
+        translate = self._babeldoc_translate_fn()
+        workers = max(1, int(getattr(hooks, "chat_concurrency", 1) or 1))
+        target = str(self._settings.pdf.target_lang or "zh")
+        finished = 0
+        for prepared, pages in plans:
+            record = prepared.record
+            key = str(prepared.item.path)
+            if not self._wait_while_paused():
+                self._mark_babeldoc_pages(key, pages, "stopped", "任务已停止")
+                continue
+            label = f"{len(pages)} 页"
+            self._queue.put(StatusMsg(f"状态：正在重新排版「{record.name}」的 {label}…"))
+            self._log("INFO", f"[{record.name}] {label}可提取文字，用段落重排组件在原 PDF 上重新排版。")
+            source = Path(record.source_copy_path)
+            work = Path(prepared.translated_pages_dir) / "babeldoc"
+            base = finished
+
+            core_share = _CORE_SHARE if self._reflow_core_wanted() else 0.0
+
+            def progress(percent: float, *, base: int = base, size: int = len(pages), start: float = core_share) -> None:
+                if total_pages:
+                    # 检查通过前不算完成：译完的份额只记九成，余下的等检查过了再算。接统一核心时前一截是核心翻译。
+                    done = start + (0.9 - start) * min(1.0, max(0.0, percent / 100.0))
+                    self._send_translation_progress(base + size * done, total_pages)
+
+            core = self._reflow_core_wanted()
+            file_translate = translate
+            glossary: list = []
+            if core:
+                # 段落交给统一核心（core/pdf_reflow_core.py）：先取段、核心翻，再拿定稿排版。
+                try:
+                    lookup = self._reflow_core_answers(prepared, pages, source, work, translate, base, total_pages)
+                except Exception as exc:  # noqa: BLE001 - one file only costs its pages a fallback
+                    logger.exception("[PDF] 段落重排接统一核心出错")
+                    self._mark_babeldoc_pages(key, pages, "failed", "段落重排出错")
+                    self._log("WARN", f"[{record.name}] 段落重排出错，这些页改经 Word 重新排版："
+                              + user_facing_reason(exc, fallback="处理这份文件时出错。"))
+                    continue
+                if lookup is None:
+                    continue
+                file_translate = lookup
+            else:
+                terms_fn = getattr(hooks, "fixed_terms", None)
+                try:
+                    glossary = terms_fn(record.source_path) if terms_fn is not None else []
+                except Exception as exc:  # noqa: BLE001 - translate without the glossary rather than not at all
+                    logger.opt(exception=exc).warning("[PDF] 读取记忆库「始终采用」的词条失败")
+                    glossary = []
+            # 开关关着时 BabelDOC 收到的参数和以前一模一样（不多传 plain_only）。
+            plain: dict[str, Any] = {"plain_only": True} if core else {}
+            try:
+                result = translate_pdf(
+                    source, work, pages=pages, lang_in=self._babeldoc_source_lang(source, pages),
+                    lang_out=target, translate=file_translate, workers=workers, custom_prompt=reflow_rules(),
+                    glossary=glossary, progress=progress, should_stop=self._stop_event.is_set,
+                    **plain,
+                )
+            except Exception as exc:  # noqa: BLE001 - one file only costs its pages a fallback
+                logger.exception("[PDF] 段落重排出错")
+                self._mark_babeldoc_pages(key, pages, "failed", "段落重排出错")
+                self._log("WARN", f"[{record.name}] 段落重排组件出错，这些页改经 Word 重新排版："
+                          + user_facing_reason(exc, fallback="处理这份文件时出错。"))
+                continue
+            if core:
+                missed = getattr(file_translate, "missed", 0)
+                if missed:
+                    self._log("INFO", f"[{record.name}] 排版时有 {missed} 段和取段时对不上，这几段直接请模型翻译。")
+            elif result.requests:
+                logger.info(f"[PDF] [{record.name}] 段落重排共请求模型 {result.requests} 次，"
+                            f"失败 {result.failed_requests} 次（BabelDOC {result.version}）")
+            if not result.ok:
+                status = "stopped" if result.stopped else "failed"
+                self._mark_babeldoc_pages(key, pages, status, result.error or "段落重排没有完成")
+                if not result.stopped:
+                    self._log("WARN", f"[{record.name}] {result.error or '段落重排没有完成'}，这些页改经 Word 重新排版。")
+                continue
+            try:
+                verdicts = check_pages(source, Path(result.output_pdf), pages, target_lang=target)
+            except Exception:  # noqa: BLE001 - an unchecked page is never used (logger.exception keeps the traceback)
+                logger.exception("[PDF] 段落重排的逐页检查出错")
+                self._mark_babeldoc_pages(key, pages, "failed", f"{BABELDOC_CHECK_FAILED}（检查出错）")
+                self._log("WARN", f"[{record.name}] 段落重排组件的结果没能检查，这些页改经 Word 重新排版。")
+                continue
+            passed = self._keep_checked_pages(record.name, key, pages, verdicts, Path(result.output_pdf),
+                                              work / "pages", _extract_pdf_pages)
+            retried = [number for number in pages if not verdicts[number].ok]
+            # 接统一核心时译文是定稿，再排一次排出来一样：没过的页直接往下退。只有排版时有段直接问了模型
+            # （和取段时对不上）才再排一次，那几段的译文会变。
+            missed = bool(getattr(file_translate, "missed", 0))
+            if retried and (not core or missed) and self._wait_while_paused():
+                # 模型每次译得不一样，排出来的段落长短、换行也跟着变：没过检查的页只拿这几页再排一次、
+                # 再查一次，过了就用，还不过才往下退（多花的只是这几页的模型请求）。
+                again = self._babeldoc_second_try(record.name, source, work / "retry", retried, file_translate,
+                                                  workers, target, glossary, plain=plain)
+                if again is not None:
+                    output, second = again
+                    passed += self._keep_checked_pages(record.name, key, retried, second, output,
+                                                       work / "pages", _extract_pdf_pages, first=verdicts)
+            finished += len(passed)
+            if total_pages:
+                self._send_translation_progress(finished, total_pages)
+            if passed:
+                self._log("OK", f"[{record.name}] {len(passed)} 页已在原 PDF 上重新排版，装配时按原页序放入。")
+            failed: dict[str, list[int]] = {}
+            for number in pages:
+                entry = self._babeldoc_pages.get((key, number)) or {}
+                if entry.get("status") == "failed":
+                    failed.setdefault(str(entry.get("message") or ""), []).append(number)
+            for message, numbers in failed.items():
+                self._log("WARN", f"[{record.name}] 第 {_page_list(numbers)} 页{message}，改经 Word 重新排版。")
+        self._pretranslated_pages = finished
+
+    # ── 接统一核心（开关 pdf_reflow_core，core/pdf_reflow_core.py） ─────────────
+
+    def _reflow_core_wanted(self) -> bool:
+        from core.internal_switches import PDF_REFLOW_CORE, is_enabled
+
+        return is_enabled(PDF_REFLOW_CORE) and getattr(self._inplace_hooks, "text_service", None) is not None
+
+    def _reflow_term_memory(self) -> Any:
+        """这次任务段落重排用的记忆库会话（一次任务一份；「自动识别场景」时带统一用词，与 PPT、文本相同）。"""
+        if self._reflow_memory is None:
+            from core.document_terms import make_term_picker
+            from core.internal_switches import ALIGN_DOCUMENT_TERMS, is_enabled
+            from engines.base_engine import engine_supports_chat
+
+            service = self._inplace_hooks.text_service
+            option: dict[str, Any] = {}
+            settings = getattr(service, "settings", None)
+            if is_enabled(ALIGN_DOCUMENT_TERMS) and getattr(service, "smart_mode", False) and settings is not None:
+                engine = service.engine()
+                if engine_supports_chat(engine):
+                    option["term_picker"] = make_term_picker(settings, engine, target_lang=service.target_lang,
+                                                             log=self._log)
+            self._reflow_memory = service.term_memory(log=self._log, **option)
+        return self._reflow_memory
+
+    def _reflow_core_answers(self, prepared: _PreparedPdfFile, pages: list[int], source: Path, work: Path,
+                             fallback, base: int, total_pages: int):
+        """取段 → 统一核心翻 → 返回第二遍排版时查译文的回调（core.pdf_reflow_core.AnswerLookup）。
+
+        取不到段、整份翻译失败时把这些页记成 failed（改走转 Word）并返回 None；停止时记成 stopped。"""
+        from core.babeldoc_component import translate_pdf
+        from core.pdf_reflow_core import AnswerLookup, ParagraphCollector, locate_pages, translate_paragraphs
+        from core.translation_core.pipeline import Failure
+
+        record = prepared.record
+        key = str(prepared.item.path)
+        target = str(self._settings.pdf.target_lang or "zh")
+        collector = ParagraphCollector()
+        collected = translate_pdf(
+            source, work / "collect", pages=pages, lang_in=self._babeldoc_source_lang(source, pages),
+            lang_out=target, translate=collector, workers=1, collect_only=True,
+            should_stop=self._stop_event.is_set,
+        )
+        if not collected.ok:
+            status = "stopped" if collected.stopped else "failed"
+            self._mark_babeldoc_pages(key, pages, status, collected.error or "段落重排没有取到段落")
+            if not collected.stopped:
+                self._log("WARN", f"[{record.name}] {collected.error or '段落重排没有取到段落'}，这些页改经 Word 重新排版。")
+            return None
+        paragraphs = list(dict.fromkeys(collector.paragraphs))
+        self._log("INFO", f"[{record.name}] 段落重排取出 {len(paragraphs)} 段，按统一翻译流程翻译。")
+        service = self._inplace_hooks.text_service
+        size = len(pages)
+
+        def core_progress(fraction: float) -> None:
+            if total_pages:
+                self._send_translation_progress(base + size * _CORE_SHARE * fraction, total_pages)
+
+        def add_calls(count: int) -> None:
+            for _ in range(max(0, int(count))):
+                self._record_api_call()
+
+        from core.babeldoc_component import reflow_rules
+
+        try:
+            outcome = translate_paragraphs(
+                paragraphs, name=record.name, source_path=Path(record.source_path), work_dir=work / "core",
+                service=service, term_memory=self._reflow_term_memory(), target_lang=target,
+                source_lang=str(getattr(self._settings, "source_lang", "") or "auto"), extra_rules=reflow_rules(),
+                stop_event=self._stop_event, log=self._log, progress=core_progress,
+                wait_if_paused=self._wait_while_paused, add_api_calls=add_calls,
+                page_numbers=locate_pages(source, pages, paragraphs),
+                document_profile=self._shared_document_profile(record.source_path, pages),
+            )
+        except Failure as exc:
+            self._mark_babeldoc_pages(key, pages, "failed", "段落重排的译文没有拿到")
+            self._log("WARN", f"[{record.name}] 段落重排的段落没能翻译（{exc.fallback}），这些页改经 Word 重新排版。")
+            return None
+        if outcome.stopped:
+            self._mark_babeldoc_pages(key, pages, "stopped", "任务已停止")
+            return None
+        for page, where, text, reason in outcome.review:
+            self._log("WARN", f"[{record.name}] {where}需复核：「{text[:60]}」{reason}")
+            if page:
+                self._reflow_review[(key, page)] = self._reflow_review.get((key, page), 0) + 1
+        return AnswerLookup(outcome.answers, fallback)
+
+    def _keep_checked_pages(self, name: str, key: str, pages: list[int], verdicts: dict, output_pdf: Path,
+                            pages_dir: Path, extract, *, first: dict | None = None) -> list[int]:
+        """过了检查的页另存成单页 PDF、记成 done，返回这些页；没过的记成 failed（原因写进页面说明）。
+
+        ``first``：第二次排时给出第一次的检查结果，日志里两次的原因都写。"""
+        passed: list[int] = []
+        for number in pages:
+            verdict = verdicts[number]
+            earlier = first[number] if first else None
+            if not verdict.ok:
+                message = f"{BABELDOC_CHECK_FAILED}（{'、'.join(verdict.reasons)}）"
+                kept = (self._babeldoc_pages.get((key, number)) or {}).get("candidate")
+                self._mark_babeldoc_pages(key, [number], "failed", message)
+                # 没过也另存一份：转 Word、原位替换都没过时，和它们比谁的毛病轻（core/pdf_route_pick.py）。
+                # 再排一次也没过时留两次里毛病轻的那份。
+                if kept and problem_cost(kept["reasons"]) < problem_cost(verdict.reasons):
+                    candidate = kept
+                else:
+                    candidate = self._babeldoc_candidate(output_pdf, number, verdict.reasons, extract) or kept
+                if candidate:
+                    self._babeldoc_pages[(key, number)]["candidate"] = candidate
+                if earlier is None:
+                    logger.info(f"[PDF] [{name}] 第 {number} 页段落重排没通过检查：{'; '.join(verdict.details)}")
+                else:
+                    logger.info(f"[PDF] [{name}] 第 {number} 页段落重排两次都没通过检查：第一次 "
+                                f"{'; '.join(earlier.details)}；第二次 {'; '.join(verdict.details)}")
+                continue
+            page_pdf = pages_dir / f"page_{number:04d}.pdf"
+            try:
+                page_pdf.parent.mkdir(parents=True, exist_ok=True)
+                extract(output_pdf, page_pdf, number, number)
+            except Exception as exc:  # noqa: BLE001 - that page falls back
+                logger.opt(exception=exc).warning(f"[PDF] 段落重排第 {number} 页另存失败")
+                self._mark_babeldoc_pages(key, [number], "failed", "段落重排的结果没能保存")
+                continue
+            review = self._reflow_review.get((key, number), 0)
+            note = f"{BABELDOC_DONE_NOTE}；{review} 段需复核（见运行日志）" if review else BABELDOC_DONE_NOTE
+            self._babeldoc_pages[(key, number)] = {"status": "done", "message": "",
+                                                   "note": note, "pdf_path": str(page_pdf)}
+            if earlier is not None:
+                self._log("INFO", f"[{name}] 第 {number} 页段落重排第一次没通过检查（{'、'.join(earlier.reasons)}），"
+                          "再排一次通过了。")
+            passed.append(number)
+        return passed
+
+    @staticmethod
+    def _babeldoc_candidate(output_pdf: Path, number: int, reasons: list[str], extract) -> dict[str, Any] | None:
+        """没通过检查的这一页另存成单页 PDF（放在这一次的译文旁边）：{pdf_path, reasons}；存不成返回 None，
+        这一页就不参与比较。"""
+        target = output_pdf.parent / "candidates" / f"page_{number:04d}.pdf"
+        try:
+            target.parent.mkdir(parents=True, exist_ok=True)
+            extract(output_pdf, target, number, number)
+        except Exception as exc:  # noqa: BLE001 - the page simply has no reflow copy to compare
+            logger.opt(exception=exc).debug(f"[PDF] 段落重排没过检查的第 {number} 页另存失败")
+            return None
+        return {"pdf_path": str(target), "reasons": list(reasons)}
+
+    def _babeldoc_second_try(self, name: str, source: Path, work: Path, pages: list[int], translate, workers: int,
+                             target: str, glossary: list, *, plain: dict[str, Any] | None = None
+                             ) -> tuple[Path, dict] | None:
+        """没过检查的页只拿这几页再排一次、再查一次：返回（译文 PDF, 逐页检查结果）；排不成返回 None。"""
+        from core.babeldoc_component import reflow_rules, translate_pdf
+        from core.pdf_babeldoc_check import check_pages
+
+        self._log("INFO", f"[{name}] 第 {_page_list(pages)} 页段落重排没通过检查，只拿这几页再排一次。")
+        try:
+            result = translate_pdf(
+                source, work, pages=pages, lang_in=self._babeldoc_source_lang(source, pages), lang_out=target,
+                translate=translate, workers=workers, custom_prompt=reflow_rules(), glossary=glossary,
+                should_stop=self._stop_event.is_set, **(plain or {}),
+            )
+            if result.requests:
+                logger.info(f"[PDF] [{name}] 段落重排第二次请求模型 {result.requests} 次，"
+                            f"失败 {result.failed_requests} 次")
+            if not result.ok:
+                logger.info(f"[PDF] [{name}] 段落重排第二次没排成：{result.error}")
+                return None
+            return Path(result.output_pdf), check_pages(source, Path(result.output_pdf), pages, target_lang=target)
+        except Exception:  # noqa: BLE001 - the first attempt's verdict stands (logger.exception keeps the traceback)
+            logger.exception("[PDF] 段落重排第二次出错")
+            return None
+
+    def _mark_babeldoc_pages(self, key: str, pages: list[int], status: str, message: str) -> None:
+        for number in pages:
+            self._babeldoc_pages[(key, number)] = {"status": status, "message": message, "note": "", "pdf_path": ""}
+
+    def _babeldoc_done_entry(self, key: str, page_number: int) -> dict[str, Any] | None:
+        """这一页段落重排译好、通过了检查、单页 PDF 还在：返回记录，否则 None。"""
+        entry = self._babeldoc_pages.get((key, page_number))
+        if entry and entry.get("status") == "done" and Path(str(entry.get("pdf_path") or "")).is_file():
+            return entry
+        return None
+
+    def _babeldoc_miss_reason(self, key: str, page_number: int) -> str:
+        """首选段落重排、却没用上的原因（写进页面说明）；这一页没交给它（字在图片里的页）时为空。"""
+        return str((self._babeldoc_pages.get((key, page_number)) or {}).get("message") or "")
+
+
+def _page_list(numbers: list[int]) -> str:
+    return "、".join(str(number) for number in numbers)
+
+
+def fixed_glossary(target_lang: str, lang_pairs: list[str], file_path: str) -> list[tuple[str, str]]:
+    """记忆库里对这份文件「始终采用」的词条 (原文, 译文)，交给 BabelDOC 当术语表。
+
+    与 Excel / Word 句中采用设定译法同一条线（core.tm_terms）：同一原文的词条全是「始终采用」、
+    译法只有一种才算；生效范围不含这份文件的不算。BabelDOC 只把段落里真出现的词条放进提示词。"""
+    from collections import defaultdict
+
+    from core.tm_terms import USAGE_ALWAYS, TermIndex, whole_key
+
+    index = TermIndex.load(target_lang, lang_pairs=lang_pairs, file_paths=[file_path])
+    groups: dict[str, list[Any]] = defaultdict(list)
+    for entry in index.entries:
+        groups[whole_key(entry.source)].append(entry)
+    pairs: list[tuple[str, str]] = []
+    for rows in groups.values():
+        targets = {row.target.strip() for row in rows}
+        if all(row.usage == USAGE_ALWAYS for row in rows) and len(targets) == 1:
+            pairs.append((rows[0].source.strip(), targets.pop()))
+    return pairs

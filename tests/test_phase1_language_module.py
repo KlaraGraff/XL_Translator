@@ -1,0 +1,67 @@
+from __future__ import annotations
+
+import json
+import tempfile
+import unittest
+from pathlib import Path
+from unittest.mock import patch
+
+from fastapi.testclient import TestClient
+
+from api.app import create_app
+from core.language_preflight import parse_preflight_response
+from core.language_registry import (
+    AUTO_SOURCE_LANG,
+    append_custom_target_lang,
+    get_language_catalog,
+    get_source_language_options,
+    get_target_language_options,
+)
+from settings import AppSettings
+
+
+class Phase1LanguageTests(unittest.TestCase):
+    def test_catalog_contains_all_builtin_languages_and_auto_source(self) -> None:
+        catalog = get_language_catalog()
+        self.assertEqual(len(catalog), 60)
+        self.assertEqual(len({item["code"] for item in catalog}), 60)
+        self.assertEqual(get_source_language_options()[0]["code"], AUTO_SOURCE_LANG)
+        self.assertEqual(len(get_source_language_options()), 60)
+        self.assertEqual(len(get_target_language_options()), 60)
+
+    def test_custom_language_is_target_only_with_stable_code(self) -> None:
+        languages, code = append_custom_target_lang([], "工程方言", "项目术语")
+        self.assertTrue(code.startswith("x-custom-"))
+        self.assertEqual(languages[0].code, code)
+        self.assertFalse(any(item["code"] == code for item in get_source_language_options(languages)))
+        target_codes = {item["code"] for item in get_target_language_options(languages)}
+        self.assertIn(code, target_codes)
+
+    def test_preflight_parser_returns_at_most_two_real_codes(self) -> None:
+        codes, uncertain, error = parse_preflight_response(
+            json.dumps({"source_langs": ["fr", "en", "mixed", "xx"]})
+        )
+        self.assertEqual(codes, ("fr", "en"))
+        self.assertTrue(uncertain)
+        self.assertEqual(error, "")
+
+    def test_language_api_exposes_catalog_and_custom_target(self) -> None:
+        settings = AppSettings()
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            with patch("api.routes.settings.load_settings", return_value=settings), patch(
+                "api.routes.settings.save_settings"
+            ) as save_settings:
+                client = TestClient(create_app())
+                payload = client.get("/api/languages").json()
+                self.assertEqual(len(payload["languages"]), 60)
+                self.assertEqual(payload["source_options"][0]["code"], "auto")
+                self.assertEqual(client.post("/api/languages/custom", json={"name": "项目语", "description": "内部"}).status_code, 201)
+                save_settings.assert_called()
+            (root / "language-api.json").write_text(
+                json.dumps(payload, ensure_ascii=False, indent=2), encoding="utf-8"
+            )
+
+
+if __name__ == "__main__":
+    unittest.main()

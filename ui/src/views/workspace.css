@@ -1,0 +1,1252 @@
+/*
+ * 工作区页面专属样式。版式（V10.3「流光」阶段 2）：
+ *   .ws        —— 主栏 .ws-main + 右栏 .ws-side（300px，左边一条发丝线）。
+ *   .ws-main   —— 路径栏 .src → 状态区（.drop 空 / 骨架 读取中 / .smart 待开始 / .runbox 进行中 /
+ *                 .res 已完成）→ 统计条 .sum → 文件列表 .tablecard。
+ *   .ws-side   —— 配方句 .recipe、四个控件、「高级」折叠，底部按钮 .rp-foot。
+ * 通用组件（.tbl/.fmt/.chip/.bar/.mon/.log/.filerow/.fold/.seg）在 app.css。
+ */
+
+.ws {
+  flex: 1;
+  min-width: 0;
+  min-height: 0;
+  display: flex;
+  gap: 20px;
+}
+.ws-main {
+  flex: 1;
+  min-width: 0;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  overflow-y: auto;
+  /* 聚焦光圈外扩 4px（app.css 的双环，键盘焦点框同样 2px + 2px 间隔），滚动容器会把它裁掉，留出这点余量。 */
+  padding: 4px;
+  margin: -4px;
+}
+.ws-main > * {
+  flex: none;
+}
+/* 文件列表占满剩下的高度、表格在卡片里自己滚动（表头吸顶）；剩下的不够 200px 时整栏滚动。 */
+.ws-main > .tablecard,
+.ws-main > .drop {
+  flex: 1 1 0;
+  min-height: 200px;
+}
+.ws-side {
+  width: 300px;
+  flex: none;
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  border-left: 1px solid var(--line);
+  padding-left: 20px;
+}
+.ws-side-scroll {
+  flex: 1;
+  min-height: 0;
+  /* 只上下滚，永远不左右滑：里面再宽的内容也不能把右栏撑出横向滚动。 */
+  overflow-x: hidden;
+  /* 滚动条的位置一直留着（scroll 而不是 auto），「高级」展开、内容变长冒出滚动条时，右栏宽度不变，
+     上面的配方句不会突然换行。右边距往外多伸 8px（滚动条宽度，见 app.css ::-webkit-scrollbar），
+     把留出的这条补回来，内容宽度与没有滚动条时相同。不可滚动时轨道透明、没有滑块，看不出来。
+     四周 4px 内边距给聚焦光圈留位置，再用负外边距抵掉。 */
+  overflow-y: scroll;
+  padding: 4px 4px 8px;
+  margin: -4px -12px 0 -4px;
+}
+/* 接近最小窗口（1080）时右栏收窄一点，把宽度让给文件表格，状态列不被挤出去。 */
+@media (max-width: 1199px) {
+  .ws-side { width: 268px; }
+}
+/* 窗口窄到放不下两栏时右栏折到主栏下面，整页上下滚动，不出现横向滚动条。 */
+@media (max-width: 999px) {
+  .ws { flex-direction: column; overflow-y: auto; }
+  .ws-main { overflow: visible; }
+  .ws-side { width: auto; border-left: 0; border-top: 1px solid var(--line); padding: 16px 0 0; }
+  .ws-side-scroll { overflow: visible; margin: -4px -4px 0; }
+}
+
+.ws-note {
+  font-size: 11.5px;
+  color: var(--ink-3);
+  text-align: center;
+}
+
+.tc-head svg.ic {
+  flex: none;
+}
+
+/* ---------- 路径栏：一整个圆角输入框 ---------- */
+.src {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  height: 40px;
+  border: 1px solid var(--line-2);
+  border-radius: var(--r-md);
+  padding: 0 5px 0 12px;
+  background: var(--surface);
+  color: var(--ink-3);
+  transition: border-color var(--t-fast) var(--ease-out), box-shadow var(--t-fast) var(--ease-out);
+}
+.src:focus-within > .ic {
+  color: var(--accent-ink);
+}
+.src input {
+  flex: 1;
+  min-width: 0;
+  height: 100%;
+  border: 0;
+  border-radius: 0;
+  padding: 0;
+  background: transparent;
+  color: var(--ink);
+  font-family: var(--mono);
+  font-size: 13px;
+}
+.src input::placeholder {
+  color: var(--ink-3);
+  font-family: var(--font);
+}
+.src input:disabled {
+  background: transparent;
+  color: var(--ink-3);
+}
+.src .btn.mini {
+  height: 30px;
+  border-radius: 7px;
+  flex: none;
+}
+
+/* 扩展类型的「提示」列：扩展给的是一整句话。宽窗口里一行；窄窗口里换行（留够宽度，
+   不碎成一词一行），少把「状态」列挤出表格。 */
+.scan-notes { display: flex; flex-wrap: wrap; gap: 4px; }
+.scan-notes .chip.oob + .chip.oob { margin-left: 0; }
+@media (max-width: 1250px) {
+  .scan-notes { min-width: 150px; }
+  .scan-notes .chip.oob { white-space: normal; line-height: 1.35; border-radius: 10px; }
+}
+
+/* ---------- 已有清单时再拖入：盖在清单上的投放区 ----------
+   平时不显示；drop-glow 发现拖着的文件经过清单区时给它挂 .dragging，它才盖住路径栏以下的部分
+   （top 由 drop-glow 按路径栏的位置写），底下的清单淡淡透出来。 */
+.ws-main.can-drop-over { position: relative; }
+.ws-main > .drop.drop-over {
+  display: none;
+  position: absolute;
+  left: 4px;
+  right: 4px;
+  bottom: 4px;
+  min-height: 0;
+  z-index: 5;
+  background: var(--surface-veil);
+  -webkit-backdrop-filter: blur(2px);
+  backdrop-filter: blur(2px);
+}
+.ws-main > .drop.drop-over.dragging { display: flex; }
+
+/* ---------- 空：投放区 ---------- */
+.ws-main > .drop {
+  min-height: 260px;
+}
+.drop {
+  border: 1.5px dashed var(--line-2);
+  border-radius: var(--r-lg);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 24px;
+  text-align: center;
+  color: var(--ink-3);
+  background: radial-gradient(60% 70% at 50% 40%, var(--surface-2), var(--surface-clear));
+}
+.drop:hover {
+  border-color: var(--tint-line);
+}
+.drop .big {
+  width: 52px;
+  height: 52px;
+  border-radius: 14px;
+  display: grid;
+  place-items: center;
+  background: var(--surface-2);
+  color: var(--accent-ink);
+  margin-bottom: 4px;
+}
+.drop b {
+  font-size: 15px;
+  font-weight: var(--fw-600);
+  color: var(--ink);
+}
+.drop p {
+  font-size: 12.5px;
+  max-width: 380px;
+  line-height: 1.6;
+}
+.drop .acts {
+  display: flex;
+  gap: 8px;
+  margin-top: 8px;
+}
+
+/* ---------- 读取中：骨架 ---------- */
+.sk {
+  background: linear-gradient(90deg, var(--surface-2) 25%, var(--surface-3) 50%, var(--surface-2) 75%);
+  background-size: 200% 100%;
+  animation: ws-sk 1.2s linear infinite;
+  border-radius: 6px;
+}
+@keyframes ws-sk {
+  from { background-position: 200% 0; }
+  to { background-position: -200% 0; }
+}
+.sum .st b .sk {
+  display: inline-block;
+  width: 36px;
+  height: 20px;
+  vertical-align: middle;
+}
+.sk-rows {
+  padding: 12px 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.sk-rows .sk {
+  height: 40px;
+}
+.sk-rows .sk + .sk {
+  opacity: .6;
+}
+
+/* ---------- 统计条 ---------- */
+.sum {
+  display: flex;
+  align-items: flex-start;
+  flex-wrap: wrap;
+  row-gap: 8px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  padding: 10px 6px;
+  background: var(--surface);
+}
+.sum .st {
+  padding: 2px 18px;
+  border-left: 1px solid var(--line);
+  min-width: 0;
+  white-space: nowrap;
+}
+.sum .st:first-child {
+  border-left: 0;
+}
+.sum .st b {
+  display: block;
+  font-size: 20px;
+  font-weight: var(--fw-650);
+  letter-spacing: -.02em;
+  line-height: 1.2;
+  font-variant-numeric: tabular-nums;
+  color: var(--ink);
+}
+.sum .st b.dash {
+  color: var(--ink-3);
+}
+.sum .st b.warn,
+.sum .st.attn b,
+.sum .st.attn span,
+.sum .st.attn small {
+  color: var(--warn);
+}
+.sum .st span {
+  font-size: 11.5px;
+  color: var(--ink-3);
+}
+.sum .st small {
+  display: block;
+  font-size: 11px;
+  color: var(--ink-3);
+  white-space: normal;
+  max-width: 180px;
+}
+/* 统计格里的跳转（「安装 ↗ 转换工具」）：小字一行，蓝色。 */
+.sum .st .st-link {
+  display: block;
+  margin-top: 2px;
+  padding: 0;
+  border: 0;
+  background: none;
+  font: inherit;
+  font-size: 11.5px;
+  font-weight: var(--fw-600);
+  color: var(--tint-ink);
+  cursor: pointer;
+}
+.sum .st .st-link:hover {
+  text-decoration: underline;
+}
+.sum .qn {
+  align-self: center;
+  margin-left: auto;
+  margin-right: 8px;
+  padding: 4px 10px;
+  border-radius: 99px;
+  background: var(--surface-2);
+  color: var(--ink-2);
+  font-size: 12px;
+  display: flex;
+  gap: 6px;
+  align-items: center;
+  white-space: nowrap;
+}
+.sum .qn .ic {
+  color: var(--accent-ink);
+}
+.sum .qn.warn {
+  background: var(--warn-t);
+  color: var(--warn);
+}
+.sum .qn.warn .ic {
+  color: var(--warn);
+}
+/* 读取完成后统计格错落浮现，每格晚 28ms。只认统计格这一处：以前写成全局的 .stag > *，
+   设置页用途卡也带 .stag，进页浮现播完、.enter 摘掉后这条又接着播一遍，右侧整排卡片闪第二下。 */
+.sum.stag > * {
+  animation: ws-rise var(--t-slow) var(--ease-out) both;
+  animation-delay: calc(var(--i, 0) * 28ms);
+}
+@keyframes ws-rise {
+  from { opacity: 0; transform: translateY(6px); }
+  to { opacity: 1; transform: none; }
+}
+
+/* ---------- 待开始 / 已完成的一行智能提示 ---------- */
+.smart {
+  display: flex;
+  gap: 8px;
+  align-items: flex-start;
+  font-size: 12.5px;
+  line-height: 1.6;
+  color: var(--ink-2);
+}
+.smart .ic {
+  color: var(--accent-ink);
+  margin-top: 2px;
+}
+.smart .k {
+  color: var(--ink);
+  font-weight: var(--fw-600);
+}
+
+/* ---------- 进行中：.runbox ---------- */
+.runbox {
+  border: 1px solid var(--line);
+  border-radius: var(--r-lg);
+  padding: 18px 20px 6px;
+  position: relative;
+  overflow: hidden;
+  background: var(--surface);
+}
+.runbox::before {
+  content: "";
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 0;
+  height: 2px;
+  background: linear-gradient(90deg, transparent, var(--accent), var(--glow), transparent);
+  background-size: 200% 100%;
+  animation: ws-flow 2.2s linear infinite;
+}
+.runbox.paused::before {
+  background: linear-gradient(90deg, transparent, var(--warn), transparent);
+  animation: none;
+}
+@keyframes ws-flow {
+  from { background-position: 200% 0; }
+  to { background-position: -200% 0; }
+}
+.pipe {
+  display: flex;
+  align-items: center;
+  margin-bottom: 16px;
+  min-width: 0;
+}
+.step {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 12.5px;
+  color: var(--ink-3);
+  white-space: nowrap;
+}
+.step .pd {
+  width: 20px;
+  height: 20px;
+  border-radius: 99px;
+  border: 1.5px solid var(--line-2);
+  display: grid;
+  place-items: center;
+  background: var(--surface);
+  flex: none;
+  transition: background-color var(--t-base) var(--ease-out), border-color var(--t-base) var(--ease-out);
+}
+.step .pd .ic {
+  width: 12px;
+  height: 12px;
+  stroke-width: 2.4;
+}
+.step.is-done {
+  color: var(--ink-2);
+}
+.step.is-done .pd {
+  background: var(--ok);
+  border-color: var(--ok);
+  color: var(--surface);
+}
+.step.is-now {
+  color: var(--ink);
+  font-weight: var(--fw-600);
+}
+.step.is-now .pd {
+  border-color: var(--accent);
+  background: var(--accent);
+  animation: ws-pulse 1.6s var(--ease-out) infinite;
+}
+.step.is-now .pd::after {
+  content: "";
+  width: 6px;
+  height: 6px;
+  border-radius: 99px;
+  background: var(--on-accent);
+}
+@keyframes ws-pulse {
+  from { box-shadow: 0 0 0 0 var(--ring-soft); }
+  70% { box-shadow: 0 0 0 7px var(--surface-clear); }
+  to { box-shadow: 0 0 0 7px var(--surface-clear); }
+}
+.seglink {
+  flex: 1;
+  height: 1.5px;
+  min-width: 16px;
+  margin: 0 10px;
+  background: var(--line-2);
+  position: relative;
+  overflow: hidden;
+}
+.seglink.is-done {
+  background: var(--ok);
+}
+.seglink.is-now::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(90deg, var(--accent), var(--glow));
+  transform: translateX(-100%);
+  animation: ws-slidein 1.4s var(--ease-out) infinite;
+}
+@keyframes ws-slidein {
+  to { transform: translateX(100%); }
+}
+.prog {
+  display: flex;
+  align-items: baseline;
+  gap: 12px;
+  margin-bottom: 10px;
+  min-width: 0;
+}
+.prog b {
+  font-size: 15px;
+  font-weight: var(--fw-650);
+  min-width: 0;
+}
+.prog .pct {
+  margin-left: auto;
+  font-size: 26px;
+  font-weight: var(--fw-650);
+  letter-spacing: -.02em;
+  line-height: 1;
+  color: var(--accent-ink);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.runbox.paused .prog .pct {
+  color: var(--warn);
+}
+/* 没有流水线时（CAD、扩展类型）标题前的阶段名小标签。不许折行：标题长了折的是后面的说明句。 */
+.prog .prog-step {
+  display: inline-block;
+  margin-right: 8px;
+  padding: 1px 8px;
+  border-radius: 99px;
+  background: var(--tint);
+  color: var(--tint-ink);
+  font-size: 11.5px;
+  font-weight: var(--fw-600);
+  white-space: nowrap;
+  vertical-align: 1px;
+}
+.run-note {
+  margin-top: 8px;
+  font-size: 12px;
+  color: var(--ink-3);
+}
+.runbox .log-fold {
+  margin-top: 14px;
+}
+.log-body .log {
+  min-height: 76px;
+  max-height: 300px;
+}
+.log-body.shares .log {
+  max-height: 150px;
+}
+.log-files {
+  max-height: 184px;
+  overflow-y: auto;
+  margin-top: 8px;
+  border: 1px solid var(--line);
+  border-radius: var(--r-md);
+}
+.log-body.shares .log-files {
+  max-height: 120px;
+}
+.log-files .filerow:first-child {
+  border-top: 0;
+}
+
+/* ---------- 已完成：结果卡 ---------- */
+.res {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 10px 14px;
+  border: 1px solid var(--ok-l);
+  background: var(--ok-t);
+  border-radius: var(--r-lg);
+  padding: 14px 18px;
+  position: relative;
+}
+.res .mk {
+  width: 34px;
+  height: 34px;
+  border-radius: 99px;
+  background: var(--ok);
+  color: var(--surface);
+  display: grid;
+  place-items: center;
+  flex: none;
+  animation: ws-pop var(--t-slow) var(--ease-spring) both;
+  animation-delay: calc(0ms - var(--res-elapsed, 0ms));
+}
+.res .mk .ic {
+  width: 18px;
+  height: 18px;
+  stroke-width: 2.6;
+}
+.res:not(.warn):not(.fail) .mk .ic {
+  stroke-dasharray: 30;
+  stroke-dashoffset: 30;
+  animation: ws-draw var(--t-slow) var(--ease-out) forwards;
+  animation-delay: calc(150ms - var(--res-elapsed, 0ms));
+}
+/* 这张结果卡的勾已经弹过（整页重画出来的新卡）：直接是播完的样子，不再弹一次。 */
+.res.settled .mk {
+  animation: none;
+}
+.res.settled:not(.warn):not(.fail) .mk .ic {
+  animation: none;
+  stroke-dashoffset: 0;
+}
+@keyframes ws-draw {
+  to { stroke-dashoffset: 0; }
+}
+@keyframes ws-pop {
+  from { transform: scale(.4); opacity: 0; }
+  to { transform: scale(1); opacity: 1; }
+}
+.res .tx {
+  flex: 1 1 220px;
+  min-width: 0;
+  padding-right: 18px;
+}
+.res b {
+  font-size: 14px;
+  font-weight: var(--fw-650);
+  color: var(--ink);
+}
+.res .sub {
+  font-size: 12.5px;
+  color: var(--ink-2);
+  margin-top: 1px;
+  overflow-wrap: break-word;
+}
+.res .acts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-left: auto;
+}
+.res .acts .btn:not(.pri) {
+  background: var(--surface);
+}
+.res .res-close {
+  position: absolute;
+  top: 8px;
+  right: 8px;
+  width: 24px;
+  height: 24px;
+  border: 0;
+  border-radius: 6px;
+  background: none;
+  color: var(--ink-3);
+  display: grid;
+  place-items: center;
+  cursor: pointer;
+}
+.res .res-close:hover {
+  background: var(--surface);
+  color: var(--ink);
+}
+.res.warn {
+  border-color: var(--warn-l);
+  background: var(--warn-t);
+}
+.res.warn .mk {
+  background: var(--warn);
+}
+.res.fail {
+  border-color: var(--danger-l);
+  background: var(--danger-t);
+}
+.res.fail .mk {
+  background: var(--danger);
+}
+
+/* ---------- 右栏 ---------- */
+.recipe {
+  display: flex;
+  gap: 9px;
+  align-items: flex-start;
+  background: var(--tint);
+  color: var(--ink);
+  border-radius: var(--r-md);
+  padding: 10px 12px;
+  font-size: 12.5px;
+  line-height: 1.55;
+  margin-bottom: 14px;
+  overflow-wrap: break-word;
+}
+.recipe .ic {
+  color: var(--accent-ink);
+  margin-top: 2px;
+}
+/* 配方卡固定三行（maple 2026-12-05 方案 A）：语言 / 输出方式·补充要求 / 设置来源 + 我的规则。 */
+.recipe .rc-lead {
+  display: block;
+  font-weight: var(--fw-650);
+}
+/* 第二行：一项一个整体，放不下时只在两项之间换行，不把词从中间拆开。
+   每项前面的「·」放在左边 14px 的空隙里；整行向左多伸 14px 再把这 14px 裁掉，
+   换到行首那一项的「·」就看不见了，不会出现行首或行尾挂着孤零零的点。 */
+.recipe .rc-items {
+  display: flex;
+  flex-wrap: wrap;
+  margin-left: -14px;
+  clip-path: inset(-4px -4px -4px 14px);
+}
+.recipe .rc-item {
+  position: relative;
+  margin-left: 14px;
+  max-width: calc(100% - 14px);
+}
+.recipe .rc-item::before {
+  content: "·";
+  position: absolute;
+  left: -14px;
+  width: 14px;
+  text-align: center;
+  color: var(--ink-3);
+}
+.recipe > div {
+  flex: 1;
+  min-width: 0;
+}
+/* 底行：左边设置从哪来，右边「我的规则 N 条」；上面一条细线分开。两样放不下时规则换到下一行靠右。 */
+.recipe .sub {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px 8px;
+  margin-top: 7px;
+  padding-top: 7px;
+  border-top: 1px solid var(--line);
+  color: var(--ink-2);
+  font-size: 11.5px;
+}
+.recipe .rc-rules {
+  margin-left: auto;
+  font-size: 11.5px;
+  white-space: nowrap;
+}
+.ws-side .field {
+  margin-bottom: 12px;
+}
+/* 名称和右边的「编辑 ↗ 设置」并排放不下时，链接换到下一行靠右。 */
+.ws-side .field label {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 2px 6px;
+}
+.ws-side .field label > .hint {
+  margin-left: 0;
+}
+.ws-side .field-link {
+  margin-left: auto;
+  flex: none;
+  white-space: nowrap;
+  font-size: 11.5px;
+  font-weight: 400;
+}
+.ws-side .adv-fold {
+  margin-top: 4px;
+}
+.ws-side .adv .rp-sec:first-child {
+  margin-top: 4px;
+}
+.out-dir {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  margin-top: 8px;
+  /* 「指定位置」的路径行和下面的说明小字隔开 11px，同右栏各项（.field）。 */
+  margin-bottom: 11px;
+}
+.out-dir .out-dir-input {
+  flex: 1;
+  min-width: 0;
+  margin: 0;
+}
+/* 路径框是 createTextField 生成的，名称为空时那个空 label 还占着 4px 下边距，会把输入框
+   顶得比旁边的按钮低一点。 */
+.out-dir .out-dir-input > label:empty {
+  display: none;
+}
+/* 右栏的分段按钮名称写全（英文、法文放不下就折成两行）：规则在 app.css 的 .seg button，全软件通用。 */
+/* 任务进行中右栏锁定：控件半透明不可点，配方句照常（它说明了为什么锁着），「?」说明照样能看。 */
+.ws-side .dis .seg {
+  opacity: .45;
+  pointer-events: none;
+}
+
+/* 工作台文件清单（.ws-files）：文件名单行省略（悬停 title 看全名），其余各列——格式、
+   计数、大小、页数、状态胶囊——一律不折行，让出宽度的只有文件名。文件名格 max-width:0
+   让它只拿其余列用剩的宽度，省略号才生效；min-width 给它留底，1080 宽的窗口里也能看到
+   六七个字，而不是「材料...」。窄窗口里长表头可以折成两行（「单元格外内容」比它下面的
+   内容宽得多），省下的宽度留给状态列；再窄就放不下了：表格在卡片里横向滚动，不再压文件名。
+   只认 .ws-files：任务中心「生成的文件」等表格也用 .fname（一行两列），各有自己的规则。 */
+.tbl.ws-files td {
+  white-space: nowrap;
+}
+.tbl.ws-files th {
+  white-space: nowrap;
+}
+/* 吸顶表头和上面那条（「全部统计」提示条）之间不能留缝：WebKit 里 border-collapse:collapse
+   的吸顶格会往下错开几像素，滚动时下面的行从缝里一闪而过。改成 separate（只有横线，外观不变），
+   表头底线画成内阴影跟着表头走；表头压在行上面（勾选框、格式徽标自己有定位，会盖过没有
+   z-index 的表头）；再往上补一条同色的边，哪怕仍差一两像素也看不到下面的行。 */
+.tbl.ws-files {
+  border-collapse: separate;
+  border-spacing: 0;
+}
+.tbl.ws-files th {
+  z-index: 2;
+  border-bottom: 0;
+  box-shadow: inset 0 -1px 0 var(--line);
+}
+.tbl.ws-files th::before {
+  content: "";
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 100%;
+  height: 8px;
+  background: var(--surface);
+}
+/* 数字列表头和其他表头同色（.tbl .num 给数字格的 ink-2 不该落到表头上）。 */
+.tbl.ws-files th.num {
+  color: var(--ink-3);
+}
+@media (max-width: 1250px) {
+  /* 窄窗口里长表头折成两行（只在表头文字里的零宽空格处折），省下的宽度留给状态列。 */
+  .tbl.ws-files th {
+    white-space: normal;
+    word-break: keep-all;
+  }
+}
+.tbl.ws-files td.fname {
+  max-width: 0;
+  min-width: 112px;
+  width: 100%;
+}
+/* 带修订的文件：文件名 + 「有 N 处未接受的修订」徽标排在同一行。徽标不能折行（.chip
+   是圆角胶囊），文件名用掉剩下的宽度，放不下才省略。 */
+.tbl.ws-files td.fname .fname-line {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+.tbl.ws-files td.fname .fname-line > .fit-clip {
+  min-width: 0;
+  flex: 1 1 auto;
+}
+.tbl.ws-files td.fname .fname-line > .chip {
+  flex: none;
+}
+/* CAD：DWG 的文字数开始翻译后才统计，「开始后统计」用弱色小字，不和真实计数抢眼。 */
+.tbl.ws-files td.num.pending {
+  color: var(--ink-3);
+  font-size: 12px;
+}
+.tbl.ws-files td.fstatus .chip,
+.filerow .chip {
+  flex: none;
+  white-space: nowrap;
+}
+
+/*
+ * PDF 逐页面板（页恢复 / 逐页审核）专属样式：
+ *   .linklike.disabled     —— actionable=false 时的操作链接，保留常驻但不可点。
+ *   .pdf-file-group        —— 逐页审核表按 relative_path 分组的文件小标题行（多文件时才出现）。
+ *   .pdf-compare*          —— 对比模态里原文/译文页图并排的两栏布局。
+ *   .modal:has(.pdf-compare) —— app.css 把 .modal 定死 400px，页对比需要更宽，用 :has() 局部加宽，
+ *                                不改 components.ts 的通用模态结构。
+ */
+
+.linklike.disabled {
+  color: var(--ink-3);
+  cursor: not-allowed;
+}
+.linklike.disabled:hover {
+  text-decoration: none;
+}
+
+.pdf-file-group td {
+  background: var(--surface-2);
+  color: var(--ink-2);
+  font-weight: var(--fw-600);
+  font-size: 12px;
+  /* padding 归零：这个 td 现在整个塞一个 .grp 按钮，按钮自己有 padding，
+     两层 padding 叠在一起会把标题行的点击热区往里挤一圈。 */
+  padding: 0;
+}
+
+.modal:has(.pdf-compare) {
+  width: min(920px, 92vw);
+}
+
+.pdf-compare {
+  display: flex;
+  gap: 14px;
+}
+.pdf-compare-col {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.pdf-compare-label {
+  font-size: 11.5px;
+  font-weight: var(--fw-600);
+  color: var(--ink-3);
+}
+/* 整页缩放进框里，不滚动：以前图片按宽度铺满、框内 overflow:auto，又用 flex 垂直居中——
+   竖版页比框高时，居中把页顶推到了滚动区上方，那一截滚不回来（标题只露下半截）。
+   现在框定高，图片 object-fit:contain 整页缩进去，两栏一样高，原文译文可以逐行对照。 */
+.pdf-compare-imgwrap {
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  overflow: hidden;
+  background: var(--ground-2);
+  height: 60vh;
+  min-height: 180px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.pdf-compare-imgwrap img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+.pdf-compare-imgwrap .ph {
+  font-size: 12px;
+  color: var(--ink-3);
+  padding: 40px 10px;
+  text-align: center;
+}
+
+/*
+ * 失败页横幅 + 分组折叠 + 「只看有问题的页」筛选，照抄
+ * docs/archive/mockups/2026-08-28_pdf_review_panel.html 的类名和配色（色值全部是 tokens.css
+ * 的变量，样张本身也是抄的这一份，没有另起一套）：
+ *   .pdf-fixbar      —— 卡片顶部的失败页横幅；.busy 是批量重跑进行中的蓝色变体。
+ *   .grp / .cv / .fn / .sum —— 可折叠的文件分组标题行，.cv 跟着 aria-expanded 转向。
+ *   .onlybad / .row-ok / .grp-clean —— 「只看有问题的页」筛选。挂在卡片根元素
+ *     .pdf-review-card 上而不是 body：这张卡片会被反复插进真实页面里，污染全局类
+ *     会连累别的卡片。
+ *   tr.hid           —— 分组收起时隐藏的行，纯 display:none。
+ */
+
+.pdf-fixbar {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 10px 16px;
+  background: var(--danger-t);
+  border-bottom: 1px solid var(--danger-l);
+  font-size: 12.5px;
+}
+.pdf-fixbar .dot {
+  flex: none;
+  width: 7px;
+  height: 7px;
+  border-radius: 99px;
+  background: var(--danger);
+}
+.pdf-fixbar .txt {
+  flex: 1;
+  min-width: 0;
+  color: var(--ink);
+  line-height: 1.5;
+}
+.pdf-fixbar .txt em {
+  font-style: normal;
+  font-weight: var(--fw-650);
+  color: var(--danger);
+}
+.pdf-fixbar .txt small {
+  display: block;
+  color: var(--ink-2);
+  font-size: 11.5px;
+  margin-top: 1px;
+}
+.pdf-fixbar.busy {
+  background: var(--tint);
+  border-bottom-color: var(--tint-line);
+}
+.pdf-fixbar.busy .txt em {
+  color: var(--tint-ink);
+}
+.pdf-fixbar .spin {
+  width: 13px;
+  height: 13px;
+  border: 2px solid var(--tint-line);
+  border-top-color: var(--accent);
+  border-radius: 99px;
+  animation: pdf-fixbar-spin .7s linear infinite;
+  flex: none;
+}
+@keyframes pdf-fixbar-spin {
+  to { transform: rotate(360deg); }
+}
+
+.grp {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  width: 100%;
+  padding: 7px 12px;
+  background: none;
+  border: 0;
+  font: inherit;
+  font-weight: var(--fw-600);
+  font-size: 12px;
+  color: var(--ink-2);
+  cursor: pointer;
+  text-align: left;
+}
+.grp:hover {
+  background: var(--ground-2);
+}
+/* 尺寸交给 svg.ic.sm（app.css 里已定义 15x15），这里只管颜色和转向动画。 */
+.grp .cv {
+  flex: none;
+  color: var(--ink-3);
+  transition: transform var(--t-fast) var(--ease-out);
+}
+.grp[aria-expanded="false"] .cv {
+  transform: rotate(-90deg);
+}
+.grp .fn {
+  flex: 1;
+  color: var(--ink);
+  font-weight: var(--fw-600);
+}
+.grp .sum {
+  flex: none;
+  display: flex;
+  gap: 6px;
+  align-items: center;
+  font-weight: var(--fw-500);
+  color: var(--ink-3);
+}
+.grp .sum .bad {
+  color: var(--danger);
+  font-weight: var(--fw-650);
+}
+/* .flag 是 .bad 的建议复核版本：样张的示例数据没有「没失败但有页要复核」这种文件，
+   真实数据会有，收起状态下同样不能看起来像「全部通过」，见 buildGroupSummaryNodes()。 */
+.grp .sum .flag {
+  color: var(--warn);
+  font-weight: var(--fw-650);
+}
+
+.onlybad {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 12.5px;
+  color: var(--ink-2);
+  cursor: pointer;
+  user-select: none;
+}
+.onlybad input {
+  accent-color: var(--accent);
+  width: 14px;
+  height: 14px;
+  margin: 0;
+}
+.pdf-review-card.filter .row-ok {
+  display: none;
+}
+.pdf-review-card.filter .grp-clean {
+  display: none;
+}
+.pdf-review-card .row-none-bad {
+  display: none;
+}
+.pdf-review-card.filter .row-none-bad {
+  display: table-row;
+}
+.pdf-review-card .row-none-bad td {
+  color: var(--ink-3);
+  text-align: center;
+}
+
+tr.hid {
+  display: none;
+}
+
+/* 逐页审核表的「页」和「审核结果」两列不许折行：窗口一窄，「第 1 页」会断成
+   「第 1 / 页」、「建议复核」徽章断成两行半截，整行跟着被撑高。说明列照常折行。 */
+.pdf-review-card .tbl tr:not(.pdf-file-group) > td:nth-child(-n+2),
+.pdf-review-card .tbl th:nth-child(-n+2) {
+  white-space: nowrap;
+}
+
+/*
+ * PDF「翻译方式」：一行「名称 + ? + 右侧紧凑下拉」，和上面的开关行同高同节奏。样张见
+ * .runtime/self-tests/pdf-vector-shadow-20261012/mockup/2026-10-13_pdf-translation-routes.html。
+ * 自动组合时按内容分类的几行缩进一格、字色淡一档，读起来是「翻译方式」的下级。
+ */
+.route-block {
+  margin-top: 2px;
+}
+.selrow {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 0;
+  font-size: 12.5px;
+  color: var(--ink);
+}
+/* 「名称 + 下拉」并排放不下（英文、法文的长名称配长选项）时换排法：下拉换到下一行并占满宽度，
+   和上面「目标语言」一样上下排；名称和选项都写全，不截断。放得下时照旧：下拉靠右、宽度不变。
+   做法：名称和下拉之间垫一个看不见的弹性空隙（::after，order 排在中间），同一行时它吃掉几乎
+   全部空余，下拉保持原宽；下拉被挤到下一行时那一行只剩它自己，空余全归它，于是占满整行。 */
+.selrow::after {
+  content: "";
+  order: 1;
+  flex: 999 1 0px;
+  margin-left: -6px;
+}
+.selrow > .dropdown,
+.selrow > .selrow-fixed {
+  order: 2;
+}
+.swrow.sub {
+  color: var(--ink-2);
+  padding-left: 10px;
+}
+.selrow.sub {
+  color: var(--ink-2);
+  padding-left: 10px;
+}
+/* CAD「输出」选双语时下面的「原文在上 / 译文在上」：和「高级」里的从属选项同一种缩进。 */
+.cad-order {
+  margin: 8px 0 0 6px;
+  padding-left: 12px;
+  border-left: 2px solid var(--line-2);
+}
+.selrow .dropdown.compact {
+  flex: 1 0 auto;
+  width: auto;
+  min-width: min(146px, 100%);
+  max-width: 100%;
+}
+.selrow .dropdown.compact.wide {
+  min-width: min(168px, 100%);
+}
+/* 「高级」里的数字 + 单位：输入框占满，单位下拉固定宽，两者同高（.dropdown-btn 是 34px）。 */
+.num-unit { display: flex; gap: 8px; align-items: stretch; }
+.field .num-unit > input.num-unit-value { flex: 1; min-width: 0; width: auto; height: 34px; font-size: 13px; padding: 0 11px; }
+.num-unit > .dropdown.unit { flex: none; width: 96px; }
+/* 从属于上一项的选项（描述符 show_when）：缩进，左边一道竖线接着上面那一项，表示它是那一项的细项。 */
+.adv > .opt-sub { margin-left: 6px; padding-left: 12px; border-left: 2px solid var(--line-2); }
+.selrow .dropdown.compact .dropdown-btn {
+  min-height: 28px;
+  font-size: 12px;
+  padding: 0 2px 0 9px;
+}
+.selrow .dropdown.compact .dropdown-caret {
+  width: 22px;
+  height: 22px;
+}
+.selrow-fixed {
+  margin-left: auto;
+  width: 146px;
+  font-size: 12px;
+  color: var(--ink-3);
+  padding-left: 10px;
+}
+.route-note {
+  font-size: 11.5px;
+  line-height: 1.5;
+  color: var(--ink-3);
+  margin: 6px 0 2px;
+}
+.route-note.warn {
+  color: var(--warn);
+  background: var(--warn-t);
+  border-radius: 6px;
+  padding: 5px 8px;
+}
+
+/* 按页自动选择：所选文件每类页一行（有几页 → 用什么），程序逐页选的结果。 */
+.route-plan {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 3px 10px;
+  margin: 6px 0 2px;
+  padding: 7px 9px;
+  border-radius: 6px;
+  background: var(--surface-2);
+  font-size: 11.5px;
+  line-height: 1.45;
+}
+.route-plan-head,
+.route-plan-foot { grid-column: 1 / -1; }
+.route-plan-head { color: var(--ink-2); font-weight: var(--fw-600); }
+.route-plan-foot { color: var(--ink-3); margin-top: 2px; }
+.route-plan-kind { color: var(--ink-2); min-width: 0; }
+.route-plan-route { color: var(--ink); font-weight: var(--fw-500); text-align: right; white-space: nowrap; }
+.route-plan-route.warn { color: var(--warn); }
+
+/* 翻译方式下拉的菜单比按钮宽：每项下面有一句说明，挤在按钮宽度里会折成三四行。 */
+.compact-menu {
+  width: max-content;
+  max-width: 280px;
+}
+/* 提示右下角的「安装 ↗ 组件」：浮在最后一行右边，放不下就换到下一行靠右。 */
+.route-note.warn { display: flow-root; }
+.route-note-link {
+  float: right;
+  margin-left: 10px;
+  border: 0;
+  background: none;
+  padding: 0;
+  font: inherit;
+  font-size: 11.5px;
+  font-weight: var(--fw-500);
+  white-space: nowrap;
+}
+
+/* Word「未接受的修订」弹窗（样张②③④）。三行选项整块可点，选中的那行描边高亮——
+   单选点太小，而且中文长句在小圆点里根本读不出来。 */
+.modal.word-revision .mbody > p {
+  margin-bottom: 10px;
+}
+.rev-options {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+}
+.rev-option {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  width: 100%;
+  text-align: left;
+  padding: 10px 12px;
+  border: 1px solid var(--line);
+  border-radius: var(--r-md);
+  background: var(--surface);
+  color: var(--ink);
+  font: inherit;
+  cursor: pointer;
+}
+.rev-option:hover {
+  background: var(--surface-2);
+}
+.rev-option.sel {
+  border-color: var(--tint-line);
+  background: var(--tint);
+}
+.rev-dot {
+  flex: none;
+  width: 15px;
+  height: 15px;
+  margin-top: 2px;
+  border-radius: 99px;
+  border: 1.5px solid var(--line-2);
+  background: var(--surface);
+}
+.rev-option.sel .rev-dot {
+  border-color: var(--accent);
+  border-width: 4.5px;
+}
+.rev-copy {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+.rev-copy b {
+  font-size: 13px;
+  font-weight: var(--fw-650);
+}
+.rev-copy small {
+  font-size: 11.5px;
+  line-height: 1.5;
+  color: var(--ink-3);
+}
+
+/* 读取时没数的文件逐个统计时，清单上方的进度条（CAD 的逐张统计条同样式，写在 buildCadCountBar 里）。 */
+.ws-count-bar {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 6px 12px;
+  font-size: 12px;
+  color: var(--ink-2);
+  border-bottom: 1px solid var(--line);
+}

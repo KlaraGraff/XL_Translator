@@ -1,0 +1,359 @@
+/*
+ * 设置页样式。版式（流光原型 .set）：左 196px 子导航 + 右侧按节排列的正文，节与节之间
+ * 只有一条发丝线（.sec），不再是一张张卡片；表单两列（.grid2），开关行 .opt-row。
+ * app.css 里 .set-nav / .set-body / .seg / .conn / .tabs 等旧的共享规则不动（反馈页等还在用），
+ * 这里一律用 .set-row / .set-body 前缀盖住。
+ * 另外补三类缺口：密码框/数字框/文本域与 .field 的下拉同款；原生 <input type="color">
+ * 重置成 26×26 的色块；本文件自造的小工具类（.field-row 按钮行、「?」角标等）。
+ */
+
+.set-body .field input[type="password"],
+.set-body .field input[type="number"] {
+  width: 100%;
+  height: 32px;
+  border: 1px solid var(--line-2);
+  border-radius: 8px;
+  background: var(--surface);
+  color: var(--ink);
+  font: inherit;
+  font-size: 12.5px;
+  padding: 0 9px;
+}
+
+.set-body .field input:disabled,
+.set-body .field select:disabled,
+.set-body .field textarea:disabled {
+  opacity: .55;
+  cursor: default;
+}
+
+.set-body textarea.domain-prompt {
+  width: 100%;
+  min-height: 128px;
+  resize: vertical;
+  border: 1px solid var(--line-2);
+  border-radius: 8px;
+  background: var(--surface);
+  color: var(--ink);
+  font: inherit;
+  font-size: 12.5px;
+  line-height: 1.6;
+  padding: 8px 10px;
+}
+
+/* 提示词整理：统一提示词语言、翻译方向、补充要求和 Lantern 风格的左右版本对比。 */
+.prompt-language-pair {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 9px 11px;
+  border: 1px solid var(--line-2);
+  border-radius: 8px;
+  background: var(--surface-2, var(--surface));
+}
+.prompt-language-pair-info {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+.prompt-language-pair-info { flex-wrap: wrap; }
+.prompt-language-pair-label,
+.prompt-optimization-heading span,
+.prompt-optimization-actions {
+  color: var(--ink-3);
+  font-size: 12px;
+}
+.prompt-language-pair-info b { color: var(--ink); font-size: 13px; }
+.prompt-optimization-compare {
+  display: flex;
+  flex-direction: column;
+  gap: 9px;
+  padding: 12px;
+  border: 1px solid var(--line-2);
+  border-radius: 10px;
+  background: var(--surface-2, var(--surface));
+}
+.prompt-optimization-heading {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 10px;
+}
+.prompt-optimization-heading b { color: var(--ink); font-size: 13px; }
+.prompt-optimization-columns {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+}
+.prompt-optimization-column {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  min-width: 0;
+}
+.prompt-optimization-column label {
+  color: var(--ink-2);
+  font-size: 12px;
+  font-weight: var(--fw-600);
+}
+.prompt-optimization-column.result label { color: var(--accent-ink); }
+.prompt-optimization-column .btn { align-self: flex-start; }
+.prompt-optimization-actions {
+  display: flex;
+  justify-content: flex-end;
+  align-items: center;
+}
+.prompt-refinement { min-height: 58px !important; }
+@media (max-width: 760px) {
+  .prompt-language-pair { align-items: flex-start; flex-direction: column; }
+  .prompt-optimization-columns { grid-template-columns: 1fr; }
+  .prompt-optimization-heading { align-items: flex-start; flex-direction: column; }
+}
+
+/* 复核标记颜色选择器：把原生 color input 重置成 .swatch 同款瓷片。 */
+.set-body input.swatch-input {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 26px;
+  height: 26px;
+  padding: 0;
+  border: 1px solid var(--line-2);
+  border-radius: 7px;
+  background: none;
+  cursor: pointer;
+}
+.set-body input.swatch-input::-webkit-color-swatch-wrapper { padding: 0; border-radius: 6px; }
+.set-body input.swatch-input::-webkit-color-swatch { border: 0; border-radius: 6px; }
+
+/* .field label 里追加的「?」提示角标。皮肤在 app.css（.hint / .swrow-hint 共用）；
+   这里的标签是 flex，文字和角标的 6px 由 gap 给，去掉 app.css 给块级标签加的外边距。 */
+.set-body .field label { display: flex; align-items: center; gap: 6px; }
+.set-body .field label > .hint,
+.set-body .field label > .swrow-hint { margin-left: 0; }
+
+.field-row { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 2px; }
+
+.note { font-size: 12px; color: var(--ink-3); }
+.note.missing { color: var(--danger); display: flex; align-items: center; gap: 6px; }
+
+.conn .key-state code { font-family: var(--mono); }
+
+/* 数据恢复横幅复用 app.css 的 .banner.warn（黄色警示条），那边已经给全了底色和描边。
+   只差一条：.banner .bi 那个圆形图标底色写死在 ok 绿上，警示态要跟着换成 warn。 */
+.banner.warn .bi { background: var(--warn); }
+
+/* 发布说明的 .rn / .rn-more 样式在 app.css：更新提示卡片也在渲染同一份说明，
+   两个界面共用一套样式，别再在这里各写一份。 */
+
+/* 诊断码：用户看不懂，但截图发过来时它是唯一有用的东西。 */
+.diag-code { font-family: var(--mono); font-size: 11.5px; }
+
+/* 外观与语言 → 配色方案：五个方案排成一行（窄窗口自动换行），每个选项上方是方案自己的色样。
+   色样颜色由 settings.ts 按方案的 swatch 写在行内样式里，与当前页面的配色无关。 */
+/* 六套方案：宽窗口一行六个，窄一些两行三个，不出现 5 + 1 那种落单的一格。 */
+.pal-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+@media (min-width: 1360px) { .pal-grid { grid-template-columns: repeat(6, minmax(0, 1fr)); } }
+.pal-opt { display: flex; flex-direction: column; gap: 2px; text-align: left; font: inherit; color: var(--ink); border: 1px solid var(--line); border-radius: var(--r-md); padding: 10px 12px 11px; cursor: pointer; background: var(--surface); min-width: 0; }
+.pal-opt:hover { border-color: var(--line-2); }
+.pal-opt:focus-visible { outline: 2px solid var(--ring); outline-offset: 2px; }
+.pal-opt b { font-size: 13px; font-weight: var(--fw-600); margin-top: 6px; }
+.pal-opt span:not(.pal-swatch):not(.pal-card) { font-size: 11.5px; color: var(--ink-3); line-height: 1.45; }
+.pal-opt.on { border-color: var(--tint-line); background: var(--tint); }
+.pal-opt.on b { color: var(--tint-ink); }
+.pal-swatch { display: flex; align-items: center; justify-content: center; height: 46px; border-radius: 8px; padding: 7px 10px; box-shadow: inset 0 0 0 1px rgb(0 0 0 / 8%); }
+.pal-card { position: relative; display: block; width: 100%; height: 100%; border: 1px solid; border-radius: 5px; }
+.pal-card i { position: absolute; left: 8px; height: 3px; border-radius: 2px; }
+.pal-card i:nth-child(1) { top: 8px; width: 46%; }
+.pal-card i:nth-child(2) { top: 16px; width: 30%; }
+.pal-card i.pal-btn { top: auto; left: auto; right: 7px; bottom: 6px; width: 22px; height: 9px; border-radius: 3px; }
+.pal-row-label { font-size: 12px; font-weight: var(--fw-600); color: var(--ink-2); margin: 4px 0 6px; }
+.pal-grid + .pal-row-label { margin-top: 14px; }
+
+/* 提示词设置：内置规则只读展示，自动识别场景的说明也用灰字，和可编辑的补充要求区分开。 */
+.prompt-readonly {
+  padding: 8px 10px;
+  border: 1px dashed var(--line-2);
+  border-radius: 8px;
+  background: var(--surface-2, var(--surface));
+  color: var(--ink-3);
+  font-size: 12.5px;
+  line-height: 1.6;
+  white-space: pre-wrap;
+  user-select: text;
+}
+/* 扩展类型的内置规则可以改：框下一行写当前是默认还是改过，右边「恢复默认」。 */
+.set-body textarea.domain-prompt.core-rules { font-size: 12.5px; line-height: 1.6; }
+.core-rules-foot { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-top: 6px; font-size: 12px; color: var(--ink-3); }
+.prompt-note {
+  margin: 0;
+  color: var(--ink-3);
+  font-size: 12px;
+  line-height: 1.6;
+}
+
+/* 数据与维护 →「自动保留上限」里可调的两行（任务过程文件）。和上面只读的几行同一套
+   字号与左右对齐，只把右侧的数值换成两个窄数字框；窄窗口下右侧整体换到下一行。 */
+.ret-row { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 4px 12px; font-size: 12.5px; padding-top: 4px; }
+.ret-name { display: flex; flex-direction: column; color: var(--ink-3); }
+.ret-name small { font-size: 11px; }
+.ret-ctl { display: inline-flex; align-items: center; gap: 6px; color: var(--ink-2); }
+.ret-ctl input[type="number"] { width: 72px; height: 28px; border: 1px solid var(--line-2); border-radius: 6px; background: var(--surface); color: var(--ink); font: inherit; font-size: 12.5px; font-weight: var(--fw-600); padding: 0 6px; text-align: right; }
+
+/* 翻译参数 · 速率与重试（settings-rate.ts）：三列一行；组标题一行放说明和右侧的
+ * 「恢复默认值」。 */
+.grid3 { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0 16px; }
+.rp-sec.rate-head { display: flex; align-items: center; flex-wrap: wrap; gap: 4px 0; }
+.rp-sec.rate-head .btn { margin-left: auto; letter-spacing: 0; text-transform: none; font-weight: var(--fw-500); }
+.rp-sec .rate-sub { margin-left: 8px; font-size: 11.5px; font-weight: 400; letter-spacing: 0; text-transform: none; color: var(--ink-3); }
+.rate-tm-grid { margin-top: 8px; }
+
+/* ========== 流光：设置页骨架 ========== */
+/* 子导航 196px + 正文。断点按舞台宽算：1080 的最小窗口里舞台约 790px，减掉画布内边距、
+   子导航和间距，正文还有约 520px，两列表单和四张用途卡都按 minmax(0, 1fr) 收得下。 */
+.set-row { flex: 1; min-height: 0; display: grid; grid-template-columns: 196px minmax(0, 1fr); gap: 0 24px; }
+.set-row .set-nav { position: relative; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+/* 选中项的淡蓝底是一块会滑的 .set-ind（settings.ts 按选中项位置移动），和应用侧栏的 .side-ind 同一种；
+   第一次放到位不带过渡，到位后才加 .ready。各项自己只变字色。 */
+.set-row .set-nav .set-ind { position: absolute; left: 0; right: 0; top: 0; height: 32px; border-radius: var(--r-sm); background: var(--tint); pointer-events: none; opacity: 0; }
+.set-row .set-nav .set-ind.ready { transition: transform var(--t-base) var(--ease-snap), height var(--t-base) var(--ease-out), opacity var(--t-fast) var(--ease-out); }
+.set-row .set-nav .si { position: relative; width: 100%; min-height: 32px; padding: 6px 10px; line-height: 1.3; border: 0; border-radius: var(--r-sm); background: none; font: inherit; font-size: 13px; color: var(--ink-2); display: flex; gap: 9px; align-items: center; text-align: left; cursor: pointer; transition: background-color var(--t-fast) var(--ease-out), color var(--t-fast) var(--ease-out); }
+.set-row .set-nav .si svg { flex: none; }
+.set-row .set-nav .si:hover { background: var(--surface-2); color: var(--ink); }
+.set-row .set-nav .si.on, .set-row .set-nav .si.on:hover { background: transparent; color: var(--tint-ink); font-weight: var(--fw-600); }
+.set-row .set-nav .si:focus-visible { outline: 2px solid var(--ring); outline-offset: 1px; }
+/* 子页名称写全：放不下就折成两行，不截断（app.css 旧的 .set-nav .si 规则写了 nowrap，这里改回）。 */
+.set-row .si-lb { min-width: 0; white-space: normal; overflow-wrap: break-word; }
+/* 正文自己滚动；Windows 常驻 8px 滚动条，右侧留 2px 免得内容贴着滚动条。 */
+/* 内边距给聚焦光圈（外扩 4px）留位置，负外边距抵掉，内容位置不变；贴边的输入框左右两侧不再被裁。 */
+.set-row .set-body { display: block; min-width: 0; min-height: 0; overflow: auto; padding: 0 6px 4px 5px; margin: 0 -6px -4px -5px; }
+.set-body > .empty { min-height: 240px; }
+
+/* 节：标题 + 灰色说明 + 右上角小按钮，节间一条发丝线，首节无线。 */
+.set-body .sec { padding: 18px 0; border-top: 1px solid var(--line); }
+.set-body .sec:first-child { border-top: 0; padding-top: 4px; }
+.set-body .sh { display: flex; align-items: flex-start; gap: 12px; margin-bottom: 12px; }
+.set-body .sh-copy { flex: 1; min-width: 0; }
+.set-body .sh h3 { margin: 0; font-size: 14px; font-weight: var(--fw-650); color: var(--ink); }
+.set-body .sh .desc { font-size: 12.5px; color: var(--ink-3); margin-top: 2px; line-height: 1.55; max-width: 640px; }
+.set-body .sh .acts { flex: none; display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 6px; }
+.set-body .sec-b { display: flex; flex-direction: column; gap: 10px; min-width: 0; }
+.set-body .sec-b:empty { display: none; }
+.set-body .sec-b > .field { margin-bottom: 0; }
+/* 提示词那一节的标题由 promptCardHead（.tc-head）产出，外观对齐 .sh。 */
+.set-body .sec > .tc-head { padding: 0; border: 0; margin-bottom: 12px; gap: 8px; }
+.set-body .sec > .tc-head b { font-size: 14px; font-weight: var(--fw-650); }
+/* 节内的小标题：不再是全大写的小字。 */
+.set-body .rp-sec { margin: 6px 0 0; font-size: 12.5px; font-weight: var(--fw-600); letter-spacing: 0; text-transform: none; color: var(--ink-2); }
+.set-body .rp-sec:first-child { margin-top: 0; }
+.set-body .sec-note { margin: 0; font-size: 12px; line-height: 1.55; color: var(--ink-3); }
+
+/* 两列表单：两列都允许收窄，长 Base URL 不会把右列撑出去。 */
+.set-body .grid2 { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
+.set-body .grid2 > .span2 { grid-column: 1 / -1; }
+
+/* 开关行：左侧标题 + 一句灰色说明，右侧开关、分段或按钮。 */
+.set-body .opt-row { display: flex; align-items: center; gap: 12px; padding: 9px 0; border-top: 1px solid var(--line); font-size: 13px; }
+.set-body .sec-b > .opt-row:first-child { border-top: 0; padding-top: 0; }
+.set-body .opt-row .lb { flex: 1; min-width: 0; }
+.set-body .opt-row .lb-t { display: inline-flex; align-items: center; gap: 6px; color: var(--ink); }
+.set-body .opt-row .lb-t .swrow-hint { margin-left: 0; }
+.set-body .opt-row .lb small { display: block; margin-top: 1px; font-size: 11.5px; line-height: 1.5; color: var(--ink-3); }
+.set-body .opt-row .ctl { flex: none; display: flex; align-items: center; gap: 8px; }
+.set-body .opt-row .ctl .sw { margin-left: 0; }
+
+.set-body .seg.seg-narrow { max-width: 360px; }
+.set-body .seg.seg-motion { width: 180px; }
+
+/* 页签：底部 2px 主色下划线，切换时滑过去（transform，Safari 15.1 可用）。页签多时换行。 */
+.set-body .tabs { position: relative; display: flex; flex-wrap: wrap; gap: 4px; padding: 0; border-bottom: 1px solid var(--line); }
+.set-body .tabs .tab { height: 36px; padding: 0 12px; margin: 0; border: 0; background: none; font: inherit; font-size: 13px; color: var(--ink-2); cursor: pointer; transition: color var(--t-fast) var(--ease-out); }
+.set-body .tabs .tab:hover { color: var(--ink); }
+.set-body .tabs .tab.on { color: var(--ink); font-weight: var(--fw-600); }
+.set-body .tabs .tab:focus-visible { outline: 2px solid var(--ring); outline-offset: -2px; border-radius: 6px; }
+.set-body .tabs .ul { position: absolute; left: 0; top: 0; width: 0; height: 2px; border-radius: 2px; background: var(--accent); pointer-events: none; transition: transform var(--t-page) var(--ease-out), width var(--t-page) var(--ease-out); }
+.set-body .tabs .ul.still { transition: none; }
+.set-body .params-head .sec-b { gap: 0; }
+
+/* 折叠块（内置规则、高级）：节内用，不再额外留上边距。 */
+.set-body .sec-b > .fold { margin-top: 0; }
+.set-body .fold-b { padding: 0 0 8px; }
+.core-rules-box { display: flex; flex-direction: column; gap: 6px; }
+.set-body .prompt-actions { align-items: center; margin-top: 0; }
+.set-body .prompt-actions .sec-note { margin-right: auto; }
+
+/* 换子页、换页签、换用途时的浮现由 motion.ts riseIn 播（Web Animations），这里没有对应样式。 */
+
+/* ========== 模型服务 ========== */
+/* 四张用途卡：名称、用在哪、缺什么都写全，放不下就折行。一排放得下 4 张（每张至少 --role-min）
+   就排 4 列，放不下就排 2 列，不出现 3 + 1：列的最小宽度在「四等分」和「二等分」之间二选一——
+   (4 × 最小宽 + 3 个间距 − 容器宽) × 999 在放得下 4 张时是负数，取四等分；放不下时极大，取二等分。
+   减 0.5px 防止小数像素把 4 列算成 3 列。 */
+.set-body .roles {
+  --role-min: 180px;
+  display: grid;
+  gap: 8px;
+  grid-template-columns: repeat(auto-fit, minmax(max(calc((100% - 24px) / 4 - .5px), min(calc((100% - 8px) / 2 - .5px), calc((4 * var(--role-min) + 24px - 100%) * 999))), 1fr));
+}
+.set-body .role { min-width: 0; padding: 11px 13px; border: 1px solid var(--line); border-radius: 12px; background: var(--surface); color: var(--ink); font: inherit; text-align: left; cursor: pointer; transition: border-color var(--t-fast) var(--ease-out), background-color var(--t-fast) var(--ease-out); }
+/* 同一排的卡片一样高时，字从顶上排起（按钮默认把内容竖着居中，矮的那张会往下掉）。 */
+.set-body .role { display: flex; flex-direction: column; justify-content: flex-start; }
+.set-body .role:hover { border-color: var(--line-2); }
+.set-body .role:focus-visible { outline: 2px solid var(--ring); outline-offset: 2px; }
+.set-body .role b { display: block; font-size: 12.5px; font-weight: var(--fw-600); line-height: 1.35; overflow-wrap: break-word; }
+/* 摘要和「缺少模型名称」这类标记放得下就并排，放不下标记换到下一行；各自也可以折行。 */
+.set-body .role-sub { display: flex; flex-wrap: wrap; gap: 0 6px; min-width: 0; margin-top: 2px; font-size: 11.5px; line-height: 1.45; color: var(--ink-3); }
+.set-body .role-sub i { font-style: normal; min-width: 0; overflow-wrap: break-word; }
+.set-body .role-sub em { font-style: normal; font-weight: var(--fw-600); color: var(--warn); min-width: 0; overflow-wrap: break-word; }
+.set-body .role.on { border-color: var(--tint-line); background: var(--tint); }
+.set-body .role.on b { color: var(--tint-ink); }
+.set-body .role.on .role-sub { color: var(--ink-2); }
+
+/* 连接列表：每条一行圆角框，选中行主色细边。 */
+.set-body .conn-list { display: flex; flex-direction: column; gap: 6px; }
+.set-body .conn-list .conn { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; padding: 9px 12px; border: 1px solid var(--line); border-radius: 12px; font-size: 13px; min-width: 0; transition: border-color var(--t-fast) var(--ease-out); }
+.set-body .conn-list .conn:hover { border-color: var(--line-2); }
+.set-body .conn-list .conn.selected { border-color: var(--tint-line); box-shadow: 0 0 0 1px var(--tint-line); background: var(--surface); }
+.set-body .conn .cd { width: 8px; height: 8px; border-radius: 99px; flex: none; background: var(--ink-3); }
+.set-body .conn .cd.ok { background: var(--ok); }
+.set-body .conn .cd.warn { background: var(--warn); }
+/* 连接名和「服务商 · 模型」是内容：单行截断（.fit-clip），悬停看全文。 */
+.set-body .conn > b { flex: 0 1 auto; max-width: 45%; font-weight: var(--fw-600); }
+.set-body .conn-meta { flex: 1 1 60px; font-size: 12px; color: var(--ink-3); }
+.set-body .conn > .acts { margin-left: auto; flex: none; display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+
+/* 所选连接的表单，接在列表下面。 */
+.set-body .conn-form { display: flex; flex-direction: column; gap: 8px; margin-top: 8px; }
+.set-body .access-field label .chip { min-height: 18px; padding: 1px 7px; font-size: 11px; }
+.sec-note.rate-pointer { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; }
+.set-body .conn-foot { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 10px; }
+.set-body .conn-status { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; min-width: 0; }
+.set-body .conn-saved { font-size: 12px; color: var(--ink-3); }
+.set-body .conn-foot > .acts { margin: 0 0 0 auto; display: flex; flex-wrap: wrap; gap: 6px; }
+.set-body .conn-reason { font-size: 12px; line-height: 1.5; color: var(--ink-3); }
+
+/* ========== 数据与维护 / 更新与关于 ========== */
+/* 数据目录：等宽块整段显示，Windows 的长反斜杠路径放不下就折行，不省略、不横向滚动。 */
+.set-body .code { font-family: var(--mono); font-size: 11.5px; line-height: 1.7; color: var(--ink-2); background: var(--surface-2); border-radius: var(--r-md); padding: 10px 14px; white-space: pre-wrap; overflow-wrap: anywhere; user-select: text; }
+.set-body > .banner.set-banner { margin: 4px 0 14px; }
+.set-body .limit-row { display: flex; justify-content: space-between; gap: 12px; font-size: 12.5px; }
+.set-body .limit-row span { color: var(--ink-3); }
+.set-body .diag-table { overflow-x: auto; }
+.set-body .sec.danger-sec { margin-top: 6px; padding: 14px 16px; border: 1px solid var(--danger-l); border-radius: var(--r-lg); background: var(--danger-t); }
+.set-body .danger-sec .sh .desc { color: var(--ink-2); }
+.set-body .license-name { margin: 0; font-size: 13px; font-weight: var(--fw-600); color: var(--ink); }
+.set-body .about-version .sec-b { gap: 8px; }
+/* 「支持这个项目」：「去点 Star」按钮旁边的 Star 数，学 GitHub 自己「★ Star | 15」的样子。
+   数字是内容不是名称，但只有几位，不会放不下，不加截断。 */
+.set-body .star-count { display: inline-flex; align-items: center; gap: 4px; min-height: 22px; padding: 2px 9px; border: 1px solid var(--line-2); border-radius: 99px; font-size: 12px; font-weight: var(--fw-600); color: var(--ink-2); white-space: nowrap; font-variant-numeric: tabular-nums; }
+
+/* 窄窗口（浏览器预览、将来更小的最小窗口）：子导航折成一行，用途卡两列，表单单列。 */
+@media (max-width: 1000px) {
+  .set-row { display: flex; flex-direction: column; gap: 12px; overflow: auto; }
+  .set-row .set-nav { flex-direction: row; flex-wrap: wrap; }
+  .set-row .set-nav .si { width: auto; }
+  .set-row .set-body { overflow: visible; }
+  .set-body .roles { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .set-body .grid2 { grid-template-columns: minmax(0, 1fr); }
+}

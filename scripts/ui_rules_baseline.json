@@ -1,0 +1,58 @@
+{
+  "ui/src/cmdk.css": {
+    "backdrop": 1,
+    "color": 1
+  },
+  "ui/src/guide.css": {
+    "color": 6
+  },
+  "ui/src/styles/app.css": {
+    "color": 30,
+    "duration": 13,
+    "weight": 2
+  },
+  "ui/src/styles/palettes.css": {
+    "color": 314
+  },
+  "ui/src/views/feedback.css": {
+    "weight": 1
+  },
+  "ui/src/views/help.css": {
+    "duration": 1,
+    "keyframes": 1
+  },
+  "ui/src/views/home.css": {
+    "duration": 1,
+    "keyframes": 1
+  },
+  "ui/src/views/library.css": {
+    "duration": 2,
+    "keyframes": 2
+  },
+  "ui/src/views/plugins.css": {
+    "duration": 1,
+    "keyframes": 1
+  },
+  "ui/src/views/rules.css": {
+    "color": 2,
+    "weight": 2
+  },
+  "ui/src/views/settings.css": {
+    "color": 1,
+    "weight": 1
+  },
+  "ui/src/views/tasks-review-edit.css": {
+    "backdrop": 1,
+    "color": 3
+  },
+  "ui/src/views/tasks.css": {
+    "duration": 3,
+    "keyframes": 1,
+    "weight": 1
+  },
+  "ui/src/views/workspace.css": {
+    "duration": 10,
+    "keyframes": 8,
+    "weight": 1
+  }
+}
