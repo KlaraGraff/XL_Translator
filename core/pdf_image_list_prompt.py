@@ -104,6 +104,12 @@ LIST_SECTION = (
     "shorten it, or change its wording or numbers. Only text that is not listed is translated by you."
 )
 
+# 清单里有「原文 => 原文」（扫描页读出的编号、数字）时才加这一句；文字层页的提示词不变。
+LIST_LITERAL_NOTE = (
+    "Lines whose two sides are identical are numbers and codes read from the page: write them exactly as listed, "
+    "character for character, even where the page is hard to read."
+)
+
 
 def list_language_name(target_language: str, lang_code: str) -> str:
     """提示词里的目标语言名：实验测过的五种用英文名，其余用传进来的显示名。"""
@@ -118,12 +124,16 @@ def build_list_prompt(
     """有清单时的整页提示词：规则 + 语言要求 + 「原文 => 译文」清单。``lang_code`` 已归一（繁体是 zh_hant）。"""
     lang = list_language_name(target_language, lang_code)
     rule = LIST_LANGUAGE_RULES.get(lang_code) or LIST_GENERIC_LANGUAGE_RULE.format(lang=lang)
-    lines = "\n".join(f"{one_line(source)} => {one_line(target)}" for source, target in pairs
-                      if one_line(source) and one_line(target))
+    entries = [(one_line(source), one_line(target)) for source, target in pairs]
+    entries = [(source, target) for source, target in entries if source and target]
+    lines = "\n".join(f"{source} => {target}" for source, target in entries)
+    section = LIST_SECTION.format(lang=lang)
+    if any(source == target for source, target in entries):
+        section += " " + LIST_LITERAL_NOTE
     return (
         LIST_BASE_PROMPT.format(lang=lang)
         + "\n" + rule
-        + "\n" + LIST_SECTION.format(lang=lang)
+        + "\n" + section
         + "\n" + lines
     )
 

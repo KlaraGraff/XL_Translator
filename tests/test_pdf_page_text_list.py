@@ -152,6 +152,15 @@ class ListPromptTests(unittest.TestCase):
         # 旧提示词的句子不再出现
         self.assertNotIn(PDF_IMAGE_TRANSLATION_BASE_PROMPT.format(target_language="简体中文"), prompt)
 
+    def test_literal_note_only_when_the_list_has_identical_lines(self) -> None:
+        from core.pdf_image_list_prompt import LIST_LITERAL_NOTE
+
+        plain = build_list_prompt("English", "en", [("出口", "Exit")])
+        self.assertNotIn(LIST_LITERAL_NOTE, plain)
+        with_codes = build_list_prompt("English", "en", [("出口", "Exit"), ("M0921", "M0921")])
+        self.assertIn(LIST_SECTION.format(lang="English") + " " + LIST_LITERAL_NOTE, with_codes)
+        self.assertTrue(with_codes.endswith("\n出口 => Exit\nM0921 => M0921"))
+
     def test_traditional_codes_use_the_traditional_rule(self) -> None:
         for code in ("zh-TW", "zh_Hant", "zh-hant"):
             prompt = build_pdf_image_translation_prompt("繁體中文", target_lang_code=code,
@@ -311,6 +320,20 @@ class TranslateRowsTests(unittest.TestCase):
         # 编号、数字、已是中文的字不送去翻译
         self.assertEqual(sorted(t for call in translate.calls for t in call),
                          ["Porte coupe-feu", "Sortie de secours"])
+
+    def test_codes_read_from_the_image_go_in_unchanged(self) -> None:
+        # 扫描页逐框读出的门号、日期原样进清单；轴号单字母、文字层页上的编号不进。
+        rows = [
+            {"source_text": "防火门", "origin": "model_read", "display_rotation": 0},
+            {"source_text": "M0921", "origin": "model_read", "display_rotation": 0},
+            {"source_text": "2026.11", "origin": "ocr", "ocr_score": 0.99, "display_rotation": 0},
+            {"source_text": "A", "origin": "model_read", "display_rotation": 0},
+            {"source_text": "PT-101", "origin": "native", "display_rotation": 0},
+        ]
+        translate = _Translator({"防火门": "Fire door"})
+        pairs = ptl.translate_rows(rows, translate=translate, profile=None, source_lang="zh", target_lang="en")
+        self.assertEqual(pairs, [("防火门", "Fire door"), ("M0921", "M0921"), ("2026.11", "2026.11")])
+        self.assertEqual([t for call in translate.calls for t in call], ["防火门"])
 
     def test_simplified_chinese_goes_into_the_list_for_traditional_target(self) -> None:
         # 简体页译成繁體中文：简体字不能算「已是目标语言」，否则清单是空的、图像模型自己转繁体（实测常不转）。
