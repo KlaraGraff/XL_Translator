@@ -63,6 +63,7 @@
 | `core/pdf_image_translation.py` | PDF 与图片执行器（按页出图、复核、单页重跑） |
 | `core/pdf_inplace_pages.py` / `pdf_image_generation.py` / `pdf_page_actions.py` | PDF 执行器的三块：原位替换逐页、生图与审图尝试、单页重译与换回 |
 | `core/pdf_page_text_list.py` / `pdf_image_list_prompt.py` | 整页图像翻译前先读准这一页的字（文字层；扫描页本地识别定位、看图模型逐框读）、走统一核心翻好，「原文 => 译文」清单写进图像模型的提示词（#277，固定步骤，没有开关） |
+| `core/pdf_page_reread.py` | 扫描页读出的编号、数字裁小块再读、投票（两遍一样就用，不一样读第三遍取多数）；还对不上的记成「编号待确认」，用户在对比窗口里选读法，全部确认后按选择重新生成这一页，重画后再读核对（界面 `ui/src/views/workspace-pdf-review-spots.ts`） |
 | `core/pdf_reflow_core.py` | PDF 段落重排（BabelDOC）的页接统一核心（开关 `pdf_reflow_core`）：先取段、按文件走核心、再拿定稿排版；调用在 `core/pdf_babeldoc_pages.py` |
 | `core/cad_task_runner.py` + `core/cad_translation.py` + `api/cad_plugin.py` | CAD 执行器、DWG/DXF 处理、外部 CAD 插件探测 |
 | `core/tm_manager.py`、`tm_hygiene.py`、`tm_cleaner.py`、`tm_fuzzy.py` | 翻译记忆库：查询、入库前清洗、AI 清洗、相似句当参考（Q8 实验，开关 `tm_fuzzy_examples` 默认关） |
@@ -535,6 +536,7 @@ status | stop`（源码里 `./.venv/bin/python3 -m cli …`）。`scripts/launch
 | `ui/src/views/word.ts` | Word 工作区视图 —— 薄封装 |
 | `ui/src/views/workspace-output-location.ts` | 工作台：「输出位置」区（输出到哪里、文件名怎么起）和它的设置保存 |
 | `ui/src/views/workspace-pdf-pages.ts` | 翻译工作区 · PDF 逐页面板：页恢复卡片、逐页审核卡片（失败页批量重跑、分组折叠、 只看有问题的页）、页对比弹窗，以及这些面板共用的逐页快照拉取 |
+| `ui/src/views/workspace-pdf-review-spots.ts` | PDF 页对比弹窗里「编号待确认」那一块：两张页图上的红框编号、每处一张卡片（放大的原图小块、几种读法、都不对自己填）、底部计数和「全部确认后重新生成这一页」 |
 | `ui/src/views/workspace-pdf-route.ts` | 工作台：PDF 页的「翻译方式」区（按页自动选择 / 整页图像翻译）和本机条件、所选文件页面类型的查询 |
 | `ui/src/views/workspace-resume-modal.ts` | 工作台：「上次翻到一半」的续译弹窗 |
 | `ui/src/views/workspace-revision-modal.ts` | 工作台：Word 文件里有未接受的修订时，开始前问怎么处理的弹窗 |

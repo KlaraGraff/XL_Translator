@@ -106,7 +106,7 @@ def crop_rows(page_pdf: Path, rows: list[dict], work_dir: Path, read_dpi: float)
             factor = min(CROP_MAX_SCALE, max(1.0, CROP_MIN_HEIGHT / max(1, piece.height)))
             if factor > 1.0:
                 piece = piece.resize((max(1, int(piece.width * factor)), max(1, int(piece.height * factor))),
-                                     Image.LANCZOS)
+                                     Image.Resampling.LANCZOS)
             path = work_dir / f"crop{number:04d}.png"
             piece.save(path)
             paths.append(path)
@@ -364,7 +364,7 @@ def check_redrawn(image_path: Path, spots: list[dict], ask: AskFn) -> dict[int, 
             factor = min(CROP_MAX_SCALE, max(1.0, CROP_MIN_HEIGHT / max(1, piece.height)))
             if factor > 1.0:
                 piece = piece.resize((max(1, int(piece.width * factor)), max(1, int(piece.height * factor))),
-                                     Image.LANCZOS)
+                                     Image.Resampling.LANCZOS)
             path = work_dir / f"spot{int(spot['id']):03d}.png"
             piece.save(path)
             crops.append(path)

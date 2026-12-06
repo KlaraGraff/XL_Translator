@@ -407,7 +407,7 @@ class PdfPageTextListMixin:
             self._page_text_cache[key] = new_pairs
             self._page_reading_spots[key] = spots
         if applied:
-            self._log("INFO", f"{self._page_log_prefix(page)}按确认的读法改了 {len(applied)} 处，重新画这一页",
+            self._log("INFO", f"{self._page_log_prefix(page)}已按确认结果修改 {len(applied)} 处，重新生成这一页",
                       visible=False)
         return new_pairs
 
@@ -485,7 +485,7 @@ class PdfPageTextListMixin:
         self._log(
             "INFO",
             f"{prefix}先读出 {len(rows)} 处文字（{how}），翻好 {len(pairs)} 处，交给图像模型照着画"
-            + (f"；{len(spots)} 处编号几遍读得不一样，请在对比窗口里确认" if spots else ""),
+            + (f"；{len(spots)} 处编号多次识别不一致，请在对比窗口中确认" if spots else ""),
             visible=False,
         )
         return pairs
@@ -556,8 +556,8 @@ class PdfPageTextListMixin:
             return []
         if checked:
             fixed = sum(1 for row in rows if row.get("first_read_text"))
-            self._log("INFO", f"{self._page_log_prefix(page)}{label}把 {checked} 处编号、数字放大再读，"
-                      f"改正 {fixed} 处，{len(spots)} 处要对照原图确认", visible=False)
+            self._log("INFO", f"{self._page_log_prefix(page)}{label}放大复读 {checked} 处编号和数字，"
+                      f"改正 {fixed} 处，{len(spots)} 处需对照原图确认", visible=False)
         return spots
 
     def _check_redrawn_spots(self: PdfImageTranslationRunner, record: Any, page: PdfPageRecord) -> int:
@@ -587,8 +587,8 @@ class PdfPageTextListMixin:
         page.reading_spots = copy.deepcopy(spots)
         wrong = sum(1 for ok in verdicts.values() if not ok)
         if wrong:
-            self._log("WARN", f"[{record.name}] 第 {page.page_number} 页重画后再读，有 {wrong} 处编号还不是确认的读法，"
-                      "请在对比窗口里看一下")
+            self._log("WARN", f"[{record.name}] 第 {page.page_number} 页重新生成后复读，有 {wrong} 处编号与确认结果不一致，"
+                      "请在对比窗口中查看")
         return wrong
 
     @staticmethod

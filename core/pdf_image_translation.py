@@ -203,7 +203,12 @@ from core.pdf_route_pick import PdfRoutePickMixin
 from core.pdf_screenshot import PdfScreenshotPagesMixin
 from core.pdf_page_text_list import PdfPageTextListMixin
 from core.pdf_page_actions import PdfPageActionsMixin
-from core.pdf_page_reread import norm as norm_reading, page_spots_unsettled, public_spots, spot_waits_redraw
+from core.pdf_page_reread import (  # noqa: F401  (pdf_page_actions 通过 _pit. 用)
+    norm as norm_reading,
+    page_spots_unsettled,
+    public_spots,
+    spot_waits_redraw,
+)
 from core.pdf_task_report import (  # noqa: F401
     _record_is_fully_skipped_oversize,
     _record_translated_nothing,

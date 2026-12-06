@@ -1,0 +1,38 @@
+{
+ "此任务的逐页记录已释放，无法再确认读法。": {
+  "en": "This task's page records have been released; readings can no longer be confirmed.",
+  "fr": "Les enregistrements par page de cette tâche ont été libérés ; les lectures ne peuvent plus être confirmées."
+ },
+ "页码和编号必须是整数。": {
+  "en": "The page and spot numbers must be integers.",
+  "fr": "Les numéros de page et d’endroit doivent être des entiers."
+ },
+ "读法过长（最多 200 个字）。": {
+  "en": "The text is too long (200 characters at most).",
+  "fr": "Le texte est trop long (200 caractères au maximum)."
+ },
+ "{0} 第 {1} 页正在重新生成或还没有结果，请稍后再确认。": {
+  "en": "{0} page {1} is being regenerated or has no result yet. Please confirm later.",
+  "fr": "{0} page {1} est en cours de régénération ou n’a pas encore de résultat. Veuillez confirmer plus tard."
+ },
+ "第 {0} 页没有第 {1} 处要确认的读法。": {
+  "en": "Page {0} has no spot {1} to confirm.",
+  "fr": "La page {0} n’a pas d’endroit {1} à confirmer."
+ },
+ "{0} 处编号或数字多次识别不一致，请对照原图确认": {
+  "en": "{0} {0|number or code was|numbers or codes were} read inconsistently; please check against the original",
+  "fr": "{0} {0|numéro ou code a été lu|numéros ou codes ont été lus} de façon incohérente ; veuillez vérifier sur l’original"
+ },
+ "已确认 {0} / {1} 处": {
+  "en": "{0} of {1} confirmed",
+  "fr": "{0} sur {1} confirmés"
+ },
+ "已确认，待重新生成这一页": {
+  "en": "Confirmed; this page needs regenerating",
+  "fr": "Confirmé ; cette page doit être régénérée"
+ },
+ "[{0}] 第 {1} 页重新生成后复读，有 {2} 处编号与确认结果不一致，请在对比窗口中查看": {
+  "en": "[{0}] Page {1} was read again after regenerating: {2} {2|code differs|codes differ} from what you confirmed. Please check in the comparison.",
+  "fr": "[{0}] Page {1} relue après régénération : {2} {2|code diffère|codes diffèrent} de votre confirmation. Veuillez vérifier dans la comparaison."
+ }
+}

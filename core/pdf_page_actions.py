@@ -200,7 +200,7 @@ class PdfPageActionsMixin:
             raise _pit.PdfPageActionError("页码和编号必须是整数。") from exc
         text = " ".join(str(choice or "").split())
         if len(text) > 200:
-            raise _pit.PdfPageActionError("读法太长了（最多 200 个字）。")
+            raise _pit.PdfPageActionError("读法过长（最多 200 个字）。")
         with self._page_action_lock:
             prepared = self._find_prepared_file(relative_path)
         if prepared is None:

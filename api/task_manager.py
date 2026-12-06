@@ -1385,6 +1385,8 @@ class TranslationTaskManager:
                 terminal and snapshot.get("can_rerun") and not rerun["active"]
             ),
             "rerun": _json_safe(rerun),
+            # 编号读法能不能确认：有 runner 就能（重启前结束的历史任务只能看）
+            "spots_editable": callable(getattr(runner, "set_reading_spot_choice", None)),
             "files": _json_safe(snapshot.get("files") or []),
         }
 

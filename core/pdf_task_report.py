@@ -998,9 +998,9 @@ def _reading_spots_issue(file_record: PdfFileRecord, page: PdfPageRecord) -> dic
         "page_number": page.page_number,
         "location_label": "图片文件" if file_record.source_type == SOURCE_TYPE_IMAGE else f"第 {page.page_number} 页",
         "severity": "needs_review",
-        "problem": f"{len(spots)} 处编号或数字几遍读得不一样，请对照原图确认",
+        "problem": f"{len(spots)} 处编号或数字多次识别不一致，请对照原图确认",
         "status": (f"已确认 {len(spots) - waiting} / {len(spots)} 处" if waiting
-                   else "已确认，等重新生成这一页"),
+                   else "已确认，待重新生成这一页"),
         "source_image_path": page.source_image_path,
         "translated_image_path": page.translated_image_path,
     }

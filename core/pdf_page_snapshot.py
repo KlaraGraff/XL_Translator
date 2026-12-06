@@ -293,6 +293,8 @@ def restored_pdf_page_review(record: dict[str, Any] | None) -> dict[str, Any] | 
         "actionable": False,
         "review_enabled": bool(manifest.get("review_enabled")),
         "rerun_actionable": False,
+        # 重启前结束的任务没有 runner：编号待确认的几处只能看，不能确认
+        "spots_editable": False,
         "rerun": {"active": False, "relative_path": "", "page_number": 0, "error": ""},
         "files": payload_files,
     }

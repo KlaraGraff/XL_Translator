@@ -227,7 +227,7 @@ class RunnerSpotTests(unittest.TestCase):
             accepted = self.runner.set_reading_spot_choice(relative_path="scan.png", page_number=1, spot_id=1,
                                                            choice="M1021")
         self.assertEqual((accepted["unsettled"], accepted["needs_redraw"]), (1, True))
-        self.assertEqual(issues and _summary_issues([record])[-1]["status"], "已确认，等重新生成这一页")
+        self.assertEqual(issues and _summary_issues([record])[-1]["status"], "已确认，待重新生成这一页")
         self.asked.clear()
         calls = len(self.translate.calls)
         redrawn_page = PdfPageRecord(page_number=1, source_image_path=str(self.image))

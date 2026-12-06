@@ -752,6 +752,8 @@ interface ReviewRow {
   /** 后端每条复核项自带的严重度：resolved / needs_review。空字符串表示这一路没给。 */
   severity: string;
   needsReview: boolean;
+  /** PDF 扫描页「编号待确认」的那一页（core/pdf_page_reread.py）：点这一行打开那一页的对比窗口。 */
+  spotPage: { file: string; page: number } | null;
 }
 
 /** Excel 复核项的 category（core/config.py 的 REVIEW_MARK_*）。后端存的是英文枚举，
@@ -917,7 +919,10 @@ function toReviewRow(entry: JsonObject): ReviewRow {
     : actionCode
       ? true
       : /复核|未通过|待/.test(action) || /复核|未通过|待/.test(issue); // i18n-ignore 对后端原文判断
-  return { file, location, locationDisplay, positionDisplay, sectionDisplay, position: positionLines(entry.position, locationDisplay), excerpt, copyText, issue: issue || "—", action: action || "—", actionCode, severity, needsReview };
+  const spotPage = text(entry.kind) === "reading_spots" && text(entry.relative_path) && Number(entry.page_number) > 0
+    ? { file: text(entry.relative_path), page: Number(entry.page_number) }
+    : null;
+  return { file, location, locationDisplay, positionDisplay, sectionDisplay, position: positionLines(entry.position, locationDisplay), excerpt, copyText, issue: issue || "—", action: action || "—", actionCode, severity, needsReview, spotPage };
 }
 
 /** 「处理」列的短结论标签 + 配色。
@@ -2589,7 +2594,21 @@ function renderDetail(): void {
         table.append(groupTr);
       }
       const tr = document.createElement("tr");
-      if (editSummary?.available) {
+      const spotPage = row.spotPage;
+      if (spotPage) {
+        // PDF 扫描页编号待确认：点这一行打开那一页的对比窗口，对照原图选读法。
+        tr.className = "rv-row";
+        tr.title = t("点击打开这一页的对比窗口，对照原图确认");
+        const open = () => void import("./workspace-pdf-pages").then((mod) => mod.openPdfPageFromTask(task.task_id, spotPage.file, spotPage.page));
+        tr.tabIndex = 0;
+        tr.addEventListener("click", (event) => {
+          if ((event.target as HTMLElement).closest("button")) return;
+          open();
+        });
+        tr.addEventListener("keydown", (event) => {
+          if (event.key === "Enter" && event.target === tr) open();
+        });
+      } else if (editSummary?.available) {
         // 点复核表任意一行 = 打开「复核译文」并选中这一行。
         tr.className = "rv-row";
         tr.title = t("点一下打开「复核译文」改这一条");

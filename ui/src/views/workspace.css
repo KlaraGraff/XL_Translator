@@ -886,6 +886,149 @@
   height: 100%;
   object-fit: contain;
 }
+/* 编号待确认（workspace-pdf-review-spots.ts）：页图上的红框编号叠在图上，按图实际画出的位置摆 */
+.pdf-compare-imgwrap.has-spots {
+  position: relative;
+}
+.pdf-spot-layer {
+  position: absolute;
+  pointer-events: none;
+}
+.pdf-spot-box {
+  position: absolute;
+  border: 2px solid var(--danger);
+  border-radius: 3px;
+  transition: box-shadow var(--t-fast) var(--ease-out);
+}
+.pdf-spot-box.on {
+  box-shadow: 0 0 0 3px var(--danger-l);
+}
+.pdf-spot-tag {
+  position: absolute;
+  left: -2px;
+  bottom: 100%;
+  margin-bottom: 2px;
+  padding: 0 4px;
+  border-radius: 3px;
+  background: var(--danger);
+  color: var(--surface);
+  font-size: 11px;
+  font-weight: var(--fw-600);
+  line-height: 16px;
+}
+.modal:has(.pdf-spots) .pdf-compare-imgwrap {
+  height: 36vh;
+}
+.pdf-spots {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-top: 12px;
+}
+.pdf-spots.busy {
+  opacity: 0.7;
+  pointer-events: none;
+}
+.pdf-spot-card {
+  display: flex;
+  gap: 14px;
+  align-items: center;
+  padding: 10px 14px;
+  border: 1px solid var(--warn-l);
+  border-radius: var(--r-lg);
+  background: var(--warn-t);
+}
+.pdf-spot-card.done {
+  border-color: var(--line);
+  background: var(--surface-2);
+}
+.pdf-spot-cropbox {
+  flex: none;
+  width: 220px;
+  display: flex;
+  justify-content: center;
+}
+.pdf-spot-crop {
+  max-width: 100%;
+  border: 1px solid var(--line-2);
+  border-radius: var(--r-sm);
+  background: var(--surface);
+}
+.pdf-spot-body {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.pdf-spot-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 10px;
+  font-size: 13px;
+}
+.pdf-spot-head b {
+  font-weight: var(--fw-600);
+  color: var(--ink);
+}
+.pdf-spot-state {
+  font-size: 12px;
+  color: var(--warn);
+}
+.pdf-spot-state.ok {
+  color: var(--ok);
+  font-weight: var(--fw-600);
+}
+.pdf-spot-state.bad {
+  color: var(--danger);
+  font-weight: var(--fw-600);
+}
+.pdf-spot-hint {
+  font-size: 12px;
+  color: var(--ink-2);
+}
+.pdf-spot-choices {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+.pdf-spot-read.sel {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 2px var(--ring-soft);
+  color: var(--accent);
+  font-weight: var(--fw-600);
+}
+.pdf-spot-other {
+  font-size: 12px;
+  color: var(--ink-3);
+}
+.pdf-spot-choices input.pdf-spot-input[type="text"] {
+  margin-top: 0;
+  flex: 0 0 160px;
+  height: 26px;
+  width: 160px;
+  padding: 0 10px;
+  border: 1px solid var(--line-2);
+  border-radius: var(--r-md);
+  background: var(--surface);
+  color: var(--ink);
+  font: inherit;
+  font-size: 12.5px;
+}
+.pdf-spot-choices input.pdf-spot-input.sel[type="text"] {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 2px var(--ring-soft);
+  color: var(--accent);
+  font-weight: var(--fw-600);
+}
+.pdf-spots-status {
+  margin-right: auto;
+  font-size: 12.5px;
+  color: var(--ink-2);
+}
+
 .pdf-compare-imgwrap .ph {
   font-size: 12px;
   color: var(--ink-3);

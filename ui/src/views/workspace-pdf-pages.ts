@@ -17,6 +17,7 @@ import { t, tx } from "../i18n";
 import { icon } from "../icons";
 import { getClient, rerender, stateOf, surfaceLabel, type LocalTask, type Surface } from "./workspace";
 import { el, redactedText } from "./workspace-util";
+import { addSpotBoxes, buildSpotPanel, pageReadyToRedraw, spotOpen, spotsUnsettled, type SpotPanelHandle } from "./workspace-pdf-review-spots";
 import { FIT_CLIP } from "../text-fit";
 
 // ---------------------------------------------------------------------------
@@ -865,6 +866,53 @@ export function buildPdfReviewCard(surface: Surface, local: LocalTask): HTMLElem
     }
   }
 
+  // 编号待确认的页（core/pdf_page_reread.py）：提示去对比窗口逐处确认；几处都确认完、有改动的页可以一起重新生成。
+  let spotsBanner: HTMLElement | null = null;
+  const spotRows: PdfPageRow[] = [];
+  for (const file of snapshot.files) {
+    for (const page of file.pages) {
+      if (spotsUnsettled(page) > 0) spotRows.push({ file, page });
+    }
+  }
+  if (spotRows.length && !batchRerunActive) {
+    const ready = spotRows.filter(({ file, page }) => pageReadyToRedraw(page) && fileProducedOutput(file));
+    const openRows = spotRows.filter(({ page }) => (page.reading_spots ?? []).some(spotOpen));
+    spotsBanner = el("div", "pdf-fixbar");
+    spotsBanner.append(el("span", "dot"));
+    const txt = el("span", "txt");
+    const em = el("em");
+    const small = el("small");
+    if (openRows.length) {
+      em.textContent = t("{0} 页", openRows.length);
+      appendAroundEm(txt, t("{0}有编号或数字多次识别不一致，需要对照原图确认。"), em);
+      small.textContent = t("请在对比窗口中逐处选择正确的写法；一页全部确认后再重新生成，每页只重新生成一次。");
+    } else {
+      em.textContent = t("{0} 页", ready.length || spotRows.length);
+      appendAroundEm(txt, t("{0}的编号已全部确认，需要按确认结果重新生成。"), em);
+      small.textContent = t("只重新生成这些页，其余页面不会再次调用模型。");
+    }
+    txt.append(small);
+    spotsBanner.append(txt);
+    const first = openRows[0] ?? spotRows[0];
+    spotsBanner.append(createButton({
+      label: openRows.length ? t("确认第 {0} 页", first.page.page_number) : t("查看第 {0} 页", first.page.page_number),
+      size: "mini",
+      onClick: () => openPdfPageCompareModal(surface, taskId, first.file, first.page),
+    }));
+    if (snapshot.terminal && ready.length) {
+      const busy = snapshot.rerun.active || pendingRerunFor(surface, taskId) !== undefined;
+      const button = createButton({
+        label: t("重新生成已确认的 {0} 页", ready.length),
+        size: "mini",
+        variant: "primary",
+        disabled: busy || !snapshot.rerun_actionable,
+        onClick: () => confirmPdfBatchRerun(surface, taskId, ready),
+      });
+      if (busy) button.title = t("有页面正在重新生成，请待完成后再操作其他页面。");
+      spotsBanner.append(button);
+    }
+  }
+
   const tableWrap = el("div");
   // 真正的修复是这两行的先后顺序：style.cssText 是整体替换，原先写在它前面的
   // maxHeight 会被整块冲掉，420px 的上限等于没写，84 行的表就把外层顶穿了。
@@ -876,6 +924,7 @@ export function buildPdfReviewCard(surface: Surface, local: LocalTask): HTMLElem
   tableWrap.append(table);
 
   if (banner) card.append(banner);
+  if (spotsBanner) card.append(spotsBanner);
   card.append(tableWrap);
   return card;
 }
@@ -941,6 +990,13 @@ function reviewResultChip(page: PdfPage, taskStopped: boolean, reviewEnabled = t
   }
   if (page.status === "rendered") return createChip({ label: t("生成中"), tone: "mute" });
   if (page.status === "placeholder_pending") return createChip({ label: t("待补占位"), tone: "mute" });
+  // 扫描页上编号读了几遍还对不上（core/pdf_page_reread.py）：要用户对照原图确认，排在审核结论前面
+  const unsettledSpots = spotsUnsettled(page);
+  if (unsettledSpots > 0) {
+    return (page.reading_spots ?? []).some(spotOpen)
+      ? createChip({ label: t("{0} 处编号待确认", unsettledSpots), tone: "warn" })
+      : createChip({ label: t("已确认，待重新生成"), tone: "warn" });
+  }
   // 审核结论要排在质检疑点前面：同一页可能既被质检挂了疑点又被审核判不通过，那时候
   // 「审核未通过」信息量更大。
   // 走到这里的页一定有译文（没输出的页在上面几个分支就被拦掉了），所以不能用「生成失败」
@@ -1026,6 +1082,13 @@ function reviewNote(page: PdfPage, taskStopped: boolean, reviewEnabled = true): 
   if (page.skipped_oversize) return t("幅面较大，未送翻译，原始内容已原样保留在输出文件中。");
   if (page.pending_action === "regenerate") return t("待执行重新生成，继续翻译后执行。");
   if (page.pending_action === "skip") return t("待执行跳过，继续翻译后执行。");
+  const unsettledSpots = spotsUnsettled(page);
+  if (unsettledSpots > 0 && page.status !== "pending") {
+    const open = (page.reading_spots ?? []).filter(spotOpen).length;
+    return open > 0
+      ? t("这一页有 {0} 处编号或数字多次识别不一致，请点击「查看对比」对照原图确认。", open)
+      : t("编号已全部确认，与图上不同的需要重新生成这一页。");
+  }
   if (page.review_summary) return tx(redactedText(page.review_summary));
   if (page.status === "failed" || page.placeholder) return tx(redactedText(page.error, t("页面生成失败。")));
   if (page.status === "pending") {
@@ -1196,9 +1259,11 @@ function buildActionLink(label: string, disabled: boolean, title: string | undef
 
 interface CompareColHandle {
   root: HTMLElement;
-  setImage(url: string): void;
+  setImage(url: string): HTMLImageElement;
   setError(message: string): void;
   setLoading(): void;
+  /** 页图所在的框（编号待确认的红框叠在这里）。 */
+  imgWrap: HTMLElement;
   /** 表头右侧的挂载点：译文栏在这里放「当前版／上一版」切换和「换回这一版」。 */
   header: HTMLElement;
 }
@@ -1232,6 +1297,7 @@ function buildCompareCol(label: string): CompareColHandle {
       ph.textContent = t("加载中…");
       imgWrap.append(ph);
     },
+    imgWrap,
     setImage: (url: string) => {
       clear();
       const img = document.createElement("img");
@@ -1244,6 +1310,7 @@ function buildCompareCol(label: string): CompareColHandle {
       });
       img.src = url;
       imgWrap.append(img);
+      return img;
     },
     setError: (message: string) => {
       clear();
@@ -1285,7 +1352,24 @@ function buildVersionToggle(onPick: (kind: "translated" | "previous") => void): 
   };
 }
 
-function openPdfPageCompareModal(surface: Surface, taskId: string, file: PdfPageFile, page: PdfPage): void {
+/** 任务中心复核表里「编号待确认」那一行：拉这份任务的逐页快照，打开那一页的对比窗口。 */
+export async function openPdfPageFromTask(taskId: string, relativePath: string, pageNumber: number): Promise<void> {
+  try {
+    const c = await getClient();
+    const snapshot = await c.getPdfPages(taskId);
+    const file = snapshot.files.find((item) => item.relative_path === relativePath);
+    const page = file?.pages.find((item) => item.page_number === pageNumber);
+    if (!file || !page) {
+      showToast({ message: t("找不到这一页的逐页记录。"), error: true });
+      return;
+    }
+    openPdfPageCompareModal("pdf", taskId, file, page, snapshot);
+  } catch (error) {
+    showToast({ message: redactedText((error as Error)?.message, t("找不到这一页的逐页记录。")), error: true });
+  }
+}
+
+function openPdfPageCompareModal(surface: Surface, taskId: string, file: PdfPageFile, page: PdfPage, snapshotOverride?: PdfPagesSnapshot): void {
   const wrap = el("div", "pdf-compare");
   const sourceCol = buildCompareCol(t("原文 · 第 {0} 页", page.page_number));
   const translatedCol = buildCompareCol(t("译文 · 第 {0} 页", page.page_number));
@@ -1299,6 +1383,42 @@ function openPdfPageCompareModal(surface: Surface, taskId: string, file: PdfPage
     for (const url of objectUrls) URL.revokeObjectURL(url);
     handle?.close();
   };
+  // 编号待确认的几处（core/pdf_page_reread.py）：两张图上画红框，下面每处一张卡片
+  const spots = page.reading_spots ?? [];
+  let spotPanel: SpotPanelHandle | null = null;
+  if (spots.length) {
+    const current = stateOf(surface).task;
+    const snapshotNow = snapshotOverride ?? (current?.task.task_id === taskId ? current.pdfPagesSnapshot : undefined);
+    const busy = !!snapshotNow?.rerun.active || !!pendingRerunFor(surface, taskId);
+    const regenerateBlocked = !snapshotNow?.terminal
+      ? t("任务结束后才能重新生成这一页。")
+      : busy
+        ? t("有页面正在重新生成，请待完成后再操作其他页面。")
+        : !snapshotNow.rerun_actionable || !fileProducedOutput(file)
+          ? t("该任务的逐页记录已清理，无法再重新生成单页。")
+          : "";
+    spotPanel = buildSpotPanel({
+      spots,
+      editable: snapshotNow?.spots_editable !== false,
+      regenerateBlocked,
+      compareRoot: wrap,
+      save: async (spotId, choice) => {
+        try {
+          const c = await getClient();
+          const next = await c.setPdfReadingSpot(taskId, file.relative_path, page.page_number, spotId, choice);
+          void fetchPdfPagesSnapshot(surface, taskId, { silent: true });
+          return next;
+        } catch (error) {
+          showToast({ message: redactedText((error as Error)?.message, t("保存失败，请重试。")), error: true });
+          throw error;
+        }
+      },
+      regenerate: () => {
+        closeCompare();
+        void runPdfPageRerun(surface, taskId, file, page);
+      },
+    });
+  }
   const load = async (kind: "source" | "translated" | "previous", has: boolean, col: CompareColHandle) => {
     if (!has) {
       col.setError(
@@ -1311,7 +1431,11 @@ function openPdfPageCompareModal(surface: Surface, taskId: string, file: PdfPage
       const blob = await c.getPdfPageImage(taskId, file.relative_path, page.page_number, kind);
       const url = URL.createObjectURL(blob);
       objectUrls.push(url);
-      col.setImage(url);
+      const img = col.setImage(url);
+      if (spots.length) {
+        addSpotBoxes(col.imgWrap, img, spots);
+        if (kind === "source") spotPanel?.setSourceImage(img);
+      }
     } catch (error) {
       col.setError(redactedText((error as Error)?.message, t("图片加载失败")));
     }
@@ -1352,13 +1476,13 @@ function openPdfPageCompareModal(surface: Surface, taskId: string, file: PdfPage
   }
 
   // 来源标签跟卡片标题同一个说法：没开审核时那张卡片叫「逐页结果」。
-  const reviewEnabled = stateOf(surface).task?.pdfPagesSnapshot?.review_enabled ?? true;
+  const reviewEnabled = (snapshotOverride ?? stateOf(surface).task?.pdfPagesSnapshot)?.review_enabled ?? true;
   handle = openModal({
     tone: "warn",
     icon: "pdf",
     sourceLabel: (reviewEnabled ? t("逐页审核") : t("逐页结果")) + " · " + surfaceLabel(surface),
     title: t("第 {0} 页对比 · {1}", page.page_number, file.name),
-    body: [wrap],
+    body: spotPanel ? [wrap, spotPanel.root] : [wrap],
     actions: [
       {
         label: t("关闭"),
@@ -1368,6 +1492,9 @@ function openPdfPageCompareModal(surface: Surface, taskId: string, file: PdfPage
       },
     ],
   });
+
+  const acts = handle.element.querySelector<HTMLElement>(".macts");
+  if (spotPanel && acts) spotPanel.mountFooter(acts);
 
   // 任务还在跑时打开的对比：这一页的译图稍后才出来（或被重新生成），弹窗要自己跟上，
   // 而不是一直停在「该页尚无译文页图」，逼用户关掉再开。

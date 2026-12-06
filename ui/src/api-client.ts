@@ -364,6 +364,24 @@ export type PdfPage = {
   /** 这一页留着上一版译文（上一次单页重生成把旧译图顶下来时留的，只留紧邻一版）。
    *  对比弹窗靠它决定要不要出「当前版／上一版」切换和「换回这一版」。 */
   has_previous_image: boolean;
+  /** 扫描页上编号、数字读了几遍还对不上、要对照原图确认的几处（core/pdf_page_reread.py）。旧记录没有。 */
+  reading_spots?: PdfReadingSpot[];
+};
+
+/** 一处要确认的编号：box 是在页面上的位置（按页宽高的比例），readings 第一种是交给图像模型画的。 */
+export type PdfReadingSpot = {
+  id: number;
+  box: [number, number, number, number];
+  readings: string[];
+  drawn: string;
+  /** disagree = 几遍读得不一样；unsure = 模型说看不清。 */
+  reason: "disagree" | "unsure";
+  /** 用户确认的读法；没确认为空串。 */
+  choice: string;
+  /** 已按确认的读法重新生成过。 */
+  redrawn: boolean;
+  /** 重新生成后再读一遍，图上是不是确认的读法；没核对过为 null/缺省。 */
+  redraw_ok?: boolean | null;
 };
 
 /** PDF 翻译方式（Beta）：设置面板用的本机条件。 */
@@ -549,6 +567,8 @@ export type PdfPagesSnapshot = {
    *  也另算——actionable 说的是「暂停中可以排队页操作」，这一条说的是「已结束，但还能
    *  把某一页重跑一遍」。两个开关不会同时为真。 */
   rerun_actionable: boolean;
+  /** 能不能确认编号的读法（重启前结束的历史任务只能看）。旧后端没有这个字段。 */
+  spots_editable?: boolean;
   /** 终态没有 SSE 可用（事件流在终态就结束了），这份快照是界面唯一的重生成进度来源。 */
   rerun: PdfPageRerunState;
   files: PdfPageFile[];
@@ -1122,6 +1142,15 @@ export class ApiClient {
       method: "POST",
       body: JSON.stringify({ file, page }),
     });
+  }
+
+  /** 确认扫描页上一处编号的读法（choice 为空 = 撤回）。只记下来，不调模型；返回这一页保存后的几处。 */
+  async setPdfReadingSpot(taskId: string, file: string, page: number, spot: number, choice: string): Promise<PdfReadingSpot[]> {
+    const response = await this.request<{ accepted: { reading_spots: PdfReadingSpot[] } }>(
+      `/api/tasks/${taskId}/pdf-pages/reading-spot`,
+      { method: "POST", body: JSON.stringify({ file, page, spot, choice }) },
+    );
+    return response.accepted.reading_spots ?? [];
   }
 
   async skipPdfPage(taskId: string, file: string, page: number): Promise<void> {

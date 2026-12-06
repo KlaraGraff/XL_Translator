@@ -1,0 +1,142 @@
+{
+ "{0} 处编号待确认": {
+  "en": "{0} {0|code|codes} to confirm",
+  "fr": "{0} {0|code|codes} à confirmer"
+ },
+ "{0}有编号或数字多次识别不一致，需要对照原图确认。": {
+  "en": "On {0}, some numbers or codes were read inconsistently and need checking against the original.",
+  "fr": "Sur {0}, des numéros ou codes ont été lus de façon incohérente et doivent être vérifiés sur l’original."
+ },
+ "{0}的编号已全部确认，需要按确认结果重新生成。": {
+  "en": "All codes on {0} are confirmed and need to be regenerated as confirmed.",
+  "fr": "Tous les codes de {0} sont confirmés et doivent être régénérés selon la confirmation."
+ },
+ "✓ 已按「{0}」重新生成": {
+  "en": "✓ Regenerated as “{0}”",
+  "fr": "✓ Régénéré en « {0} »"
+ },
+ "✓ 已选「{0}」": {
+  "en": "✓ “{0}” selected",
+  "fr": "✓ « {0} » choisi"
+ },
+ "任务结束后才能重新生成这一页。": {
+  "en": "This page can be regenerated once the task has finished.",
+  "fr": "Cette page pourra être régénérée une fois la tâche terminée."
+ },
+ "保存失败，请重试。": {
+  "en": "Could not save. Please try again.",
+  "fr": "Échec de l’enregistrement. Veuillez réessayer."
+ },
+ "全部确认后重新生成这一页": {
+  "en": "Regenerate page once all are confirmed",
+  "fr": "Régénérer la page une fois tout confirmé"
+ },
+ "再重新生成一次": {
+  "en": "Regenerate again",
+  "fr": "Régénérer à nouveau"
+ },
+ "只重新生成这些页，其余页面不会再次调用模型。": {
+  "en": "Only these pages are regenerated; the model is not called again for the other pages.",
+  "fr": "Seules ces pages sont régénérées ; le modèle n’est pas rappelé pour les autres."
+ },
+ "多次识别不一致": {
+  "en": "Read inconsistently",
+  "fr": "Lectures divergentes"
+ },
+ "已全部确认，与图上一致，无须重新生成。": {
+  "en": "All confirmed and matching the image; no need to regenerate.",
+  "fr": "Tout est confirmé et identique à l’image ; inutile de régénérer."
+ },
+ "已全部确认，其中 {0} 处与图上不同，需要重新生成这一页。": {
+  "en": "All confirmed; {0} {0|spot differs|spots differ} from the image, so this page needs regenerating.",
+  "fr": "Tout est confirmé ; {0} {0|endroit diffère|endroits diffèrent} de l’image, cette page doit être régénérée."
+ },
+ "已确认 {0} / {1} 处。": {
+  "en": "{0} of {1} confirmed.",
+  "fr": "{0} sur {1} confirmés."
+ },
+ "已确认 {0} / {1} 处。选择后自动保存，关闭窗口不会丢失。": {
+  "en": "{0} of {1} confirmed. Each choice is saved at once; closing the window loses nothing.",
+  "fr": "{0} sur {1} confirmés. Chaque choix est enregistré aussitôt ; fermer la fenêtre ne perd rien."
+ },
+ "已确认，待重新生成": {
+  "en": "Confirmed, to regenerate",
+  "fr": "Confirmé, à régénérer"
+ },
+ "已选「{0}」，待重新生成": {
+  "en": "“{0}” selected, to regenerate",
+  "fr": "« {0} » choisi, à régénérer"
+ },
+ "找不到这一页的逐页记录。": {
+  "en": "The page record for this page was not found.",
+  "fr": "L’enregistrement de cette page est introuvable."
+ },
+ "按原件填写": {
+  "en": "Type as in the original",
+  "fr": "Saisir comme l’original"
+ },
+ "未确认": {
+  "en": "Not confirmed",
+  "fr": "Non confirmé"
+ },
+ "查看第 {0} 页": {
+  "en": "View page {0}",
+  "fr": "Voir la page {0}"
+ },
+ "模型无法看清": {
+  "en": "Too blurry for the model",
+  "fr": "Trop flou pour le modèle"
+ },
+ "点击打开这一页的对比窗口，对照原图确认": {
+  "en": "Click to open this page’s comparison and confirm against the original",
+  "fr": "Cliquez pour ouvrir la comparaison de cette page et confirmer sur l’original"
+ },
+ "确认第 {0} 页": {
+  "en": "Confirm page {0}",
+  "fr": "Confirmer la page {0}"
+ },
+ "编号已全部确认，与图上不同的需要重新生成这一页。": {
+  "en": "All codes are confirmed; those that differ from the image need this page regenerated.",
+  "fr": "Tous les codes sont confirmés ; ceux qui diffèrent de l’image nécessitent de régénérer la page."
+ },
+ "译图上现为「{0}」。与原件一致请直接选择，这一处无须重新生成。": {
+  "en": "The translated page now shows “{0}”. If that matches the original, select it; this spot will not be regenerated.",
+  "fr": "La page traduite affiche « {0} ». S’il correspond à l’original, choisissez-le ; cet endroit ne sera pas régénéré."
+ },
+ "该任务的逐页记录已清理，只能查看。": {
+  "en": "This task’s page records have been cleared; view only.",
+  "fr": "Les enregistrements par page de cette tâche ont été effacés ; consultation seule."
+ },
+ "请在对比窗口中逐处选择正确的写法；一页全部确认后再重新生成，每页只重新生成一次。": {
+  "en": "Choose the correct text for each spot in the comparison; once a page is fully confirmed it is regenerated once.",
+  "fr": "Choisissez le bon texte pour chaque endroit dans la comparaison ; une page entièrement confirmée n’est régénérée qu’une fois."
+ },
+ "还有 {0} 处未确认。": {
+  "en": "{0} {0|spot|spots} not confirmed yet.",
+  "fr": "{0} {0|endroit|endroits} pas encore {0|confirmé|confirmés}."
+ },
+ "这一页有 {0} 处编号或数字多次识别不一致，请点击「查看对比」对照原图确认。": {
+  "en": "{0} {0|number or code|numbers or codes} on this page {0|was|were} read inconsistently. Click “Compare” to confirm against the original.",
+  "fr": "{0} {0|numéro ou code a été lu|numéros ou codes ont été lus} de façon incohérente sur cette page. Cliquez sur « Comparer » pour confirmer sur l’original."
+ },
+ "都不对：": {
+  "en": "None of these:",
+  "fr": "Aucun :"
+ },
+ "重新生成后仍不是「{0}」": {
+  "en": "Still not “{0}” after regenerating",
+  "fr": "Toujours pas « {0} » après régénération"
+ },
+ "重新生成后，有 {0} 处与确认结果仍不一致。": {
+  "en": "After regenerating, {0} {0|spot still differs|spots still differ} from what you confirmed.",
+  "fr": "Après régénération, {0} {0|endroit diffère|endroits diffèrent} encore de votre confirmation."
+ },
+ "重新生成已确认的 {0} 页": {
+  "en": "Regenerate {0} confirmed {0|page|pages}",
+  "fr": "Régénérer {0} {0|page confirmée|pages confirmées}"
+ },
+ "重新生成这一页": {
+  "en": "Regenerate this page",
+  "fr": "Régénérer cette page"
+ }
+}
