@@ -1,0 +1,107 @@
+{
+ "label": "batch-r1110-new",
+ "runs": [
+  "batch-r1110-new-1",
+  "batch-r1110-new-2",
+  "batch-r1110-new-3"
+ ],
+ "model": "gpt-6-luna",
+ "commit": "8ed3e9070b027c71576ef84c27bc5f2bab080d62",
+ "judge_errors_max": 0,
+ "all": {
+  "zh-fr": {
+   "checks": 1,
+   "terms": 2,
+   "blind": 7,
+   "needs_review": 1
+  },
+  "all": {
+   "checks": 6,
+   "terms": 2,
+   "blind": 15,
+   "needs_review": 2
+  },
+  "zh-en": {
+   "checks": 4,
+   "terms": 1,
+   "blind": 21,
+   "needs_review": 0
+  },
+  "fr-zh": {
+   "checks": 1,
+   "terms": 1,
+   "blind": 11,
+   "needs_review": 1
+  },
+  "en-zh": {
+   "checks": 2,
+   "terms": 0,
+   "blind": 3,
+   "needs_review": 1
+  }
+ },
+ "dev": {
+  "zh-en": {
+   "checks": 2,
+   "terms": 1,
+   "blind": 17,
+   "needs_review": 0
+  },
+  "all": {
+   "checks": 5,
+   "terms": 2,
+   "blind": 6,
+   "needs_review": 2
+  },
+  "zh-fr": {
+   "checks": 2,
+   "terms": 2,
+   "blind": 6,
+   "needs_review": 1
+  },
+  "en-zh": {
+   "checks": 2,
+   "terms": 0,
+   "blind": 5,
+   "needs_review": 1
+  },
+  "fr-zh": {
+   "checks": 2,
+   "terms": 1,
+   "blind": 7,
+   "needs_review": 1
+  }
+ },
+ "holdout": {
+  "zh-fr": {
+   "checks": 2,
+   "terms": 1,
+   "blind": 5,
+   "needs_review": 1
+  },
+  "all": {
+   "checks": 3,
+   "terms": 1,
+   "blind": 15,
+   "needs_review": 2
+  },
+  "fr-zh": {
+   "checks": 2,
+   "terms": 0,
+   "blind": 8,
+   "needs_review": 1
+  },
+  "zh-en": {
+   "checks": 2,
+   "terms": 0,
+   "blind": 4,
+   "needs_review": 0
+  },
+  "en-zh": {
+   "checks": 0,
+   "terms": 0,
+   "blind": 4,
+   "needs_review": 1
+  }
+ }
+}
