@@ -312,6 +312,17 @@ class TranslateRowsTests(unittest.TestCase):
         self.assertEqual(sorted(t for call in translate.calls for t in call),
                          ["Porte coupe-feu", "Sortie de secours"])
 
+    def test_simplified_chinese_goes_into_the_list_for_traditional_target(self) -> None:
+        # 简体页译成繁體中文：简体字不能算「已是目标语言」，否则清单是空的、图像模型自己转繁体（实测常不转）。
+        rows = [
+            {"source_text": "委托单位", "origin": "native", "display_rotation": 0},
+            {"source_text": "委託單位", "origin": "native", "display_rotation": 0},
+        ]
+        translate = _Translator({"委托单位": "委託單位"})
+        pairs = ptl.translate_rows(rows, translate=translate, profile=None, source_lang="auto",
+                                   target_lang="zh_hant")
+        self.assertEqual(pairs, [("委托单位", "委託單位")])
+
     def test_lines_without_a_translation_stay_out(self) -> None:
         rows = [{"source_text": "Porte coupe-feu", "origin": "native", "display_rotation": 0}]
         pairs = ptl.translate_rows(rows, translate=_Translator(fail=True), profile=None, source_lang="fr",
