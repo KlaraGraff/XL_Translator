@@ -25,7 +25,13 @@ use std::os::windows::process::CommandExt;
 // crash (see the `setup` error path below), so trading a longer worst-case
 // wait for fewer false "engine failed to start" reports is a clear win.
 const SIDECAR_START_TIMEOUT: Duration = Duration::from_secs(30);
-const SIDECAR_HEALTH_TIMEOUT: Duration = Duration::from_secs(8);
+// Same story after the handshake: the engine has bound its port, but uvicorn
+// still loads its event loop and HTTP modules before answering /health, and
+// real-time scanning of those files on a slow Windows machine pushed that past
+// the old 8s (user report on 11.0.0, 2026-12-06: "did not pass its health
+// check" right after launch). The loop returns as soon as /health answers, so
+// a healthy engine is not slowed down.
+const SIDECAR_HEALTH_TIMEOUT: Duration = Duration::from_secs(30);
 
 // ── 退出预算：外层（这里）必须严格包住内层（sidecar 自己的那条链）──────────
 //
