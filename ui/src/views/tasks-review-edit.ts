@@ -14,11 +14,20 @@ import {
   type ReviewEditRow,
 } from "../api-client";
 import { createButton, createChip, openModal, showToast } from "../components";
-import { fmtNum, isChineseLocale, t, tx } from "../i18n";
+import { currentLocale, fmtNum, isChineseLocale, t, tx } from "../i18n";
 import { icon } from "../icons";
 import { isModKey, shortcutLabel } from "../platform";
 import { FIT_CLIP, fitPlaceholder } from "../text-fit";
 import { createCopySourceButton } from "./tasks-review-position";
+import {
+  type PickState,
+  openBatchDialog,
+  renderAskBar,
+  renderAskError,
+  renderAskResult,
+  renderKeepCard,
+  renderSimilar,
+} from "./tasks-review-ask";
 import "./tasks-review-edit.css";
 import { NOT_LEAVING, leaveAndRemove } from "../motion";
 
@@ -153,9 +162,14 @@ function handled(row: ReviewEditRow): boolean {
   return row.pending || row.applied;
 }
 
-/** 复核页列表里放哪些：翻译时标成需复核的，加上搜出来改过的。 */
+/** 复核页列表里放哪些：翻译时标成需复核的，加上搜出来改过的、按要求重译过的。 */
 function listed(row: ReviewEditRow): boolean {
-  return row.flagged || handled(row);
+  return row.flagged || handled(row) || Boolean(row.ask);
+}
+
+/** 这一条的「按要求重译」在等、回来待确定。 */
+function asking(row: ReviewEditRow): boolean {
+  return row.ask?.state === "running";
 }
 
 /** 复核表里的一行对应哪条译文：先比内部位置，再比原文开头，最后比摘录的几截。 */
@@ -203,6 +217,12 @@ export function openReviewEditor(options: ReviewEditOptions): ReviewEditHandle {
   let targetPending = options.target ?? null;
   let dirtyValue: string | null = null;
   let firstLoad = true;
+  // 「按要求重译」：每条输入栏里没发出去的字、卡片的勾选、上次看到的状态（回来了弹「第 N 条重译好了」）。
+  const askDrafts = new Map<string, string>();
+  const askPicks = new Map<string, Map<string, PickState>>();
+  let askStates = new Map<string, string>();
+  let askTimer: number | null = null;
+  let askSending = false;
 
   const root = el("div", { className: "rve" });
   root.setAttribute("aria-label", t("复核译文"));
@@ -229,8 +249,9 @@ export function openReviewEditor(options: ReviewEditOptions): ReviewEditHandle {
   const undoAllBtn = createButton({ label: t("撤销全部"), size: "mini", onClick: () => confirmUndoAll() });
   const rewriteBtn = createButton({ label: t("按修改更新译文"), size: "mini", variant: "primary", onClick: () => void startRewrite() });
   const tools = el("div", { className: "rve-tools" });
-  tools.append(exportBtn, importBtn, undoAllBtn, rewriteBtn);
-  head.append(titleWrap, counts, tools, back);
+  // 关闭按钮放在工具组里：法文放不下换行时跟按钮一起到第二行最右，不会单独掉到左边。
+  tools.append(exportBtn, importBtn, undoAllBtn, rewriteBtn, back);
+  head.append(titleWrap, counts, tools);
 
   const notice = el("div", { className: "rve-notice" });
   notice.hidden = true;
@@ -323,7 +344,7 @@ export function openReviewEditor(options: ReviewEditOptions): ReviewEditHandle {
     return items.filter((item) => inFilter(item, filter));
   }
 
-  async function load(opts: { quiet?: boolean } = {}): Promise<void> {
+  async function load(opts: { quiet?: boolean; asks?: boolean } = {}): Promise<void> {
     try {
       const client = await options.client();
       page = await client.getReviewEdit(taskId);
@@ -350,8 +371,50 @@ export function openReviewEditor(options: ReviewEditOptions): ReviewEditHandle {
     }
     firstLoad = false;
     if (!selected || !items.some((item) => item.id === selected)) selected = visibleItems()[0]?.id ?? null;
-    renderAll();
+    if (!opts.quiet || !opts.asks) renderAll();
     watchRewrite();
+    watchAsks(Boolean(opts.asks));
+  }
+
+  function askSignature(row: ReviewEditRow): string {
+    const ask = row.ask;
+    return ask ? `${ask.state}|${ask.request}|${ask.translation ?? ""}|${ask.batch?.state ?? ""}|${ask.similar?.count ?? ""}|${ask.error ?? ""}` : "";
+  }
+
+  /** 有在等的就每秒看一次；回来了的：选着的这条重画，别的条目弹「第 N 条重译好了」。 */
+  function watchAsks(fromPoll: boolean): void {
+    const next = new Map<string, string>();
+    for (const item of items) {
+      const sig = askSignature(item.row);
+      if (sig) next.set(item.id, sig);
+    }
+    const waiting = items.some((item) => asking(item.row) || item.row.ask?.batch?.state === "running");
+    if (fromPoll) {
+      let editChanged = false;
+      for (const item of items) {
+        const before = askStates.get(item.id) ?? "";
+        const now = next.get(item.id) ?? "";
+        if (before === now) continue;
+        if (item.id === selected) editChanged = true;
+        else if (before.startsWith("running") && item.row.ask?.state === "ready") {
+          const index = visibleItems().findIndex((entry) => entry.id === item.id);
+          showToast({
+            message: t("第 {0} 条重译好了", index >= 0 ? index + 1 : "?"),
+            action: { label: t("去看看"), onClick: () => void select(item.id) },
+          });
+        }
+      }
+      renderHead();
+      renderList();
+      if (editChanged) renderEdit();
+    }
+    askStates = next;
+    if (waiting && askTimer === null) {
+      askTimer = window.setInterval(() => void load({ quiet: true, asks: true }), POLL_MS);
+    } else if (!waiting && askTimer !== null) {
+      window.clearInterval(askTimer);
+      askTimer = null;
+    }
   }
 
   function watchRewrite(): void {
@@ -401,9 +464,13 @@ export function openReviewEditor(options: ReviewEditOptions): ReviewEditHandle {
     const totals = page?.totals;
     const rewriting = Boolean(page?.rewrite?.active);
     const pending = totals?.pending ?? 0;
+    const waitingAsks = page?.asking ?? 0;
+    const readyAsks = items.filter((item) => item.row.ask?.state === "ready").length;
     counts.textContent = totals
       ? [
           t("待复核 {0}", items.filter((item) => inFilter(item, "todo")).length),
+          waitingAsks ? t("重译中 {0}", waitingAsks) : "",
+          readyAsks ? t("待确定 {0}", readyAsks) : "",
           pending ? t("待更新 {0}", pending) : "",
           totals.applied ? t("已更新 {0}", totals.applied) : "",
         ]
@@ -411,8 +478,14 @@ export function openReviewEditor(options: ReviewEditOptions): ReviewEditHandle {
           .join(" · ")
       : "";
     undoAllBtn.disabled = busy || rewriting || !pending;
-    rewriteBtn.disabled = busy || rewriting || !pending || !page?.rewritable;
-    rewriteBtn.title = page && !page.rewritable ? tx(page.reason) : "";
+    rewriteBtn.disabled = busy || rewriting || !pending || !page?.rewritable || waitingAsks > 0;
+    rewriteBtn.title = page && !page.rewritable
+      ? tx(page.reason)
+      : waitingAsks
+        ? t("还有 {0} 条在重译，等它回来再更新译文。", waitingAsks)
+        : readyAsks
+          ? t("有 {0} 条重译好了还没确定，更新时不写进文件。", readyAsks)
+          : "";
     exportBtn.disabled = !page;
     importBtn.disabled = busy || rewriting || !page;
     if (rewriting) {
@@ -429,6 +502,8 @@ export function openReviewEditor(options: ReviewEditOptions): ReviewEditHandle {
   }
 
   function chipFor(row: ReviewEditRow): HTMLElement | null {
+    if (row.ask?.state === "running") return createChip({ label: t("重译中"), tone: "tint", className: "rva-chip-run" });
+    if (row.ask?.state === "ready") return createChip({ label: t("待确定"), tone: "tint" });
     if (row.confirmed) return createChip({ label: t("没问题"), tone: "ok" });
     if (row.pending) return createChip({ label: row.kept ? t("已保留原文") : t("已改"), tone: "tint" });
     if (row.applied) return createChip({ label: t("已更新"), tone: "ok" });
@@ -527,6 +602,9 @@ export function openReviewEditor(options: ReviewEditOptions): ReviewEditHandle {
     }
     const { row, file } = item;
     const locked = busy || Boolean(page?.rewrite?.active);
+    const ask = row.ask ?? null;
+    const running = ask?.state === "running";
+    const ready = ask?.state === "ready";
 
     // 位置：#508 的写法，第二行灰字章节；CAD 和读不出位置的写文件名。
     const where = options.describe(row, file);
@@ -552,19 +630,50 @@ export function openReviewEditor(options: ReviewEditOptions): ReviewEditHandle {
     scroll.append(field(t("模型译文"), modelText, noTranslation ? "model muted" : "model"));
 
     const input = document.createElement("textarea");
-    input.className = "rve-input";
-    input.value = row.kept ? row.source : row.current;
-    input.disabled = locked;
+    input.className = running ? "rve-input locked" : "rve-input";
+    input.value = ready ? ask.translation ?? "" : row.kept ? row.source : row.current;
+    input.disabled = locked || running;
     input.setAttribute("aria-label", t("改成"));
     input.addEventListener("input", () => {
       dirtyValue = input.value;
       autosize(input);
     });
     const inputField = field(t("改成"), input, "input");
+    if (ready && ask) {
+      // 回来以后：标签旁「按你的要求重译」、右上「退回重译前」，下面删增标注和模型说明（不自动确定）。
+      const result = renderAskResult(ask, row.model, () => void revertAsk(item));
+      const labelRow = el("div", { className: "rva-lrow" });
+      inputField.firstElementChild?.replaceWith(labelRow);
+      labelRow.append(el("div", { className: "rve-label", text: t("改成") }), result.badge);
+      inputField.append(...result.extras);
+    } else if (ask?.state === "failed") {
+      inputField.append(renderAskError(ask, () => void sendAsk(item, ask.request)));
+    }
     if ((row.count ?? 1) > 1) {
       inputField.append(el("div", { className: "rve-hint", text: t("这句在文中出现 {0} 处，改了一起生效。", row.count ?? 0) }));
     }
     scroll.append(inputField);
+    // 「让模型改这句」：「改成」下面单独一栏（maple 12-06）。只能查看的任务禁用并写原因。
+    const bar = renderAskBar({
+      ask,
+      disabledReason: page && !page.rewritable
+        ? tx(page.reason)
+        : page?.rewrite?.active
+          ? t("正在更新译文，等它完成后再让模型改。")
+          : "",
+      draft: askDrafts.get(item.id) ?? "",
+      onDraft: (value) => askDrafts.set(item.id, value),
+      onSend: (request) => void sendAsk(item, request),
+      onCancel: () => void cancelAsk(item),
+    });
+    scroll.append(bar.field);
+    if (ready && ask) {
+      const similar = renderSimilar(ask, () => void startBatch(item), () => openBatch(item));
+      if (similar) scroll.append(similar);
+      if (!askPicks.has(item.id)) askPicks.set(item.id, new Map());
+      const card = renderKeepCard(ask, askPicks.get(item.id)!);
+      if (card) scroll.append(card);
+    }
     if (row.after.length) scroll.append(field(t("后文"), row.after.join("  |  "), "ctx"));
     if (row.reason) scroll.append(field(t("复核原因"), tx(row.reason), "reason"));
     const maxLen = page?.max_len ?? 25;
@@ -581,17 +690,21 @@ export function openReviewEditor(options: ReviewEditOptions): ReviewEditHandle {
     const undo = createButton({
       label: t("撤销这条"),
       size: "mini",
-      disabled: locked || !row.pending,
+      disabled: locked || !row.pending || running,
       onClick: () => void save(item, { undo: true }, false),
     });
-    const next = createButton({
-      label: t("确定，下一条"),
-      size: "mini",
-      variant: "primary",
-      disabled: locked,
-      onClick: () => void confirmAndNext(),
-    });
+    // 等模型时：蓝色「确定，下一条」换成白色「跳过，先看下一条」，Ctrl+Enter 也只跳过（maple 12-06）。
+    const next = running
+      ? createButton({ label: t("跳过，先看下一条"), size: "mini", onClick: () => skipToNext() })
+      : createButton({
+          label: t("确定，下一条"),
+          size: "mini",
+          variant: "primary",
+          disabled: locked,
+          onClick: () => void confirmAndNext(),
+        });
     next.append(el("kbd", { text: shortcutLabel("↵") }));
+    keep.disabled = keep.disabled || running;
     // 「没问题」：这条复核是误报，译文不用改（maple 12-05）。CAD 图纸的对照表还没有这一项。
     // 排第二个（maple 12-05）：保留原文、没问题、撤销这条、确定下一条。
     actions.append(keep);
@@ -668,6 +781,14 @@ export function openReviewEditor(options: ReviewEditOptions): ReviewEditHandle {
   async function confirmAndNext(): Promise<void> {
     const item = current();
     if (!item) return;
+    if (asking(item.row)) {
+      skipToNext();
+      return;
+    }
+    if (item.row.ask?.state === "ready") {
+      await acceptAsk(item);
+      return;
+    }
     const value = dirtyValue;
     dirtyValue = null;
     const baseline = item.row.kept ? item.row.source : item.row.current;
@@ -692,6 +813,166 @@ export function openReviewEditor(options: ReviewEditOptions): ReviewEditHandle {
       return;
     }
     await save(item, { value }, true);
+  }
+
+  // ── 按要求重译 ─────────────────────────────────────
+
+  function skipToNext(): void {
+    // 等模型时只跳过，什么都不确定。
+    const visible = visibleItems();
+    const index = visible.findIndex((entry) => entry.id === selected);
+    const following = visible[index + 1];
+    if (following) void select(following.id);
+  }
+
+  async function sendAsk(item: Item, request: string): Promise<void> {
+    if (askSending) return;
+    askSending = true;
+    try {
+      // 接着说的那一句：「改成」里还是上一轮的结果，不存成修改；没在重译时，手改的先存上。
+      if (item.row.ask?.state === "ready") dirtyValue = null;
+      else await flushDirty();
+      const client = await options.client();
+      await client.askReviewEdit(taskId, item.file.key, item.row.key, request, currentLocale());
+      askDrafts.delete(item.id);
+      askPicks.delete(item.id);
+    } catch (error) {
+      showToast({ message: errorText(error, t("没有发出去，请重试。")), error: true });
+    } finally {
+      askSending = false;
+    }
+    await load({ quiet: true });
+    renderAll();
+  }
+
+  async function cancelAsk(item: Item): Promise<void> {
+    try {
+      const client = await options.client();
+      await client.cancelReviewAsk(taskId, item.file.key, item.row.key);
+    } catch (error) {
+      showToast({ message: errorText(error, t("没有取消成，请重试。")), error: true });
+    }
+    await load({ quiet: true });
+    renderAll();
+  }
+
+  /** 「退回重译前」：拿掉重译结果，「改成」回到重译前的样子。 */
+  async function revertAsk(item: Item): Promise<void> {
+    try {
+      const client = await options.client();
+      await client.settleReviewAsk(taskId, item.file.key, item.row.key, false);
+    } catch (error) {
+      showToast({ message: errorText(error, t("没有退回成，请重试。")), error: true });
+    }
+    askPicks.delete(item.id);
+    await load({ quiet: true });
+    renderAll();
+  }
+
+  /** 「确定，下一条」：改成存为修改，按卡片勾的存词条和规则，存完提示带「撤销」。 */
+  async function acceptAsk(item: Item): Promise<void> {
+    const ask = item.row.ask;
+    if (!ask || busy) return;
+    const value = (dirtyValue ?? ask.translation ?? "").trim();
+    dirtyValue = null;
+    const picks = [...(askPicks.get(item.id) ?? new Map<string, PickState>()).entries()]
+      .filter(([, state]) => state.checked)
+      .map(([id, state]) => ({ id, scope: state.scope }));
+    busy = true;
+    let saved = { memory: 0, rules: 0 };
+    try {
+      const client = await options.client();
+      const change = !value ? { undo: true } : value === item.row.source.trim() ? { keepSource: true } : { value };
+      await client.saveReviewEdit(taskId, item.file.key, item.row.key, change);
+      saved = (await client.settleReviewAsk(taskId, item.file.key, item.row.key, true, picks)).saved;
+    } catch (error) {
+      showToast({ message: errorText(error, t("没有存上，请重试。")), error: true });
+      busy = false;
+      renderHead();
+      return;
+    }
+    busy = false;
+    askPicks.delete(item.id);
+    if (saved.memory || saved.rules) {
+      const parts = [saved.memory ? t("记忆库 {0} 条", saved.memory) : "", saved.rules ? t("我的规则 {0} 条", saved.rules) : ""]
+        .filter(Boolean)
+        .join("、");
+      showToast({
+        message: t("已存进{0}。", parts),
+        action: {
+          label: t("撤销"),
+          onClick: async () => {
+            try {
+              const client = await options.client();
+              await client.undoReviewAskSaved(taskId);
+              showToast({ message: t("已撤销刚存的词条和规则。") });
+            } catch (error) {
+              showToast({ message: errorText(error, t("撤销失败。")), error: true });
+            }
+          },
+        },
+      });
+    }
+    const visible = visibleItems();
+    const index = visible.findIndex((entry) => entry.id === item.id);
+    const following = visible[index + 1] ?? visible[index - 1];
+    if (following) selected = following.id;
+    await load({ quiet: true });
+    renderAll();
+    options.onChange();
+  }
+
+  async function startBatch(item: Item): Promise<void> {
+    try {
+      const client = await options.client();
+      await client.startReviewAskBatch(taskId, item.file.key, item.row.key, currentLocale());
+    } catch (error) {
+      showToast({ message: errorText(error, t("没有发出去，请重试。")), error: true });
+    }
+    await load({ quiet: true });
+    renderAll();
+  }
+
+  function openBatch(item: Item): void {
+    const ask = item.row.ask;
+    const batch = ask?.batch;
+    if (!ask || batch?.state !== "ready") return;
+    const found = batch.items ?? [];
+    if (!found.length) {
+      showToast({ message: t("模型看过了，这几处不用改。") });
+      void (async () => {
+        const client = await options.client();
+        await client.dropReviewAskBatch(taskId, item.file.key, item.row.key).catch(() => undefined);
+        await load({ quiet: true });
+        renderAll();
+      })();
+      return;
+    }
+    openBatchDialog({
+      items: found,
+      terms: ask.similar?.terms ?? [],
+      describe: (entry) => {
+        const target = items.find((candidate) => candidate.file.key === entry.file && candidate.row.key === entry.key);
+        const where = target ? options.describe(target.row, target.file) : null;
+        const name = (page?.files.length ?? 0) > 1 && entry.file_name ? ` · ${entry.file_name}` : "";
+        const fallback = t("译文");
+        return `${where?.main || entry.file_name || fallback}${name}`;
+      },
+      onCancel: () => undefined,
+      onAdopt: async (chosen) => {
+        const client = await options.client();
+        const result = await client.adoptReviewAskBatch(
+          taskId,
+          item.file.key,
+          item.row.key,
+          chosen.map((entry) => ({ file: entry.file, key: entry.key })),
+        );
+        showToast({ message: t("已改 {0} 处，在「已处理」里能逐条看、撤销。", result.adopted) });
+        await load({ quiet: true });
+        renderAll();
+        options.onChange();
+      },
+    });
   }
 
   function confirmUndoAll(): void {
@@ -769,6 +1050,7 @@ export function openReviewEditor(options: ReviewEditOptions): ReviewEditHandle {
     }
     if (event.key === "Enter" && isModKey(event)) {
       event.preventDefault();
+      // 等模型时 Ctrl+Enter 只跳过（confirmAndNext 里判断），不会误确定。
       void confirmAndNext();
     }
   }
@@ -778,6 +1060,7 @@ export function openReviewEditor(options: ReviewEditOptions): ReviewEditHandle {
     void flushDirty().finally(() => options.onChange());
     closed = true;
     if (pollTimer !== null) window.clearInterval(pollTimer);
+    if (askTimer !== null) window.clearInterval(askTimer);
     document.removeEventListener("keydown", onKey, true);
     leaveAndRemove(backdrop, "modal", { inner: root });
     options.onClose();

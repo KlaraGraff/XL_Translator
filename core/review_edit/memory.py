@@ -3,6 +3,8 @@
 - 短的（不超过记忆库的「最长字数」，默认 25）：存成手动维护、始终采用——以后整段相同或在句中出现都按它译；
 - 长句：只存成「仅整段复用」——一模一样的整句再出现才直接用，不进别的句子的提示和核对；
 - 选了「保留原文」的不存。
+- 生效范围（maple 12-06）：默认只用于这份文件所在的文件夹（通用文件夹 下载/桌面/文档 里的改用文件名），
+  不再一律对所有文件生效（core/review_edit/ask_terms.py ``default_scope``）。
 
 CAD 对照表以前把所有修改（含长句）都存成始终采用，长句会被当成词条塞进别的句子的提示里，一并改成这条规则。
 """
@@ -47,24 +49,33 @@ def usage_for(source: str, max_len: int) -> str:
 
 
 def remember(
-    pairs: Iterable[tuple[str, str]],
+    pairs: Iterable[tuple[str, str]] | Iterable[tuple[str, str, str]],
     *,
     source_lang: str,
     target_lang: str,
     max_len: int,
 ) -> int:
-    """把改过的译文存进记忆库，返回存进去几条。存不进去不影响写回。"""
+    """把改过的译文存进记忆库，返回存进去几条。存不进去不影响写回。
+
+    每项 ``(原文, 改后的译文)`` 或 ``(原文, 改后的译文, 文件路径)``：给了路径时短的词条只用于这份文件所在的
+    文件夹（``ask_terms.default_scope``）；长句仅整段复用，不限范围（一模一样的整句才用）。"""
+    from core.review_edit.ask_terms import default_scope
+
     count = 0
     try:
         tm_manager.init_db()
-        for source, target in pairs:
+        for item in pairs:
+            source, target = item[0], item[1]
+            path = item[2] if len(item) > 2 else ""
             source, target = str(source or "").strip(), str(target or "").strip()
             if not source or not target or target in (KEEP_SOURCE, CONFIRMED) or target == source:
                 continue
             pair = memory_pair(source, source_lang, target_lang)
             if pair is None:
                 continue
-            result = tm_manager.insert_manual_entry_detailed(source, target, pair, usage=usage_for(source, max_len))
+            usage = usage_for(source, max_len)
+            scope = default_scope(path) if path and usage == tm_manager.USAGE_ALWAYS else None
+            result = tm_manager.insert_manual_entry_detailed(source, target, pair, usage=usage, scope=scope)
             if result.status in {"written", "unchanged"}:
                 count += 1
     except Exception as exc:  # noqa: BLE001 - 记忆库出错不能让写回失败

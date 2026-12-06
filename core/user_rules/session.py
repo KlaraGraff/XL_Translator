@@ -122,13 +122,16 @@ class RuleSession:
         target_lang: str,
         surface: str,
         preset: str = "",
+        file_paths: Iterable[object] | None = None,
     ) -> RuleSession:
         live: list[_Live] = []
         for pack in packs:
             if not pack.enabled:
                 continue
             for rule in pack.rules:
-                if not rule.enabled or not rule.when.holds(target_lang=target_lang, surface=surface, preset=preset):
+                if not rule.enabled or not rule.when.holds(
+                    target_lang=target_lang, surface=surface, preset=preset, file_paths=file_paths
+                ):
                     continue
                 try:
                     pattern = compile_match(rule.match)
@@ -183,6 +186,16 @@ class RuleSession:
 
     def _matches(self, item: _Live, text: str) -> bool:
         return bool(self._run(item, lambda: item.pattern.search(self._scan(text)) is not None, False))
+
+    def shapes_translation(self, text: str) -> bool:
+        """有没有会影响这段译文的规则命中它（保护片段、附加要求、核对）。不记命中数。
+
+        内部开关 ``user_rules_skip_memory``：命中的句子不直接复用记忆库里自动存的旧整句（core/term_session.py）。"""
+        return any(
+            self._matches(item, text)
+            for item in self.rules
+            if item.rule.kind in (KIND_PROTECT, KIND_REQUIRE, KIND_CHECK)
+        )
 
     # ── ① 保留原文 ──
 
@@ -547,7 +560,9 @@ def deactivate(token: contextvars.Token) -> None:
     _current.reset(token)
 
 
-def start_session(*, target_lang: str, surface: str, preset: str = "", use: bool = True) -> RuleSession | None:
+def start_session(
+    *, target_lang: str, surface: str, preset: str = "", use: bool = True, file_paths: Iterable[object] | None = None
+) -> RuleSession | None:
     """任务开始时取定规则。内部开关关着、这次不用、没有适用的规则时返回 None。"""
     from core.internal_switches import USER_RULES, is_enabled
 
@@ -558,7 +573,10 @@ def start_session(*, target_lang: str, surface: str, preset: str = "", use: bool
     except Exception:  # noqa: BLE001 - 规则库读不出不能让任务开始不了
         logger.opt(exception=True).warning("我的规则：规则库读取失败，本次任务不用")
         return None
-    session = RuleSession.build(library.packs, target_lang=target_lang, surface=surface, preset=preset)
+    # 有生效范围的规则：这次任务里有文件在范围内才用（一次任务几份文件时整个任务都用，按任务取定）。
+    session = RuleSession.build(
+        library.packs, target_lang=target_lang, surface=surface, preset=preset, file_paths=file_paths
+    )
     if not session:
         return None
     logger.info(f"我的规则：本次任务使用 {len(session.rules)} 条")

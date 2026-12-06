@@ -17,6 +17,8 @@ export interface RuleWhen {
   target_langs: string[];
   surfaces: string[];
   presets: string[];
+  /** 生效范围：文件路径含其中任一段才用；空 = 所有文件 */
+  paths?: string[];
 }
 
 export interface UserRule {

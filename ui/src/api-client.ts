@@ -436,6 +436,56 @@ export type ReviewEditRow = {
   before: string[];
   after: string[];
   order: number;
+  /** 「按要求重译」这一条的状态（没有时为 null）。 */
+  ask?: ReviewAsk | null;
+};
+
+/** 「按要求重译」（api/review_ask_service.py）：一条在等、回来待确定或失败的重译。 */
+export type ReviewAskWarning = { text: string; args: string[] };
+export type ReviewAskSuggestion = {
+  id: string;
+  /** memory 记忆库固定译法；keep 保护片段；forbid 核对不能出现；requirement 附加要求（存用户原话）。 */
+  kind: "memory" | "keep" | "forbid" | "requirement";
+  source: string;
+  target: string;
+  text: string;
+  checked: boolean;
+  /** 记忆库里原来的不同译法（「会把原来的 X 改成 Y」）。 */
+  replaces: string;
+};
+export type ReviewAskScope = {
+  default: { kind: "folder" | "file" | "all"; value: string };
+  folders: string[];
+  file: string;
+};
+export type ReviewAskBatchItem = {
+  file: string;
+  key: string;
+  file_name: string;
+  source: string;
+  current: string;
+  translation: string;
+  location: string;
+  order?: number;
+};
+export type ReviewAsk = {
+  file: string;
+  key: string;
+  request: string;
+  state: "running" | "ready" | "failed";
+  before: string;
+  translation?: string;
+  note?: string;
+  error?: string;
+  failed_request?: string;
+  warnings?: ReviewAskWarning[];
+  unchanged?: boolean;
+  suggestions?: ReviewAskSuggestion[];
+  only_here?: boolean;
+  scope?: ReviewAskScope;
+  similar?: { count: number; terms: string[]; adopted?: number };
+  history?: { request: string; translation: string }[];
+  batch?: { state: "running" | "ready" | "failed"; total?: number; items?: ReviewAskBatchItem[]; error?: string; missing?: number };
 };
 
 export type ReviewEditFile = {
@@ -469,6 +519,8 @@ export type ReviewEditPage = {
   totals: ReviewEditTotals;
   rewrite: ReviewEditRewriteState;
   max_len: number;
+  /** 正在按要求重译的条数（有时「按修改更新译文」灰着）。 */
+  asking?: number;
 };
 
 export type ReviewEditSummary =
@@ -978,6 +1030,54 @@ export class ApiClient {
   /** 按修改写回：后台进行，结果从 getReviewEdit().rewrite 读。 */
   async rewriteReviewEdits(taskId: string): Promise<{ accepted: unknown }> {
     return this.request(`/api/tasks/${taskId}/review-edit/rewrite`, { method: "POST" });
+  }
+
+  /** 按要求重译一条：后台请模型，结果从 getReviewEdit() 每行的 ask 读。 */
+  async askReviewEdit(taskId: string, file: string, key: string, request: string, uiLang: string): Promise<{ ask: ReviewAsk }> {
+    return this.request(`/api/tasks/${taskId}/review-edit/ask`, {
+      method: "POST",
+      body: JSON.stringify({ file, key, request, ui_lang: uiLang }),
+    });
+  }
+
+  async cancelReviewAsk(taskId: string, file: string, key: string): Promise<{ ask: ReviewAsk | null }> {
+    return this.request(`/api/tasks/${taskId}/review-edit/ask/cancel`, { method: "POST", body: JSON.stringify({ file, key }) });
+  }
+
+  /** accept：点了「确定」（按 picks 存词条、规则）；否则「退回重译前」。 */
+  async settleReviewAsk(
+    taskId: string,
+    file: string,
+    key: string,
+    accept: boolean,
+    picks: { id: string; scope: string }[] = [],
+  ): Promise<{ saved: { memory: number; rules: number } }> {
+    return this.request(`/api/tasks/${taskId}/review-edit/ask/settle`, {
+      method: "POST",
+      body: JSON.stringify({ file, key, accept, picks }),
+    });
+  }
+
+  async undoReviewAskSaved(taskId: string): Promise<{ undone: number }> {
+    return this.request(`/api/tasks/${taskId}/review-edit/ask/undo-saved`, { method: "POST" });
+  }
+
+  async startReviewAskBatch(taskId: string, file: string, key: string, uiLang: string): Promise<{ accepted: boolean }> {
+    return this.request(`/api/tasks/${taskId}/review-edit/ask/batch`, {
+      method: "POST",
+      body: JSON.stringify({ file, key, ui_lang: uiLang }),
+    });
+  }
+
+  async adoptReviewAskBatch(taskId: string, file: string, key: string, items: { file: string; key: string }[]): Promise<{ adopted: number }> {
+    return this.request(`/api/tasks/${taskId}/review-edit/ask/batch/adopt`, {
+      method: "POST",
+      body: JSON.stringify({ file, key, items }),
+    });
+  }
+
+  async dropReviewAskBatch(taskId: string, file: string, key: string): Promise<{ ok: boolean }> {
+    return this.request(`/api/tasks/${taskId}/review-edit/ask/batch/drop`, { method: "POST", body: JSON.stringify({ file, key }) });
   }
 
   async importReviewEdits(taskId: string, data: string): Promise<{ rows: number }> {

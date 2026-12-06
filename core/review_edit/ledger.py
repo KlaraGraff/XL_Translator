@@ -156,6 +156,20 @@ def _file_rows(recorder: Recorder, path: Path) -> list[dict[str, Any]]:
     return list(rows.values())
 
 
+def _profile(recorder: Recorder) -> str:
+    """这次任务的文档说明（「自动识别场景」写的）；没有时空串。"""
+    try:
+        jobs = [(recorder.task_core or {}).get("job") or {}]
+        jobs += [(entry or {}).get("job") or {} for entry in recorder.file_cores.values()]
+        for job in jobs:
+            value = _load(job.get("profile"), "")
+            if isinstance(value, str) and value.strip():
+                return value.strip()[:4000]
+    except Exception as exc:  # noqa: BLE001 - 附带的
+        logger.debug(f"[复核译文] 文档说明没取到：{exc!r}")
+    return ""
+
+
 def save(
     recorder: Recorder,
     *,
@@ -206,6 +220,8 @@ def _save(recorder: Recorder, *, task_id: str, state: str, result: Mapping[str, 
         })
     ledger = {
         "task_id": task_id,
+        # 「按要求重译」请模型时带上文档说明（自动识别场景写的那段）；只多存一份，不改译文。
+        "profile": _profile(recorder),
         "surface": request.get("surface"),
         "flow": flow,
         "target_lang": request.get("target_lang") or "",

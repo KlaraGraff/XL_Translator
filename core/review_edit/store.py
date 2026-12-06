@@ -5,6 +5,7 @@
 - ``ledger.json``：给界面看的那份——每个文件、每段原文和模型译文、复核原因、出现几次、能不能写回；
 - ``replay.pickle``：写回时重走写文件流程要用的东西（任务设置、核心定稿的状态、核心以外的模型回答）；
 - ``edits.json``：用户改过的译文，改一条存一次，关掉软件也不丢；
+- ``asks.json``：「按要求重译」在等的、回来还没确定的结果；
 - ``previous/``：每次写回前的上一版输出文件（只留最近一版），写错了能退回。
 
 读不出来的记录不报错卡住：当作「这次任务没有译文记录」，界面提示重新翻译。
@@ -28,6 +29,8 @@ SCHEMA_VERSION = 1
 LEDGER_NAME = "ledger.json"
 REPLAY_NAME = "replay.pickle"
 EDITS_NAME = "edits.json"
+#: 「按要求重译」：每条在等的、回来待确定的结果（关掉小窗不丢，下次打开还是「待确定」）。
+ASKS_NAME = "asks.json"
 PREVIOUS_DIR = "previous"
 #: 改成「保留原文」时存的值（写回时这一段写原文）。
 KEEP_SOURCE = "\u0000keep-source"
@@ -141,6 +144,20 @@ def save_edits(task_id: str, edits: Mapping[str, Mapping[str, str]]) -> None:
         "files": {key: dict(value) for key, value in edits.items() if value},
     }
     write_json(task_dir(task_id) / EDITS_NAME, payload)
+
+
+def load_asks(task_id: str) -> dict[str, dict[str, Any]]:
+    """``{"文件键\\0原文键": 这一条的重译状态}``（api/review_ask_service.py）。"""
+    try:
+        value = read_json(task_dir(task_id) / ASKS_NAME)
+    except ValueError:
+        return {}
+    items = (value or {}).get("items")
+    return {str(key): dict(item) for key, item in items.items() if isinstance(item, dict)} if isinstance(items, dict) else {}
+
+
+def save_asks(task_id: str, asks: Mapping[str, Mapping[str, Any]]) -> None:
+    write_json(task_dir(task_id) / ASKS_NAME, {"schema_version": SCHEMA_VERSION, "items": {k: dict(v) for k, v in asks.items()}})
 
 
 # ── 上一版备份 ────────────────────────────────────────────

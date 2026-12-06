@@ -333,6 +333,8 @@ export function whenSummary(rule: UserRule): string {
       : t("全部文件类型"),
   );
   if (rule.when.presets.length) parts.push(t("补充要求「{0}」", rule.when.presets.join(t("、"))));
+  const paths = rule.when.paths ?? [];
+  if (paths.length) parts.push(t("只用于路径含「{0}」的文件", paths.join(t("、"))));
   return parts.join(" · ");
 }
 
@@ -485,7 +487,7 @@ function blankRule(): UserRule {
     kind: "protect",
     enabled: true,
     match: { mode: "pattern", value: "" },
-    when: { target_langs: [], surfaces: [], presets: [] },
+    when: { target_langs: [], surfaces: [], presets: [], paths: [] },
     requirement: "",
     expect: { mode: "contains", value: "" },
     expect_kind: "present",
@@ -677,7 +679,16 @@ function openEditor(existing: UserRule | null, pack: RulePack | null): void {
     }
   };
   surfaceField.append(surfaceChips);
-  when.append(surfaceField, langField, presetField);
+  const pathField = el("div", "w wide", t("生效范围"));
+  const pathInput = el("input", "mr-input");
+  pathInput.maxLength = 200;
+  pathInput.placeholder = t("文件夹名或文件名，多个用逗号隔开；留空用于所有文件");
+  pathInput.value = (draft.when.paths ?? []).join(", ");
+  pathInput.addEventListener("input", () => {
+    draft.when.paths = pathInput.value.split(/[,，、]/).map((part) => part.trim()).filter(Boolean);
+  });
+  pathField.append(pathInput);
+  when.append(surfaceField, langField, presetField, pathField);
   whenSec.append(when);
 
   // 4 规则名称

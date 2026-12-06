@@ -1,0 +1,590 @@
+"""复核小窗「按要求重译」背后的服务（maple 12-06 定稿，交接单 review-ask-model/按要求重译_执行交接单.md）。
+
+- 一条一次：用户说一句话 → 后台带上下文请这一页的文本翻译模型重译 → 结果存进 ``asks.json``，界面放进「改成」
+  标「待确定」，**不自动确定**；关掉小窗不丢；
+- 等模型时这一条锁住，「按修改更新译文」灰着（``running_count``）；
+- 结果回来后：本地找这次任务里同样问题的段落（不花钱），用户点「一起改」才请模型，回来让用户勾选采用；
+- 用户点「确定，下一条」时，按卡片上勾的存词条（记忆库，默认勾、只用于这个文件夹）和规则（我的规则，默认不勾，
+  勾上也只用于这个文件夹，放进自动建的规则包「复核时添加」），存完可撤销。
+
+模型调用、提示词和检查在 ``core.review_edit.ask``，认词条和规则在 ``core.review_edit.ask_terms``。
+"""
+
+from __future__ import annotations
+
+import copy
+import threading
+import time
+import uuid
+from collections.abc import Mapping, Sequence
+from typing import Any
+
+from loguru import logger
+
+from api.task_contracts import TaskConflictError, TaskInputError
+from core.review_edit import ask as ask_core
+from core.review_edit import ask_terms
+from core.review_edit import store
+
+RUNNING = "running"
+READY = "ready"
+FAILED = "failed"
+RULE_PACK_NAME = "复核时添加"
+_MAX_REQUEST = 500
+_MAX_HISTORY = 4
+
+
+def ask_id(file_key: str, key: str) -> str:
+    return f"{file_key}\u0000{key}"
+
+
+def _public(item: Mapping[str, Any]) -> dict[str, Any]:
+    """交给界面的那份（不带内部用的令牌、路径）。"""
+    hidden = {"token", "path", "similar_keys"}
+    out = {key: value for key, value in item.items() if key not in hidden}
+    batch = out.get("batch")
+    if isinstance(batch, Mapping):
+        out["batch"] = {key: value for key, value in batch.items() if key != "token"}
+    return out
+
+
+class ReviewAskService:
+    def __init__(self, edit_service: Any) -> None:
+        self._edit = edit_service
+        self._lock = threading.Lock()
+        #: 上一次按卡片存下的词条、规则（存完提示里的「撤销」）：task_id → 撤销步骤。
+        self._saved: dict[str, list[dict[str, Any]]] = {}
+
+    # ── 给复核页看 ───────────────────────────────────────
+
+    def states(self, task_id: str) -> dict[str, dict[str, Any]]:
+        with self._lock:
+            asks = store.load_asks(task_id)
+        return {key: _public(item) for key, item in asks.items()}
+
+    def running_count(self, task_id: str) -> int:
+        with self._lock:
+            asks = store.load_asks(task_id)
+        return sum(1 for item in asks.values() if item.get("state") == RUNNING)
+
+    # ── 找这一条 ─────────────────────────────────────────
+
+    def _row(self, task_id: str, file_key: str, key: str) -> tuple[dict[str, Any], dict[str, Any], dict[str, Any]]:
+        page = self._edit.page(task_id)
+        file = next((item for item in page["files"] if str(item["key"]) == file_key), None)
+        row = next((item for item in (file or {}).get("rows") or [] if str(item["key"]) == key), None)
+        if file is None or row is None:
+            raise TaskInputError("找不到这一条，请刷新后重试。")
+        return page, file, row
+
+    def _paths(self, task_id: str, page: Mapping[str, Any]) -> dict[str, str]:
+        """文件键 → 原文件路径（只在后端用）。"""
+        if page.get("kind") == "cad":
+            review = self._edit._cad.review(task_id)  # noqa: SLF001 - 同一组服务
+            return {str(file.get("key")): str(file.get("source_path") or "") for file in review.get("files") or []}
+        ledger = store.load_ledger(task_id) or {}
+        return {str(entry.get("key")): str(entry.get("path") or "") for entry in ledger.get("files") or []}
+
+    # ── 按要求重译一条 ───────────────────────────────────
+
+    def start(self, task_id: str, file_key: str, key: str, request: str, ui_lang: str = "zh") -> dict[str, Any]:
+        request = " ".join(str(request or "").split())
+        if not request:
+            raise TaskInputError("请先写下要怎么改。")
+        if len(request) > _MAX_REQUEST:
+            raise TaskInputError(f"要求太长了，请写在 {_MAX_REQUEST} 个字以内。")
+        self._edit._ensure_idle(task_id)  # noqa: SLF001
+        page, file, row = self._row(task_id, file_key, key)
+        if not page.get("rewritable"):
+            raise TaskInputError(page.get("reason") or "这次任务只能查看，不能按要求重译。")
+        ident = ask_id(file_key, key)
+        token = uuid.uuid4().hex
+        with self._lock:
+            asks = store.load_asks(task_id)
+            previous = asks.get(ident) or {}
+            if previous.get("state") == RUNNING:
+                raise TaskConflictError("这一条正在重译，请等它回来。", reason="review_ask_running")
+            # 接着说第二句：带上上一轮的要求和结果（还没确定的那一轮）。
+            history = list(previous.get("history") or [])
+            if previous.get("state") == READY and previous.get("translation"):
+                history.append({"request": previous.get("request") or "", "translation": previous.get("translation") or ""})
+            item = {
+                "file": file_key,
+                "key": key,
+                "request": request,
+                "state": RUNNING,
+                "token": token,
+                # 重译前「改成」里的内容：「退回重译前」用。上一轮没确定时退回到最早那一版。
+                "before": previous.get("before") if previous.get("state") == READY else (
+                    row["source"] if row.get("kept") else row["current"]
+                ),
+                "history": history[-_MAX_HISTORY:],
+                "started_at": time.time(),
+            }
+            asks[ident] = item
+            store.save_asks(task_id, asks)
+        threading.Thread(
+            target=self._run,
+            args=(task_id, ident, token, ui_lang),
+            daemon=True,
+            name=f"review-ask-{task_id[:8]}",
+        ).start()
+        return {"ask": _public(item)}
+
+    def cancel(self, task_id: str, file_key: str, key: str) -> dict[str, Any]:
+        ident = ask_id(file_key, key)
+        with self._lock:
+            asks = store.load_asks(task_id)
+            item = asks.get(ident)
+            if item is None:
+                return {"ask": None}
+            if item.get("state") == RUNNING:
+                # 回到上一轮（有待确定的上一轮就回到它，否则整条拿掉）。
+                history = list(item.get("history") or [])
+                asks.pop(ident, None)
+                if history and item.get("before") is not None:
+                    last = history[-1]
+                    asks[ident] = {
+                        **item, "state": READY, "request": last.get("request"), "translation": last.get("translation"),
+                        "history": history[:-1], "token": "", "note": "", "warnings": [], "suggestions": [],
+                    }
+            else:
+                asks.pop(ident, None)
+            store.save_asks(task_id, asks)
+            return {"ask": _public(asks[ident]) if ident in asks else None}
+
+    def _context(self, task_id: str, page: Mapping[str, Any], file: Mapping[str, Any], row: Mapping[str, Any]) -> dict[str, Any]:
+        """请模型要用的：设置、引擎、提示词、本条内容、规则、词条。"""
+        from core import engine_dispatcher
+        from core.language_registry import get_target_lang_display
+        from core.review_edit.memory import memory_pair
+        from settings import load_settings
+
+        ledger = store.load_ledger(task_id) or {}
+        replay = store.load_replay(task_id) or {}
+        request = replay.get("request") or {}
+        surface = str(ledger.get("surface") or ("cad" if page.get("kind") == "cad" else "") or "")
+        target_lang = str(page.get("target_lang") or ledger.get("target_lang") or "")
+        source_lang = str(request.get("source_lang") or "auto")
+        path = self._paths(task_id, page).get(str(file["key"]), "")
+        settings = engine_dispatcher.activate_translation_surface(copy.deepcopy(load_settings()), surface)
+        base = engine_dispatcher.get_system_prompt(
+            settings, target_lang=target_lang, source_lang=source_lang, page_key=surface
+        )
+        rows = list(file.get("rows") or [])
+        index = next((i for i, item in enumerate(rows) if item["key"] == row["key"]), 0)
+
+        def pair(item: Mapping[str, Any]) -> tuple[str, str]:
+            return str(item["source"]), "" if item.get("kept") else str(item["current"])
+
+        before = [pair(item) for item in rows[max(0, index - ask_core.NEIGHBOURS):index]]
+        after = [pair(item) for item in rows[index + 1:index + 1 + ask_core.NEIGHBOURS]]
+        terms: list[tuple[str, str]] = []
+        related: list[tuple[str, str]] = []
+        lang_pair = memory_pair(str(row["source"]), source_lang, target_lang)
+        if lang_pair:
+            try:
+                from core.tm_terms import USAGE_ALWAYS, TermIndex
+
+                index_ = TermIndex.load(target_lang, lang_pairs=[lang_pair], file_paths=[path] if path else ())
+                for hit in index_.scan(str(row["source"])):
+                    if not hit.expected:
+                        continue
+                    (terms if hit.usage == USAGE_ALWAYS else related).append((hit.source, hit.expected))
+            except Exception as exc:  # noqa: BLE001 - 词条是附带的
+                logger.debug(f"[按要求重译] 记忆库词条没取到：{exc!r}")
+        rules = None
+        try:
+            from core.user_rules import store as rules_store
+            from core.user_rules.session import RuleSession
+
+            rules = RuleSession.build(
+                rules_store.load().packs, target_lang=target_lang, surface=surface,
+                preset=str(getattr(settings, "domain_preset", "") or ""), file_paths=[path] if path else (),
+            )
+        except Exception as exc:  # noqa: BLE001
+            logger.debug(f"[按要求重译] 我的规则没取到：{exc!r}")
+        return {
+            "settings": settings,
+            "base": base,
+            "surface": surface,
+            "target_lang": target_lang,
+            "target_name": get_target_lang_display(target_lang) if target_lang else "",
+            "source_lang": source_lang,
+            "lang_pair": lang_pair,
+            "path": path,
+            "profile": str(ledger.get("profile") or ""),
+            "before": before,
+            "after": after,
+            "terms": terms[:12],
+            "related": related[:8],
+            "rules": rules or None,
+        }
+
+    def _engine(self, settings: Any) -> Any:
+        from core import engine_dispatcher
+
+        return engine_dispatcher.build_role_engine(settings, "translation")
+
+    def _run(self, task_id: str, ident: str, token: str, ui_lang: str) -> None:
+        update: dict[str, Any]
+        try:
+            update = self._ask(task_id, ident, token, ui_lang)
+        except ask_core.AskError as exc:
+            update = {"state": FAILED, "error": str(exc)}
+        except Exception as exc:  # noqa: BLE001 - 请求出错写成红字，可重试
+            from core.user_facing_errors import humanize_error
+
+            logger.opt(exception=exc).info(f"[按要求重译] 请求失败：{exc!r}")
+            update = {"state": FAILED, "error": humanize_error(exc) or "请求模型时出错，这条没有改。可以再试一次。"}
+        with self._lock:
+            asks = store.load_asks(task_id)
+            item = asks.get(ident)
+            if item is None or item.get("token") != token:
+                return  # 已取消，或又发了新的一句
+            if update.get("state") == FAILED and item.get("history"):
+                # 接着说的那一句失败：上一轮的结果还在，照旧待确定，只多一行红字。
+                last = item["history"][-1]
+                update = {
+                    "state": READY, "request": last.get("request"), "translation": last.get("translation"),
+                    "history": item["history"][:-1], "error": update.get("error"),
+                    "failed_request": item.get("request"),
+                }
+            item.update(update)
+            item["finished_at"] = time.time()
+            asks[ident] = item
+            store.save_asks(task_id, asks)
+
+    def _ask(self, task_id: str, ident: str, token: str, ui_lang: str) -> dict[str, Any]:
+        with self._lock:
+            item = dict(store.load_asks(task_id).get(ident) or {})
+        if item.get("token") != token:
+            return {}
+        page, file, row = self._row(task_id, str(item["file"]), str(item["key"]))
+        ctx = self._context(task_id, page, file, row)
+        rules = ctx["rules"]
+        source = str(row["source"])
+        current = str(item.get("before") or "")
+        request = str(item["request"])
+        payload = ask_core.AskInput(
+            source=source,
+            current=current,
+            request=request,
+            target_lang=ctx["target_lang"],
+            target_name=ctx["target_name"],
+            reason=str(row.get("reason") or ""),
+            before=ctx["before"],
+            after=ctx["after"],
+            terms=ctx["terms"],
+            related=ctx["related"],
+            rule_requirements=rules.requirements_for([source]) if rules else (),
+            history=list(item.get("history") or []),
+            profile=ctx["profile"],
+            ui_lang=ui_lang,
+        )
+        system = ask_core.system_prompt(
+            ctx["base"], target_name=ctx["target_name"], ui_lang=ui_lang, profile=ctx["profile"]
+        )
+        answer = ask_core.ask_one(self._engine(ctx["settings"]), system, payload)
+        translation = answer.translation
+        changed_terms = [a for a, _b in ask_terms.recognize_pairs(request)]
+        warnings = ask_core.check(
+            source, translation, target_lang=ctx["target_lang"], source_lang=ctx["source_lang"],
+            terms=ctx["terms"], rules=rules, keep_terms=ask_terms.recognize_keeps(request), skip_terms=changed_terms,
+        )
+        existing: dict[str, str] = {}
+        if ctx["lang_pair"]:
+            from core import tm_manager
+
+            for term in changed_terms:
+                entry = tm_manager.find_entry(term, ctx["lang_pair"])
+                if entry and entry.get("target"):
+                    existing[term] = str(entry["target"])
+        suggestions = [
+            item_.to_dict()
+            for item_ in ask_terms.suggestions_for(request, source=source, translation=translation, existing=existing)
+        ]
+        scope = ask_terms.scope_choices(ctx["path"]) if ctx["path"] else {"default": {"kind": "all", "value": ""}, "folders": [], "file": ""}
+        similar = self._similar(task_id, page, request, skip=ident)
+        return {
+            "state": READY,
+            "translation": translation,
+            "note": answer.note,
+            "warnings": warnings,
+            "unchanged": translation.strip() == current.strip(),
+            "suggestions": suggestions,
+            "only_here": ask_terms.only_here(request),
+            "scope": scope,
+            "similar": {"count": len(similar), "terms": ask_terms.terms_in(request)},
+            "similar_keys": similar,
+            "error": "",
+        }
+
+    def _similar(self, task_id: str, page: Mapping[str, Any], request: str, *, skip: str) -> list[list[str]]:
+        found: list[list[str]] = []
+        edits = store.load_edits(task_id)
+        for file in page.get("files") or []:
+            rows = [row for row in file.get("rows") or [] if ask_id(str(file["key"]), str(row["key"])) != skip]
+            for row in ask_terms.similar_rows(
+                rows, request=request, skip_key="\u0000", translation_of=lambda r: "" if r.get("kept") else r.get("current")
+            ):
+                if str(row["key"]) in (edits.get(str(file["key"])) or {}) and row.get("pending"):
+                    continue  # 用户自己改过的不再列
+                found.append([str(file["key"]), str(row["key"])])
+        return found
+
+    # ── 确定 / 退回 ─────────────────────────────────────
+
+    def settle(
+        self,
+        task_id: str,
+        file_key: str,
+        key: str,
+        *,
+        accept: bool,
+        picks: Sequence[Mapping[str, Any]] = (),
+    ) -> dict[str, Any]:
+        """``accept``：点了「确定，下一条」（改成已由复核接口存好），按 ``picks`` 存词条和规则；
+        否则是「退回重译前」：只拿掉这条的重译结果。"""
+        ident = ask_id(file_key, key)
+        with self._lock:
+            asks = store.load_asks(task_id)
+            item = asks.pop(ident, None)
+            if item is not None and item.get("state") == RUNNING:
+                asks[ident] = item
+                raise TaskConflictError("这一条正在重译，请等它回来或先取消。", reason="review_ask_running")
+            store.save_asks(task_id, asks)
+        if not accept or item is None:
+            return {"saved": {"memory": 0, "rules": 0}}
+        return {"saved": self._save_picks(task_id, item, picks)}
+
+    def _save_picks(self, task_id: str, item: Mapping[str, Any], picks: Sequence[Mapping[str, Any]]) -> dict[str, int]:
+        by_id = {str(s.get("id")): s for s in item.get("suggestions") or []}
+        chosen = [(by_id[str(p.get("id"))], str(p.get("scope") if p.get("scope") is not None else "")) for p in picks if str(p.get("id")) in by_id]
+        if not chosen:
+            return {"memory": 0, "rules": 0}
+        page = self._edit.page(task_id)
+        ledger = store.load_ledger(task_id) or {}
+        replay = store.load_replay(task_id) or {}
+        source_lang = str((replay.get("request") or {}).get("source_lang") or "auto")
+        target_lang = str(page.get("target_lang") or ledger.get("target_lang") or "")
+        surface = str(ledger.get("surface") or ("cad" if page.get("kind") == "cad" else ""))
+        undo: list[dict[str, Any]] = []
+        memory = rules = 0
+        from core import tm_manager
+        from core.review_edit.memory import memory_pair
+
+        _page, _file, row = self._row(task_id, str(item["file"]), str(item["key"]))
+        lang_pair = memory_pair(str(row["source"]), source_lang, target_lang)
+        new_rules = []
+        for suggestion, scope in chosen:
+            if suggestion.get("kind") == "memory":
+                if not lang_pair:
+                    continue
+                a, b = str(suggestion["source"]), str(suggestion["target"])
+                old = tm_manager.find_entry(a, lang_pair)
+                if old is None:
+                    result = tm_manager.insert_manual_entry_detailed(
+                        a, b, lang_pair, usage=tm_manager.USAGE_ALWAYS, scope=scope or None
+                    )
+                    created = tm_manager.find_entry(a, lang_pair) if result.changed else None
+                    if created:
+                        undo.append({"type": "tm_new", "id": created["id"]})
+                        memory += 1
+                else:
+                    result = tm_manager.update_entry_full_detailed(
+                        int(str(old["id"])), a, b, usage=tm_manager.USAGE_ALWAYS, scope=scope, allow_pinned=True
+                    )
+                    if result.changed:
+                        undo.append({"type": "tm_update", **old, "source": a})
+                        memory += 1
+                    elif result.status == "unchanged":
+                        memory += 1
+                continue
+            rule = self._rule_for(suggestion, scope=scope, target_lang=target_lang, surface=surface)
+            if rule is not None:
+                new_rules.append(rule)
+        if new_rules:
+            from core.user_rules import store as rules_store
+            from core.user_rules.model import Pack, new_id
+
+            library = rules_store.load()
+            pack = next((p for p in library.packs if p.name == RULE_PACK_NAME and not p.imported), None)
+            if pack is None:
+                pack = Pack(id=new_id(), name=RULE_PACK_NAME, enabled=True)
+                library.packs.append(pack)
+            pack.rules.extend(new_rules)
+            rules_store.save(library.packs)
+            undo.append({"type": "rules", "pack": pack.id, "ids": [rule.id for rule in new_rules]})
+            rules = len(new_rules)
+        with self._lock:
+            self._saved[task_id] = undo
+        return {"memory": memory, "rules": rules}
+
+    @staticmethod
+    def _rule_for(suggestion: Mapping[str, Any], *, scope: str, target_lang: str, surface: str) -> Any:
+        from core.user_rules.model import (
+            EXPECT_ABSENT,
+            KIND_CHECK,
+            KIND_PROTECT,
+            KIND_REQUIRE,
+            MODE_CONTAINS,
+            MODE_REGEX,
+            Match,
+            Rule,
+            When,
+            validate_rule,
+        )
+
+        when = When(target_langs=[target_lang] if target_lang else [], paths=[scope] if scope else [])
+        kind = suggestion.get("kind")
+        word = str(suggestion.get("source") or "")
+        if kind == "keep":
+            rule = Rule(name=word[:60], kind=KIND_PROTECT, match=Match(MODE_CONTAINS, word), when=when)
+        elif kind == "forbid":
+            rule = Rule(
+                name=f"译文里不能出现 {word}"[:60], kind=KIND_CHECK, match=Match(MODE_REGEX, r"\S"), when=when,
+                expect=Match(MODE_CONTAINS, word, ignore_case=True), expect_kind=EXPECT_ABSENT,
+                hint=f"译文里不能出现「{word}」"[:500],
+            )
+        elif kind == "requirement":
+            text = str(suggestion.get("text") or "").strip()[:500]
+            rule = Rule(name=text[:60], kind=KIND_REQUIRE, match=Match(MODE_REGEX, r"\S"), when=when, requirement=text)
+        else:
+            return None
+        try:
+            validate_rule(rule)
+        except Exception as exc:  # noqa: BLE001 - 写不成规则就不存这一条
+            logger.info(f"[按要求重译] 规则没存：{exc!r}")
+            return None
+        return rule
+
+    def undo_saved(self, task_id: str) -> dict[str, Any]:
+        """存完提示里的「撤销」：删掉刚存的词条和规则，改过的词条改回去。"""
+        with self._lock:
+            steps = self._saved.pop(task_id, [])
+        from core import tm_manager
+
+        for step in reversed(steps):
+            try:
+                if step["type"] == "tm_new":
+                    tm_manager.delete_entry(int(step["id"]), allow_pinned=True)
+                elif step["type"] == "tm_update":
+                    tm_manager.update_entry_full_detailed(
+                        int(step["id"]), str(step["source"]), str(step["target"]),
+                        usage=str(step.get("usage") or "") or None, scope=str(step.get("scope") or ""), allow_pinned=True,
+                    )
+                elif step["type"] == "rules":
+                    from core.user_rules import store as rules_store
+
+                    library = rules_store.load()
+                    for pack in library.packs:
+                        if pack.id == step["pack"]:
+                            pack.rules = [rule for rule in pack.rules if rule.id not in set(step["ids"])]
+                    library.packs = [p for p in library.packs if p.rules or p.name != RULE_PACK_NAME]
+                    rules_store.save(library.packs)
+            except Exception as exc:  # noqa: BLE001 - 撤销尽量做，做不成记一行
+                logger.warning(f"[按要求重译] 撤销没做完：{exc!r}")
+        return {"undone": len(steps)}
+
+    # ── 同样的问题，一起改 ───────────────────────────────
+
+    def start_batch(self, task_id: str, file_key: str, key: str, ui_lang: str = "zh") -> dict[str, Any]:
+        ident = ask_id(file_key, key)
+        token = uuid.uuid4().hex
+        with self._lock:
+            asks = store.load_asks(task_id)
+            item = asks.get(ident)
+            if item is None or item.get("state") != READY or not item.get("similar_keys"):
+                raise TaskInputError("没有同样问题的段落了，请刷新后重试。")
+            if (item.get("batch") or {}).get("state") == RUNNING:
+                raise TaskConflictError("正在一起改，请等它回来。", reason="review_ask_batch_running")
+            item["batch"] = {"state": RUNNING, "token": token, "total": len(item["similar_keys"])}
+            store.save_asks(task_id, asks)
+        threading.Thread(
+            target=self._run_batch, args=(task_id, ident, token, ui_lang), daemon=True, name=f"review-ask-batch-{task_id[:8]}"
+        ).start()
+        return {"accepted": True}
+
+    def _run_batch(self, task_id: str, ident: str, token: str, ui_lang: str) -> None:
+        try:
+            batch = self._batch(task_id, ident, ui_lang)
+        except Exception as exc:  # noqa: BLE001 - 写成红字，可重试
+            from core.user_facing_errors import humanize_error
+
+            logger.opt(exception=exc).info(f"[按要求重译] 一起改失败：{exc!r}")
+            batch = {"state": FAILED, "error": humanize_error(exc) or "请求模型时出错，没有改。可以再试一次。"}
+        with self._lock:
+            asks = store.load_asks(task_id)
+            item = asks.get(ident)
+            if item is None or (item.get("batch") or {}).get("token") != token:
+                return
+            item["batch"] = batch
+            store.save_asks(task_id, asks)
+
+    def _batch(self, task_id: str, ident: str, ui_lang: str) -> dict[str, Any]:
+        with self._lock:
+            item = dict(store.load_asks(task_id).get(ident) or {})
+        page, file, row = self._row(task_id, str(item["file"]), str(item["key"]))
+        ctx = self._context(task_id, page, file, row)
+        by_id = {
+            ask_id(str(f["key"]), str(r["key"])): (f, r) for f in page["files"] for r in f.get("rows") or []
+        }
+        targets = [by_id[ask_id(a, b)] for a, b in item.get("similar_keys") or [] if ask_id(a, b) in by_id]
+        rows = [
+            {"key": ask_id(str(f["key"]), str(r["key"])), "source": str(r["source"]), "current": "" if r.get("kept") else str(r["current"])}
+            for f, r in targets
+        ]
+        system = ask_core.system_prompt(
+            ctx["base"], target_name=ctx["target_name"], ui_lang=ui_lang, profile=ctx["profile"], many=True
+        )
+        answers = ask_core.ask_many(self._engine(ctx["settings"]), system, request=str(item["request"]), rows=rows)
+        results = []
+        for (f, r), sent in zip(targets, rows, strict=True):
+            new = answers.get(sent["key"])
+            if not new or new.strip() == sent["current"].strip():
+                continue
+            results.append({
+                "file": str(f["key"]),
+                "key": str(r["key"]),
+                "file_name": f.get("name") or "",
+                "source": sent["source"],
+                "current": sent["current"],
+                "translation": new,
+                "location": r.get("location") or "",
+                "order": r.get("order"),
+            })
+        return {"state": READY, "items": results, "total": len(rows), "missing": len(rows) - len(answers)}
+
+    def adopt_batch(self, task_id: str, file_key: str, key: str, chosen: Sequence[Mapping[str, str]]) -> dict[str, Any]:
+        """采用勾选的几处：每处变成一条「已改」（待更新），在「已处理」里能逐条看、逐条撤销。"""
+        ident = ask_id(file_key, key)
+        with self._lock:
+            asks = store.load_asks(task_id)
+            item = asks.get(ident) or {}
+            batch = item.get("batch") or {}
+        if batch.get("state") != READY:
+            raise TaskInputError("一起改的结果还没回来，请稍后。")
+        wanted = {ask_id(str(c.get("file")), str(c.get("key"))) for c in chosen}
+        count = 0
+        for result in batch.get("items") or []:
+            if ask_id(result["file"], result["key"]) in wanted:
+                self._edit.save(task_id, result["file"], result["key"], result["translation"])
+                count += 1
+        with self._lock:
+            asks = store.load_asks(task_id)
+            if ident in asks:
+                asks[ident].pop("batch", None)
+                asks[ident]["similar"] = {**(asks[ident].get("similar") or {}), "count": 0, "adopted": count}
+                asks[ident]["similar_keys"] = []
+                store.save_asks(task_id, asks)
+        return {"adopted": count}
+
+    def drop_batch(self, task_id: str, file_key: str, key: str) -> dict[str, Any]:
+        ident = ask_id(file_key, key)
+        with self._lock:
+            asks = store.load_asks(task_id)
+            if ident in asks:
+                asks[ident].pop("batch", None)
+                store.save_asks(task_id, asks)
+        return {"ok": True}

@@ -10,7 +10,14 @@ from fastapi import FastAPI, Response
 
 from api.cad_review_service import CadReviewService
 from api.review_edit_service import ReviewEditService
-from api.schemas import ReviewEditImportRequest, ReviewEditSaveRequest
+from api.schemas import (
+    ReviewAskAdoptRequest,
+    ReviewAskRequest,
+    ReviewAskSettleRequest,
+    ReviewAskTarget,
+    ReviewEditImportRequest,
+    ReviewEditSaveRequest,
+)
 from api.task_contracts import TaskInputError
 from core.review_edit.store import CONFIRMED, KEEP_SOURCE
 
@@ -66,3 +73,35 @@ def register(app: FastAPI) -> None:
         except (binascii.Error, ValueError) as exc:
             raise TaskInputError("读不出这个文件，请选择从这里导出、改好后保存的 Excel 文件（.xlsx）。") from exc
         return _service().import_workbook(task_id, data)
+
+    # ── 按要求重译（api/review_ask_service.py）──
+
+    @app.post("/api/tasks/{task_id}/review-edit/ask")
+    def review_ask_start(task_id: str, payload: ReviewAskRequest) -> dict[str, Any]:
+        return _service().asks.start(task_id, payload.file, payload.key, payload.request, payload.ui_lang)
+
+    @app.post("/api/tasks/{task_id}/review-edit/ask/cancel")
+    def review_ask_cancel(task_id: str, payload: ReviewAskTarget) -> dict[str, Any]:
+        return _service().asks.cancel(task_id, payload.file, payload.key)
+
+    @app.post("/api/tasks/{task_id}/review-edit/ask/settle")
+    def review_ask_settle(task_id: str, payload: ReviewAskSettleRequest) -> dict[str, Any]:
+        picks = [pick.model_dump() for pick in payload.picks]
+        return _service().asks.settle(task_id, payload.file, payload.key, accept=payload.accept, picks=picks)
+
+    @app.post("/api/tasks/{task_id}/review-edit/ask/undo-saved")
+    def review_ask_undo_saved(task_id: str) -> dict[str, Any]:
+        return _service().asks.undo_saved(task_id)
+
+    @app.post("/api/tasks/{task_id}/review-edit/ask/batch")
+    def review_ask_batch(task_id: str, payload: ReviewAskRequest) -> dict[str, Any]:
+        return _service().asks.start_batch(task_id, payload.file, payload.key, payload.ui_lang)
+
+    @app.post("/api/tasks/{task_id}/review-edit/ask/batch/adopt")
+    def review_ask_batch_adopt(task_id: str, payload: ReviewAskAdoptRequest) -> dict[str, Any]:
+        items = [item.model_dump() for item in payload.items]
+        return _service().asks.adopt_batch(task_id, payload.file, payload.key, items)
+
+    @app.post("/api/tasks/{task_id}/review-edit/ask/batch/drop")
+    def review_ask_batch_drop(task_id: str, payload: ReviewAskTarget) -> dict[str, Any]:
+        return _service().asks.drop_batch(task_id, payload.file, payload.key)
