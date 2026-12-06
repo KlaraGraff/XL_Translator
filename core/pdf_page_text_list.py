@@ -25,6 +25,7 @@ PdfPageTextListMixin 由 PdfImageTranslationRunner 用；用到的 core.pdf_imag
 
 from __future__ import annotations
 
+import copy
 import json
 import re
 import shutil
@@ -37,6 +38,7 @@ from typing import TYPE_CHECKING, Any
 
 from loguru import logger
 
+from core import pdf_page_reread as _rr
 from core.pdf_image_list_prompt import one_line
 
 if TYPE_CHECKING:
@@ -51,6 +53,8 @@ READ_TIMEOUT_SECONDS = 240.0
 # 看图逐框读一次最多问这么多个框（实验里重度模糊的报告页约 100 行一次问完，1–2.5 分钟）；行更多的
 # 页（图纸）分组同时问，免得一次超时
 MAX_BOXES_PER_READ = 120
+# 编号、数字裁小块再读用哪个模型：按这个顺序取这次任务里能看图的第一个（#277 再读实验定）
+RECHECK_READER_ORDER = ("图像翻译审核模型", "文本翻译模型")
 # 清单太长时截断（gpt-image 的提示词上限约 3 万字符，留出规则的位置）
 MAX_LIST_CHARS = 24000
 
@@ -353,9 +357,16 @@ class PdfPageTextListMixin:
             return []
         key = (page_source, int(page.page_number))
         with self._page_text_lock:
-            if key in self._page_text_cache:
-                return self._page_text_cache[key]
+            cached = self._page_text_cache.get(key)
+            spots = self._page_reading_spots.get(key, [])
+        if cached is not None:
+            if any(_rr.spot_waits_redraw(spot) for spot in spots):
+                cached = self._apply_spot_choices(key, page, Path(page_source), cached)
+            with self._page_text_lock:
+                page.reading_spots = copy.deepcopy(self._page_reading_spots.get(key, []))
+            return cached
         work_dir = Path(work_root) / "page_text" / f"p{int(page.page_number):04d}"
+        page.reading_spots = []
         try:
             pairs = self._build_page_text_pairs(page, Path(page_source), source_type, work_dir)
         except Exception as exc:  # noqa: BLE001 - the page still goes to the image model with the plain request
@@ -369,7 +380,36 @@ class PdfPageTextListMixin:
         if pairs and not self._stop_event.is_set():
             with self._page_text_lock:
                 self._page_text_cache[key] = pairs
+                self._page_reading_spots[key] = copy.deepcopy(page.reading_spots)
+        else:
+            page.reading_spots = []
         return pairs
+
+    def _apply_spot_choices(self: PdfImageTranslationRunner, key: tuple[str, int], page: PdfPageRecord,
+                            source: Path, pairs: list[tuple[str, str]]) -> list[tuple[str, str]]:
+        """用户在对比窗口里改过的读法换进清单（重新生成这一页时）。换上的记成已重画：重画失败时
+        页记录退回旧的，但清单已经是改好的，下次重新生成照样用改好的。"""
+        with self._page_text_lock:
+            spots = copy.deepcopy(self._page_reading_spots.get(key, []))
+
+        def retranslate(text: str, lang: str) -> str:
+            got = self._translate_page_rows(page, [{"source_text": text, "origin": "model_read",
+                                                    "display_rotation": 0}], source, lang or "fr")
+            return got[0][1] if got else ""
+
+        new_pairs, applied = _rr.corrected_pairs(pairs, spots, retranslate)
+        for spot in spots:
+            if int(spot["id"]) in applied:
+                spot["redrawn"] = True
+                # 画好后再核对一遍（_check_redrawn_spots）
+                spot["redraw_ok"] = None
+        with self._page_text_lock:
+            self._page_text_cache[key] = new_pairs
+            self._page_reading_spots[key] = spots
+        if applied:
+            self._log("INFO", f"{self._page_log_prefix(page)}按确认的读法改了 {len(applied)} 处，重新画这一页",
+                      visible=False)
+        return new_pairs
 
     def _prefetch_page_text_layer(self: PdfImageTranslationRunner, page: PdfPageRecord, page_source: str,
                                   source_type: str) -> None:
@@ -414,6 +454,8 @@ class PdfPageTextListMixin:
             for row in hidden:
                 row["origin"] = "ocr"
             read_by = self._read_scanned_rows(rows, page_pdf, work_dir)
+            if read_by:
+                page.reading_spots = self._recheck_code_rows(page, rows, page_pdf, work_dir)
             for row in hidden:
                 if row.get("origin") == "ocr":
                     # 没有看图模型读：扫描仪认的字仍比让图像模型自己看准（实验里整页自己读错 12–26%）
@@ -430,7 +472,32 @@ class PdfPageTextListMixin:
         if not rows or self._stop_event.is_set():
             return []
         native = sum(1 for r in rows if r.get("origin") == "native")
-        pairs = translate_rows(
+        spots = page.reading_spots
+        pairs = self._translate_page_rows(page, rows, source, source_lang)
+        literal = {source_text for source_text, target in pairs if source_text == target}
+        for row in rows:
+            number = row.get("reading_spot")
+            spot = next((item for item in spots if item["id"] == number), None) if number else None
+            if spot is not None:
+                spot["literal"] = one_line(row.get("source_text", "")) in literal
+                spot["lang"] = source_lang
+        how = "文字层" if native == len(rows) and not read_by else read_by or "本地文字识别"
+        self._log(
+            "INFO",
+            f"{prefix}先读出 {len(rows)} 处文字（{how}），翻好 {len(pairs)} 处，交给图像模型照着画"
+            + (f"；{len(spots)} 处编号几遍读得不一样，请在对比窗口里确认" if spots else ""),
+            visible=False,
+        )
+        return pairs
+
+    def _translate_page_rows(self: PdfImageTranslationRunner, page: PdfPageRecord, rows: list[dict], source: Path,
+                             source_lang: str) -> list[tuple[str, str]]:
+        """这一页读出的行走正式翻译，返回清单（translate_rows）。"""
+        hooks = self._inplace_hooks or self._page_text_hooks
+        if hooks is None or hooks.translate is None:
+            return []
+        prefix = self._page_log_prefix(page)
+        return translate_rows(
             rows,
             translate=_pit._with_stop(hooks.translate, self._stop_event.is_set),
             # 「自动识别场景」的说明与原位替换页同一规则（整份文件就是这一页时沿用，否则这一页自己写）
@@ -443,13 +510,6 @@ class PdfPageTextListMixin:
             memory_location=f"第 {page.page_number} 页",
             log=lambda level, message: self._log(level, f"{prefix}{message}", visible=False),
         )
-        how = "文字层" if native == len(rows) and not read_by else read_by or "本地文字识别"
-        self._log(
-            "INFO",
-            f"{prefix}先读出 {len(rows)} 处文字（{how}），翻好 {len(pairs)} 处，交给图像模型照着画",
-            visible=False,
-        )
-        return pairs
 
     def _read_scanned_rows(self: PdfImageTranslationRunner, rows: list[dict], page_pdf: Path,
                            work_dir: Path) -> str:
@@ -461,19 +521,8 @@ class PdfPageTextListMixin:
             if self._stop_event.is_set():
                 return ""
 
-            def ask(instructions: str, user_text: str, images: list[Path], config: Any = config) -> str:
-                from core import call_ledger
-                from core.pdf_review import OpenAICompatiblePdfReviewClient
-
-                client = OpenAICompatiblePdfReviewClient(timeout_seconds=READ_TIMEOUT_SECONDS)
-                with call_ledger.external_call(
-                    "pdf_read", model=config.model, base_url=str(getattr(config, "base_url", "") or "")
-                ):
-                    return client.read_images(model_config=config, instructions=instructions,
-                                              user_text=user_text, images=images)
-
             try:
-                read_boxes_with_model(rows, page_pdf, work_dir, ask)
+                read_boxes_with_model(rows, page_pdf, work_dir, self._reader_ask(config))
                 return label
             except Exception as exc:  # noqa: BLE001 - try the next model, then keep the local reading
                 logger.debug(f"[PDF] {label}看图读字失败：{exc!r}")
@@ -482,6 +531,80 @@ class PdfPageTextListMixin:
                         self._page_text_readers_off.add(label)
                     self._log("INFO", f"{label}不能识别图片，扫描页的字改由下一个能看图的模型读。", visible=False)
         return ""
+
+    def _recheck_code_rows(self: PdfImageTranslationRunner, page: PdfPageRecord, rows: list[dict], page_pdf: Path,
+                           work_dir: Path) -> list[dict]:
+        """含数字的行裁小块再读、投票（core/pdf_page_reread.py）。返回读不准、要用户确认的几处。
+
+        再读用 RECHECK_READER_ORDER 里排在前面、这次任务还能看图的模型。"""
+        readers = dict(self._page_text_readers())
+        label = next((name for name in RECHECK_READER_ORDER if name in readers), "")
+        if not label:
+            return []
+        ask = self._reader_ask(readers[label])
+        from core.pdf_vector.common import fitz
+
+        with _LOCAL_LOCK, fitz.open(page_pdf) as doc:
+            rect = doc[0].rect
+        size = (rect.width * READ_DPI / 72.0, rect.height * READ_DPI / 72.0)
+        try:
+            spots, checked = _rr.recheck_rows(rows, page_pdf, work_dir / "recheck", ask, read_dpi=READ_DPI,
+                                              page_size_px=size, should_stop=self._stop_event.is_set,
+                                              render_lock=_LOCAL_LOCK)
+        except Exception as exc:  # noqa: BLE001 - keep the first reading, as before
+            logger.debug(f"[PDF] 编号再读失败：{exc!r}")
+            return []
+        if checked:
+            fixed = sum(1 for row in rows if row.get("first_read_text"))
+            self._log("INFO", f"{self._page_log_prefix(page)}{label}把 {checked} 处编号、数字放大再读，"
+                      f"改正 {fixed} 处，{len(spots)} 处要对照原图确认", visible=False)
+        return spots
+
+    def _check_redrawn_spots(self: PdfImageTranslationRunner, record: Any, page: PdfPageRecord) -> int:
+        """按用户改的读法重画完这一页后，新译图上那几处再读一遍：画对了就算确认完，没画对的这一页
+        还算需复核（对比窗口里写「重画后还不对」，可以再生成一次）。返回没画对的处数。"""
+        key = (str(record.source_path), int(page.page_number))
+        with self._page_text_lock:
+            spots = copy.deepcopy(self._page_reading_spots.get(key, []))
+        todo = [spot for spot in spots if _rr.spot_changed(spot) and spot.get("redrawn")
+                and spot.get("redraw_ok") is None]
+        if not todo or not page.translated_image_path:
+            return 0
+        readers = dict(self._page_text_readers())
+        label = next((name for name in RECHECK_READER_ORDER if name in readers), "")
+        if not label:
+            return 0
+        try:
+            verdicts = _rr.check_redrawn(Path(page.translated_image_path), todo, self._reader_ask(readers[label]))
+        except Exception as exc:  # noqa: BLE001 - not checked; the page counts as redrawn
+            logger.debug(f"[PDF] 重画后核对编号失败：{exc!r}")
+            return 0
+        for spot in spots:
+            if int(spot["id"]) in verdicts:
+                spot["redraw_ok"] = verdicts[int(spot["id"])]
+        with self._page_text_lock:
+            self._page_reading_spots[key] = spots
+        page.reading_spots = copy.deepcopy(spots)
+        wrong = sum(1 for ok in verdicts.values() if not ok)
+        if wrong:
+            self._log("WARN", f"[{record.name}] 第 {page.page_number} 页重画后再读，有 {wrong} 处编号还不是确认的读法，"
+                      "请在对比窗口里看一下")
+        return wrong
+
+    @staticmethod
+    def _reader_ask(config: Any) -> AskFn:
+        def ask(instructions: str, user_text: str, images: list[Path]) -> str:
+            from core import call_ledger
+            from core.pdf_review import OpenAICompatiblePdfReviewClient
+
+            client = OpenAICompatiblePdfReviewClient(timeout_seconds=READ_TIMEOUT_SECONDS)
+            with call_ledger.external_call(
+                "pdf_read", model=config.model, base_url=str(getattr(config, "base_url", "") or "")
+            ):
+                return client.read_images(model_config=config, instructions=instructions,
+                                          user_text=user_text, images=images)
+
+        return ask
 
     @staticmethod
     def _reader_refuses_images(exc: BaseException) -> bool:

@@ -25,6 +25,7 @@ from api.schemas import (
     InspectSourceRequest,
     ScanRequest,
     PdfPageActionRequest,
+    PdfReadingSpotRequest,
     TaskStartRequest,
 )
 from api.routes._shared import (
@@ -349,6 +350,17 @@ def register(app: FastAPI) -> None:
             task_id,
             relative_path=request.file,
             page_number=request.page,
+        )
+
+    @app.post("/api/tasks/{task_id}/pdf-pages/reading-spot")
+    def set_pdf_reading_spot(task_id: str, request: PdfReadingSpotRequest) -> dict[str, Any]:
+        # 对比窗口里确认一处编号的读法：只记下来，不调模型（重画走 /rerun）。
+        return app.state.task_manager.set_pdf_reading_spot(
+            task_id,
+            relative_path=request.file,
+            page_number=request.page,
+            spot_id=request.spot,
+            choice=request.choice,
         )
 
     @app.post("/api/tasks/{task_id}/pdf-pages/skip")

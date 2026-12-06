@@ -1566,6 +1566,45 @@ class TranslationTaskManager:
         ).start()
         return {"task_id": task.task_id, "state": task.state, "accepted": accepted}
 
+    def set_pdf_reading_spot(
+        self,
+        task_id: str,
+        *,
+        relative_path: str,
+        page_number: int,
+        spot_id: int,
+        choice: str,
+    ) -> dict[str, Any]:
+        """确认扫描页上一处编号的读法（core/pdf_page_reread.py）。只记下来、不调模型，所以不占资源组、
+        不拿重生成的忙锁；任务已结束且没有页在重画时，报告和复核表跟着更新。"""
+        task = self._get_task(task_id)
+        runner = self._pdf_review_runner(task)
+        method = getattr(runner, "set_reading_spot_choice", None)
+        if not callable(method):
+            raise TaskInputError("此任务的逐页记录已释放，无法再确认读法。")
+        try:
+            accepted = method(
+                relative_path=relative_path,
+                page_number=page_number,
+                spot_id=spot_id,
+                choice=choice,
+            )
+        except PdfPageActionError as exc:
+            raise TaskInputError(str(exc)) from exc
+        with task.condition:
+            settled = task.terminal and not task.rerun_active
+        if settled:
+            try:
+                patch = dict(runner.result_patch() or {})
+            except Exception as exc:  # noqa: BLE001 - the choice is saved; only the table refresh is lost
+                logger.debug(f"确认读法后取任务结果失败：{exc!r}")
+                patch = {}
+            with task.condition:
+                if patch and isinstance(task.result, dict):
+                    task.result.update(_sanitize_task_data(patch))
+            self._persist_task(task)
+        return {"task_id": task.task_id, "accepted": _json_safe(accepted)}
+
     def restore_pdf_page_previous(
         self,
         task_id: str,

@@ -194,6 +194,14 @@ class PdfPageActionRequest(BaseModel):
     page: int = Field(ge=1)
 
 
+class PdfReadingSpotRequest(BaseModel):
+    """对比窗口里确认一处编号的读法；choice 为空 = 撤回。"""
+    file: str = Field(min_length=1, max_length=1_024)
+    page: int = Field(ge=1)
+    spot: int = Field(ge=1)
+    choice: str = Field(default="", max_length=200)
+
+
 class TaskStartRequest(BaseModel):
     source_path: str = ""
     # Every surface registered in api/surfaces/.

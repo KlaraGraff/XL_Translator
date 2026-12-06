@@ -31,6 +31,7 @@ from core.pdf_models import (
     SOURCE_TYPE_IMAGE,
     TRANSLATED_PAGES_DIRNAME,
 )
+from core.pdf_page_reread import page_spots_unsettled, spot_open
 from core.pdf_review import PdfPageReviewResult
 from core.pdf_review_positions import page_position
 from core.safe_filename import safe_relative_path
@@ -937,6 +938,10 @@ def _summary_issues(file_records: list[PdfFileRecord]) -> list[dict[str, Any]]:
                 }
             )
         for page in file_record.pages:
+            spot_issue = _reading_spots_issue(file_record, page)
+            if spot_issue is not None:
+                issues.append(spot_issue)
+        for page in file_record.pages:
             if not (
                 page.placeholder
                 or page.emergency_ratio_normalized
@@ -977,6 +982,28 @@ def _summary_issues(file_records: list[PdfFileRecord]) -> list[dict[str, Any]]:
             )
         _attach_page_positions(issues[first_issue:], file_record)
     return issues
+
+
+def _reading_spots_issue(file_record: PdfFileRecord, page: PdfPageRecord) -> dict[str, Any] | None:
+    """扫描页上编号几遍读得不一样、还没确认（或改了读法还没重画）的一页（core/pdf_page_reread.py）。
+    带上文件和页码，复核表点这一行打开这一页的对比窗口。"""
+    spots = list(page.reading_spots or [])
+    if not page_spots_unsettled(spots):
+        return None
+    waiting = sum(1 for spot in spots if spot_open(spot))
+    return {
+        "kind": "reading_spots",
+        "file": file_record.name,
+        "relative_path": file_record.relative_path,
+        "page_number": page.page_number,
+        "location_label": "图片文件" if file_record.source_type == SOURCE_TYPE_IMAGE else f"第 {page.page_number} 页",
+        "severity": "needs_review",
+        "problem": f"{len(spots)} 处编号或数字几遍读得不一样，请对照原图确认",
+        "status": (f"已确认 {len(spots) - waiting} / {len(spots)} 处" if waiting
+                   else "已确认，等重新生成这一页"),
+        "source_image_path": page.source_image_path,
+        "translated_image_path": page.translated_image_path,
+    }
 
 
 _PAGE_LABEL_RE = re.compile(r"^第 (\d+) 页$")

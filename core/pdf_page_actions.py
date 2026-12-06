@@ -183,6 +183,60 @@ class PdfPageActionsMixin:
             "page_number": page_number,
         }
 
+    def set_reading_spot_choice(
+        self: PdfImageTranslationRunner,
+        *,
+        relative_path: str,
+        page_number: int,
+        spot_id: int,
+        choice: str,
+    ) -> dict[str, Any]:
+        """用户在对比窗口里确认一处编号的读法（choice 为空 = 撤回）。只记下来，不重画：一页的几处都确认完，
+        用户再点「重新生成这一页」（core/pdf_page_reread.py）。选的都和图上画的一样时这一页直接算确认完，
+        不用重画。任务已结束时顺手更新报告和复核表。"""
+        try:
+            page_number, spot_id = int(page_number), int(spot_id)
+        except (TypeError, ValueError) as exc:
+            raise _pit.PdfPageActionError("页码和编号必须是整数。") from exc
+        text = " ".join(str(choice or "").split())
+        if len(text) > 200:
+            raise _pit.PdfPageActionError("读法太长了（最多 200 个字）。")
+        with self._page_action_lock:
+            prepared = self._find_prepared_file(relative_path)
+        if prepared is None:
+            raise _pit.PdfPageActionError("该任务没有这个文件的逐页记录。")
+        record = prepared.record
+        page = next((item for item in list(record.pages) if item.page_number == page_number), None)
+        if page is None:
+            raise _pit.PdfPageActionError(f"{record.name} 第 {page_number} 页正在重新生成或还没有结果，请稍后再确认。")
+        key = (str(record.source_path), page_number)
+        with self._page_text_lock:
+            spots = self._page_reading_spots.get(key)
+            if spots is None:
+                spots = self._page_reading_spots[key] = _pit.copy.deepcopy(page.reading_spots)
+            spot = next((item for item in spots if int(item.get("id", 0)) == spot_id), None)
+            if spot is None:
+                raise _pit.PdfPageActionError(f"第 {page_number} 页没有第 {spot_id} 处要确认的读法。")
+            if _pit.norm_reading(spot.get("choice", "")) != _pit.norm_reading(text):
+                spot["choice"] = text
+                # 改了读法：上次重画的结果不再算数
+                spot["redrawn"] = False
+                spot.pop("redraw_ok", None)
+            page.reading_spots = _pit.copy.deepcopy(spots)
+        unsettled = _pit.page_spots_unsettled(page.reading_spots)
+        if self._finished_output_dir is not None and not self.is_running() and self._rerun_page_key is None:
+            if record.status in {_pit.PDF_OUTPUT_STATE_COMPLETED, _pit.PDF_OUTPUT_STATE_NEEDS_REVIEW}:
+                record.status = (_pit.PDF_OUTPUT_STATE_NEEDS_REVIEW if _pit._record_needs_review(record)
+                                 else _pit.PDF_OUTPUT_STATE_COMPLETED)
+            self._rewrite_finished_report(extra_elapsed_sec=0.0)
+        return {
+            "relative_path": record.relative_path,
+            "page_number": page_number,
+            "reading_spots": _pit.public_spots(page.reading_spots),
+            "unsettled": unsettled,
+            "needs_redraw": any(_pit.spot_waits_redraw(item) for item in page.reading_spots),
+        }
+
     def _run_page_rerun(
         self: PdfImageTranslationRunner,
         prepared: _PreparedPdfFile,
@@ -348,6 +402,10 @@ class PdfPageActionsMixin:
                     f"{_pit._with_sentence_end(self._fatal_model_error)}"
                     "已保留上一版译文页和输出文件，本次改动未生效。"
                 )
+            new_page = next((item for item in record.pages if item.page_number == page_number), None)
+            if new_page is not None:
+                # 按确认的读法重画的页：新译图上那几处再读一遍（core/pdf_page_text_list.py）
+                self._check_redrawn_spots(record, new_page)
             self._finalize_file_record(prepared, should_assemble=True)
             if record.status == _pit.PDF_OUTPUT_STATE_FAILED:
                 # 装配失败：旧产物还在磁盘上（新产物是先写临时文件再原子替换的），

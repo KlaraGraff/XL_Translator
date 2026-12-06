@@ -587,6 +587,37 @@ class PdfPageReviewRouteTests(IsolatedAppDataTestCase):
                 self.assertEqual(manager.active_task_count(), 0)
                 self.assertEqual(client.delete("/api/tasks/history").status_code, 200)
 
+    def test_reading_spot_choice_is_saved_and_refreshes_the_result(self) -> None:
+        """对比窗口里确认一处编号的读法：交给 runner 记下来，任务结果（复核表）跟着更新；不调模型。"""
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            runner = self._review_runner(root)
+            manager, client, root = self._client(root, runner)
+            calls: list[dict] = []
+
+            def set_reading_spot_choice(**kwargs):
+                calls.append(kwargs)
+                return {"page_number": 1, "unsettled": 0, "needs_redraw": False, "reading_spots": []}
+
+            runner.set_reading_spot_choice = set_reading_spot_choice
+            runner.result_patch = lambda: {"issues": []}
+            preflight, context = self._patches(manager)
+            with preflight, context:
+                task_id = self._start(client, root)
+                client.post(f"/api/tasks/{task_id}/pause")
+                client.post(f"/api/tasks/{task_id}/end-paused")
+                self._await_terminal(client, task_id)
+                response = client.post(f"/api/tasks/{task_id}/pdf-pages/reading-spot",
+                                       json={"file": "source.pdf", "page": 1, "spot": 2, "choice": " M0921 "})
+                self.assertEqual(response.status_code, 200, response.text)
+                self.assertEqual(response.json()["accepted"]["unsettled"], 0)
+                self.assertEqual(calls, [{"relative_path": "source.pdf", "page_number": 1, "spot_id": 2,
+                                          "choice": " M0921 "}])
+                self.assertEqual(manager._tasks[task_id].result.get("issues"), [])
+                too_long = client.post(f"/api/tasks/{task_id}/pdf-pages/reading-spot",
+                                       json={"file": "source.pdf", "page": 1, "spot": 2, "choice": "x" * 201})
+                self.assertEqual(too_long.status_code, 422)
+
     def test_history_write_failure_releases_page_operation_busy_flag(self) -> None:
         with tempfile.TemporaryDirectory() as temporary:
             root = Path(temporary)

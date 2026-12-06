@@ -203,6 +203,7 @@ from core.pdf_route_pick import PdfRoutePickMixin
 from core.pdf_screenshot import PdfScreenshotPagesMixin
 from core.pdf_page_text_list import PdfPageTextListMixin
 from core.pdf_page_actions import PdfPageActionsMixin
+from core.pdf_page_reread import norm as norm_reading, page_spots_unsettled, public_spots, spot_waits_redraw
 from core.pdf_task_report import (  # noqa: F401
     _record_is_fully_skipped_oversize,
     _record_translated_nothing,
@@ -1036,6 +1037,8 @@ def _record_needs_review(record: PdfFileRecord) -> bool:
         # 原位替换没成功（出错、自检不过、中途停止）的页，输出里是原页，要提醒复核。
         or any(page.inplace_requested and page.inplace_status in {"kept_original", "stopped"}
                for page in record.pages)
+        # 扫描页上编号几遍读得不一样、还没确认（或改了读法还没重画）的页
+        or any(page_spots_unsettled(page.reading_spots) for page in record.pages)
         # 原位替换的页里有接口放弃、没拿到译文的文字（与 CAD「未获得译文」一样要复核）。
         or any(page.inplace_untranslated for page in record.pages)
         # 空间不足仍写入译文的处数也必须提示复核。
@@ -1572,6 +1575,8 @@ def pdf_page_snapshot_entry(
         # 这一页留着上一版译文（上一次重生成把旧译图顶下来时留的）。对比弹窗
         # 靠它决定要不要出「当前版／上一版」切换和「换回这一版」。
         "has_previous_image": has_previous_image,
+        # 扫描页上编号几遍读得不一样、要对照原图确认的几处（core/pdf_page_reread.py）
+        "reading_spots": public_spots(page.reading_spots) if page is not None else [],
     }
 
 
@@ -1634,6 +1639,9 @@ class PdfImageTranslationRunner(
         self._page_text_hooks = page_text_hooks
         self._page_text_lock = threading.Lock()
         self._page_text_cache: dict[tuple[str, int], list[tuple[str, str]]] = {}
+        # 编号再读后要用户对照原图确认的几处（core/pdf_page_reread.py），和上面的清单同一个键；重新生成
+        # 一页时页记录换成新的，这几处和用户的选择留在这里
+        self._page_reading_spots: dict[tuple[str, int], list[dict[str, Any]]] = {}
         self._page_text_reader_configs: list[tuple[str, Any]] | None = None
         self._page_text_readers_off: set[str] = set()
         self._page_text_component_ok: bool | None = None

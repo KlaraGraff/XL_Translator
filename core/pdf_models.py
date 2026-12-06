@@ -293,6 +293,9 @@ class PdfPageRecord:
     # 注意：这个 dict 是进程内快照，写清单时会在 _summary_to_manifest 里剔掉，
     # 不进用户输出目录的 pdf_translation_manifest.json。
     previous_page_state: dict[str, Any] = field(default_factory=dict)
+    # 扫描页上编号、数字几遍读得不一样，要用户对照原图确认的几处（形状见 core/pdf_page_reread.py）。
+    # 旧记录里没有，读回来是空。
+    reading_spots: list[dict[str, Any]] = field(default_factory=list)
 
 
 @dataclass
