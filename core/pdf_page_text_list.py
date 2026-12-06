@@ -30,6 +30,7 @@ import re
 import shutil
 import threading
 from collections.abc import Callable
+from concurrent.futures import ThreadPoolExecutor
 from functools import partial
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
@@ -47,8 +48,9 @@ READ_DPI = 200.0
 READ_IMAGE_LONG_SIDE = 2048
 # 看图读字一页最多等多久（实验里文本翻译模型一页 1–2.5 分钟）
 READ_TIMEOUT_SECONDS = 240.0
-# 看图逐框读一次最多这么多个框（实验里的扫描页每页 30–60 行；图纸行多时分几次问，免得一次超时）
-MAX_BOXES_PER_READ = 80
+# 看图逐框读一次最多问这么多个框（实验里重度模糊的报告页约 100 行一次问完，1–2.5 分钟）；行更多的
+# 页（图纸）分组同时问，免得一次超时
+MAX_BOXES_PER_READ = 120
 # 清单太长时截断（gpt-image 的提示词上限约 3 万字符，留出规则的位置）
 MAX_LIST_CHARS = 24000
 
@@ -216,30 +218,52 @@ def read_boxes_with_model(rows: list[dict], page_pdf: Path, work_dir: Path, ask:
     """识别出来的行（origin 为 ocr）请看图模型逐框再读一遍，读出的字换掉本地识别的。返回换了几行。
 
     「读不准」的也采用：实验里逐框读标了读不准的行，字仍有 94–99% 是对的，比交给图像模型自己
-    看强（它看不清就编）。行多的页（图纸）每次请求最多 MAX_BOXES_PER_READ 个框。看图模型没按要求
-    回答时抛 ValueError，调用方换下一个模型（已读好的行不再读）。"""
+    看强（它看不清就编）。行多的页（图纸）分成每组最多 MAX_BOXES_PER_READ 个框同时问。有一组没
+    答上来（超时、答非所问）时，答上来的组照样换上，再抛出那一组的错，调用方换下一个模型读剩下的。"""
     targets = [r for r in rows if r.get("origin") == "ocr" and str(r.get("source_text") or "").strip()
                and r.get("display_box")]
-    replaced = 0
-    for start in range(0, len(targets), MAX_BOXES_PER_READ):
-        group = targets[start:start + MAX_BOXES_PER_READ]
-        with _LOCAL_LOCK:
-            page_png, boxes_png = box_images(page_pdf, group, work_dir / f"boxes{start // MAX_BOXES_PER_READ + 1}")
-        hints = "\n".join(f"{number}: {one_line(r['source_text'])}" for number, r in enumerate(group, 1))
-        readings = parse_box_reply(ask(READ_BOXES_PROMPT + hints, "Read every box.", [page_png, boxes_png]))
+    groups = [targets[start:start + MAX_BOXES_PER_READ] for start in range(0, len(targets), MAX_BOXES_PER_READ)]
+    if not groups:
+        return 0
+    images: list[tuple[Path, Path]] = []
+    with _LOCAL_LOCK:
+        for number, group in enumerate(groups, 1):
+            images.append(box_images(page_pdf, group, work_dir / f"boxes{number}"))
+
+    def read(index: int) -> dict[int, tuple[str, bool]]:
+        hints = "\n".join(f"{number}: {one_line(r['source_text'])}" for number, r in enumerate(groups[index], 1))
+        readings = parse_box_reply(ask(READ_BOXES_PROMPT + hints, "Read every box.", list(images[index])))
         if not readings:
             raise ValueError("看图模型没有按要求逐框回答")
-        for number, row in enumerate(group, 1):
-            text, unsure = readings.get(number, ("", False))
-            if not text.strip():
+        return readings
+
+    from core.prompt_cache import carry_meter
+
+    replaced = 0
+    failure: BaseException | None = None
+    with ThreadPoolExecutor(max_workers=min(len(groups), 4)) as pool:
+        # 账本和计数器随线程带过去（线程池不继承 ContextVar）
+        futures = [pool.submit(carry_meter(read), index) for index in range(len(groups))]
+        for group, future in zip(groups, futures):
+            try:
+                readings = future.result()
+            except Exception as exc:  # noqa: BLE001 - keep the groups that were read, report the first failure
+                logger.debug(f"[PDF] 看图读字有一组没读成：{exc!r}")
+                failure = failure or exc
                 continue
-            row["ocr_text"] = row["source_text"]
-            row["source_text"] = text.strip()
-            # 不再是「识别出来的」：按文字层的字一样判断要不要翻（core.pdf_vector.classify）
-            row["origin"] = "model_read"
-            if unsure:
-                row["model_read_unsure"] = True
-            replaced += 1
+            for number, row in enumerate(group, 1):
+                text, unsure = readings.get(number, ("", False))
+                if not text.strip():
+                    continue
+                row["ocr_text"] = row["source_text"]
+                row["source_text"] = text.strip()
+                # 不再是「识别出来的」：按文字层的字一样判断要不要翻（core.pdf_vector.classify）
+                row["origin"] = "model_read"
+                if unsure:
+                    row["model_read_unsure"] = True
+                replaced += 1
+    if failure is not None:
+        raise failure
     return replaced
 
 

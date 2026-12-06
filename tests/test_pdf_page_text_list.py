@@ -269,21 +269,22 @@ class ReadBoxesTests(unittest.TestCase):
             return json.dumps({"boxes": [{"id": n, "text": hint.split(": ")[1].replace("L1gne", "Ligne")}
                                          for n, hint in enumerate(hints, 1)]})
 
-        def times_out_on_the_second_group(instructions: str, _user: str, _images: list[Path]) -> str:
-            if asked:
+        def times_out_after_the_first_group(instructions: str, _user: str, _images: list[Path]) -> str:
+            if "L1gne 0" not in instructions:
                 raise TimeoutError("read timed out")
             return answer(instructions)
 
         with patch.object(ptl, "MAX_BOXES_PER_READ", 2):
             with self.assertRaises(TimeoutError):
-                ptl.read_boxes_with_model(rows, self.page_pdf, self.root / "read", times_out_on_the_second_group)
+                ptl.read_boxes_with_model(rows, self.page_pdf, self.root / "read", times_out_after_the_first_group)
+            # 答上来的那组照样换上
             self.assertEqual([r["origin"] for r in rows], ["model_read"] * 2 + ["ocr"] * 3)
             asked.clear()
             replaced = ptl.read_boxes_with_model(rows, self.page_pdf, self.root / "read2",
                                                  lambda instructions, _u, _i: answer(instructions))
-        # 换下一个模型时只读剩下的 3 行，分两次（2 + 1）
+        # 换下一个模型时只读剩下的 3 行，分两组（2 + 1）
         self.assertEqual(replaced, 3)
-        self.assertEqual(asked, [["1: L1gne 2", "2: L1gne 3"], ["1: L1gne 4"]])
+        self.assertEqual(sorted(asked), [["1: L1gne 2", "2: L1gne 3"], ["1: L1gne 4"]])
         self.assertEqual([r["source_text"] for r in rows], [f"Ligne {i}" for i in range(5)])
 
     def test_box_images_are_scaled_to_the_long_side(self) -> None:
