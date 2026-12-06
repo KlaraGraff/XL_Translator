@@ -1,0 +1,199 @@
+{
+ "case": "p1s.png:en",
+ "label": "old1",
+ "elapsed_s": 240.3,
+ "error": "",
+ "status": "success",
+ "review_status": "skipped",
+ "error_page": "",
+ "route_note": "",
+ "pairs": [
+  [
+   "混凝土抗压强度检测报告",
+   "Concrete Compressive Strength Test Report"
+  ],
+  [
+   "共1页 第1页",
+   "Total 1 page, Page 1"
+  ],
+  [
+   "报告编号：BG-2026-0418",
+   "Report No.: BG-2026-0418"
+  ],
+  [
+   "中建八局第三建设有限公司",
+   "China Construction Eighth Engineering Division Corp., Ltd."
+  ],
+  [
+   "委托单位",
+   "Client"
+  ],
+  [
+   "卡萨布兰卡物流园一期2#仓库",
+   "Casablanca Logistics Park Phase I Warehouse 2#"
+  ],
+  [
+   "工程名称",
+   "Project Name"
+  ],
+  [
+   "检测日期",
+   "Test Date"
+  ],
+  [
+   "检测依据",
+   "Test Basis"
+  ],
+  [
+   "标准养护（20±2）℃",
+   "Standard Curing (20±2)°C"
+  ],
+  [
+   "养护条件",
+   "Curing Conditions"
+  ],
+  [
+   "表面平整，无缺棱掉角",
+   "Smooth surface, with no chipped edges or corners"
+  ],
+  [
+   "样品状态",
+   "Sample Condition"
+  ],
+  [
+   "达到设计强度",
+   "Meets the design strength"
+  ],
+  [
+   "抗压强度",
+   "Compressive Strength"
+  ],
+  [
+   "试件尺寸",
+   "Specimen Dimensions"
+  ],
+  [
+   "龄期",
+   "Age (d)"
+  ],
+  [
+   "单项结论",
+   "Individual Conclusion"
+  ],
+  [
+   "设计强度等级",
+   "Design Strength Grade"
+  ],
+  [
+   "构件部位",
+   "Component Location"
+  ],
+  [
+   "序号",
+   "Serial No."
+  ],
+  [
+   "合格",
+   "Pass"
+  ],
+  [
+   "基础承台 CT-1",
+   "Foundation Pile Cap CT-1"
+  ],
+  [
+   "基础承台 CT-3",
+   "Foundation Pile Cap CT-3"
+  ],
+  [
+   "一层框架柱 KZ-2",
+   "1st-Floor Frame Column KZ-2"
+  ],
+  [
+   "不合格",
+   "Fail"
+  ],
+  [
+   "一层框架梁 KL-5",
+   "1st-Floor Frame Beam KL-5"
+  ],
+  [
+   "二层楼板 B-7",
+   "2nd-Floor Slab B-7"
+  ],
+  [
+   "仅供参考",
+   "For reference only"
+  ],
+  [
+   "剪力墙 Q-1",
+   "Shear Wall Q-1"
+  ],
+  [
+   "楼梯间平台",
+   "Staircase Landing"
+  ],
+  [
+   "后浇带",
+   "Post-Cast Strip"
+  ],
+  [
+   "检测结论：所检8组试件中，第4组（一层框架梁KL-5）未达到设计强度等级要求，建议对该构件进行钻芯法复检；第6组为7天龄",
+   "Test Conclusion: Of the 8 groups of specimens tested, Group 4 (first-floor frame beam KL-5) did not meet the design strength grade requirements. It is recommended that this component be retested using the core drilling method; Group 6 was a 7-day-age"
+  ],
+  [
+   "期试件，结果仅供参考，不作为验收依据。",
+   "Age specimens; results are for reference only and shall not be used as a basis for acceptance."
+  ],
+  [
+   "备注：1. 本报告未经本单位书面批准，不得部分复制。2. 对本报告有异议，应于收到报告之日起十五日内提出。3. 送样委托，仅对来",
+   "Remarks: 1. This report may not be reproduced in part without the written approval of this organization. 2. Any objection to this report shall be raised within fifteen days from the date of receipt of the report. 3. For samples submitted for testing, only the incoming samples are covered"
+  ],
+  [
+   "样负责。",
+   "specimen responsibility."
+  ],
+  [
+   "签发日期：2026-11-20",
+   "Date of Issue: 2026-11-20"
+  ],
+  [
+   "批准：张伟",
+   "Approved by: Zhang Wei"
+  ],
+  [
+   "审核：李秀英",
+   "Reviewed by: 李秀英"
+  ],
+  [
+   "检测：王建国",
+   "Tested by: Wang Jianguo"
+  ],
+  [
+   "检测专用章",
+   "Testing Seal"
+  ]
+ ],
+ "prompts": [
+  "Edit this document page image: produce the same page with all of its text translated into English. Return one complete full-page image.\nFollow these rules in priority order (an earlier rule wins over a later one):\n1. Fixed page geometry. Keep the orientation, aspect ratio, margins and scale. Every table, form field, row, column, cell border, line, drawing, symbol, image, logo, stamp, signature, header and footer stays in exactly the same place at the same size. Never mirror, reorder, crop, rotate, redesign, add or remove anything. The physical left-to-right order of columns and fields must stay exactly as in the source, even for right-to-left languages.\n2. Complete translation. Translate every piece of readable source-language text: titles, headings, paragraphs, labels, field names, table headers and cells, checkbox options, notes, footnotes, legends, drawing annotations, leader notes, title-block fields and small print. Translate each text from its own source text; never copy a neighbouring label or repeat a cell. After translation no source-language text may remain except the items in rule 4.\n3. Faithful meaning. Keep the full meaning, including leading qualifiers, negations, conditions, quantities and list numbering. Use the standard technical term a professional would use in this kind of document. Do not summarize, explain, or invent text. If some text is too blurry to read, leave it as it is instead of guessing.\n4. Keep exactly as in the source: numbers, units, dates, codes, reference and document numbers, standard numbers (such as GB/T 50081), grid and axis labels, part and model numbers, email addresses, phone numbers, URLs, checkbox marks and their checked state, signatures, logos, stamps and seals, and any text already in English. A cell that contains only such items stays unchanged. Keep names already written in Latin letters (companies, brands, people) unchanged. Names written in Chinese characters: for a Chinese target only convert the character form; for other targets write people's names in pinyin and translate company and project names. Keep units as written (kg stays kg).\n5. Fit and legibility. Put each translation inside its original text box or cell, in a similar font style, weight, colour and alignment. When the translation is longer, reduce the font size or wrap inside the same box rather than crossing borders or overlapping lines and other text. All text must be sharp, correctly spelled and made of complete, real characters; never draw garbled or made-up glyphs.\nBefore returning the image, compare it with the source: same layout, every text translated once, nothing duplicated, every number identical.\nLanguage: concise professional English as used in engineering, administrative and document-control documents. Headings, field names, table headers and labels use compact official wording and short noun phrases, not explanatory sentences.\nApproved translations: the page text below was already translated by a professional translator and checked. For every listed source text, write exactly the given English text in its place; do not translate it again, shorten it, or change its wording or numbers. Only text that is not listed is translated by you.\n混凝土抗压强度检测报告 => Concrete Compressive Strength Test Report\n共1页 第1页 => Total 1 page, Page 1\n报告编号：BG-2026-0418 => Report No.: BG-2026-0418\n中建八局第三建设有限公司 => China Construction Eighth Engineering Division Corp., Ltd.\n委托单位 => Client\n卡萨布兰卡物流园一期2#仓库 => Casablanca Logistics Park Phase I Warehouse 2#\n工程名称 => Project Name\n检测日期 => Test Date\n检测依据 => Test Basis\n标准养护（20±2）℃ => Standard Curing (20±2)°C\n养护条件 => Curing Conditions\n表面平整，无缺棱掉角 => Smooth surface, with no chipped edges or corners\n样品状态 => Sample Condition\n达到设计强度 => Meets the design strength\n抗压强度 => Compressive Strength\n试件尺寸 => Specimen Dimensions\n龄期 => Age (d)\n单项结论 => Individual Conclusion\n设计强度等级 => Design Strength Grade\n构件部位 => Component Location\n序号 => Serial No.\n合格 => Pass\n基础承台 CT-1 => Foundation Pile Cap CT-1\n基础承台 CT-3 => Foundation Pile Cap CT-3\n一层框架柱 KZ-2 => 1st-Floor Frame Column KZ-2\n不合格 => Fail\n一层框架梁 KL-5 => 1st-Floor Frame Beam KL-5\n二层楼板 B-7 => 2nd-Floor Slab B-7\n仅供参考 => For reference only\n剪力墙 Q-1 => Shear Wall Q-1\n楼梯间平台 => Staircase Landing\n后浇带 => Post-Cast Strip\n检测结论：所检8组试件中，第4组（一层框架梁KL-5）未达到设计强度等级要求，建议对该构件进行钻芯法复检；第6组为7天龄 => Test Conclusion: Of the 8 groups of specimens tested, Group 4 (first-floor frame beam KL-5) did not meet the design strength grade requirements. It is recommended that this component be retested using the core drilling method; Group 6 was a 7-day-age\n期试件，结果仅供参考，不作为验收依据。 => Age specimens; results are for reference only and shall not be used as a basis for acceptance.\n备注：1. 本报告未经本单位书面批准，不得部分复制。2. 对本报告有异议，应于收到报告之日起十五日内提出。3. 送样委托，仅对来 => Remarks: 1. This report may not be reproduced in part without the written approval of this organization. 2. Any objection to this report shall be raised within fifteen days from the date of receipt of the report. 3. For samples submitted for testing, only the incoming samples are covered\n样负责。 => specimen responsibility.\n签发日期：2026-11-20 => Date of Issue: 2026-11-20\n批准：张伟 => Approved by: Zhang Wei\n审核：李秀英 => Reviewed by: 李秀英\n检测：王建国 => Tested by: Wang Jianguo\n检测专用章 => Testing Seal"
+ ],
+ "log": [
+  "09:36:22 INFO 扫描到 0 个 PDF 文件、1 个图片文件",
+  "09:36:22 INFO 输出目录：in_翻译输出_20261206_093622",
+  "09:36:22 INFO 同时处理 20 页（按设置里指定的数量）",
+  "09:36:22 INFO 将同时生成高清 PDF 和压缩 PDF",
+  "09:36:23 INFO [p1s.png] 第 1 页已渲染",
+  "09:36:23 INFO [p1s.png] 第 1 页已提交图像生成",
+  "09:38:01 INFO [p1s.png] 第 1 页 记忆库中有 2 处文字对应按场景选用的词条，将随批附上候选译法，由模型结合文档说明选用",
+  "09:38:01 INFO [p1s.png] 第 1 页 记忆库：3 个词条将在句中出现时采用，翻译完成后核对",
+  "09:38:33 INFO [p1s.png] 第 1 页 记忆库：已自动保存 1 个短词在本文档场景中的译法，备注取自文档说明",
+  "09:38:33 INFO [p1s.png] 第 1 页 先读出 100 处文字（文本翻译模型），翻好 41 处，交给图像模型照着画",
+  "09:38:33 INFO [p1s.png] 第 1 页 当前模型仅支持固定尺寸输出，比例不符时将补充白边以保持原比例，不再重试。",
+  "09:38:33 INFO 正在等待 1 页生成结果，已等待 130 秒",
+  "09:39:03 INFO 正在等待 1 页生成结果，已等待 160 秒",
+  "09:39:33 INFO 正在等待 1 页生成结果，已等待 190 秒",
+  "09:40:04 INFO 正在等待 1 页生成结果，已等待 221 秒",
+  "09:40:23 OK [p1s.png] 第 1 页 生成成功，用时 109.9 秒",
+  "09:40:23 OK [p1s.png] 已生成译图：p1s_英文.png",
+  "09:40:23 INFO 已写入翻译报告：pdf_translation_report.md"
+ ]
+}

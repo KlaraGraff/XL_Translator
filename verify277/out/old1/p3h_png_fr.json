@@ -1,0 +1,157 @@
+{
+ "case": "p3h.png:fr",
+ "label": "old1",
+ "elapsed_s": 263.7,
+ "error": "",
+ "status": "success",
+ "review_status": "skipped",
+ "error_page": "",
+ "route_note": "",
+ "pairs": [
+  [
+   "电缆沟800×1000，盖板为",
+   "Caniveau à câbles 800×1000, le couvercle est en"
+  ],
+  [
+   "花纹钢板δ=6",
+   "Tôle striée δ=6"
+  ],
+  [
+   "低压配电室",
+   "Local de distribution basse tension"
+  ],
+  [
+   "高压配电室",
+   "Salle de distribution haute tension"
+  ],
+  [
+   "变压器基础，详见结施-05",
+   "Socle du transformateur, voir le plan de structure 结施-05"
+  ],
+  [
+   "变压器室",
+   "Local transformateur"
+  ],
+  [
+   "室内地坪±0.000",
+   "Niveau du sol intérieur ±0.000"
+  ],
+  [
+   "室外地坪-0.450",
+   "Niveau du sol extérieur -0.450"
+  ],
+  [
+   "卫生间",
+   "Toilettes"
+  ],
+  [
+   "值班室",
+   "Salle de garde"
+  ],
+  [
+   "说明：",
+   "Notes :"
+  ],
+  [
+   "电施02",
+   "Électricité 02"
+  ],
+  [
+   "图号",
+   "N° de plan"
+  ],
+  [
+   "摩洛哥光伏电站升压站",
+   "Poste élévateur de la centrale photovoltaïque du Maroc"
+  ],
+  [
+   "一层平面图1:100",
+   "Plan du rez-de-chaussée 1:100"
+  ],
+  [
+   "工程名称",
+   "Nom du projet"
+  ],
+  [
+   "1. 本图尺寸以毫米计，标高以米计。",
+   "1. Les dimensions du présent plan sont en millimètres et les altitudes en mètres."
+  ],
+  [
+   "2. 配电室门均向外开启，变压器室门为甲级防火门。",
+   "2. Les portes du local électrique s’ouvrent toutes vers l’extérieur ; la porte du local transformateur est coupe-feu de degré 1."
+  ],
+  [
+   "比例",
+   "Échelle"
+  ],
+  [
+   "配电房一层平面图",
+   "Plan du rez-de-chaussée du local de distribution électrique"
+  ],
+  [
+   "图名",
+   "Titre du plan"
+  ],
+  [
+   "3. 墙体采用240厚MU10烧结砖，M7.5混合砂浆砌筑。",
+   "3. Les murs sont maçonnés en briques pleines cuites MU10 de 240 d’épaisseur, avec du mortier bâtard M7.5."
+  ],
+  [
+   "日期",
+   "Date"
+  ],
+  [
+   "周明",
+   "Zhou Ming"
+  ],
+  [
+   "4. 电缆沟内做防水处理，沟底坡度0.5%坡向集水坑",
+   "4. Le caniveau à câbles doit être étanchéifié ; la pente du fond du caniveau est de 0.5% vers le puisard."
+  ],
+  [
+   "设计",
+   "Conception"
+  ],
+  [
+   "郑国庆",
+   "Zheng Guoqing"
+  ],
+  [
+   "5. 未注明之处按国家现行规范施工。",
+   "5. Pour les éléments non spécifiés, appliquer les normes nationales en vigueur."
+  ],
+  [
+   "审核",
+   "Visa"
+  ],
+  [
+   "美芳",
+   "Mei Fang"
+  ],
+  [
+   "校对",
+   "Vérification"
+  ]
+ ],
+ "prompts": [
+  "Edit this document page image: produce the same page with all of its text translated into French. Return one complete full-page image.\nFollow these rules in priority order (an earlier rule wins over a later one):\n1. Fixed page geometry. Keep the orientation, aspect ratio, margins and scale. Every table, form field, row, column, cell border, line, drawing, symbol, image, logo, stamp, signature, header and footer stays in exactly the same place at the same size. Never mirror, reorder, crop, rotate, redesign, add or remove anything. The physical left-to-right order of columns and fields must stay exactly as in the source, even for right-to-left languages.\n2. Complete translation. Translate every piece of readable source-language text: titles, headings, paragraphs, labels, field names, table headers and cells, checkbox options, notes, footnotes, legends, drawing annotations, leader notes, title-block fields and small print. Translate each text from its own source text; never copy a neighbouring label or repeat a cell. After translation no source-language text may remain except the items in rule 4.\n3. Faithful meaning. Keep the full meaning, including leading qualifiers, negations, conditions, quantities and list numbering. Use the standard technical term a professional would use in this kind of document. Do not summarize, explain, or invent text. If some text is too blurry to read, leave it as it is instead of guessing.\n4. Keep exactly as in the source: numbers, units, dates, codes, reference and document numbers, standard numbers (such as GB/T 50081), grid and axis labels, part and model numbers, email addresses, phone numbers, URLs, checkbox marks and their checked state, signatures, logos, stamps and seals, and any text already in French. A cell that contains only such items stays unchanged. Keep names already written in Latin letters (companies, brands, people) unchanged. Names written in Chinese characters: for a Chinese target only convert the character form; for other targets write people's names in pinyin and translate company and project names. Keep units as written (kg stays kg).\n5. Fit and legibility. Put each translation inside its original text box or cell, in a similar font style, weight, colour and alignment. When the translation is longer, reduce the font size or wrap inside the same box rather than crossing borders or overlapping lines and other text. All text must be sharp, correctly spelled and made of complete, real characters; never draw garbled or made-up glyphs.\nBefore returning the image, compare it with the source: same layout, every text translated once, nothing duplicated, every number identical.\nLanguage: concise professional French as used in engineering, administrative and document-control documents. Use compact official French labels and standard short forms when space is tight; keep correct accents (é, è, à, ç) and French typography; avoid long clauses that would overflow the boxes.\nApproved translations: the page text below was already translated by a professional translator and checked. For every listed source text, write exactly the given French text in its place; do not translate it again, shorten it, or change its wording or numbers. Only text that is not listed is translated by you.\n电缆沟800×1000，盖板为 => Caniveau à câbles 800×1000, le couvercle est en\n花纹钢板δ=6 => Tôle striée δ=6\n低压配电室 => Local de distribution basse tension\n高压配电室 => Salle de distribution haute tension\n变压器基础，详见结施-05 => Socle du transformateur, voir le plan de structure 结施-05\n变压器室 => Local transformateur\n室内地坪±0.000 => Niveau du sol intérieur ±0.000\n室外地坪-0.450 => Niveau du sol extérieur -0.450\n卫生间 => Toilettes\n值班室 => Salle de garde\n说明： => Notes :\n电施02 => Électricité 02\n图号 => N° de plan\n摩洛哥光伏电站升压站 => Poste élévateur de la centrale photovoltaïque du Maroc\n一层平面图1:100 => Plan du rez-de-chaussée 1:100\n工程名称 => Nom du projet\n1. 本图尺寸以毫米计，标高以米计。 => 1. Les dimensions du présent plan sont en millimètres et les altitudes en mètres.\n2. 配电室门均向外开启，变压器室门为甲级防火门。 => 2. Les portes du local électrique s’ouvrent toutes vers l’extérieur ; la porte du local transformateur est coupe-feu de degré 1.\n比例 => Échelle\n配电房一层平面图 => Plan du rez-de-chaussée du local de distribution électrique\n图名 => Titre du plan\n3. 墙体采用240厚MU10烧结砖，M7.5混合砂浆砌筑。 => 3. Les murs sont maçonnés en briques pleines cuites MU10 de 240 d’épaisseur, avec du mortier bâtard M7.5.\n日期 => Date\n周明 => Zhou Ming\n4. 电缆沟内做防水处理，沟底坡度0.5%坡向集水坑 => 4. Le caniveau à câbles doit être étanchéifié ; la pente du fond du caniveau est de 0.5% vers le puisard.\n设计 => Conception\n郑国庆 => Zheng Guoqing\n5. 未注明之处按国家现行规范施工。 => 5. Pour les éléments non spécifiés, appliquer les normes nationales en vigueur.\n审核 => Visa\n美芳 => Mei Fang\n校对 => Vérification"
+ ],
+ "log": [
+  "09:23:04 INFO 扫描到 0 个 PDF 文件、1 个图片文件",
+  "09:23:04 INFO 输出目录：in_翻译输出_20261206_092304",
+  "09:23:04 INFO 同时处理 20 页（按设置里指定的数量）",
+  "09:23:04 INFO 将同时生成高清 PDF 和压缩 PDF",
+  "09:23:04 INFO [p3h.png] 第 1 页已渲染",
+  "09:23:04 INFO [p3h.png] 第 1 页已提交图像生成",
+  "09:25:47 INFO [p3h.png] 第 1 页 记忆库：已自动保存 10 个短词在本文档场景中的译法，备注取自文档说明",
+  "09:25:47 INFO [p3h.png] 第 1 页 先读出 45 处文字（文本翻译模型），翻好 31 处，交给图像模型照着画",
+  "09:25:47 INFO [p3h.png] 第 1 页 当前模型仅支持固定尺寸输出，比例不符时将补充白边以保持原比例，不再重试。",
+  "09:25:48 INFO 正在等待 1 页生成结果，已等待 163 秒",
+  "09:26:18 INFO 正在等待 1 页生成结果，已等待 193 秒",
+  "09:26:48 INFO 正在等待 1 页生成结果，已等待 223 秒",
+  "09:27:18 INFO 正在等待 1 页生成结果，已等待 254 秒",
+  "09:27:28 OK [p3h.png] 第 1 页 生成成功，用时 100.5 秒",
+  "09:27:28 OK [p3h.png] 已生成译图：p3h_法文.png",
+  "09:27:28 INFO 已写入翻译报告：pdf_translation_report.md"
+ ]
+}
