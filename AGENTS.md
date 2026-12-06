@@ -94,6 +94,20 @@ Type errors (maple, 2026-11-02):
   The project has about 700 old ones; fix them in files you touch when it is cheap. A real false positive gets
   `# pyright: ignore[<rule>]` on that line. Run it locally with `python scripts/check_type_errors.py origin/main`.
 
+### How a PR gets into main: the merge queue (2026-12-06)
+
+The repository lives at `OA-Creation/XL_Translator` and `main` is protected by the ruleset `protect-main` with a merge
+queue. Nobody pushes to `main` directly any more, and nobody merges a PR with the plain merge button or `pulls/{n}/merge`.
+- On a PR the fast checks run (Python, real model, Windows file names, UI TypeScript). The slow UI text fit runs only in
+  the queue. The single required check is the summary job `CI passed`.
+- When a PR is ready under the rules above, put it in the queue:
+  `gh api -X PUT repos/OA-Creation/XL_Translator/pulls/{n}/ccr/auto_merge -f merge_method=squash`.
+  GitHub waits for the PR's checks, adds it to the queue, tests it on top of the latest `main` together with the PRs ahead
+  of it, and merges (squash) only if that combined result passes. No need to merge `main` into the branch first.
+- If the queue removes the PR (checks failed on the combined result), fix it on the branch and enable auto-merge again.
+- Threads whose session still points at the old `KlaraGraff/XL_Translator` address can `git push`, but must ask the
+  thread on the new address to open PRs, read checks and queue merges.
+
 ## 3. Where code goes
 
 ### Translation steps
