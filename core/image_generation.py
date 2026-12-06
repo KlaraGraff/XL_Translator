@@ -142,8 +142,12 @@ class ImageGenerationClient(Protocol):
         model_config: EffectiveModelConfig,
         review_feedback: str | None = None,
         document_context: str | None = None,
+        page_translations: list[tuple[str, str]] | None = None,
     ) -> bytes:
-        """Return PNG/JPEG/WebP bytes for one translated page."""
+        """Return PNG/JPEG/WebP bytes for one translated page.
+
+        ``page_translations``: this page's text already translated by the text model
+        (core/pdf_page_text_list.py); the image model draws it as given."""
 
 
 @dataclass(frozen=True)
@@ -169,6 +173,7 @@ class OpenAICompatibleImageGenerationClient:
         model_config: EffectiveModelConfig,
         review_feedback: str | None = None,
         document_context: str | None = None,
+        page_translations: list[tuple[str, str]] | None = None,
     ) -> bytes:
         if not provider_supports_capability(model_config.provider, "image"):
             raise ImageModelUnavailableError(
@@ -189,6 +194,7 @@ class OpenAICompatibleImageGenerationClient:
                 model_config=model_config,
                 review_feedback=review_feedback,
                 document_context=document_context,
+                page_translations=page_translations,
                 base_url=base_url,
             )
 
@@ -202,12 +208,14 @@ class OpenAICompatibleImageGenerationClient:
         review_feedback: str | None,
         document_context: str | None,
         base_url: str,
+        page_translations: list[tuple[str, str]] | None = None,
     ) -> bytes:
         prompt = build_pdf_image_translation_prompt(
             target_language,
             target_lang_code=target_lang_code,
             review_feedback=review_feedback,
             document_context=document_context,
+            page_translations=page_translations,
         )
         method = image_generation_method(model_config.provider, base_url)
         if method == "siliconflow":
@@ -257,7 +265,9 @@ class OpenAICompatibleImageGenerationClient:
                 raise ImageModelUnavailableError(str(exc)) from exc
             raise
 
-        image_bytes = _extract_image_bytes(response_payload)
+        image_bytes = _extract_image_bytes(response_payload) or _download_first_image(
+            response_payload, timeout_seconds=self.timeout_seconds
+        )
         if not image_bytes:
             raise ImageResponseWithoutImage(
                 "图像生成接口已响应，但没有返回可用图片。",
@@ -334,7 +344,9 @@ def _generate_page_with_images_edit(
             raise ImageModelUnavailableError(str(exc)) from exc
         raise
 
-    image_bytes = _extract_image_bytes(response_payload)
+    image_bytes = _extract_image_bytes(response_payload) or _download_first_image(
+        response_payload, timeout_seconds=timeout_seconds
+    )
     if not image_bytes:
         raise ImageResponseWithoutImage(
             "图像编辑接口已响应，但没有返回可用图片。",
@@ -397,6 +409,28 @@ def _generate_page_with_siliconflow(
             summary=summarize_payload(response_payload),
         )
     return image_bytes
+
+
+def _download_first_image(payload: Any, *, timeout_seconds: float) -> bytes:
+    """接口只给了图片链接（``data[].url``）时去下载它；没有链接或下载到的不是图片就返回空。
+
+    有的中转站对 ``/images/edits`` 也只回链接不回 base64，图已经画好、也已计费，
+    当成「没有图」去重试等于白付一次钱。链接是带签名的临时地址，不带密钥去取。
+    """
+    image_url = _first_image_url(payload)
+    if not image_url:
+        return b""
+    with system_proxy.http_client(timeout=timeout_seconds) as client:
+        download = client.get(image_url)
+        download.raise_for_status()
+        content = download.content
+    return content if _is_image_bytes(content) else b""
+
+
+def _is_image_bytes(content: bytes) -> bool:
+    return content.startswith((b"\x89PNG\r\n\x1a\n", b"\xff\xd8\xff", b"GIF8")) or (
+        content[:4] == b"RIFF" and content[8:12] == b"WEBP"
+    )
 
 
 def _first_image_url(payload: Any) -> str:
@@ -481,22 +515,35 @@ def build_pdf_image_translation_prompt(
     target_lang_code: str | None = None,
     review_feedback: str | None = None,
     document_context: str | None = None,
+    page_translations: list[tuple[str, str]] | None = None,
 ) -> str:
-    prompt = " ".join(
-        (
-            PDF_IMAGE_TRANSLATION_BASE_PROMPT.format(target_language=target_language),
-            _pdf_image_translation_language_rule(
-                target_language,
-                target_lang_code=target_lang_code,
-            ),
+    if page_translations:
+        # 这一页的字已由文本翻译模型翻好：图像模型照着清单画（#277，core/pdf_image_list_prompt.py）。
+        from core.pdf_image_list_prompt import build_list_prompt
+
+        prompt = build_list_prompt(
+            target_language,
+            _normalized_target_code(target_lang_code),
+            page_translations,
         )
-    ).strip()
+    else:
+        prompt = " ".join(
+            (
+                PDF_IMAGE_TRANSLATION_BASE_PROMPT.format(target_language=target_language),
+                _pdf_image_translation_language_rule(
+                    target_language,
+                    target_lang_code=target_lang_code,
+                ),
+            )
+        ).strip()
+    # 有清单时提示词按行写，清单最后一行后面要换行，说明和审核意见才不会接到清单那一行上。
+    sep = "\n" if page_translations else " "
     context = str(document_context or "").strip()
     if context:
         # 「自动识别场景」翻译前读过整份 PDF 的文字层写的说明：单独一页上的「甲」「FM」
         # 该按什么意思译，靠它。
         prompt = (
-            f"{prompt} Document context, summarized from the whole document's text before "
+            f"{prompt}{sep}Document context, summarized from the whole document's text before "
             "translation; use it to interpret terms, single characters and abbreviations "
             f"on this page:\n{context}"
         )
@@ -504,11 +551,19 @@ def build_pdf_image_translation_prompt(
     if not feedback:
         return prompt
     return (
-        f"{prompt} Previous candidate review found blocking issues. Regenerate the full "
+        f"{prompt}{sep}Previous candidate review found blocking issues. Regenerate the full "
         "page from the original source image, using the original page as the source of "
         "truth. Fix only these issues and preserve every correct existing element:\n"
         f"{feedback}"
     )
+
+
+def _normalized_target_code(target_lang_code: str | None) -> str:
+    """目标语言代码小写；繁体的各种写法（zh-TW、zh_Hant……）归成 zh_hant。"""
+    normalized_code = str(target_lang_code or "").strip().lower()
+    if is_traditional_chinese(normalized_code):
+        normalized_code = TRADITIONAL_CHINESE
+    return normalized_code
 
 
 def _pdf_image_translation_language_rule(
@@ -516,9 +571,7 @@ def _pdf_image_translation_language_rule(
     *,
     target_lang_code: str | None = None,
 ) -> str:
-    normalized_code = str(target_lang_code or "").strip().lower()
-    if is_traditional_chinese(normalized_code):
-        normalized_code = TRADITIONAL_CHINESE
+    normalized_code = _normalized_target_code(target_lang_code)
     rule = PDF_IMAGE_TRANSLATION_LANGUAGE_RULES.get(normalized_code)
     if rule:
         return rule

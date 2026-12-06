@@ -233,6 +233,58 @@ class ImageGenerationTests(unittest.TestCase):
         self.assertNotIn("n", fake_client.post_calls[1]["data"])
         self.assertNotIn("output_format", fake_client.post_calls[1]["data"])
 
+    def test_gpt_image_edit_downloads_url_only_reply(self) -> None:
+        # 有的中转站对 /images/edits 只回 data[].url：图已画好、已计费，要下载下来，
+        # 不能当成「没有图」去重试（重试等于再付一次钱）。下载不带密钥。
+        with tempfile.TemporaryDirectory() as tmp:
+            source = Path(tmp) / "page.png"
+            Image.new("RGB", (1200, 1600), "white").save(source, format="PNG")
+            output = Path(tmp) / "out.png"
+            Image.new("RGB", (1200, 1600), "white").save(output, format="PNG")
+            expected_bytes = output.read_bytes()
+            fake_client = _FakeImageEditClient(
+                [_FakeImageEditResponse({"data": [{"url": "https://files.example/x.png?sig=1"}]})]
+            )
+            gets: list[tuple[str, object]] = []
+
+            def fake_get(url, headers=None):
+                gets.append((url, headers))
+                return httpx.Response(200, content=expected_bytes, request=httpx.Request("GET", url))
+
+            fake_client.get = fake_get  # type: ignore[attr-defined]
+            with patch("core.image_generation.httpx.Client", autospec=True, return_value=fake_client):
+                image_bytes = OpenAICompatibleImageGenerationClient().generate_page(
+                    source_image_path=source,
+                    target_language="中文",
+                    target_lang_code="zh",
+                    model_config=_image_model_config(),
+                )
+
+        self.assertEqual(image_bytes, expected_bytes)
+        self.assertEqual(len(fake_client.post_calls), 1)
+        self.assertEqual(gets, [("https://files.example/x.png?sig=1", None)])
+
+    def test_gpt_image_edit_url_that_is_not_an_image_counts_as_no_image(self) -> None:
+        from core.raw_error_digest import ImageResponseWithoutImage
+
+        with tempfile.TemporaryDirectory() as tmp:
+            source = Path(tmp) / "page.png"
+            Image.new("RGB", (1200, 1600), "white").save(source, format="PNG")
+            fake_client = _FakeImageEditClient(
+                [_FakeImageEditResponse({"data": [{"url": "https://files.example/x.png"}]})]
+            )
+            fake_client.get = lambda url, headers=None: httpx.Response(  # type: ignore[attr-defined]
+                200, content=b"<html>expired</html>", request=httpx.Request("GET", url)
+            )
+            with patch("core.image_generation.httpx.Client", autospec=True, return_value=fake_client):
+                with self.assertRaises(ImageResponseWithoutImage):
+                    OpenAICompatibleImageGenerationClient().generate_page(
+                        source_image_path=source,
+                        target_language="中文",
+                        target_lang_code="zh",
+                        model_config=_image_model_config(),
+                    )
+
     def test_gpt_image_edit_error_includes_response_body_after_fallbacks(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
             source = Path(tmp) / "page.png"

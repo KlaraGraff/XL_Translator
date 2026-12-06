@@ -62,6 +62,7 @@
 | `core/pptx_charts.py`、`core/pptx_smartart.py`、`core/office_graphics.py`、`core/xlsx_charts.py`、`core/word_charts.py` | 图表和 SmartArt 的取字、写回：PPT、Word、Excel 共用前两个（包的读法是 `core/opc_package.py` 的 `OpcParts`）；`core/office_graphics.py` 在 Word、Excel 里找到它们，`core/xlsx_charts.py` 是 Excel 那一段（缓存跟着格子的译文），`core/word_charts.py` 是 Word 那一段（正文保存后再改图表部件）。内部开关 `office_charts` |
 | `core/pdf_image_translation.py` | PDF 与图片执行器（按页出图、复核、单页重跑） |
 | `core/pdf_inplace_pages.py` / `pdf_image_generation.py` / `pdf_page_actions.py` | PDF 执行器的三块：原位替换逐页、生图与审图尝试、单页重译与换回 |
+| `core/pdf_page_text_list.py` / `pdf_image_list_prompt.py` | 整页图像翻译前先读准这一页的字（文字层；扫描页本地识别定位、看图模型逐框读）、走统一核心翻好，「原文 => 译文」清单写进图像模型的提示词（#277，固定步骤，没有开关） |
 | `core/pdf_reflow_core.py` | PDF 段落重排（BabelDOC）的页接统一核心（开关 `pdf_reflow_core`）：先取段、按文件走核心、再拿定稿排版；调用在 `core/pdf_babeldoc_pages.py` |
 | `core/cad_task_runner.py` + `core/cad_translation.py` + `api/cad_plugin.py` | CAD 执行器、DWG/DXF 处理、外部 CAD 插件探测 |
 | `core/tm_manager.py`、`tm_hygiene.py`、`tm_cleaner.py`、`tm_fuzzy.py` | 翻译记忆库：查询、入库前清洗、AI 清洗、相似句当参考（Q8 实验，开关 `tm_fuzzy_examples` 默认关） |
@@ -386,7 +387,7 @@ status | stop`（源码里 `./.venv/bin/python3 -m cli …`）。`scripts/launch
   |---|---|---|---|
   | 按文件 `FILE` | `pipeline.py` `CoreFlow` | `job.py` `FileJob` | 格式适配器：PPT、文本、字幕、用户装的扩展（`core/adapter_runner.py`） |
   | 整个任务 `TASK` | `task_flow.py` `TaskCoreFlow` | `task_job.py` `TaskJob` | Excel（`TaskRunner._run_core_translation`）、Word（`WordTaskRunner._run`） |
-  | 每页 `PAGE` | `page_flow.py` `PageCoreFlow` | `page_job.py` `PageJob` | PDF 原位替换（`core/pdf_vector/classify.py`） |
+  | 每页 `PAGE` | `page_flow.py` `PageCoreFlow` | `page_job.py` `PageJob` | PDF 原位替换（`core/pdf_vector/classify.py`）；整页图像翻译出图前先翻文字（`core/pdf_page_text_list.py`） |
   | 每张图纸 `DRAWING` | `drawing_flow.py` `DrawingCoreFlow` | `drawing_job.py` `DrawingJob` | CAD（`core/cad_translation.py`） |
 
 - **工序的实现**在 `rules_text.py` / `rules_units.py`（按文件）、`rules_task.py`、`rules_page.py`、`rules_drawing.py`。

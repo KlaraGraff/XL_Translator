@@ -1,0 +1,641 @@
+"""整页图像翻译前先读字、翻好，「原文 => 译文」清单交给图像模型照着画（#277，core/pdf_page_text_list.py）。
+
+全部用假模型：文本翻译是按原文给译文的函数，看图读字是固定回答，图像模型只记下收到的参数。
+"""
+
+from __future__ import annotations
+
+import io
+import json
+import tempfile
+import unittest
+from pathlib import Path
+from types import SimpleNamespace
+from unittest.mock import patch
+
+from PIL import Image
+
+from core import pdf_page_text_list as ptl
+from core.image_generation import (
+    PDF_IMAGE_TRANSLATION_BASE_PROMPT,
+    _pdf_image_translation_language_rule,
+    build_pdf_image_translation_prompt,
+)
+from core.model_roles import SOURCE_INDEPENDENT
+from core.pdf_image_list_prompt import LIST_LANGUAGE_RULES, LIST_SECTION, build_list_prompt, one_line
+from core.pdf_image_translation import (
+    SOURCE_TYPE_IMAGE,
+    SOURCE_TYPE_PDF,
+    PdfFileItem,
+    PdfImageTranslationRunner,
+    PdfPageRecord,
+)
+from core.pdf_review import PdfReviewModelUnavailableError
+from core.pdf_vector import InplaceHooks
+from settings import AppSettings
+
+try:
+    import fitz  # noqa: F401  (「PDF 处理组件」里的 PyMuPDF：读页面、画框要用)
+
+    HAVE_FITZ = True
+except ImportError:  # pragma: no cover - requirements-test.txt 装了它
+    HAVE_FITZ = False
+
+
+def _pdf_with_text(lines: list[str]) -> bytes:
+    """一页带文字层的最小 PDF（Helvetica，ASCII，612×792 pt）。"""
+    content = "BT /F1 12 Tf 72 720 Td 14 TL " + " ".join(f"({line}) Tj T*" for line in lines) + " ET"
+    objects = [
+        "<< /Type /Catalog /Pages 2 0 R >>",
+        "<< /Type /Pages /Kids [3 0 R] /Count 1 >>",
+        "<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Contents 4 0 R "
+        "/Resources << /Font << /F1 5 0 R >> >> >>",
+        f"<< /Length {len(content)} >>\nstream\n{content}\nendstream",
+        "<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>",
+    ]
+    out = b"%PDF-1.4\n"
+    offsets = []
+    for number, body in enumerate(objects, start=1):
+        offsets.append(len(out))
+        out += f"{number} 0 obj\n{body}\nendobj\n".encode("latin-1")
+    xref = len(out)
+    out += f"xref\n0 {len(objects) + 1}\n0000000000 65535 f \n".encode("latin-1")
+    out += "".join(f"{offset:010d} 00000 n \n" for offset in offsets).encode("latin-1")
+    out += f"trailer\n<< /Size {len(objects) + 1} /Root 1 0 R >>\nstartxref\n{xref}\n%%EOF\n".encode("latin-1")
+    return out
+
+
+def _png_bytes(width: int, height: int) -> bytes:
+    buffer = io.BytesIO()
+    Image.new("RGB", (width, height), "white").save(buffer, format="PNG")
+    return buffer.getvalue()
+
+
+def _settings(root: Path, target: str = "zh") -> AppSettings:
+    settings = AppSettings(target_lang=target)
+    settings.pdf.translation_route = "image"
+    settings.pdf.target_lang = target
+    settings.pdf.review_enabled = False
+    settings.output.use_custom_output_dir = True
+    settings.output.custom_output_dir = str(root / "out")
+    settings.pdf.page_generation_concurrency = 1
+    settings.image_model_role.source_role = SOURCE_INDEPENDENT
+    settings.image_model_role.cloud_provider = "custom_openai"
+    settings.image_model_role.cloud_model = "image-model"
+    settings.image_model_role.cloud_base_url = "https://images.example/v1"
+    return settings
+
+
+class _Translator:
+    """按原文给译文的假文本翻译模型，记下每次送来的原文。"""
+
+    def __init__(self, answers: dict[str, str] | None = None, *, fail: bool = False) -> None:
+        self.answers = dict(answers or {})
+        self.fail = fail
+        self.calls: list[list[str]] = []
+
+    def __call__(self, texts, prompt, **_extra):
+        self.calls.append(list(texts))
+        if self.fail:
+            raise RuntimeError("HTTP 503 upstream busy")
+        return {t: self.answers.get(t, f"译文{len(self.calls)}-{t}") for t in texts}
+
+
+class _RecordingImageClient:
+    def __init__(self, image_bytes: bytes) -> None:
+        self.image_bytes = image_bytes
+        self.kwargs: list[dict] = []
+
+    def generate_page(self, **kwargs):
+        self.kwargs.append(kwargs)
+        return self.image_bytes
+
+
+def _runner(root: Path, source: Path, *, hooks=None, inplace_hooks=None, image_client=None,
+            target: str = "zh") -> PdfImageTranslationRunner:
+    return PdfImageTranslationRunner(
+        [PdfFileItem(path=source, name=source.stem, size_kb=1.0, page_count=1)],
+        _settings(root, target),
+        source_root=root,
+        image_client=image_client or _RecordingImageClient(_png_bytes(1224, 1584)),
+        task_logger_enabled=False,
+        inplace_hooks=inplace_hooks,
+        page_text_hooks=hooks,
+    )
+
+
+class ListPromptTests(unittest.TestCase):
+    def test_without_a_list_the_old_prompt_is_unchanged(self) -> None:
+        for code, name in (("en", "English"), ("zh", "Simplified Chinese"), ("zh-TW", "Traditional Chinese"),
+                           ("ar", "Arabic"), ("de", "German")):
+            old = " ".join((
+                PDF_IMAGE_TRANSLATION_BASE_PROMPT.format(target_language=name),
+                _pdf_image_translation_language_rule(name, target_lang_code=code),
+            )).strip()
+            self.assertEqual(build_pdf_image_translation_prompt(name, target_lang_code=code), old)
+            self.assertEqual(build_pdf_image_translation_prompt(name, target_lang_code=code, page_translations=[]), old)
+            self.assertEqual(
+                build_pdf_image_translation_prompt(name, target_lang_code=code, document_context="门窗图。"),
+                f"{old} Document context, summarized from the whole document's text before translation; use it "
+                "to interpret terms, single characters and abbreviations on this page:\n门窗图。",
+            )
+
+    def test_list_prompt_carries_rules_and_one_line_per_text(self) -> None:
+        prompt = build_pdf_image_translation_prompt(
+            "简体中文", target_lang_code="zh",
+            page_translations=[("FIRE DOOR\nSCHEDULE", "防火门\n明细表"), ("Class A", "甲级")],
+        )
+        self.assertIn("all of its text translated into Simplified Chinese", prompt)
+        self.assertIn(LIST_LANGUAGE_RULES["zh"], prompt)
+        self.assertIn(LIST_SECTION.format(lang="Simplified Chinese"), prompt)
+        self.assertTrue(prompt.endswith("\nFIRE DOOR SCHEDULE => 防火门明细表\nClass A => 甲级"), prompt[-200:])
+        # 旧提示词的句子不再出现
+        self.assertNotIn(PDF_IMAGE_TRANSLATION_BASE_PROMPT.format(target_language="简体中文"), prompt)
+
+    def test_traditional_codes_use_the_traditional_rule(self) -> None:
+        for code in ("zh-TW", "zh_Hant", "zh-hant"):
+            prompt = build_pdf_image_translation_prompt("繁體中文", target_lang_code=code,
+                                                        page_translations=[("门", "門")])
+            self.assertIn(LIST_LANGUAGE_RULES["zh_hant"], prompt)
+            self.assertIn("translated into Traditional Chinese", prompt)
+
+    def test_other_languages_use_the_display_name(self) -> None:
+        prompt = build_list_prompt("German", "de", [("出口", "Ausgang")])
+        self.assertIn("translated into German", prompt)
+        self.assertIn("Language: use natural, concise German", prompt)
+        self.assertTrue(prompt.endswith("\n出口 => Ausgang"))
+
+    def test_context_and_review_feedback_start_on_their_own_lines(self) -> None:
+        prompt = build_pdf_image_translation_prompt(
+            "English", target_lang_code="en", page_translations=[("出口", "Exit")],
+            document_context="Door schedule.", review_feedback="Row 3 is missing.",
+        )
+        self.assertIn("\n出口 => Exit\nDocument context, summarized", prompt)
+        self.assertIn("\nDoor schedule.\nPrevious candidate review found blocking issues.", prompt)
+        self.assertTrue(prompt.endswith("Row 3 is missing."))
+
+    def test_one_line_joins_cjk_without_spaces(self) -> None:
+        self.assertEqual(one_line("防火\n门"), "防火门")
+        self.assertEqual(one_line("FIRE\n DOOR \n\n"), "FIRE DOOR")
+        self.assertEqual(one_line("Class\n甲级"), "Class 甲级")
+
+
+class BoxReplyTests(unittest.TestCase):
+    def test_reply_in_a_code_fence_is_read(self) -> None:
+        reply = '```json\n{"boxes": [{"id": 1, "text": "Porte", "unsure": false}, {"id": "2", "text": "Sortie", ' \
+                '"unsure": true}, {"id": "x", "text": "?"}, "junk"]}\n```'
+        self.assertEqual(ptl.parse_box_reply(reply), {1: ("Porte", False), 2: ("Sortie", True)})
+
+    def test_a_bare_list_is_read(self) -> None:
+        self.assertEqual(ptl.parse_box_reply('[{"id": 3, "text": "Mur"}]'), {3: ("Mur", False)})
+
+    def test_text_that_is_not_json_gives_nothing(self) -> None:
+        self.assertEqual(ptl.parse_box_reply("I cannot read this page."), {})
+        self.assertEqual(ptl.parse_box_reply(""), {})
+
+
+def _ocr_row(text: str, box: tuple[int, int, int, int], **extra) -> dict:
+    return {"source_text": text, "origin": "ocr", "engine": "ppocr", "ocr_score": 0.8,
+            "display_box": list(box), "display_rotation": 0, **extra}
+
+
+@unittest.skipUnless(HAVE_FITZ, "需要 PyMuPDF")
+class ReadBoxesTests(unittest.TestCase):
+    def setUp(self) -> None:
+        temporary = tempfile.TemporaryDirectory()
+        self.addCleanup(temporary.cleanup)
+        self.root = Path(temporary.name)
+        self.page_pdf = self.root / "page.pdf"
+        self.page_pdf.write_bytes(_pdf_with_text(["Porte coupe-feu"]))
+
+    def test_only_recognised_lines_are_sent_and_replaced(self) -> None:
+        rows = [
+            {"source_text": "Porte coupe-feu", "origin": "native", "display_box": [200, 200, 600, 240]},
+            _ocr_row("P0rte", (200, 300, 400, 340)),
+            _ocr_row("Sort1e\nde secours", (200, 400, 500, 480)),
+            _ocr_row("Mur", (200, 500, 300, 540)),
+        ]
+        asked: list[tuple[str, str, list[Path]]] = []
+
+        def ask(instructions: str, user_text: str, images: list[Path]) -> str:
+            asked.append((instructions, user_text, images))
+            for image in images:
+                self.assertTrue(image.is_file())
+            return json.dumps({"boxes": [
+                {"id": 1, "text": "Porte", "unsure": False},
+                {"id": 2, "text": "Sortie de secours", "unsure": True},
+                {"id": 3, "text": "  ", "unsure": True},
+            ]})
+
+        replaced = ptl.read_boxes_with_model(rows, self.page_pdf, self.root / "read", ask)
+
+        self.assertEqual(replaced, 2)
+        self.assertEqual(len(asked), 1)
+        instructions = asked[0][0]
+        self.assertTrue(instructions.startswith(ptl.READ_BOXES_PROMPT))
+        self.assertTrue(instructions.endswith("1: P0rte\n2: Sort1e de secours\n3: Mur"))
+        self.assertEqual([p.name for p in asked[0][2]], ["page.png", "boxes.png"])
+        self.assertEqual(rows[0]["source_text"], "Porte coupe-feu")
+        self.assertEqual(rows[0]["origin"], "native")
+        self.assertEqual((rows[1]["source_text"], rows[1]["ocr_text"], rows[1]["origin"]), ("Porte", "P0rte", "model_read"))
+        self.assertNotIn("model_read_unsure", rows[1])
+        # 「读不准」的也采用（实验里这些行 94–99% 是对的）
+        self.assertEqual(rows[2]["source_text"], "Sortie de secours")
+        self.assertTrue(rows[2]["model_read_unsure"])
+        # 读出空白的行留本地识别的字
+        self.assertEqual((rows[3]["source_text"], rows[3]["origin"]), ("Mur", "ocr"))
+
+    def test_page_without_recognised_lines_asks_nothing(self) -> None:
+        rows = [{"source_text": "Porte", "origin": "native", "display_box": [0, 0, 10, 10]}]
+
+        def ask(*_args):
+            raise AssertionError("不该请求看图模型")
+
+        self.assertEqual(ptl.read_boxes_with_model(rows, self.page_pdf, self.root / "read", ask), 0)
+
+    def test_an_answer_that_is_not_json_raises(self) -> None:
+        rows = [_ocr_row("P0rte", (200, 300, 400, 340))]
+        with self.assertRaises(ValueError):
+            ptl.read_boxes_with_model(rows, self.page_pdf, self.root / "read", lambda *_a: "Sorry, no image.")
+        self.assertEqual((rows[0]["source_text"], rows[0]["origin"]), ("P0rte", "ocr"))
+
+    def test_many_lines_are_read_in_groups_and_a_later_model_reads_only_what_is_left(self) -> None:
+        rows = [_ocr_row(f"L1gne {i}", (100, 20 + i * 12, 400, 30 + i * 12)) for i in range(5)]
+        asked: list[list[str]] = []
+
+        def answer(instructions: str) -> str:
+            hints = instructions.split("Boxes (id: local reading):\n")[1].split("\n")
+            asked.append(hints)
+            return json.dumps({"boxes": [{"id": n, "text": hint.split(": ")[1].replace("L1gne", "Ligne")}
+                                         for n, hint in enumerate(hints, 1)]})
+
+        def times_out_after_the_first_group(instructions: str, _user: str, _images: list[Path]) -> str:
+            if "L1gne 0" not in instructions:
+                raise TimeoutError("read timed out")
+            return answer(instructions)
+
+        with patch.object(ptl, "MAX_BOXES_PER_READ", 2):
+            with self.assertRaises(TimeoutError):
+                ptl.read_boxes_with_model(rows, self.page_pdf, self.root / "read", times_out_after_the_first_group)
+            # 答上来的那组照样换上
+            self.assertEqual([r["origin"] for r in rows], ["model_read"] * 2 + ["ocr"] * 3)
+            asked.clear()
+            replaced = ptl.read_boxes_with_model(rows, self.page_pdf, self.root / "read2",
+                                                 lambda instructions, _u, _i: answer(instructions))
+        # 换下一个模型时只读剩下的 3 行，分两组（2 + 1）
+        self.assertEqual(replaced, 3)
+        self.assertEqual(sorted(asked), [["1: L1gne 2", "2: L1gne 3"], ["1: L1gne 4"]])
+        self.assertEqual([r["source_text"] for r in rows], [f"Ligne {i}" for i in range(5)])
+
+    def test_box_images_are_scaled_to_the_long_side(self) -> None:
+        rows = [_ocr_row("P0rte", (200, 300, 400, 340))]
+        page_png, boxes_png = ptl.box_images(self.page_pdf, rows, self.root / "img", long_side=1000)
+        with Image.open(page_png) as page, Image.open(boxes_png) as boxes:
+            self.assertEqual(max(page.size), 1000)
+            self.assertEqual(page.size, boxes.size)
+
+
+class TranslateRowsTests(unittest.TestCase):
+    def test_only_written_lines_go_into_the_list_once(self) -> None:
+        rows = [
+            {"source_text": "Porte coupe-feu", "origin": "native", "display_rotation": 0},
+            {"source_text": "Porte coupe-feu", "origin": "native", "display_rotation": 0},
+            {"source_text": "PT-101", "origin": "native", "display_rotation": 0},
+            {"source_text": "2,50 m", "origin": "native", "display_rotation": 0},
+            {"source_text": "防火门", "origin": "native", "display_rotation": 0},
+            {"source_text": "Sortie\nde secours", "origin": "native", "display_rotation": 0},
+        ]
+        translate = _Translator({"Porte coupe-feu": "防火门", "Sortie de secours": "安全出口"})
+        pairs = ptl.translate_rows(rows, translate=translate, profile=None, source_lang="fr", target_lang="zh")
+        self.assertEqual(pairs, [("Porte coupe-feu", "防火门"), ("Sortie de secours", "安全出口")])
+        # 编号、数字、已是中文的字不送去翻译
+        self.assertEqual(sorted(t for call in translate.calls for t in call),
+                         ["Porte coupe-feu", "Sortie de secours"])
+
+    def test_simplified_chinese_goes_into_the_list_for_traditional_target(self) -> None:
+        # 简体页译成繁體中文：简体字不能算「已是目标语言」，否则清单是空的、图像模型自己转繁体（实测常不转）。
+        rows = [
+            {"source_text": "委托单位", "origin": "native", "display_rotation": 0},
+            {"source_text": "委託單位", "origin": "native", "display_rotation": 0},
+        ]
+        translate = _Translator({"委托单位": "委託單位"})
+        pairs = ptl.translate_rows(rows, translate=translate, profile=None, source_lang="auto",
+                                   target_lang="zh_hant")
+        self.assertEqual(pairs, [("委托单位", "委託單位")])
+
+    def test_lines_without_a_translation_stay_out(self) -> None:
+        rows = [{"source_text": "Porte coupe-feu", "origin": "native", "display_rotation": 0}]
+        pairs = ptl.translate_rows(rows, translate=_Translator(fail=True), profile=None, source_lang="fr",
+                                   target_lang="zh")
+        self.assertEqual(pairs, [])
+
+    def test_a_long_list_is_cut(self) -> None:
+        rows = [{"source_text": f"Ligne numero {i} du tableau", "origin": "native", "display_rotation": 0}
+                for i in range(40)]
+        with patch.object(ptl, "MAX_LIST_CHARS", 200):
+            pairs = ptl.translate_rows(rows, translate=_Translator(), profile=None, source_lang="fr",
+                                       target_lang="zh")
+        self.assertGreater(len(pairs), 0)
+        self.assertLess(len(pairs), 40)
+        self.assertLessEqual(sum(len(s) + len(t) + 4 for s, t in pairs), 200)
+
+
+@unittest.skipUnless(HAVE_FITZ, "需要 PyMuPDF")
+class RunnerTextLayerTests(unittest.TestCase):
+    def setUp(self) -> None:
+        temporary = tempfile.TemporaryDirectory()
+        self.addCleanup(temporary.cleanup)
+        self.root = Path(temporary.name)
+        self.source = self.root / "doors.pdf"
+        self.source.write_bytes(_pdf_with_text(["FIRE DOOR SCHEDULE", "Class A fire door", "Door 101"]))
+        self.page = PdfPageRecord(page_number=1, source_image_path="")
+
+    def test_text_layer_is_translated_once_per_page(self) -> None:
+        translate = _Translator({"FIRE DOOR SCHEDULE": "防火门明细表", "Class A fire door": "甲级防火门",
+                                 "Door 101": "门 101"})
+        runner = _runner(self.root, self.source, hooks=InplaceHooks(translate=translate))
+        pairs = runner._page_text_pairs(self.page, str(self.source), SOURCE_TYPE_PDF, self.root / "work")
+        self.assertEqual(pairs, [("FIRE DOOR SCHEDULE", "防火门明细表"), ("Class A fire door", "甲级防火门"),
+                                 ("Door 101", "门 101")])
+        # 重新生成这一页时不再读、不再翻
+        again = runner._page_text_pairs(self.page, str(self.source), SOURCE_TYPE_PDF, self.root / "work")
+        self.assertEqual(again, pairs)
+        self.assertEqual(len(translate.calls), 1)
+        # 读页面的临时文件删掉了
+        self.assertFalse(any(p.is_file() for p in (self.root / "work").rglob("*")))
+
+    def test_a_failed_translation_is_tried_again_next_time(self) -> None:
+        translate = _Translator(fail=True)
+        runner = _runner(self.root, self.source, hooks=InplaceHooks(translate=translate))
+        self.assertEqual(runner._page_text_pairs(self.page, str(self.source), SOURCE_TYPE_PDF, self.root / "w"), [])
+        tried = len(translate.calls)
+        translate.fail = False
+        self.assertEqual(len(runner._page_text_pairs(self.page, str(self.source), SOURCE_TYPE_PDF,
+                                                     self.root / "w")), 3)
+        self.assertGreater(len(translate.calls), tried)
+
+    def test_inplace_hooks_are_used_when_the_route_has_them(self) -> None:
+        translate = _Translator()
+        runner = _runner(self.root, self.source, inplace_hooks=InplaceHooks(translate=translate))
+        self.assertEqual(len(runner._page_text_pairs(self.page, str(self.source), SOURCE_TYPE_PDF,
+                                                     self.root / "work")), 3)
+
+    def test_without_the_pdf_component_the_text_layer_is_read_with_pdfium_in_the_task_thread(self) -> None:
+        translate = _Translator()
+        runner = _runner(self.root, self.source, hooks=InplaceHooks(translate=translate))
+        runner._page_text_component_ok = False
+        # 出图线程里不碰 pdfium（任务线程同时在渲染）：没预先读好就不先翻
+        with patch.object(ptl, "text_layer_rows", side_effect=AssertionError("出图线程里用了 pdfium")):
+            self.assertEqual(runner._page_text_pairs(self.page, str(self.source), SOURCE_TYPE_PDF, self.root / "w"), [])
+        runner._prefetch_page_text_layer(self.page, str(self.source), SOURCE_TYPE_PDF)
+        with patch.object(ptl, "text_layer_rows", side_effect=AssertionError("出图线程里用了 pdfium")):
+            pairs = runner._page_text_pairs(self.page, str(self.source), SOURCE_TYPE_PDF, self.root / "work")
+        self.assertEqual([s for s, _t in pairs], ["FIRE DOOR SCHEDULE", "Class A fire door", "Door 101"])
+
+    def test_the_whole_task_without_the_component_reads_the_text_layer_before_handing_the_page_over(self) -> None:
+        image_client = _RecordingImageClient(_png_bytes(1224, 1584))
+        runner = _runner(self.root, self.source, hooks=InplaceHooks(translate=_Translator()), image_client=image_client)
+        runner._page_text_component_ok = False
+        with patch("core.model_roles.get_key", return_value="secret"):
+            runner._run()
+        self.assertEqual(len(image_client.kwargs[0].get("page_translations") or []), 3)
+
+    def test_with_the_component_nothing_is_read_in_the_task_thread(self) -> None:
+        runner = _runner(self.root, self.source, hooks=InplaceHooks(translate=_Translator()))
+        with patch.object(ptl, "text_layer_rows", side_effect=AssertionError("装了组件不用 pdfium 读")):
+            runner._prefetch_page_text_layer(self.page, str(self.source), SOURCE_TYPE_PDF)
+        self.assertEqual(runner._page_text_layer_rows, {})
+
+    def test_no_hooks_or_failed_translation_gives_no_list(self) -> None:
+        runner = _runner(self.root, self.source)
+        self.assertEqual(runner._page_text_pairs(self.page, str(self.source), SOURCE_TYPE_PDF, self.root / "w"), [])
+        failing = _runner(self.root, self.source, hooks=InplaceHooks(translate=_Translator(fail=True)))
+        self.assertEqual(failing._page_text_pairs(self.page, str(self.source), SOURCE_TYPE_PDF, self.root / "w"), [])
+        broken = _runner(self.root, self.source, hooks=InplaceHooks(translate=_Translator()))
+        with patch.object(ptl, "read_rows", side_effect=RuntimeError("boom")):
+            self.assertEqual(broken._page_text_pairs(self.page, str(self.source), SOURCE_TYPE_PDF,
+                                                     self.root / "w"), [])
+        # 老的调用方不给 page_source：照旧
+        self.assertEqual(broken._page_text_pairs(self.page, "", SOURCE_TYPE_PDF, self.root / "w"), [])
+
+    def test_the_whole_task_hands_the_list_to_the_image_model(self) -> None:
+        translate = _Translator({"FIRE DOOR SCHEDULE": "防火门明细表", "Class A fire door": "甲级防火门",
+                                 "Door 101": "门 101"})
+        image_client = _RecordingImageClient(_png_bytes(1224, 1584))
+        runner = _runner(self.root, self.source, hooks=InplaceHooks(translate=translate), image_client=image_client)
+        with patch("core.model_roles.get_key", return_value="secret"):
+            runner._run()
+        self.assertEqual(len(image_client.kwargs), 1)
+        self.assertEqual(image_client.kwargs[0].get("page_translations"),
+                         [("FIRE DOOR SCHEDULE", "防火门明细表"), ("Class A fire door", "甲级防火门"),
+                          ("Door 101", "门 101")])
+
+    def test_without_a_list_the_image_client_gets_no_new_argument(self) -> None:
+        image_client = _RecordingImageClient(_png_bytes(1224, 1584))
+        runner = _runner(self.root, self.source, hooks=InplaceHooks(translate=_Translator(fail=True)),
+                         image_client=image_client)
+        with patch("core.model_roles.get_key", return_value="secret"):
+            runner._run()
+        self.assertEqual(len(image_client.kwargs), 1)
+        self.assertNotIn("page_translations", image_client.kwargs[0])
+
+
+def _searchable_scan_pdf(path: Path, lines: list[str]) -> None:
+    """扫描仪做的「可搜索 PDF」：页面是图，上面叠一层看不见的文字（渲染模式 3）。"""
+    image = path.with_suffix(".png")
+    Image.new("RGB", (1224, 1584), "white").save(image)
+    doc = fitz.open()
+    page = doc.new_page(width=612, height=792)
+    page.insert_image(page.rect, filename=str(image))
+    for i, line in enumerate(lines):
+        page.insert_text((72, 100 + i * 40), line, fontsize=14, render_mode=3)
+    doc.save(path)
+    doc.close()
+
+
+@unittest.skipUnless(HAVE_FITZ, "需要 PyMuPDF")
+class SearchableScanTests(unittest.TestCase):
+    """扫描件上叠的文字层是扫描仪认的字，可能认错：有看图模型时逐框再读，没有时照用。"""
+
+    def setUp(self) -> None:
+        temporary = tempfile.TemporaryDirectory()
+        self.addCleanup(temporary.cleanup)
+        self.root = Path(temporary.name)
+        self.source = self.root / "scan.pdf"
+        _searchable_scan_pdf(self.source, ["Porte coupe-feu classe A", "Sortie de secours"])
+        self.page = PdfPageRecord(page_number=1, source_image_path="")
+
+    def test_invisible_text_is_marked(self) -> None:
+        page_pdf = ptl.make_page_pdf(self.root / "one.pdf", source_pdf=self.source, page_index=0)
+        rows, _lang = ptl.read_rows(page_pdf, self.root / "read")
+        self.assertEqual(len(rows), 2)
+        self.assertTrue(all(row.get("invisible_text") for row in rows))
+        visible = self.root / "visible.pdf"
+        visible.write_bytes(_pdf_with_text(["Porte coupe-feu classe A", "Sortie de secours"]))
+        page_pdf = ptl.make_page_pdf(self.root / "two.pdf", source_pdf=visible, page_index=0)
+        rows, _lang = ptl.read_rows(page_pdf, self.root / "read2")
+        self.assertFalse(any(row.get("invisible_text") for row in rows))
+
+    def test_a_reader_model_reads_the_scanner_text_again(self) -> None:
+        translate = _Translator({"Porte coupe-feu classe A": "甲级防火门", "Sortie de secours": "安全出口"})
+        runner = _runner(self.root, self.source, hooks=InplaceHooks(translate=translate))
+        runner._page_text_reader_configs = [("文本翻译模型", _reader_config("luna"))]
+        hints: list[str] = []
+
+        def read_images(_client, *, model_config, instructions, user_text, images):
+            hints.append(instructions.split("Boxes (id: local reading):\n")[1])
+            return json.dumps({"boxes": [{"id": 1, "text": "Porte coupe-feu classe A"},
+                                         {"id": 2, "text": "Sortie de secours"}]})
+
+        with patch("core.pdf_review.OpenAICompatiblePdfReviewClient.read_images", autospec=True,
+                   side_effect=read_images):
+            pairs = runner._page_text_pairs(self.page, str(self.source), SOURCE_TYPE_PDF, self.root / "w")
+        self.assertEqual(hints, ["1: Porte coupe-feu classe A\n2: Sortie de secours"])
+        self.assertEqual(pairs, [("Porte coupe-feu classe A", "甲级防火门"), ("Sortie de secours", "安全出口")])
+
+    def test_without_a_reader_the_scanner_text_is_used(self) -> None:
+        translate = _Translator({"Porte coupe-feu classe A": "甲级防火门", "Sortie de secours": "安全出口"})
+        runner = _runner(self.root, self.source, hooks=InplaceHooks(translate=translate))
+        runner._page_text_reader_configs = []
+        pairs = runner._page_text_pairs(self.page, str(self.source), SOURCE_TYPE_PDF, self.root / "w")
+        self.assertEqual(pairs, [("Porte coupe-feu classe A", "甲级防火门"), ("Sortie de secours", "安全出口")])
+
+
+def _reader_config(name: str):
+    return SimpleNamespace(model=name, base_url=f"https://{name}.example/v1", provider="custom_openai",
+                           api_key="k", mode="cloud")
+
+
+@unittest.skipUnless(HAVE_FITZ, "需要 PyMuPDF")
+class ScannedPageTests(unittest.TestCase):
+    """扫描页：本地识别只找行在哪，看图模型逐框读；先文本翻译模型，不收图换审核模型，都不行留本地读的。"""
+
+    def setUp(self) -> None:
+        temporary = tempfile.TemporaryDirectory()
+        self.addCleanup(temporary.cleanup)
+        self.root = Path(temporary.name)
+        self.image = self.root / "scan.png"
+        Image.new("RGB", (1224, 1584), "white").save(self.image)
+        self.page = PdfPageRecord(page_number=1, source_image_path=str(self.image))
+        self.rows = [_ocr_row("P0rte coupe-feu", (200, 300, 700, 340), ocr_score=0.3),
+                     _ocr_row("Sort1e de secours", (200, 400, 700, 440), ocr_score=0.3)]
+        self.translate = _Translator({"Porte coupe-feu": "防火门", "Sortie de secours": "安全出口"})
+        self.runner = _runner(self.root, self.image, hooks=InplaceHooks(translate=self.translate, ocr_reader=None))
+        self.runner._page_text_reader_configs = [("文本翻译模型", _reader_config("luna")),
+                                                 ("图像翻译审核模型", _reader_config("terra"))]
+        self.asked: list[str] = []
+
+    def _read_images(self, refuse: set[str]):
+        good = json.dumps({"boxes": [{"id": 1, "text": "Porte coupe-feu"},
+                                     {"id": 2, "text": "Sortie de secours", "unsure": True}]})
+
+        def read_images(_client, *, model_config, instructions, user_text, images):
+            self.asked.append(model_config.model)
+            if model_config.model in refuse:
+                raise PdfReviewModelUnavailableError("这个模型不能识别图片")
+            return good
+
+        return read_images
+
+    def _pairs(self, refuse: set[str]):
+        rows = [dict(row) for row in self.rows]
+        with patch.object(ptl, "read_rows", return_value=(rows, "fr")), \
+                patch("core.pdf_review.OpenAICompatiblePdfReviewClient.read_images",
+                      autospec=True, side_effect=self._read_images(refuse)):
+            return self.runner._build_page_text_pairs(self.page, self.image, SOURCE_TYPE_IMAGE, self.root / "w")
+
+    def test_the_translation_model_reads_first(self) -> None:
+        self.assertEqual(self._pairs(set()), [("Porte coupe-feu", "防火门"), ("Sortie de secours", "安全出口")])
+        self.assertEqual(self.asked, ["luna"])
+
+    def test_a_model_that_refuses_images_is_skipped_for_the_rest_of_the_task(self) -> None:
+        self.assertEqual(self._pairs({"luna"}), [("Porte coupe-feu", "防火门"), ("Sortie de secours", "安全出口")])
+        self.assertEqual(self.asked, ["luna", "terra"])
+        self.asked.clear()
+        self._pairs({"luna"})
+        self.assertEqual(self.asked, ["terra"])
+
+    def test_without_a_reader_only_confident_local_readings_are_used(self) -> None:
+        # 两个都不收图：留本地识别的字；把握不大的（0.3）不进清单，由图像模型自己看
+        self.assertEqual(self._pairs({"luna", "terra"}), [])
+        self.assertEqual(self.translate.calls, [])
+        self.rows[0]["ocr_score"] = 0.97
+        self.rows[0]["source_text"] = "Porte coupe-feu"
+        self.runner._page_text_readers_off.clear()
+        self.assertEqual(self._pairs({"luna", "terra"}), [("Porte coupe-feu", "防火门")])
+
+    def test_an_image_without_the_pdf_component_gets_no_list(self) -> None:
+        self.runner._page_text_component_ok = False
+        self.assertEqual(self.runner._build_page_text_pairs(self.page, self.image, SOURCE_TYPE_IMAGE,
+                                                            self.root / "w"), [])
+
+    def test_a_scanned_image_is_wrapped_as_a_page_for_reading(self) -> None:
+        seen: list[Path] = []
+
+        def fake_read_rows(page_pdf, work_dir, **_kwargs):
+            seen.append(page_pdf)
+            with fitz.open(page_pdf) as doc:
+                self.assertEqual(doc.page_count, 1)
+            return [], "fr"
+
+        with patch.object(ptl, "read_rows", side_effect=fake_read_rows):
+            self.assertEqual(self.runner._build_page_text_pairs(self.page, self.image, SOURCE_TYPE_IMAGE,
+                                                                self.root / "w"), [])
+        self.assertEqual(len(seen), 1)
+
+
+class ReaderConfigTests(unittest.TestCase):
+    def _settings(self) -> AppSettings:
+        settings = AppSettings(target_lang="zh")
+        settings.engine.mode = "cloud"
+        settings.engine.cloud_provider = "custom_openai"
+        settings.engine.cloud_model = "luna"
+        settings.engine.cloud_base_url = "https://relay.example/v1"
+        # 图像翻译审核模型默认跟随文本翻译模型
+        return settings
+
+    def test_review_model_that_follows_the_translation_model_is_tried_once(self) -> None:
+        with patch("core.model_roles.get_key", return_value="secret"):
+            configs = ptl._reader_configs(self._settings())
+        self.assertEqual([(label, config.model) for label, config in configs], [("文本翻译模型", "luna")])
+
+    def test_a_model_tested_without_image_input_is_skipped(self) -> None:
+        from core.image_input_check import IMAGE_INPUT_NO, set_image_input_verdict
+        from core.model_roles import ROLE_TRANSLATION, resolve_effective_model_config
+
+        settings = self._settings()
+        with patch("core.model_roles.get_key", return_value="secret"):
+            config = resolve_effective_model_config(settings, ROLE_TRANSLATION)
+            set_image_input_verdict(settings, config, IMAGE_INPUT_NO, "不能识别图片", "2026-12-06T00:00:00")
+            self.assertEqual(ptl._reader_configs(settings), [])
+
+    def test_a_model_without_a_key_is_skipped(self) -> None:
+        with patch("core.model_roles.get_key", return_value=""):
+            self.assertEqual(ptl._reader_configs(self._settings()), [])
+
+
+
+class SurfaceTests(unittest.TestCase):
+    def test_image_route_gets_the_text_hooks_and_the_auto_route_keeps_its_own(self) -> None:
+        from api.surfaces.base import RunnerRequest
+        from api.surfaces.pdf import PdfSurface
+        from api.task_contracts import TaskOptions
+
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            settings = _settings(root)
+            request = RunnerRequest(files=[], settings=settings, source_root=root, options=TaskOptions(),
+                                    source_lang="auto", key_overrides={})
+            runner = PdfSurface().build_runner(request)
+            self.assertIsNone(runner._inplace_hooks)
+            self.assertIsNotNone(runner._page_text_hooks)
+            self.assertTrue(callable(runner._page_text_hooks.translate))
+
+            settings.pdf.translation_route = "auto"
+            runner = PdfSurface().build_runner(request)
+            self.assertIsNotNone(runner._inplace_hooks)
+            self.assertIsNone(runner._page_text_hooks)
+
+
+if __name__ == "__main__":
+    unittest.main(verbosity=2)

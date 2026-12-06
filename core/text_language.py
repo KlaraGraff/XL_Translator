@@ -197,10 +197,19 @@ def latin_language_scores(text: str) -> dict[str, int]:
     return scores
 
 
+def _simplified_for_traditional_target(text: str, target_lang: str) -> bool:
+    from core.zh_hant import has_simplified_characters, is_traditional_chinese
+
+    return is_traditional_chinese(target_lang) and has_simplified_characters(text)
+
+
 def classify_text_language(text: str, target_lang: str) -> str:
     """Return ``TARGET``, ``FOREIGN`` or ``UNSURE`` for one text and target."""
     code = base_lang(target_lang)
     if code in _CJK_TARGET_PATTERNS:
+        if code == "zh" and _simplified_for_traditional_target(text, target_lang):
+            # 译成繁體中文时，带简体专用字的中文还要翻（转成繁体），不算已是目标语言。
+            return FOREIGN
         if re.search(_CJK_TARGET_PATTERNS[code], text) and not has_latin_words(text):
             return TARGET
         return FOREIGN

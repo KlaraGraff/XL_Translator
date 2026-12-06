@@ -123,16 +123,18 @@ class ResumeLedgerTaskTests(IsolatedAppDataTestCase):
         return sorted(root.glob(f"*/{resume_ledger.LEDGER_NAME}")) if root.is_dir() else []
 
     def test_off_records_nothing(self) -> None:
-        before = self._ledgers()
+        # 过程目录在共用的应用数据里，别的用例跑完会按保留规则删掉旧目录，
+        # 所以只看有没有多出新的记账文件，不比整份清单。
+        before = set(self._ledgers())
         self._run(on=False)
-        self.assertEqual(self._ledgers(), before)
+        self.assertEqual(set(self._ledgers()) - before, set())
 
     def test_resume_after_quota_asks_only_what_is_missing(self) -> None:
         QUOTA["out"] = True
-        before = len(self._ledgers())
+        before = set(self._ledgers())
         first = self._run(on=True)
         self.assertNotIn(_unique(2), SENT)
-        self.assertEqual(len(self._ledgers()), before + 1)
+        self.assertEqual(len(set(self._ledgers()) - before), 1)
 
         # 扫描时认出来：前两份翻完了，第三份还没开始；弹窗要的是上次的输出文件夹。
         self.assertIsNone(self._scan(on=False))

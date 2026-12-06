@@ -85,6 +85,7 @@ PURPOSE_LABELS: dict[str, str] = {
     "tm_clean": "记忆库清洗",
     "pdf_page": "PDF 页面",
     "pdf_review": "PDF 页面复查",
+    "pdf_read": "PDF 扫描页读字",
     "gap_fill": "补缺条",
     PURPOSE_OTHER: "其他",
 }

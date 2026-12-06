@@ -44,6 +44,11 @@ def _dxf(*texts: str) -> str:
         ("Q235钢板", "en", FOREIGN),
         ("Steel door", "fr", FOREIGN),
         ("中文", "zh", TARGET),
+        # 译成繁體中文：带简体专用字的还要转，繁体字或两岸同形的字才算已是目标语言。
+        ("委托单位", "zh_hant", FOREIGN),
+        ("委託單位", "zh_hant", TARGET),
+        ("工程名称", "zh-TW", FOREIGN),
+        ("中文", "zh_hant", TARGET),
         ("Door", "zh", FOREIGN),
         ("钢板 steel plate", "zh", FOREIGN),
         ("Привет", "ru", TARGET),

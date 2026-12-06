@@ -12,7 +12,7 @@ PdfImageTranslationRunner 通过 PdfImageGenerationMixin 用它。
 from __future__ import annotations
 
 import dataclasses
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, Any
 
 from core.pdf_models import SOURCE_TYPE_PDF
 from core.raw_error_digest import with_raw_digest
@@ -43,6 +43,7 @@ class PdfImageGenerationMixin:
         *,
         source_type: str = SOURCE_TYPE_PDF,
         document_context: str = "",
+        page_source: str = "",
     ) -> PdfPageRecord:
         output_path = translated_pages_dir / _pit.page_image_name(page_record.page_number, page_count)
         preserve_model_format = source_type == _pit.SOURCE_TYPE_IMAGE
@@ -70,6 +71,15 @@ class PdfImageGenerationMixin:
                 f"Notes on the target language ({target_language}), written by the user:\n{language_note}"
                 + (f"\n\n{document_context}" if document_context else "")
             )
+        # 先把这一页的字读准、翻好，清单交给图像模型照着画（core/pdf_page_text_list.py，#277）。
+        # page_source 是这一页所在的文件；不给（老的调用方）就照旧只给翻译要求。
+        page_translations = self._page_text_pairs(page_record, page_source, source_type, translated_pages_dir)
+        # 只在有说明、有清单时才传，老的/第三方的生图客户端不必认识这两个参数。
+        optional: dict[str, Any] = {}
+        if document_context:
+            optional["document_context"] = document_context
+        if page_translations:
+            optional["page_translations"] = page_translations
         review_enabled = bool(self._settings.pdf.review_enabled and review_model_config is not None)
         page_record.review_enabled = review_enabled
         if review_enabled and self._review_switched_off:
@@ -111,8 +121,7 @@ class PdfImageGenerationMixin:
                     target_lang_code=self._settings.pdf.target_lang,
                     model_config=model_config,
                     review_feedback=review_feedback or None,
-                    # 只在有说明时才传，老的/第三方的生图客户端不必认识这个参数。
-                    **({"document_context": document_context} if document_context else {}),
+                    **optional,
                 )
             except Exception as exc:  # noqa: BLE001 - page/model classification.
                 if isinstance(exc, _pit.ImageModelUnavailableError) or _pit.is_model_unavailable_error(exc):

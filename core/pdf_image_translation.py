@@ -201,6 +201,7 @@ from core.pdf_inplace_pages import PdfInplacePagesMixin
 from core.pdf_babeldoc_pages import PdfBabelDocPagesMixin
 from core.pdf_route_pick import PdfRoutePickMixin
 from core.pdf_screenshot import PdfScreenshotPagesMixin
+from core.pdf_page_text_list import PdfPageTextListMixin
 from core.pdf_page_actions import PdfPageActionsMixin
 from core.pdf_task_report import (  # noqa: F401
     _record_is_fully_skipped_oversize,
@@ -1600,6 +1601,7 @@ class PdfImageTranslationRunner(
     PdfBabelDocPagesMixin,
     PdfRoutePickMixin,
     PdfScreenshotPagesMixin,
+    PdfPageTextListMixin,
     BaseTaskRunner,
 ):
     """Background runner for PDF image-layout translation."""
@@ -1621,11 +1623,22 @@ class PdfImageTranslationRunner(
         profile_requester: Callable[[list[str], Callable[[str, str], None]], str] | None = None,
         profile_concurrency: int = 1,
         inplace_hooks: Any = None,
+        page_text_hooks: Any = None,
     ) -> None:
         self._files = file_items
         self._settings = settings
         # 「原位替换文字（Beta）」用到的翻译回调、Tesseract 路径；不开这个功能时为 None。
         self._inplace_hooks = inplace_hooks
+        # 整页图像翻译前先读字、翻好（core/pdf_page_text_list.py）：「全部用图像翻译」时没有原位替换的
+        # 回调，用这一份（同样的文本翻译模型和文字识别组件）；两个都没有时照旧只给图像模型翻译要求。
+        self._page_text_hooks = page_text_hooks
+        self._page_text_lock = threading.Lock()
+        self._page_text_cache: dict[tuple[str, int], list[tuple[str, str]]] = {}
+        self._page_text_reader_configs: list[tuple[str, Any]] | None = None
+        self._page_text_readers_off: set[str] = set()
+        self._page_text_component_ok: bool | None = None
+        # 没装「PDF 处理组件」时任务线程预先用 pdfium 读好的文字层（pdfium 不能多线程同时用）
+        self._page_text_layer_rows: dict[tuple[str, int], list[dict]] = {}
         # 已经试过截图原位替换的图片（core/pdf_screenshot.py）：一次任务只试一次。
         self._screenshot_tried: set[str] = set()
         # 最近一次文字翻译请求失败的原因（原位替换页、转 Word 的段）：全部失败时写进文件的失败提示。
@@ -3415,6 +3428,10 @@ class PdfImageTranslationRunner(
                             f"[{prepared.record.name}] 第 {page_record.page_number} 页已渲染",
                             visible=False,
                         )
+                        # 「先读字、翻好再画」：没装「PDF 处理组件」时文字层在这个线程里先读好（pdfium）
+                        self._prefetch_page_text_layer(
+                            page_record, prepared.record.source_path, prepared.record.source_type
+                        )
                         generate: Any = self._generate_page_with_retries
                         extra: dict[str, Any] = {}
                         if self._screenshot_inplace_wanted(prepared, page_record):
@@ -3434,6 +3451,7 @@ class PdfImageTranslationRunner(
                             review_model_config,
                             source_type=prepared.record.source_type,
                             document_context=self._document_contexts.get(prepared.record.source_path, ""),
+                            page_source=prepared.record.source_path,
                             **extra,
                         )
                         futures[future] = (prepared, page_record)
