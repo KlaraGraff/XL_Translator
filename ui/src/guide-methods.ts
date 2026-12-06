@@ -328,6 +328,7 @@ export function buildPdfBody(body: HTMLElement, go: Go): void {
       rows: [
         [fit, t("扫描件、拍照件、签字盖章页。")],
         [eff, t("整页由图像模型重新生成为图片，译文无法编辑；页面越大越模糊，费用较高。")],
+        [t("说明"), t("先读出页面上的字并用文本翻译模型翻好，再由图像模型照着译文重绘，内容和数字更准确。")],
       ],
       note,
       stats: imageStats,

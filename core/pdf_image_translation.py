@@ -1637,6 +1637,8 @@ class PdfImageTranslationRunner(
         self._page_text_reader_configs: list[tuple[str, Any]] | None = None
         self._page_text_readers_off: set[str] = set()
         self._page_text_component_ok: bool | None = None
+        # 没装「PDF 处理组件」时任务线程预先用 pdfium 读好的文字层（pdfium 不能多线程同时用）
+        self._page_text_layer_rows: dict[tuple[str, int], list[dict]] = {}
         # 已经试过截图原位替换的图片（core/pdf_screenshot.py）：一次任务只试一次。
         self._screenshot_tried: set[str] = set()
         # 最近一次文字翻译请求失败的原因（原位替换页、转 Word 的段）：全部失败时写进文件的失败提示。
@@ -3425,6 +3427,10 @@ class PdfImageTranslationRunner(
                             "INFO",
                             f"[{prepared.record.name}] 第 {page_record.page_number} 页已渲染",
                             visible=False,
+                        )
+                        # 「先读字、翻好再画」：没装「PDF 处理组件」时文字层在这个线程里先读好（pdfium）
+                        self._prefetch_page_text_layer(
+                            page_record, prepared.record.source_path, prepared.record.source_type
                         )
                         generate: Any = self._generate_page_with_retries
                         extra: dict[str, Any] = {}

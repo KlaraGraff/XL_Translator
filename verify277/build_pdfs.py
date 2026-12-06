@@ -23,7 +23,7 @@ for name in ("p1", "p2", "p3", "p4"):
         m = difflib.get_close_matches(text, lines, n=1, cutoff=0.75)
         if m and m[0] != text:
             text = m[0]; fixed += 1
-        x0, y0, x1, y1 = [v * scale for v in (r.get("display_box") or r.get("bbox_px"))]
+        x0, y0, x1, y1 = [v * scale for v in (r.get("display_box") or r.get("bbox_px") or ())]
         size = max(4.0, (y1 - y0) * 0.8)
         page.insert_text((x0, y1 - (y1 - y0) * 0.2), text, fontsize=size, fontname="china-s", render_mode=3)
     doc.save(out / f"{name}.pdf", garbage=4, deflate=True)
