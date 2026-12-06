@@ -110,7 +110,7 @@ class StarsRouteTests(unittest.TestCase):
     def test_returns_count_and_repo_url(self) -> None:
         with patch("core.repo_stars.fetch_star_count", return_value=15):
             body = self.client.get("/api/updates/stars").json()
-        self.assertEqual(body, {"stars": 15, "repo_url": "https://github.com/KlaraGraff/XL_Translator"})
+        self.assertEqual(body, {"stars": 15, "repo_url": "https://github.com/OA-Creation/XL_Translator"})
 
     def test_unreachable_github_gives_null(self) -> None:
         with patch("core.repo_stars.fetch_star_count", return_value=None):

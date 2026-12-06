@@ -325,12 +325,12 @@ CI download caching (maple, 2026-11-28):
 ## 9. GitHub sync and reusing these rules
 
 GitHub sync rules:
-- This project's remote repository: `https://github.com/KlaraGraff/XL_Translator`
+- This project's remote repository: `https://github.com/OA-Creation/XL_Translator`
 - Default branch: `main`
 - Don't create new GitHub repositories; unless the user explicitly asks, don't create unrelated branches either.
 - If the current directory isn't a Git repository, remind the user to confirm the working directory first; don't initialize one somewhere else on your own.
 - After finishing changes and passing self-tests, run in order: `git status`, `git add ...`, `git commit -m "<message>"`, `git push origin main`.
-- Before pushing, confirm `git remote -v` points to `https://github.com/KlaraGraff/XL_Translator.git`.
+- Before pushing, confirm `git remote -v` points to `https://github.com/OA-Creation/XL_Translator.git`.
 
 When reusing this rule set in a new project, prefer copying the root `AGENTS.md` and the entire `agent/` directory, then adapt `quality_gate.ps1` and the dynamic test scripts to the new project's actual structure.
 

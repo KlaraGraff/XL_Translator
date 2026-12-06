@@ -33,7 +33,7 @@ from app_meta import (  # noqa: E402
     windows_updater_artifact_name,
 )
 
-GITHUB_REPO = "KlaraGraff/XL_Translator"
+GITHUB_REPO = "OA-Creation/XL_Translator"
 MACOS_ARCHITECTURE = "arm64"
 TAURI_CONFIG = ROOT / "src-tauri" / "tauri.conf.json"
 

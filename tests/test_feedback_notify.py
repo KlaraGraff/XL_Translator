@@ -158,7 +158,7 @@ def test_prerelease_mail_goes_only_to_listed_issues_and_links_the_release_page()
     )
     assert failures == 0
     assert list(sent) == ["li@example.cn"]
-    url = "https://github.com/KlaraGraff/XL_Translator/releases/tag/v10.0.1"
+    url = "https://github.com/OA-Creation/XL_Translator/releases/tag/v10.0.1"
     # 预发布在应用内看不到，邮件不能教用户在应用内更新，只给它自己的发布页。
     assert sent["li@example.cn"].endswith(notify.PRERELEASE_HINTS["zh"].format(url=url))
     assert notify.UPDATE_HINTS["zh"] not in sent["li@example.cn"]

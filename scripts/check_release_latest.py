@@ -26,7 +26,7 @@ import time
 import urllib.error
 import urllib.request
 
-REPO = os.environ.get("GITHUB_REPOSITORY", "KlaraGraff/XL_Translator")
+REPO = os.environ.get("GITHUB_REPOSITORY", "OA-Creation/XL_Translator")
 API_LATEST = f"https://api.github.com/repos/{REPO}/releases/latest"
 MANIFEST_LATEST = f"https://github.com/{REPO}/releases/latest/download/latest.json"
 
