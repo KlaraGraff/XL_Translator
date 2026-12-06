@@ -1,0 +1,41 @@
+{
+ "case": "p3.pdf:en",
+ "label": "old",
+ "elapsed_s": 313.7,
+ "error": "",
+ "status": "placeholder",
+ "review_status": "skipped",
+ "error_page": "图像编辑接口已响应，但没有返回可用图片。图像翻译需使用图像模型，文字模型不适用。经实测，目前效果最好的是 ChatGPT 的 gpt-image-2.6-sunburst，建议选用该模型。PDF 用「按页自动选择」时，能选中文字的页不需要图像模型。",
+ "route_note": "",
+ "pairs": [],
+ "prompts": [
+  "Translate every readable visible text element on this PDF page into 英文. Return one complete full-page PNG preserving the original orientation, aspect ratio, margins, tables, drawings, colors, stamps, signatures, logos, font scale, line breaks, reading order, and text positions. Keep the page geometry fixed: do not mirror, reorder, relayout, or redesign tables, forms, rows, columns, headers, footers, logos, stamps, signatures, drawings, or page regions. The physical left-to-right column order in the source image must remain exactly the same, even for right-to-left target languages. Translate each heading, note, label, and table cell from its own source text; do not copy neighboring labels. Use compact wording, but do not omit source meaning or drop leading qualifiers from headings, field names, or labels. Put translated text inside the same original text box or table cell whenever possible. Keep numbers, units, dates, reference codes, proper names, contacts, stamps, signatures, logos, and text already in 英文 unchanged. If a cell or label contains only a number, code, date, unit, name, stamp, logo, signature, email, phone number, or document reference, keep it unchanged. Do not crop, rotate, summarize, add explanations, add watermarks, or add/remove rows, columns, images, or layout elements. Use concise professional English suitable for engineering, administrative, and document-control PDFs. For headings, field names, table headers, and labels, use compact official document wording and short noun phrases, not explanatory sentences. Document context, summarized from the whole document's text before translation; use it to interpret terms, single characters and abbreviations on this page:\n这是摩洛哥光伏电站升压站配电房建筑施工图，属建筑与电气工程场景，内容为一层平面布置及施工说明。M0921、M1021为门编号，通常表示900×2100、1000×2100毫米；FM甲1524中FM指防火门，甲指甲级，1524表示1500×2400毫米；kVA为千伏安；δ为钢板厚度；±0.000为室内标高基准；电施、结施分别指电气、结构施工图。",
+  "Translate every readable visible text element on this PDF page into 英文. Return one complete full-page PNG preserving the original orientation, aspect ratio, margins, tables, drawings, colors, stamps, signatures, logos, font scale, line breaks, reading order, and text positions. Keep the page geometry fixed: do not mirror, reorder, relayout, or redesign tables, forms, rows, columns, headers, footers, logos, stamps, signatures, drawings, or page regions. The physical left-to-right column order in the source image must remain exactly the same, even for right-to-left target languages. Translate each heading, note, label, and table cell from its own source text; do not copy neighboring labels. Use compact wording, but do not omit source meaning or drop leading qualifiers from headings, field names, or labels. Put translated text inside the same original text box or table cell whenever possible. Keep numbers, units, dates, reference codes, proper names, contacts, stamps, signatures, logos, and text already in 英文 unchanged. If a cell or label contains only a number, code, date, unit, name, stamp, logo, signature, email, phone number, or document reference, keep it unchanged. Do not crop, rotate, summarize, add explanations, add watermarks, or add/remove rows, columns, images, or layout elements. Use concise professional English suitable for engineering, administrative, and document-control PDFs. For headings, field names, table headers, and labels, use compact official document wording and short noun phrases, not explanatory sentences. Document context, summarized from the whole document's text before translation; use it to interpret terms, single characters and abbreviations on this page:\n这是摩洛哥光伏电站升压站配电房建筑施工图，属建筑与电气工程场景，内容为一层平面布置及施工说明。M0921、M1021为门编号，通常表示900×2100、1000×2100毫米；FM甲1524中FM指防火门，甲指甲级，1524表示1500×2400毫米；kVA为千伏安；δ为钢板厚度；±0.000为室内标高基准；电施、结施分别指电气、结构施工图。"
+ ],
+ "log": [
+  "01:59:42 INFO 扫描到 1 个 PDF 文件、0 个图片文件",
+  "01:59:42 INFO 输出目录：in_翻译输出_20261206_015942",
+  "01:59:42 INFO 同时处理 20 页（按设置里指定的数量）",
+  "01:59:42 INFO 将同时生成高清 PDF 和压缩 PDF",
+  "02:00:03 INFO 自动识别场景：已读过 26 条文字，文档说明：这是摩洛哥光伏电站升压站配电房建筑施工图，属建筑与电气工程场景，内容为一层平面布置及施工说明。M0921、M1021为门编号，通常表示900×2100、1000×2100毫米；FM甲1524中FM指防火门，甲指甲级，1524表示1500×2400毫米；kVA为千伏安；δ为钢板厚度；±0.000为室内标高基准；电施、结施分别指电气、结构施工图。",
+  "02:00:03 INFO [p3.pdf] 第 1 页已渲染",
+  "02:00:03 INFO [p3.pdf] 第 1 页 当前模型仅支持固定尺寸输出，比例不符时将补充白边以保持原比例，不再重试。",
+  "02:00:03 INFO [p3.pdf] 第 1 页已提交图像生成",
+  "02:00:33 INFO 正在等待 1 页生成结果，已等待 30 秒",
+  "02:01:03 INFO 正在等待 1 页生成结果，已等待 60 秒",
+  "02:01:34 INFO 正在等待 1 页生成结果，已等待 90 秒",
+  "02:02:04 INFO 正在等待 1 页生成结果，已等待 120 秒",
+  "02:02:34 INFO 正在等待 1 页生成结果，已等待 151 秒",
+  "02:03:04 INFO 正在等待 1 页生成结果，已等待 181 秒",
+  "02:03:34 INFO 正在等待 1 页生成结果，已等待 211 秒",
+  "02:04:05 INFO 正在等待 1 页生成结果，已等待 241 秒",
+  "02:04:05 WARN [p3.pdf] 第 1 页 第 1/2 次生成失败：模型服务响应超时，重试通常即可解决；如反复超时，多为该连接的服务端正在排队。",
+  "02:04:35 INFO 正在等待 1 页生成结果，已等待 271 秒",
+  "02:04:56 WARN [p3.pdf] 第 1 页 第 2/2 次生成失败：图像编辑接口已响应，但没有返回可用图片。（HTTP 200，接口返回：{\"created\":1796522695,\"data\":[{\"url\":\"https://download.xmimage2.cc.cd/images/l…(119 字)\"}],\"task_id\":\"[redacted]\",\"usage\":{\"input_tokens\":7086,\"output_tokens\":23040,\"total_tokens\":30126,\"input_tokens_…）",
+  "02:04:56 WARN 图像翻译模型有回应，但给不出图片，多半是填了文字模型。图像翻译需使用图像模型，文字模型不适用。经实测，目前效果最好的是 ChatGPT 的 gpt-image-2.6-sunburst，建议选用该模型。PDF 用「按页自动选择」时，能选中文字的页不需要图像模型。",
+  "02:04:56 WARN [p3.pdf] 第 1 页 未能生成可用译图，用时 292.6 秒",
+  "02:04:56 WARN [p3.pdf] 第 1 页已生成失败占位页 1/1",
+  "02:04:56 ERROR [p3.pdf] 全部页面生成失败，未生成译文 PDF；已保留源页、失败页素材和报告。首个错误：图像编辑接口已响应，但没有返回可用图片。图像翻译需使用图像模型，文字模型不适用。经实测，目前效果最好的是 ChatGPT 的 gpt-image-2.6-sunburst，建议选用该模型。PDF 用「按页自动选择」时，能选中文字的页不需要图像模型。",
+  "02:04:56 INFO 已写入翻译报告：pdf_translation_report.md"
+ ]
+}

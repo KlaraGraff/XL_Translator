@@ -1,0 +1,3 @@
+PDF 处理组件可用: True | 文字识别组件可用: True
+图像模型: gpt-image-2.6-sunburst | 审核开: False
+2026-12-06 01:48:43.830 +00:00 | INFO     | core.pdf_image_translation:scan_pdf_sources:460 - PDF/图片扫描完成：/var/folders/k9/xs9qcwz922l464sx1dn7zw4m0000gn/T/v277-new-37ahedu1/in，可选 1，跳过 0，图片输入 开启

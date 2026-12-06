@@ -1,0 +1,35 @@
+{
+ "case": "p4.pdf:zh",
+ "label": "old",
+ "elapsed_s": 111.9,
+ "error": "",
+ "status": "placeholder",
+ "review_status": "skipped",
+ "error_page": "图像编辑接口已响应，但没有返回可用图片。图像翻译需使用图像模型，文字模型不适用。经实测，目前效果最好的是 ChatGPT 的 gpt-image-2.6-sunburst，建议选用该模型。PDF 用「按页自动选择」时，能选中文字的页不需要图像模型。",
+ "route_note": "",
+ "pairs": [],
+ "prompts": [
+  "Translate every readable visible text element on this PDF page into 简体中文. Return one complete full-page PNG preserving the original orientation, aspect ratio, margins, tables, drawings, colors, stamps, signatures, logos, font scale, line breaks, reading order, and text positions. Keep the page geometry fixed: do not mirror, reorder, relayout, or redesign tables, forms, rows, columns, headers, footers, logos, stamps, signatures, drawings, or page regions. The physical left-to-right column order in the source image must remain exactly the same, even for right-to-left target languages. Translate each heading, note, label, and table cell from its own source text; do not copy neighboring labels. Use compact wording, but do not omit source meaning or drop leading qualifiers from headings, field names, or labels. Put translated text inside the same original text box or table cell whenever possible. Keep numbers, units, dates, reference codes, proper names, contacts, stamps, signatures, logos, and text already in 简体中文 unchanged. If a cell or label contains only a number, code, date, unit, name, stamp, logo, signature, email, phone number, or document reference, keep it unchanged. Do not crop, rotate, summarize, add explanations, add watermarks, or add/remove rows, columns, images, or layout elements. Use concise Simplified Chinese that fits the original boxes and table cells. Prefer short engineering/document labels and field names; avoid verbose paraphrases, long sentences, and Traditional Chinese. Document context, summarized from the whole document's text before translation; use it to interpret terms, single characters and abbreviations on this page:\n这是丹吉尔地中海物流枢纽一期工程的材料报审登记表，属建筑工程施工、采购及质量管理文件。文中：Submittal指材料报审；Supplier指供应商；Remarks指备注；Awaiting指待提交或待审；Approved as noted指批准但须落实意见；Revise指修改后重提；IP65指防尘防喷水等级；sch. 40指钢管壁厚等级Schedule 40。",
+  "Translate every readable visible text element on this PDF page into 简体中文. Return one complete full-page PNG preserving the original orientation, aspect ratio, margins, tables, drawings, colors, stamps, signatures, logos, font scale, line breaks, reading order, and text positions. Keep the page geometry fixed: do not mirror, reorder, relayout, or redesign tables, forms, rows, columns, headers, footers, logos, stamps, signatures, drawings, or page regions. The physical left-to-right column order in the source image must remain exactly the same, even for right-to-left target languages. Translate each heading, note, label, and table cell from its own source text; do not copy neighboring labels. Use compact wording, but do not omit source meaning or drop leading qualifiers from headings, field names, or labels. Put translated text inside the same original text box or table cell whenever possible. Keep numbers, units, dates, reference codes, proper names, contacts, stamps, signatures, logos, and text already in 简体中文 unchanged. If a cell or label contains only a number, code, date, unit, name, stamp, logo, signature, email, phone number, or document reference, keep it unchanged. Do not crop, rotate, summarize, add explanations, add watermarks, or add/remove rows, columns, images, or layout elements. Use concise Simplified Chinese that fits the original boxes and table cells. Prefer short engineering/document labels and field names; avoid verbose paraphrases, long sentences, and Traditional Chinese. Document context, summarized from the whole document's text before translation; use it to interpret terms, single characters and abbreviations on this page:\n这是丹吉尔地中海物流枢纽一期工程的材料报审登记表，属建筑工程施工、采购及质量管理文件。文中：Submittal指材料报审；Supplier指供应商；Remarks指备注；Awaiting指待提交或待审；Approved as noted指批准但须落实意见；Revise指修改后重提；IP65指防尘防喷水等级；sch. 40指钢管壁厚等级Schedule 40。"
+ ],
+ "log": [
+  "02:08:12 INFO 扫描到 1 个 PDF 文件、0 个图片文件",
+  "02:08:12 INFO 输出目录：in_翻译输出_20261206_020812",
+  "02:08:12 INFO 同时处理 20 页（按设置里指定的数量）",
+  "02:08:12 INFO 将同时生成高清 PDF 和压缩 PDF",
+  "02:08:29 INFO 自动识别场景：已读过 42 条文字，文档说明：这是丹吉尔地中海物流枢纽一期工程的材料报审登记表，属建筑工程施工、采购及质量管理文件。文中：Submittal指材料报审；Supplier指供应商；Remarks指备注；Awaiting指待提交或待审；Approved as noted指批准但须落实意见；Revise指修改后重提；IP65指防尘防喷水等级；sch. 40指钢管壁厚等级Schedule 40。",
+  "02:08:29 INFO [p4.pdf] 第 1 页已渲染",
+  "02:08:29 INFO [p4.pdf] 第 1 页 当前模型仅支持固定尺寸输出，比例不符时将补充白边以保持原比例，不再重试。",
+  "02:08:29 INFO [p4.pdf] 第 1 页已提交图像生成",
+  "02:08:59 INFO 正在等待 1 页生成结果，已等待 30 秒",
+  "02:09:16 WARN [p4.pdf] 第 1 页 第 1/2 次生成失败：图像编辑接口已响应，但没有返回可用图片。（HTTP 200，接口返回：{\"created\":1796522956,\"data\":[{\"url\":\"https://download.xmimage2.cc.cd/images/l…(119 字)\"}],\"task_id\":\"[redacted]\",\"usage\":{\"input_tokens\":7069,\"output_tokens\":23040,\"total_tokens\":30109,\"input_tokens_…）",
+  "02:09:16 WARN 图像翻译模型有回应，但给不出图片，多半是填了文字模型。图像翻译需使用图像模型，文字模型不适用。经实测，目前效果最好的是 ChatGPT 的 gpt-image-2.6-sunburst，建议选用该模型。PDF 用「按页自动选择」时，能选中文字的页不需要图像模型。",
+  "02:09:30 INFO 正在等待 1 页生成结果，已等待 60 秒",
+  "02:10:00 INFO 正在等待 1 页生成结果，已等待 90 秒",
+  "02:10:04 WARN [p4.pdf] 第 1 页 第 2/2 次生成失败：图像编辑接口已响应，但没有返回可用图片。（HTTP 200，接口返回：{\"created\":1796523004,\"data\":[{\"url\":\"https://download.xmimage2.cc.cd/images/l…(119 字)\"}],\"task_id\":\"[redacted]\",\"usage\":{\"input_tokens\":7069,\"output_tokens\":23040,\"total_tokens\":30109,\"input_tokens_…）",
+  "02:10:04 WARN [p4.pdf] 第 1 页 未能生成可用译图，用时 94.8 秒",
+  "02:10:04 WARN [p4.pdf] 第 1 页已生成失败占位页 1/1",
+  "02:10:04 ERROR [p4.pdf] 全部页面生成失败，未生成译文 PDF；已保留源页、失败页素材和报告。首个错误：图像编辑接口已响应，但没有返回可用图片。图像翻译需使用图像模型，文字模型不适用。经实测，目前效果最好的是 ChatGPT 的 gpt-image-2.6-sunburst，建议选用该模型。PDF 用「按页自动选择」时，能选中文字的页不需要图像模型。",
+  "02:10:04 INFO 已写入翻译报告：pdf_translation_report.md"
+ ]
+}
