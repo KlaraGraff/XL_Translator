@@ -19,7 +19,11 @@ from core import pdf_page_text_list as ptl
 from core.pdf_image_translation import SOURCE_TYPE_IMAGE, PdfFileRecord, PdfPageRecord, pdf_page_snapshot_entry
 from core.pdf_task_report import _summary_issues
 from core.pdf_vector import InplaceHooks
-from tests.test_pdf_page_text_list import HAVE_FITZ, _ocr_row, _reader_config, _runner, _Translator
+from core.pdf_image_translation import PDF_OUTPUT_STATE_COMPLETED, PDF_OUTPUT_STATE_NEEDS_REVIEW, PdfFileItem, \
+    PdfImageTranslationRunner
+from tests.test_audit_pdf_fixes import _await_rerun
+from tests.test_pdf_page_text_list import HAVE_FITZ, _ocr_row, _png_bytes, _reader_config, _RecordingImageClient, \
+    _runner, _settings, _Translator
 
 
 def _r(text: str, unsure: bool = False) -> tuple[str, bool]:
@@ -259,6 +263,55 @@ class RunnerSpotTests(unittest.TestCase):
         self.runner._page_text_reader_configs = [("文本翻译模型", _reader_config("luna"))]
         self._pairs(["M0921"])
         self.assertEqual(self.asked, [("page", "luna"), ("crop", "luna")])
+
+
+@unittest.skipUnless(HAVE_FITZ, "需要 PyMuPDF")
+class WholeTaskSpotTests(unittest.TestCase):
+    """整份任务：扫描图片 → 编号对不上 → 文件需复核 → 用户确认 → 单页重新生成按确认的读法画 → 重画后再读核对。"""
+
+    def test_confirm_and_regenerate(self) -> None:
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            image = root / "scan.png"
+            _scan(image, [("M0921", (200, 400))])
+            image_client = _RecordingImageClient(_png_bytes(1224, 1584))
+            runner = PdfImageTranslationRunner(
+                [PdfFileItem(path=image, name="scan", size_kb=1.0, page_count=1, source_type=SOURCE_TYPE_IMAGE)],
+                _settings(root), source_root=root, image_client=image_client, task_logger_enabled=False,
+                page_text_hooks=InplaceHooks(translate=_Translator(), ocr_reader=None),
+            )
+            runner._page_text_reader_configs = [("文本翻译模型", _reader_config("luna"))]
+            crops = ["M1021", "M0927", "M1021"]
+
+            def read_images(_client, *, model_config, instructions, user_text, images):
+                if instructions == rr.CROP_PROMPT:
+                    return json.dumps({"boxes": [{"id": 1, "text": crops.pop(0)}]})
+                return json.dumps({"boxes": [{"id": 1, "text": "M0921"}]})
+
+            rows = [_ocr_row("M0g21", (200, 400, 400, 440), ocr_score=0.3)]
+            with patch.object(ptl, "read_rows", side_effect=lambda *_a, **_k: ([dict(r) for r in rows], "fr")), \
+                    patch("core.pdf_review.OpenAICompatiblePdfReviewClient.read_images", autospec=True,
+                          side_effect=read_images), \
+                    patch("core.model_roles.get_key", return_value="secret"):
+                runner._run()
+                record = runner._prepared_files[0].record
+                self.assertEqual(record.status, PDF_OUTPUT_STATE_NEEDS_REVIEW)
+                self.assertEqual(image_client.kwargs[0]["page_translations"], [("M0921", "M0921")])
+                self.assertIn("reading_spots", [issue.get("kind") for issue in runner._task_issues([record])])
+
+                runner.set_reading_spot_choice(relative_path=record.relative_path, page_number=1, spot_id=1,
+                                               choice="M1021")
+                self.assertEqual(record.status, PDF_OUTPUT_STATE_NEEDS_REVIEW)
+                runner.rerun_page(relative_path=record.relative_path, page_number=1)
+                _await_rerun(self, runner)
+
+            self.assertEqual(runner.page_rerun_state()["error"], "")
+            self.assertEqual(image_client.kwargs[-1]["page_translations"], [("M1021", "M1021")])
+            spot = record.pages[0].reading_spots[0]
+            self.assertEqual((spot["redrawn"], spot["redraw_ok"]), (True, True))
+            self.assertEqual(record.status, PDF_OUTPUT_STATE_COMPLETED)
+            self.assertNotIn("reading_spots", [issue.get("kind") for issue in runner.result_patch()["issues"]])
+            self.assertEqual(crops, [])
 
 
 if __name__ == "__main__":

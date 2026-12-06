@@ -4017,7 +4017,9 @@ class PdfImageTranslationRunner(
             record.high_quality_pdf_size_bytes = _safe_file_size(output_path)
             record.status = (
                 PDF_OUTPUT_STATE_NEEDS_REVIEW
-                if (record.review_failed_page_count or record.quality_flagged_page_count)
+                if (record.review_failed_page_count or record.quality_flagged_page_count
+                    # 扫描图上的编号还没确认（core/pdf_page_reread.py）
+                    or any(page_spots_unsettled(page.reading_spots) for page in record.pages))
                 else PDF_OUTPUT_STATE_COMPLETED
             )
             # 模型换了输出格式时新译图落在另一个后缀下（xxx_en.png → xxx_en.jpg），
