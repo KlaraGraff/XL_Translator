@@ -66,8 +66,12 @@ def main():
     ap.add_argument("--reps", type=int, default=2)
     ap.add_argument("--workers", type=int, default=9)
     ap.add_argument("--outdir", default="out4")
+    ap.add_argument("--cases", default="", help="只跑这些页，逗号分隔，如 p1h,p3h")
+    ap.add_argument("--variants", default=",".join(VARIANTS))
     ap.add_argument("--appdata", default=str(Path.home() / "Library/Application Support/Translator"))
     a = ap.parse_args()
+    cases = [c for c in CASES if not a.cases or c[0] in a.cases.split(",")]
+    variants = a.variants.split(",")
     tmp = Path(tempfile.mkdtemp(prefix="t277-"))
     for p in Path(a.appdata).iterdir():
         if p.is_file() and p.suffix == ".json" and p.stat().st_size < 50_000_000:
@@ -168,11 +172,18 @@ def main():
         def tjob(case):
             page, lang = case
             res = []
-            for src in ("ppocr", "model"):
+            srcs = ["ppocr", "model"] + [v[2:] for v in variants if v.startswith("v5box")]
+            for src in srcs:
                 f = out / f"tr_{src}_{page}_{lang}.json"
                 if f.exists():
                     continue
-                if src == "ppocr":
+                if src.startswith("box"):  # 本地定位 + 模型逐框读；读不准的不放进清单
+                    rf = out / f"read_{page}_{src[3:]}_boxes.json"
+                    if not rf.exists():
+                        continue
+                    d = json.loads(rf.read_text(encoding="utf-8"))
+                    segs = [b["text"] for b in d.get("boxes", []) if not b.get("unsure") and keep(b.get("text"))]
+                elif src == "ppocr":
                     segs = [b["text"] for b in boxes[page] if b["score"] >= 0.8 and keep(b["text"])]
                 else:
                     role, segs = model_lines(page)
@@ -185,7 +196,7 @@ def main():
                 res.append((src, len(seen)))
             return case, res
         with ThreadPoolExecutor(a.workers) as ex:
-            for fu in as_completed([ex.submit(tjob, c) for c in CASES]):
+            for fu in as_completed([ex.submit(tjob, c) for c in cases]):
                 print("T", fu.result(), flush=True)
 
     # ---------------- G：生图
@@ -194,7 +205,7 @@ def main():
         old_build = ig.build_pdf_image_translation_prompt
 
         def pairs_for(page, lang, src):
-            if src in ("ppocr", "model"):
+            if src in ("ppocr", "model") or src.startswith("box"):
                 return json.loads((out / f"tr_{src}_{page}_{lang}.json").read_text(encoding="utf-8"))
             truth = json.loads((HERE / f"tr_truth_{page[:2]}_{lang}.json").read_text(encoding="utf-8"))
             if src == "inject":
@@ -222,7 +233,7 @@ def main():
             return v5(lang, target_language, pairs_for(page, lang, v[2:]))
         ig.build_pdf_image_translation_prompt = build
         client = ig.OpenAICompatibleImageGenerationClient()
-        jobs = [(p, l, v, r) for p, l in CASES for v in VARIANTS for r in range(1, a.reps + 1)]
+        jobs = [(p, l, v, r) for p, l in cases for v in variants for r in range(1, a.reps + 1)]
 
         def gen(job):
             page, lang, v, r = job
