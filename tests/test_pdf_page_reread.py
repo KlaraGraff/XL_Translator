@@ -6,6 +6,7 @@
 from __future__ import annotations
 
 import json
+import re
 import tempfile
 import unittest
 from pathlib import Path
@@ -121,14 +122,11 @@ class RecheckTests(unittest.TestCase):
 
     def _ask(self, answers: list[dict[int, str]]):
         def ask(instructions, user_text, images):
-            self.assertEqual(instructions, rr.CROP_PROMPT)
-            # 几小块拼成一张编号单发一次：每块至少 CROP_MIN_HEIGHT 高，块之间留白
-            self.assertEqual(len(images), 1)
+            # 和第一遍一样看整页：这一页 + 只给要再读的行画了框的同一页
+            self.assertTrue(instructions.startswith(rr.REREAD_NOTE))
+            self.assertEqual(len(images), 2)
             answer = answers[len(self.calls)]
-            with Image.open(images[0]) as sheet:
-                strips = len(answer)
-                self.assertGreaterEqual(sheet.height, strips * (rr.CROP_MIN_HEIGHT - 1) + (strips + 1) * rr.SHEET_GAP)
-            self.calls.append(strips)
+            self.calls.append(len(re.findall(r"^\d+(?::|$)", instructions, re.M)))
             return json.dumps({"boxes": [{"id": n, "text": t} for n, t in answer.items()]})
         return ask
 
@@ -142,7 +140,7 @@ class RecheckTests(unittest.TestCase):
         ]
         # 第二遍两行都和第一遍不一样 → 只这两行再读第三遍
         ask = self._ask([{1: "M0921", 2: "FMP1524"}, {1: "M0921", 2: "FM1524"}])
-        spots, checked = rr.recheck_rows(rows, self.page_pdf, self.root / "w", ask, read_dpi=72.0,
+        spots, checked = rr.recheck_rows(rows, self.page_pdf, self.root / "w", ask,
                                          page_size_px=(float(size[0]), float(size[1])))
         self.assertEqual(checked, 2)
         self.assertEqual(self.calls, [2, 2])
@@ -160,7 +158,7 @@ class RecheckTests(unittest.TestCase):
 
     def test_rows_that_agree_ask_only_once(self) -> None:
         rows = [{**_ocr_row("M0921", (190, 290, 260, 315)), "origin": "model_read"}]
-        spots, _ = rr.recheck_rows(rows, self.page_pdf, self.root / "w", self._ask([{1: "M0921"}]), read_dpi=72.0,
+        spots, _ = rr.recheck_rows(rows, self.page_pdf, self.root / "w", self._ask([{1: "M0921"}]),
                                    page_size_px=(1224.0, 1584.0))
         self.assertEqual((spots, self.calls), ([], [1]))
 
@@ -168,9 +166,30 @@ class RecheckTests(unittest.TestCase):
         translated = self.root / "translated.png"
         _scan(translated, [("M0921", (200, 300))])
         spot = {"id": 1, "box": [190 / 1224, 290 / 1584, 260 / 1224, 315 / 1584], "choice": "Porte M0921"}
-        self.assertEqual(rr.check_redrawn(translated, [spot], self._ask([{1: "门 M0921"}])), {1: True})
-        self.calls.clear()
-        self.assertEqual(rr.check_redrawn(translated, [spot], self._ask([{1: "M1021"}])), {1: False})
+        self.assertEqual(rr.check_redrawn(translated, [spot], self._sheet_ask("门 M0921")), {1: True})
+        self.assertEqual(rr.check_redrawn(translated, [spot], self._sheet_ask("M1021")), {1: False})
+
+    def test_the_second_look_hints_the_local_reading_not_the_first_model_reading(self) -> None:
+        row = {"source_text": "M1021", "ocr_text": "M0g21", "display_box": [0, 0, 1, 1]}
+        with patch.object(rr, "REREAD_WITH_HINTS", True):
+            prompt = rr.reread_prompt([row])
+        self.assertTrue(prompt.endswith("1: M0g21"))
+        self.assertNotIn("M1021", prompt)
+        with patch.object(rr, "REREAD_WITH_HINTS", False):
+            prompt = rr.reread_prompt([row])
+        self.assertNotIn("M0g21", prompt)
+        self.assertNotIn("hint", prompt)
+        self.assertTrue(prompt.endswith("Box ids:\n1"))
+
+    def _sheet_ask(self, text: str):
+        def ask(instructions, user_text, images):
+            # 新译图上那几处裁成小块，拼成一张印了编号的单子发一次；每块至少 CROP_MIN_HEIGHT 高
+            self.assertEqual(instructions, rr.CROP_PROMPT)
+            self.assertEqual(len(images), 1)
+            with Image.open(images[0]) as sheet:
+                self.assertGreaterEqual(sheet.height, rr.CROP_MIN_HEIGHT - 1 + 2 * rr.SHEET_GAP)
+            return json.dumps({"boxes": [{"id": 1, "text": text}]})
+        return ask
 
 
 @unittest.skipUnless(HAVE_FITZ, "需要 PyMuPDF")
@@ -194,7 +213,7 @@ class RunnerSpotTests(unittest.TestCase):
 
     def _read_images(self, crop_answers: list[str]):
         def read_images(_client, *, model_config, instructions, user_text, images):
-            if instructions == rr.CROP_PROMPT:
+            if instructions.startswith(rr.REREAD_NOTE):
                 self.asked.append(("crop", model_config.model))
                 text = crop_answers[sum(1 for kind, _ in self.asked if kind == "crop") - 1]
                 return json.dumps({"boxes": [{"id": 1, "text": text}]})
@@ -286,7 +305,8 @@ class WholeTaskSpotTests(unittest.TestCase):
             crops = ["M1021", "M0927", "M1021"]
 
             def read_images(_client, *, model_config, instructions, user_text, images):
-                if instructions == rr.CROP_PROMPT:
+                # 再读（整页）两遍 + 重画后裁小块核对一遍
+                if instructions.startswith(rr.REREAD_NOTE) or instructions == rr.CROP_PROMPT:
                     return json.dumps({"boxes": [{"id": 1, "text": crops.pop(0)}]})
                 return json.dumps({"boxes": [{"id": 1, "text": "M0921"}]})
 

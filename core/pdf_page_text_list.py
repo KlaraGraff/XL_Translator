@@ -53,8 +53,8 @@ READ_TIMEOUT_SECONDS = 240.0
 # 看图逐框读一次最多问这么多个框（实验里重度模糊的报告页约 100 行一次问完，1–2.5 分钟）；行更多的
 # 页（图纸）分组同时问，免得一次超时
 MAX_BOXES_PER_READ = 120
-# 编号、数字裁小块再读用哪个模型：按这个顺序取这次任务里能看图的第一个。先文本翻译模型：#277 再读实验里
-# 审核模型（terra）读小块一页要二十多分钟、还会超时，读不到就等于没再读
+# 编号、数字再读用哪个模型：按这个顺序取这次任务里能看图的第一个。先文本翻译模型：#277 再读实验里
+# 审核模型（terra）读一页要十到二十多分钟、还会超时，读不到就等于没再读
 RECHECK_READER_ORDER = ("文本翻译模型", "图像翻译审核模型")
 # 清单太长时截断（gpt-image 的提示词上限约 3 万字符，留出规则的位置）
 MAX_LIST_CHARS = 24000
@@ -535,7 +535,7 @@ class PdfPageTextListMixin:
 
     def _recheck_code_rows(self: PdfImageTranslationRunner, page: PdfPageRecord, rows: list[dict], page_pdf: Path,
                            work_dir: Path) -> list[dict]:
-        """含数字的行裁小块再读、投票（core/pdf_page_reread.py）。返回读不准、要用户确认的几处。
+        """含数字的行整页再读、投票（core/pdf_page_reread.py）。返回读不准、要用户确认的几处。
 
         再读用 RECHECK_READER_ORDER 里排在前面、这次任务还能看图的模型。"""
         readers = dict(self._page_text_readers())
@@ -549,7 +549,7 @@ class PdfPageTextListMixin:
             rect = doc[0].rect
         size = (rect.width * READ_DPI / 72.0, rect.height * READ_DPI / 72.0)
         try:
-            spots, checked = _rr.recheck_rows(rows, page_pdf, work_dir / "recheck", ask, read_dpi=READ_DPI,
+            spots, checked = _rr.recheck_rows(rows, page_pdf, work_dir / "recheck", ask,
                                               page_size_px=size, should_stop=self._stop_event.is_set,
                                               render_lock=_LOCAL_LOCK)
         except Exception as exc:  # noqa: BLE001 - keep the first reading, as before

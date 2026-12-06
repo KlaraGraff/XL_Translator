@@ -4,7 +4,8 @@
 错字 1–3%，错的多是模糊的门号、日期、编号（M0921 读成 M1021）。图像模型照着清单画，读错的
 编号会被原样画进译图里。所以含数字的行再读：
 
-- 每一行裁成一小块、放大，拼成一张印了编号的单子（build_sheet），不给前一遍的读法，请模型单独读（CROP_PROMPT）；
+- 和第一遍一样看整页，只给这些行画框，再读一遍（read_page_boxes）。不裁小块单独读：#277 再读实验
+  里重度模糊页的小块没有上下文，模型乱编（一页 53 行错 42 行），多数票反把对的改错；
 - 和第一遍一样就用；不一样再读一遍，三遍里有两遍一样就取它（maple 12-06：能自己解决的就不要
   留着复核）；
 - 三遍各不相同，或多数那一方模型都说看不清（unsure），才记成一处「需复核」：对比窗口里红框圈出
@@ -37,14 +38,18 @@ from typing import Any
 
 from loguru import logger
 
-# 一次请求最多读几小块。小块拼成一张「编号单」再发（见 build_sheet）：#277 再读实验里一块一张图发出去，
-# 重度模糊页上模型把第 k 张的读法安到第 k-1 张上，整组错位；编号印在图上就不会对错
-CROPS_PER_READ = 12
 # 一页最多再读这么多行：图纸上尺寸数字成百上千，全读太贵；超出的先读第一遍说看不清的
 MAX_RECHECK_ROWS = 160
-# 裁块：左右各留 0.6 倍字高、上下各留 0.35 倍字高；放大到字块至少 128 像素高，最多放大 4 倍
-CROP_PAD_X = 0.6
-CROP_PAD_Y = 0.35
+# 再读时框旁给不给本地识别的读法当提示（#277 再读实验 w1 定）。不给第一遍模型的读法，免得照抄
+REREAD_WITH_HINTS = True
+REREAD_NOTE = "Second look: read each numbered box again carefully from the page; these lines hold codes and numbers. "
+_HINT_SENTENCE = "A local OCR reading is given for each box as a hint; it may be wrong. "
+_HINT_HEADER = "Boxes (id: local reading):\n"
+
+# 重画后核对：新译图（清楚）上那几处裁成小块拼成一张印了编号的单子读（build_sheet）。不一块一张图
+# 发：实验里模型按附图顺序数会对错一位。一次最多读几小块
+CROPS_PER_READ = 12
+# 小块放大到至少 128 像素高，最多放大 4 倍
 CROP_MIN_HEIGHT = 128
 CROP_MAX_SCALE = 4.0
 # 编号单：左边留一栏印红色编号，小块之间留白加一条灰线；太宽的小块缩到这么宽
@@ -89,35 +94,48 @@ def needs_recheck(row: dict) -> bool:
 # ── 裁块 ────────────────────────────────────────────────────────────────────
 
 
-def crop_rows(page_pdf: Path, rows: list[dict], work_dir: Path, read_dpi: float) -> list[Path]:
-    """每一行裁一小块存成图（行的 display_box 是 read_dpi 下的像素）。只渲染这一小块，大图纸也不费内存。"""
-    from PIL import Image
+def reread_prompt(rows: list[dict]) -> str:
+    """再读的提示词：和第一遍同一套（整页 + 标了号的框），开头注明是再看一遍。REREAD_WITH_HINTS 时框旁
+    给本地识别的读法（不给第一遍模型的读法，免得照抄）。"""
+    from core.pdf_page_text_list import READ_BOXES_PROMPT, one_line
 
-    from core.pdf_vector.common import fitz
+    if REREAD_WITH_HINTS:
+        hints = "\n".join(f"{number}: {one_line(str(row.get('ocr_text') or row.get('source_text') or ''))}"
+                          for number, row in enumerate(rows, 1))
+        return REREAD_NOTE + READ_BOXES_PROMPT + hints
+    prompt = READ_BOXES_PROMPT.replace(_HINT_SENTENCE, "").replace(_HINT_HEADER, "Box ids:\n")
+    return REREAD_NOTE + prompt + "\n".join(str(number) for number in range(1, len(rows) + 1))
 
-    work_dir.mkdir(parents=True, exist_ok=True)
-    paths: list[Path] = []
-    to_pt = 72.0 / read_dpi
-    with fitz.open(page_pdf) as doc:
-        page = doc[0]
-        bounds = page.rect
-        for number, row in enumerate(rows, 1):
-            x0, y0, x1, y1 = (float(v) for v in row["display_box"])
-            height = max(8.0, y1 - y0)
-            clip = fitz.Rect(
-                max(bounds.x0, (x0 - CROP_PAD_X * height) * to_pt), max(bounds.y0, (y0 - CROP_PAD_Y * height) * to_pt),
-                min(bounds.x1, (x1 + CROP_PAD_X * height) * to_pt), min(bounds.y1, (y1 + CROP_PAD_Y * height) * to_pt),
-            )
-            pix = page.get_pixmap(matrix=fitz.Matrix(read_dpi / 72.0, read_dpi / 72.0), clip=clip, alpha=False)
-            piece = Image.frombytes("RGB", (pix.width, pix.height), pix.samples)
-            factor = min(CROP_MAX_SCALE, max(1.0, CROP_MIN_HEIGHT / max(1, piece.height)))
-            if factor > 1.0:
-                piece = piece.resize((max(1, int(piece.width * factor)), max(1, int(piece.height * factor))),
-                                     Image.Resampling.LANCZOS)
-            path = work_dir / f"crop{number:04d}.png"
-            piece.save(path)
-            paths.append(path)
-    return paths
+
+def read_page_boxes(rows: list[dict], page_pdf: Path, work_dir: Path, ask: AskFn,
+                    render_lock: Any = None) -> list[tuple[str, bool] | None]:
+    """整页再读这几行：只给这几行画框，模型照样看整页（有上下文）。返回 [(读法, 看不清)]，和 rows
+    一一对应；没读到的为 None。行多时分组同时问，一组失败只丢这一组。"""
+    from core.pdf_page_text_list import MAX_BOXES_PER_READ, box_images, parse_box_reply
+    from core.prompt_cache import carry_meter
+
+    groups = [rows[start:start + MAX_BOXES_PER_READ] for start in range(0, len(rows), MAX_BOXES_PER_READ)]
+    if not groups:
+        return []
+    with render_lock or contextlib.nullcontext():
+        images = [box_images(page_pdf, group, work_dir / f"group{number}") for number, group in enumerate(groups, 1)]
+
+    def read(index: int) -> dict[int, tuple[str, bool]]:
+        return parse_box_reply(ask(reread_prompt(groups[index]), "Read every box.", list(images[index])))
+
+    out: list[tuple[str, bool] | None] = []
+    with ThreadPoolExecutor(max_workers=min(len(groups), 4)) as pool:
+        futures = [pool.submit(carry_meter(read), index) for index in range(len(groups))]
+        for group, future in zip(groups, futures):
+            try:
+                readings = future.result()
+            except Exception as exc:  # noqa: BLE001 - this group simply was not re-read
+                logger.debug(f"[PDF] 编号整页再读有一组没读成：{exc!r}")
+                readings = {}
+            for number in range(1, len(group) + 1):
+                text, unsure = readings.get(number, ("", False))
+                out.append((text.strip(), unsure) if text.strip() else None)
+    return out
 
 
 def build_sheet(crops: list[Path], path: Path) -> Path:
@@ -228,10 +246,10 @@ def distinct_readings(reads: list[tuple[str, bool] | None]) -> list[str]:
 # ── 一页 ────────────────────────────────────────────────────────────────────
 
 
-def recheck_rows(rows: list[dict], page_pdf: Path, work_dir: Path, ask: AskFn, *, read_dpi: float,
+def recheck_rows(rows: list[dict], page_pdf: Path, work_dir: Path, ask: AskFn, *,
                  page_size_px: tuple[float, float], should_stop: Callable[[], bool] = lambda: False,
                  render_lock: Any = None) -> tuple[list[dict], int]:
-    """含数字的行裁块再读、投票。读法有多数的直接改进 row["source_text"]；对不上的行记成需复核
+    """含数字的行整页再读、投票。读法有多数的直接改进 row["source_text"]；对不上的行记成需复核
     （row["reading_spot"] = 编号，读法留第一遍的）。返回 (需复核, 再读了几行)。
 
     rows 里第一遍的读法就是 row["source_text"]，看不清标在 row["model_read_unsure"]。"""
@@ -242,18 +260,15 @@ def recheck_rows(rows: list[dict], page_pdf: Path, work_dir: Path, ask: AskFn, *
         targets = targets[:MAX_RECHECK_ROWS]
     if not targets or should_stop():
         return [], 0
-    # PyMuPDF 不宜多线程同时用：裁块时拿调用方的锁（发请求时不拿）
-    with render_lock or contextlib.nullcontext():
-        crops = crop_rows(page_pdf, targets, work_dir, read_dpi)
     reads: list[list[tuple[str, bool] | None]] = [
         [(str(row["source_text"]), bool(row.get("model_read_unsure")))] for row in targets
     ]
-    second = read_crops(crops, ask)
+    second = read_page_boxes(targets, page_pdf, work_dir / "second", ask, render_lock)
     for index, read in enumerate(second):
         reads[index].append(read)
     again = [index for index, r in enumerate(reads) if vote(r)[0] == "more"]
     if again and not should_stop():
-        third = read_crops([crops[index] for index in again], ask)
+        third = read_page_boxes([targets[index] for index in again], page_pdf, work_dir / "third", ask, render_lock)
         for index, read in zip(again, third):
             reads[index].append(read)
     width, height = page_size_px
