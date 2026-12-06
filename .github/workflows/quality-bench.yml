@@ -142,10 +142,11 @@ jobs:
           fi
           if [ "$COMMAND" = "review-ask" ]; then
             if ! [[ "$EXTRA_ARGS" =~ ^[-a-zA-Z0-9.:\ ]*$ ]]; then echo "extra_args 写法不对" >&2; exit 2; fi
-            read -ra models <<< "$EXTRA_ARGS"
+            read -ra models <<< "${EXTRA_ARGS//--batches-only/}"
+            only=(); [[ "$EXTRA_ARGS" == *--batches-only* ]] && only=(--batches-only)
             if [ ${#models[@]} -eq 0 ]; then models=(luna sol); fi
             export TRANSLATOR_APP_DATA_DIR="$RUNNER_TEMP/review-ask-app"
-            python -m tests.quality_bench review-ask --label "${LABEL:-review-ask}" --models "${models[@]}" | tee -a "$GITHUB_STEP_SUMMARY"
+            python -m tests.quality_bench review-ask --label "${LABEL:-review-ask}" --models "${models[@]}" "${only[@]}" | tee -a "$GITHUB_STEP_SUMMARY"
             exit 0
           fi
           # 内部开关：name=1 → TRANSLATOR_SWITCH_NAME=1，翻译子进程继承。

@@ -248,7 +248,7 @@ def run_batch(engine, batch) -> dict:
     from core.review_edit import ask as ask_core
 
     source_lang, target_lang, request, old, new, pairs = batch
-    rows = [{"id": str(i + 1), "source": s, "translation": t} for i, (s, t) in enumerate(pairs)]
+    rows = [{"key": str(i + 1), "source": s, "current": t} for i, (s, t) in enumerate(pairs)]
     started = time.monotonic()
     try:
         out = ask_core.ask_many(engine, _system(source_lang, target_lang, True), request=request, rows=rows)
@@ -269,7 +269,7 @@ def run_review_ask(args, folder: Path) -> dict:
         result["recognition"].append({"id": case.id, "request": case.request, "expected": case.expect, "got": got, "ok": ok})
     for name in models:
         engine = _engine(name, base_url)
-        rows = [run_case(engine, case) for case in CASES]
+        rows = [] if args.batches_only else [run_case(engine, case) for case in CASES]
         batches = [run_batch(engine, batch) for batch in BATCHES]
         result["models"][name] = {"cases": rows, "batches": batches}
         print(f"{name}: {summary_line(rows, batches)}", flush=True)
@@ -284,6 +284,8 @@ def summary_line(rows: list[dict], batches: list[dict]) -> str:
     failed = len(rows) - first - retry
     done = sum(bool(r.get("done")) for r in rows)
     warned = sum(bool(r.get("warnings")) for r in rows)
+    if not rows:
+        return "一起改 " + "；".join(f"{b.get('got', 0)}/{b.get('of', 5)} 读出、{b.get('done', 0)} 改对" for b in batches)
     secs = [r["seconds"] for r in rows if "seconds" in r]
     med = statistics.median(secs) if secs else 0
     batch = "；".join(f"{b.get('got', 0)}/{b.get('of', 5)} 读出、{b.get('done', 0)} 改对" for b in batches)

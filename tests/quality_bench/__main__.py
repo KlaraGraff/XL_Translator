@@ -368,6 +368,7 @@ def main(argv: list[str] | None = None) -> int:
     ra = sub.add_parser("review-ask", help="ask-the-model-to-redo in the review window, 30 requests (tests/quality_bench/review_ask.py)")
     ra.add_argument("--label", required=True)
     ra.add_argument("--models", nargs="+", default=["luna", "sol"])
+    ra.add_argument("--batches-only", action="store_true", help="only the two fix-these-too batches")
     ra.add_argument("--fake", action="store_true")
     gl = sub.add_parser("gen-long", help="write the text of the long Q3 sample once (tests/quality_bench/gen_long.py)")
     gl.add_argument("--label", required=True)
