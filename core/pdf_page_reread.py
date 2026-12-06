@@ -4,7 +4,7 @@
 错字 1–3%，错的多是模糊的门号、日期、编号（M0921 读成 M1021）。图像模型照着清单画，读错的
 编号会被原样画进译图里。所以含数字的行再读：
 
-- 每一行裁成一小块、放大，不给前一遍的读法，请模型单独读（CROP_PROMPT）；
+- 每一行裁成一小块、放大，拼成一张印了编号的单子（build_sheet），不给前一遍的读法，请模型单独读（CROP_PROMPT）；
 - 和第一遍一样就用；不一样再读一遍，三遍里有两遍一样就取它（maple 12-06：能自己解决的就不要
   留着复核）；
 - 三遍各不相同，或多数那一方模型都说看不清（unsure），才记成一处「需复核」：对比窗口里红框圈出
@@ -37,8 +37,9 @@ from typing import Any
 
 from loguru import logger
 
-# 一次请求最多读几小块（实验里一次 16 块，一块一两百个 token）
-CROPS_PER_READ = 16
+# 一次请求最多读几小块。小块拼成一张「编号单」再发（见 build_sheet）：#277 再读实验里一块一张图发出去，
+# 重度模糊页上模型把第 k 张的读法安到第 k-1 张上，整组错位；编号印在图上就不会对错
+CROPS_PER_READ = 12
 # 一页最多再读这么多行：图纸上尺寸数字成百上千，全读太贵；超出的先读第一遍说看不清的
 MAX_RECHECK_ROWS = 160
 # 裁块：左右各留 0.6 倍字高、上下各留 0.35 倍字高；放大到字块至少 128 像素高，最多放大 4 倍
@@ -46,13 +47,19 @@ CROP_PAD_X = 0.6
 CROP_PAD_Y = 0.35
 CROP_MIN_HEIGHT = 128
 CROP_MAX_SCALE = 4.0
+# 编号单：左边留一栏印红色编号，小块之间留白加一条灰线；太宽的小块缩到这么宽
+SHEET_LABEL_WIDTH = 120
+SHEET_GAP = 24
+SHEET_MAX_STRIP_WIDTH = 1600
 
 CROP_PROMPT = (
-    "Each attached image is a small piece cut from a scanned document page. Image 1 has id 1, image 2 has id 2, "
-    "and so on, in the order attached. Transcribe the printed text in each image exactly, character by "
-    "character: digits, letters (keep upper/lower case), punctuation, units, symbols and Chinese characters. "
-    "Do not correct, complete or guess from context. If any character is too blurry to be sure, still give "
-    "your best reading and set unsure to true. Reply with JSON only: "
+    "The attached image is a sheet of strips cut from a scanned document page, stacked top to bottom and "
+    "separated by grey lines. Each strip has its id printed in red in the left margin, like [1], [2]. "
+    "Transcribe the printed text in each strip exactly, character by character: digits, letters (keep "
+    "upper/lower case), punctuation, units, symbols and Chinese characters. Only read what is inside that "
+    "strip, never text from the strip above or below, and do not read the red id. Do not correct, complete "
+    "or guess from context. If any character is too blurry to be sure, still give your best reading and set "
+    "unsure to true. If a strip shows no text, give an empty text. Reply with JSON only, one entry per id: "
     '{"boxes": [{"id": 1, "text": "...", "unsure": false}]}'
 )
 
@@ -113,10 +120,43 @@ def crop_rows(page_pdf: Path, rows: list[dict], work_dir: Path, read_dpi: float)
     return paths
 
 
+def build_sheet(crops: list[Path], path: Path) -> Path:
+    """几小块从上到下拼成一张图，左边红字印 [1]、[2]……，块之间留白加灰线。模型按印在图上的编号回答，
+    不靠附图顺序（实验里按附图顺序数会错一位）。"""
+    from PIL import Image, ImageDraw, ImageFont
+
+    pieces = []
+    for crop in crops:
+        with Image.open(crop) as picture:
+            piece = picture.convert("RGB")
+        if piece.width > SHEET_MAX_STRIP_WIDTH:
+            factor = SHEET_MAX_STRIP_WIDTH / piece.width
+            piece = piece.resize((SHEET_MAX_STRIP_WIDTH, max(1, int(piece.height * factor))),
+                                 Image.Resampling.LANCZOS)
+        pieces.append(piece)
+    width = SHEET_LABEL_WIDTH + max(piece.width for piece in pieces) + SHEET_GAP
+    height = sum(piece.height for piece in pieces) + SHEET_GAP * (len(pieces) + 1)
+    sheet = Image.new("RGB", (width, height), "white")
+    draw = ImageDraw.Draw(sheet)
+    font = ImageFont.load_default(size=40)
+    top = SHEET_GAP
+    for number, piece in enumerate(pieces, 1):
+        sheet.paste(piece, (SHEET_LABEL_WIDTH, top))
+        label_y = top + max(0, (piece.height - 44) // 2)
+        draw.text((10, label_y), f"[{number}]", fill=(220, 0, 0), font=font)
+        line_y = top + piece.height + SHEET_GAP // 2
+        if number < len(pieces):
+            draw.line([(0, line_y), (width, line_y)], fill=(150, 150, 150), width=2)
+        top += piece.height + SHEET_GAP
+    path.parent.mkdir(parents=True, exist_ok=True)
+    sheet.save(path)
+    return path
+
+
 def read_crops(crops: list[Path], ask: AskFn) -> list[tuple[str, bool] | None]:
     """请模型读每一小块：[(读法, 看不清)]，和 crops 一一对应；没读到的为 None。
 
-    每次请求最多 CROPS_PER_READ 块，几组同时问。一组失败只丢这一组（那几行当没再读）。"""
+    每 CROPS_PER_READ 块拼成一张编号单问一次，几组同时问。一组失败只丢这一组（那几行当没再读）。"""
     from core.pdf_page_text_list import parse_box_reply
     from core.prompt_cache import carry_meter
 
@@ -124,12 +164,13 @@ def read_crops(crops: list[Path], ask: AskFn) -> list[tuple[str, bool] | None]:
     if not groups:
         return []
 
-    def read(group: list[Path]) -> dict[int, tuple[str, bool]]:
-        return parse_box_reply(ask(CROP_PROMPT, "Read every image.", group))
+    def read(group: list[Path], index: int) -> dict[int, tuple[str, bool]]:
+        sheet = build_sheet(group, group[0].parent / "sheets" / f"{group[0].stem}-{index}.png")
+        return parse_box_reply(ask(CROP_PROMPT, "Read every numbered strip.", [sheet]))
 
     out: list[tuple[str, bool] | None] = []
     with ThreadPoolExecutor(max_workers=min(len(groups), 4)) as pool:
-        futures = [pool.submit(carry_meter(read), group) for group in groups]
+        futures = [pool.submit(carry_meter(read), group, index) for index, group in enumerate(groups)]
         for group, future in zip(groups, futures):
             try:
                 readings = future.result()

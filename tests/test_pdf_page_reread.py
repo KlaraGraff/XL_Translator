@@ -122,11 +122,13 @@ class RecheckTests(unittest.TestCase):
     def _ask(self, answers: list[dict[int, str]]):
         def ask(instructions, user_text, images):
             self.assertEqual(instructions, rr.CROP_PROMPT)
-            for image in images:
-                with Image.open(image) as picture:
-                    self.assertGreaterEqual(picture.height, rr.CROP_MIN_HEIGHT - 1)
+            # 几小块拼成一张编号单发一次：每块至少 CROP_MIN_HEIGHT 高，块之间留白
+            self.assertEqual(len(images), 1)
             answer = answers[len(self.calls)]
-            self.calls.append(len(images))
+            with Image.open(images[0]) as sheet:
+                strips = len(answer)
+                self.assertGreaterEqual(sheet.height, strips * (rr.CROP_MIN_HEIGHT - 1) + (strips + 1) * rr.SHEET_GAP)
+            self.calls.append(strips)
             return json.dumps({"boxes": [{"id": n, "text": t} for n, t in answer.items()]})
         return ask
 
