@@ -1,0 +1,551 @@
+{
+ "label": "review-ask-1206-batch",
+ "models": {
+  "luna": {
+   "cases": [],
+   "batches": [
+    {
+     "request": "garde-corps 都译成「护栏」",
+     "got": 5,
+     "of": 5,
+     "done": 5,
+     "results": {
+      "1": "3.3 护栏",
+      "2": "护栏采用底座板固定。",
+      "3": "露台护栏采用热固粉末喷涂饰面。",
+      "4": "护栏高度：1.00 m。",
+      "5": "镀锌钢护栏。"
+     },
+     "seconds": 36.6
+    },
+    {
+     "request": "栏杆译成 guardrail",
+     "got": 5,
+     "of": 5,
+     "done": 5,
+     "results": {
+      "1": "Guardrail",
+      "2": "The guardrails are fixed with base plates.",
+      "3": "Terrace guardrails are powder coated.",
+      "4": "Guardrail height 1.10 m.",
+      "5": "Galvanized steel guardrail."
+     },
+     "seconds": 6.9
+    }
+   ]
+  },
+  "sol": {
+   "cases": [],
+   "batches": [
+    {
+     "request": "garde-corps 都译成「护栏」",
+     "got": 5,
+     "of": 5,
+     "done": 5,
+     "results": {
+      "1": "3.3 护栏",
+      "2": "护栏采用底座板固定。",
+      "3": "露台护栏采用热固粉末喷涂饰面。",
+      "4": "护栏高度：1.00 m。",
+      "5": "镀锌钢护栏。"
+     },
+     "seconds": 2.8
+    },
+    {
+     "request": "栏杆译成 guardrail",
+     "got": 5,
+     "of": 5,
+     "done": 5,
+     "results": {
+      "1": "Guardrail",
+      "2": "The guardrails are fixed with base plates.",
+      "3": "Terrace guardrails are powder coated.",
+      "4": "Guardrail height 1.10 m.",
+      "5": "Galvanized steel guardrail."
+     },
+     "seconds": 3.2
+    }
+   ]
+  },
+  "ollama:qwen2.5:3b": {
+   "cases": [],
+   "batches": [
+    {
+     "request": "garde-corps 都译成「护栏」",
+     "got": 5,
+     "of": 5,
+     "done": 0,
+     "results": {
+      "1": "3.3 栏杆",
+      "2": "栏杆采用底座板固定。",
+      "3": "露台栏杆采用热固粉末喷涂饰面。",
+      "4": "栏杆高度：1.00 m。",
+      "5": "镀锌钢栏杆。"
+     },
+     "seconds": 11.5
+    },
+    {
+     "request": "栏杆译成 guardrail",
+     "got": 5,
+     "of": 5,
+     "done": 4,
+     "results": {
+      "1": "Railing",
+      "2": "The guardrails are fixed with base plates.",
+      "3": "Terrace guardrails are powder coated.",
+      "4": "Guardrail height 1.10 m.",
+      "5": "Galvanized steel guardrail."
+     },
+     "seconds": 5.8
+    }
+   ]
+  },
+  "ollama:qwen2.5:7b": {
+   "cases": [],
+   "batches": [
+    {
+     "request": "garde-corps 都译成「护栏」",
+     "got": 5,
+     "of": 5,
+     "done": 5,
+     "results": {
+      "1": "3.3 护栏",
+      "2": "护栏将采用底座板固定。",
+      "3": "露台护栏将采用热固粉末喷涂饰面。",
+      "4": "护栏高度：1.00 m。",
+      "5": "护栏采用镀锌钢。"
+     },
+     "seconds": 26.2
+    },
+    {
+     "request": "栏杆译成 guardrail",
+     "got": 5,
+     "of": 5,
+     "done": 5,
+     "results": {
+      "1": "Guardrail",
+      "2": "The guardrails are fixed with base plates.",
+      "3": "Terrace guardrails are powder coated.",
+      "4": "Guardrail height 1.10 m.",
+      "5": "Galvanized steel guardrail."
+     },
+     "seconds": 13.4
+    }
+   ]
+  }
+ },
+ "recognition": [
+  {
+   "id": "fz1",
+   "request": "garde-corps 都译成「护栏」",
+   "expected": [
+    [
+     "memory",
+     "garde-corps"
+    ]
+   ],
+   "got": [
+    [
+     "memory",
+     "garde-corps"
+    ]
+   ],
+   "ok": true
+  },
+  {
+   "id": "fz2",
+   "request": "CIVISAFE 是公司名，保持原文不要翻",
+   "expected": [
+    [
+     "keep",
+     "CIVISAFE"
+    ]
+   ],
+   "got": [
+    [
+     "keep",
+     "CIVISAFE"
+    ]
+   ],
+   "ok": true
+  },
+  {
+   "id": "fz3",
+   "request": "「提交给」改成「报送」",
+   "expected": [],
+   "got": [
+    [
+     "memory",
+     "提交给"
+    ]
+   ],
+   "ok": true
+  },
+  {
+   "id": "fz4",
+   "request": "niveau fini 译成「成品地面」",
+   "expected": [
+    [
+     "memory",
+     "niveau fini"
+    ]
+   ],
+   "got": [
+    [
+     "memory",
+     "niveau fini"
+    ]
+   ],
+   "ok": true
+  },
+  {
+   "id": "fz5",
+   "request": "这里 menuiseries extérieures 是什么意思？",
+   "expected": [],
+   "got": [],
+   "ok": true
+  },
+  {
+   "id": "fz6",
+   "request": "béton de propreté 译成「素混凝土垫层」，cm 写成厘米",
+   "expected": [],
+   "got": [
+    [
+     "memory",
+     "béton de propreté"
+    ],
+    [
+     "memory",
+     "cm"
+    ]
+   ],
+   "ok": true
+  },
+  {
+   "id": "fz7",
+   "request": "语气更正式一点，用「应予」",
+   "expected": [],
+   "got": [],
+   "ok": true
+  },
+  {
+   "id": "fz8",
+   "request": "译文里不能出现「型」字",
+   "expected": [
+    [
+     "forbid",
+     "型"
+    ]
+   ],
+   "got": [
+    [
+     "forbid",
+     "型"
+    ]
+   ],
+   "ok": true
+  },
+  {
+   "id": "fz9",
+   "request": "compris toutes sujétions 译成「含一切附带费用」",
+   "expected": [],
+   "got": [
+    [
+     "memory",
+     "compris toutes sujétions"
+    ]
+   ],
+   "ok": true
+  },
+  {
+   "id": "fz10",
+   "request": "bureau de contrôle 译成「质检单位」，SOCOTEC 保持原文",
+   "expected": [
+    [
+     "memory",
+     "bureau de contrôle"
+    ],
+    [
+     "keep",
+     "SOCOTEC"
+    ]
+   ],
+   "got": [
+    [
+     "memory",
+     "bureau de contrôle"
+    ],
+    [
+     "keep",
+     "SOCOTEC"
+    ]
+   ],
+   "ok": true
+  },
+  {
+   "id": "ze1",
+   "request": "栏杆译成 guardrail",
+   "expected": [
+    [
+     "memory",
+     "栏杆"
+    ]
+   ],
+   "got": [
+    [
+     "memory",
+     "栏杆"
+    ]
+   ],
+   "ok": true
+  },
+  {
+   "id": "ze2",
+   "request": "盛泰集团译成 SINTEX Group",
+   "expected": [
+    [
+     "memory",
+     "盛泰集团"
+    ]
+   ],
+   "got": [
+    [
+     "memory",
+     "盛泰集团"
+    ]
+   ],
+   "ok": true
+  },
+  {
+   "id": "ze3",
+   "request": "shall 改成 must",
+   "expected": [],
+   "got": [
+    [
+     "memory",
+     "shall"
+    ]
+   ],
+   "ok": true
+  },
+  {
+   "id": "ze4",
+   "request": "句子太长了，简洁一点",
+   "expected": [],
+   "got": [],
+   "ok": true
+  },
+  {
+   "id": "ze5",
+   "request": "甲乙双方 译成 Party A and Party B",
+   "expected": [],
+   "got": [
+    [
+     "memory",
+     "甲乙双方"
+    ]
+   ],
+   "ok": true
+  },
+  {
+   "id": "ze6",
+   "request": "为什么这里用 grade？",
+   "expected": [],
+   "got": [],
+   "ok": true
+  },
+  {
+   "id": "ze7",
+   "request": "aluminium 改成美式拼写 aluminum",
+   "expected": [],
+   "got": [
+    [
+     "memory",
+     "aluminium"
+    ]
+   ],
+   "ok": true
+  },
+  {
+   "id": "ze8",
+   "request": "竣工资料 都译成 completion documents；译文里不能出现 as-built",
+   "expected": [
+    [
+     "memory",
+     "竣工资料"
+    ],
+    [
+     "forbid",
+     "as-built"
+    ]
+   ],
+   "got": [
+    [
+     "memory",
+     "竣工资料"
+    ],
+    [
+     "forbid",
+     "as-built"
+    ]
+   ],
+   "ok": true
+  },
+  {
+   "id": "ze9",
+   "request": "A-101 不要动，See 改成 Refer to",
+   "expected": [],
+   "got": [
+    [
+     "memory",
+     "See"
+    ]
+   ],
+   "ok": true
+  },
+  {
+   "id": "ze10",
+   "request": "业主译成 Employer，不合格译成 non-conforming",
+   "expected": [],
+   "got": [
+    [
+     "memory",
+     "业主"
+    ],
+    [
+     "memory",
+     "不合格"
+    ]
+   ],
+   "ok": true
+  },
+  {
+   "id": "ez1",
+   "request": "shop drawings 译成「深化图」",
+   "expected": [
+    [
+     "memory",
+     "shop drawings"
+    ]
+   ],
+   "got": [
+    [
+     "memory",
+     "shop drawings"
+    ]
+   ],
+   "ok": true
+  },
+  {
+   "id": "ez2",
+   "request": "BS EN 1090 保持原文，「工程」改成「工作」",
+   "expected": [],
+   "got": [
+    [
+     "memory",
+     "工程"
+    ],
+    [
+     "keep",
+     "BS EN 1090"
+    ]
+   ],
+   "ok": true
+  },
+  {
+   "id": "ez3",
+   "request": "Provide 别译成「提供」，用「设置」",
+   "expected": [],
+   "got": [],
+   "ok": true
+  },
+  {
+   "id": "ez4",
+   "request": "这句译得对吗？",
+   "expected": [],
+   "got": [],
+   "ok": true
+  },
+  {
+   "id": "ez5",
+   "request": "Engineer 译成「监理工程师」",
+   "expected": [
+    [
+     "memory",
+     "Engineer"
+    ]
+   ],
+   "got": [
+    [
+     "memory",
+     "Engineer"
+    ]
+   ],
+   "ok": true
+  },
+  {
+   "id": "zf1",
+   "request": "栏杆译成 garde-corps",
+   "expected": [
+    [
+     "memory",
+     "栏杆"
+    ]
+   ],
+   "got": [
+    [
+     "memory",
+     "栏杆"
+    ]
+   ],
+   "ok": true
+  },
+  {
+   "id": "zf2",
+   "request": "施工方译成 l'entreprise",
+   "expected": [],
+   "got": [
+    [
+     "memory",
+     "施工方"
+    ]
+   ],
+   "ok": true
+  },
+  {
+   "id": "zf3",
+   "request": "盛泰译成 SINTEX，项目部译成 direction de projet",
+   "expected": [],
+   "got": [
+    [
+     "memory",
+     "盛泰"
+    ],
+    [
+     "memory",
+     "项目部"
+    ]
+   ],
+   "ok": true
+  },
+  {
+   "id": "zf4",
+   "request": "说法更自然一点：au moins",
+   "expected": [],
+   "got": [],
+   "ok": true
+  },
+  {
+   "id": "zf5",
+   "request": "millimètres 写成 mm",
+   "expected": [],
+   "got": [
+    [
+     "memory",
+     "millimètres"
+    ]
+   ],
+   "ok": true
+  }
+ ]
+}
