@@ -1,0 +1,75 @@
+/* 复核小窗「按要求重译」（tasks-review-ask.ts）：输入栏一眼看得出是输入框（maple 12-06），发送按钮不用蓝色。 */
+.rva-ask { gap: 4px; }
+.rva-alabel { display: flex; align-items: center; gap: 6px; }
+.rva-alabel .k { margin-left: auto; font-size: 11px; color: var(--ink-3); white-space: nowrap; }
+.rva-box { display: flex; align-items: center; gap: 8px; min-height: 40px; padding: 0 6px 0 11px; border: 1px solid var(--line-3); border-radius: var(--r-sm); background: var(--surface); cursor: text; transition: border-color var(--t-fast) var(--ease-out), box-shadow var(--t-fast) var(--ease-out); }
+.rva-box:hover { border-color: var(--ink-3); }
+.rva-box.focus { border-color: var(--accent); box-shadow: 0 0 0 3px var(--ring-soft); }
+.rva-box > svg { color: var(--ink-3); flex: none; }
+.rva-box.focus > svg { color: var(--accent-ink); }
+.rva-box input.rva-input { flex: 1; min-width: 0; height: 28px; border: 0; outline: none; background: transparent; font: inherit; font-size: 13px; color: var(--ink); padding: 0; margin: 0; box-shadow: none; }
+.rva-box input.rva-input:hover, .rva-box input.rva-input:focus { border: 0; box-shadow: none; }
+.rva-box input.rva-input::placeholder { color: var(--ink-3); }
+.rva-box .btn { flex: none; white-space: nowrap; }
+.rva-box .btn.go-on { background: var(--tint); border-color: var(--tint-line); color: var(--tint-ink); }
+.rva-box .btn kbd { font: inherit; font-size: 11px; opacity: .7; margin-left: 4px; }
+.rva-box.wait, .rva-box.off { background: var(--surface-2); cursor: default; }
+.rva-box.wait:hover, .rva-box.off:hover { border-color: var(--line-3); }
+.rva-box .busy, .rva-same .busy { flex: 1; min-width: 0; display: flex; align-items: center; gap: 8px; font-size: 12.5px; color: var(--ink-2); }
+.rva-spin { width: 12px; height: 12px; border-radius: 99px; border: 2px solid var(--accent); border-top-color: transparent; flex: none; animation: ut-sp var(--t-spin) linear infinite; }
+.rve-input.locked { border-color: var(--line); background: var(--surface-2); color: var(--ink-2); }
+
+/* 回来以后 */
+.rva-lrow { display: flex; align-items: center; gap: 8px; }
+.rva-lrow-extra { display: contents; }
+.rva-lrow .chip { font-size: 11px; }
+.rva-link { margin-left: auto; display: inline-flex; align-items: center; gap: 4px; font: inherit; font-size: 12px; color: var(--accent-ink); background: none; border: 0; padding: 0; cursor: pointer; white-space: nowrap; }
+.rva-keep .rva-link { margin-left: 4px; }
+.rva-link:hover { text-decoration: underline; }
+.rva-diff { font-size: 12.5px; line-height: 1.7; color: var(--ink-2); overflow-wrap: anywhere; }
+.rva-diff .muted { color: var(--ink-3); }
+.rva-diff del { color: var(--danger); background: var(--danger-t); text-decoration: line-through; border-radius: 3px; padding: 0 2px; }
+.rva-diff ins { color: var(--ok); background: var(--ok-t); text-decoration: none; border-radius: 3px; padding: 0 2px; font-weight: var(--fw-600); }
+.rva-note { font-size: 12px; color: var(--ink-3); }
+.rva-warn, .rva-error { display: flex; align-items: center; gap: 6px; font-size: 12px; }
+.rva-warn { color: var(--warn); }
+.rva-error { color: var(--danger); }
+.rva-warn svg, .rva-error svg { flex: none; }
+.rva-error .btn { margin-left: auto; }
+.rva-error-inline { color: var(--danger); }
+
+/* 同样的问题 */
+.rva-same { display: flex; align-items: center; gap: 10px; border: 1px solid var(--line); background: var(--surface-2); border-radius: var(--r-sm); padding: 7px 8px 7px 11px; font-size: 12.5px; color: var(--ink-2); }
+.rva-same .t { flex: 1; min-width: 0; }
+.rva-same .btn { flex: none; white-space: nowrap; }
+
+/* 以后的文件也这样译吗 */
+.rva-keep { border: 1px solid var(--line); border-radius: var(--r-sm); padding: 8px 11px; display: flex; flex-direction: column; gap: 6px; }
+.rva-keep .h { display: flex; gap: 8px; align-items: baseline; flex-wrap: wrap; font-size: 12.5px; color: var(--ink); }
+.rva-keep .h b { font-weight: var(--fw-650); }
+.rva-keep .h span { font-size: 11.5px; color: var(--ink-3); }
+.rva-pick { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; font-size: 12.5px; color: var(--ink); }
+.rva-pick label { display: flex; align-items: center; gap: 8px; min-width: 0; cursor: pointer; }
+.rva-pick input[type="checkbox"], .rvb input[type="checkbox"] { margin: 0; width: 15px; height: 15px; accent-color: var(--accent); flex: none; }
+.rva-pick .chip { font-size: 11px; flex: none; }
+.rva-pick .what { overflow-wrap: anywhere; }
+.rva-pick .scope { color: var(--ink-3); font-size: 11.5px; display: inline-flex; align-items: center; }
+.rva-replace { flex-basis: 100%; padding-left: 23px; font-size: 11.5px; color: var(--ink-3); }
+.rva-replace.warn { color: var(--warn); }
+.rva-replace[hidden] { display: none; }
+
+/* 一起改对照单 */
+.rvb-modal .mbody > p:last-child { margin: 0; }
+.rvb { display: flex; flex-direction: column; }
+.rvb-all { display: flex; align-items: center; gap: 8px; font-size: 12.5px; color: var(--ink-2); padding: 6px 2px 8px; border-bottom: 1px solid var(--line); cursor: pointer; }
+.rvb-all b { font-weight: var(--fw-600); color: var(--ink); }
+.rvb-all .n { margin-left: auto; color: var(--ink-3); font-size: 12px; font-variant-numeric: tabular-nums; }
+.rvb-list { max-height: 52vh; overflow-y: auto; overscroll-behavior: contain; }
+.rvb-list .row { display: grid; grid-template-columns: 20px 1fr; gap: 9px; padding: 9px 2px; border-top: 1px solid var(--line); cursor: pointer; }
+.rvb-list .row:first-child { border-top: 0; }
+.rvb-list .row input { margin-top: 2px; }
+.rvb-body { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.rvb-list .where { font-size: 11.5px; color: var(--ink-3); }
+.rvb-src { font-size: 12.5px; color: var(--ink); line-height: 1.5; overflow-wrap: anywhere; }
+.rvb-src .hl { background: var(--warn-t); color: inherit; border-radius: 3px; padding: 0 1px; }
+.rvb-list .row.off .rvb-src, .rvb-list .row.off .rva-diff { opacity: .45; }

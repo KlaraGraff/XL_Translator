@@ -761,7 +761,12 @@ class TranslationTaskManager:
         lease = attempted.lease
         # 「我的规则」在任务开始时取定（之后改规则不影响这次任务），随任务线程走（core.user_rules.active）。
         rule_session = (
-            _start_rule_session(prepared.settings, prepared.surface, prepared.options)
+            _start_rule_session(
+                prepared.settings,
+                prepared.surface,
+                prepared.options,
+                file_paths=[getattr(item, "path", "") for item in prepared.files],
+            )
             if spec.requires_source
             else None
         )
@@ -2842,7 +2847,9 @@ def _log_threads_still_running(tasks: list[Any]) -> None:
         logger.warning(f"关闭时任务未在时限内停下，线程 {names.get(ident, ident)} 停在：\n{stack}")
 
 
-def _start_rule_session(settings: AppSettings, surface: str, options: TaskOptions) -> Any:
+def _start_rule_session(
+    settings: AppSettings, surface: str, options: TaskOptions, *, file_paths: list[Any] | None = None
+) -> Any:
     """任务开始时取定「我的规则」：按这个页面的目标语言、补充要求挑出适用的规则。出错不影响开始任务。"""
     try:
         from core.user_rules.session import start_session
@@ -2854,7 +2861,11 @@ def _start_rule_session(settings: AppSettings, surface: str, options: TaskOption
             target_lang = str(surface_setting(settings, surface, "target_lang", settings.target_lang) or "")
             preset = str(surface_setting(settings, surface, "domain_preset", "") or "")
         return start_session(
-            target_lang=target_lang, surface=surface, preset=preset, use=bool(getattr(options, "use_user_rules", True))
+            target_lang=target_lang,
+            surface=surface,
+            preset=preset,
+            use=bool(getattr(options, "use_user_rules", True)),
+            file_paths=file_paths or (),
         )
     except Exception:  # noqa: BLE001 - 用户规则不能让任务开始不了
         logger.opt(exception=True).warning("我的规则：取规则失败，本次任务不用")

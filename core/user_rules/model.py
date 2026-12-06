@@ -10,7 +10,7 @@
          "rules": [
             {"id": "...", "name": "料号", "kind": "protect", "enabled": true,
              "match": {"mode": "pattern", "value": "KX-####"},
-             "when": {"target_langs": [], "surfaces": [], "presets": []},
+             "when": {"target_langs": [], "surfaces": [], "presets": [], "paths": []},
              "requirement": "", "expect": {"mode": "regex", "value": ""}, "hint": "",
              "exempt": []}
          ]}
@@ -23,7 +23,9 @@ from __future__ import annotations
 
 import re
 import uuid
+from collections.abc import Iterable
 from dataclasses import dataclass, field
+from pathlib import PurePath
 from typing import Any
 
 try:  # 只用来查正则的结构，判断会不会卡住；3.11 起叫 re._parser
@@ -110,14 +112,24 @@ class Match:
 
 @dataclass
 class When:
-    """适用范围。空列表表示不限。"""
+    """适用范围。空列表表示不限。
+
+    ``paths``：生效范围（「按要求重译」12-06 加）——文件路径里某一段含这个名字（文件夹名或文件名，
+    不分大小写）才用，和记忆库词条的「生效范围」一样。没填 = 以前的行为（所有文件都用）。"""
 
     target_langs: list[str] = field(default_factory=list)
     surfaces: list[str] = field(default_factory=list)
     presets: list[str] = field(default_factory=list)
+    paths: list[str] = field(default_factory=list)
 
     def to_dict(self) -> dict[str, Any]:
-        return {"target_langs": list(self.target_langs), "surfaces": list(self.surfaces), "presets": list(self.presets)}
+        data: dict[str, Any] = {
+            "target_langs": list(self.target_langs), "surfaces": list(self.surfaces), "presets": list(self.presets),
+        }
+        if self.paths:
+            # 没填时不写这一项：旧规则存出来、导出的 .xltrules 和以前一字不差。
+            data["paths"] = list(self.paths)
+        return data
 
     @classmethod
     def from_dict(cls, raw: Any) -> When:
@@ -127,18 +139,32 @@ class When:
             value = raw.get(key)
             if not isinstance(value, list):
                 return []
-            return [str(item) for item in value if str(item or "").strip()]
+            return [str(item).strip() for item in value if str(item or "").strip()]
 
-        return cls(strings("target_langs"), strings("surfaces"), strings("presets"))
+        return cls(strings("target_langs"), strings("surfaces"), strings("presets"), strings("paths"))
 
-    def holds(self, *, target_lang: str, surface: str, preset: str) -> bool:
+    def holds(self, *, target_lang: str, surface: str, preset: str, file_paths: Iterable[object] | None = None) -> bool:
         if self.target_langs and _lang_base(target_lang) not in {_lang_base(lang) for lang in self.target_langs}:
             return False
         if self.surfaces and surface not in self.surfaces:
             return False
         if self.presets and preset not in self.presets:
             return False
+        if self.paths and not path_in_scope(self.paths, file_paths or ()):
+            return False
         return True
+
+
+def path_in_scope(scopes: Iterable[str], file_paths: Iterable[object]) -> bool:
+    """这次的文件里有没有路径某一段含生效范围里的名字（规则 core.tm_terms 记忆库词条一样）。"""
+    parts: list[str] = []
+    for raw in file_paths:
+        try:
+            parts.extend(part.casefold() for part in PurePath(str(raw)).parts if part)
+        except (TypeError, ValueError):
+            continue
+    wanted = [str(scope).strip().casefold() for scope in scopes if str(scope or "").strip()]
+    return any(scope in part for scope in wanted for part in parts)
 
 
 def _lang_base(code: str) -> str:
@@ -369,6 +395,8 @@ def validate_rule(rule: Rule) -> None:
     except RuleError as exc:
         exc.rule_name = name
         raise
+    if any(len(scope) > MAX_NAME_CHARS for scope in rule.when.paths):
+        raise RuleError(f"生效范围的名字不能超过 {MAX_NAME_CHARS} 个字符。", field="paths", rule_name=name)
     if rule.kind == KIND_REQUIRE:
         text = rule.requirement.strip()
         if not text:

@@ -46,6 +46,10 @@ class ReviewEditService:
         self._cad = cad_review
         self._lock = threading.Lock()
         self._rewrites: dict[str, dict[str, Any]] = {}
+        from api.review_ask_service import ReviewAskService
+
+        #: 「按要求重译」（api/review_ask_service.py）。
+        self.asks = ReviewAskService(self)
 
     # ── 找到任务 ─────────────────────────────────────────
 
@@ -80,6 +84,7 @@ class ReviewEditService:
             raise TaskInputError("这类任务还不能在这里复核译文。")
         ledger = self._ledger(task_id)
         edits = store.load_edits(task_id)
+        asks = self.asks.states(task_id)
         files = []
         totals = {"rows": 0, "review": 0, "pending": 0, "applied": 0}
         for entry in ledger.get("files") or []:
@@ -113,6 +118,7 @@ class ReviewEditService:
                     "before": [_clip(text) for text in sources[max(0, index - _CONTEXT_ITEMS):index]],
                     "after": [_clip(text) for text in sources[index + 1:index + 1 + _CONTEXT_ITEMS]],
                     "order": index,
+                    "ask": asks.get(f"{entry.get('key')}\u0000{key}"),
                 })
                 totals["review"] += int(review)
                 totals["pending"] += int(key in pending)
@@ -138,6 +144,7 @@ class ReviewEditService:
             "rewrite": rewrite_state,
             "last_rewrite": (ledger.get("rewrites") or [None])[-1],
             "max_len": review_memory.current_max_len(),
+            "asking": sum(1 for item in asks.values() if item.get("state") == "running"),
         }
 
     def summary(self, task_id: str) -> dict[str, Any]:
@@ -162,6 +169,8 @@ class ReviewEditService:
         """改一条（``value``），``None`` 是撤销这条，``KEEP_SOURCE`` 是保留原文。马上存盘。"""
         status = self._status(task_id)
         self._ensure_idle(task_id)
+        if (store.load_asks(task_id).get(f"{file_key}\u0000{key}") or {}).get("state") == "running":
+            raise TaskConflictError("这一条正在按要求重译，请等它回来或先取消。", reason="review_ask_running")
         if self._is_cad(status):
             return self._cad_save(task_id, file_key, {key: value})
         ledger = self._ledger(task_id)
@@ -198,6 +207,10 @@ class ReviewEditService:
 
     def rewrite(self, task_id: str) -> dict[str, Any]:
         status = self._status(task_id)
+        asking = self.asks.running_count(task_id)
+        if asking:
+            # 有请求在等时不写回（maple 12-06）：回来了、还没确定的本来就不在修改里，不会写进文件。
+            raise TaskConflictError(f"还有 {asking} 条在重译，等它回来再更新译文。", reason="review_ask_running")
         if self._is_cad(status):
             review = self._cad.review(task_id)
             keys = [str(file["key"]) for file in review.get("files") or [] if file.get("rewritable")]
@@ -243,6 +256,7 @@ class ReviewEditService:
                 if key in mine:
                     changed.append({
                         "file": entry.get("name"),
+                        "path": str(entry.get("path") or ""),
                         "source": row.get("source"),
                         "model": row.get("translation"),
                         "edited": mine[key],
@@ -268,12 +282,12 @@ class ReviewEditService:
         settings = request.get("settings")
         max_len = int(getattr(getattr(settings, "tm", None), "max_len", 0) or 25)
         remembered = review_memory.remember(
-            ((item["source"], item["edited"]) for item in changed),
+            ((item["source"], item["edited"], item["path"]) for item in changed),
             source_lang=str(request.get("source_lang") or "auto"),
             target_lang=str(ledger.get("target_lang") or ""),
             max_len=max_len,
         )
-        review_history.append(changed, surface=str(ledger.get("surface") or ""), target_lang=str(ledger.get("target_lang") or ""))
+        review_history.append([{k: v for k, v in item.items() if k != "path"} for item in changed], surface=str(ledger.get("surface") or ""), target_lang=str(ledger.get("target_lang") or ""))
         edited_count = sum(1 for item in changed if item["edited"] != CONFIRMED)
         confirmed_count = len(changed) - edited_count
         head = f"手动修改 {edited_count} 条" + (f"、确认没问题 {confirmed_count} 条" if confirmed_count else "")
@@ -390,6 +404,7 @@ class ReviewEditService:
 
     def _cad_page(self, task_id: str) -> dict[str, Any]:
         review = self._cad.review(task_id)
+        asks = self.asks.states(task_id)
         files = []
         totals = {"rows": 0, "review": 0, "pending": 0, "applied": 0}
         reasons = {"unresolved": "没有拿到有效译文，图上是原文", "review": "没有用记忆库里设定的译法"}
@@ -419,6 +434,7 @@ class ReviewEditService:
                     "before": [_clip(text) for text in sources[max(0, index - _CONTEXT_ITEMS):index]],
                     "after": [_clip(text) for text in sources[index + 1:index + 1 + _CONTEXT_ITEMS]],
                     "order": index,
+                    "ask": asks.get(f"{file['key']}\u0000{row['source']}"),
                 })
                 totals["review"] += int(rows[-1]["review"])
                 totals["pending"] += int(rows[-1]["pending"])
@@ -436,6 +452,7 @@ class ReviewEditService:
             "rewrite": review.get("rewrite") or {"active": False},
             "last_rewrite": None,
             "max_len": review_memory.current_max_len(),
+            "asking": sum(1 for item in asks.values() if item.get("state") == "running"),
         }
 
     def _cad_save(self, task_id: str, file_key: str, changes: Mapping[str, str | None]) -> dict[str, Any]:

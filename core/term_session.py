@@ -147,6 +147,7 @@ class TaskTermSession:
         self._load_fuzzy(all_pairs)
         self._add_plain_lookup_hits(tm_manager.lookup_batch)
         self._drop_stale_whole_hits()
+        self._drop_rule_whole_hits()
         if self.whole.scene_texts:
             self._log(
                 "INFO",
@@ -189,6 +190,32 @@ class TaskTermSession:
             if len(found) == 1:
                 self.whole.hits[text] = found[0]
                 self.whole.usage_by_text[text] = USAGE_SEGMENT
+
+    def _drop_rule_whole_hits(self) -> None:
+        """内部开关 ``user_rules_skip_memory``：「我的规则」（保护片段、附加要求、核对）命中的句子不直接复用
+        记忆库里自动存的旧整句，交给模型带着规则重新翻；用户手动维护的、始终采用的照用。"""
+        from core.internal_switches import USER_RULES_SKIP_MEMORY, is_enabled
+        from core.user_rules.active import ACTIVE_RULES
+
+        rules = ACTIVE_RULES.get()
+        if rules is None or not is_enabled(USER_RULES_SKIP_MEMORY):
+            return
+        assert self.index is not None
+        manual_ids = {entry.id for entry in self.index.entries if entry.origin == "manual"}
+        dropped = [
+            text
+            for text in self.whole.hits
+            if self.whole.usage_by_text.get(text) != USAGE_ALWAYS
+            and not manual_ids.intersection(self.whole.entry_ids.get(text, ()))
+            and rules.shapes_translation(text)
+        ]
+        for text in dropped:
+            self.index.stale_whole_keys.add(whole_key(text))
+            self.whole.hits.pop(text, None)
+            self.whole.entry_ids.pop(text, None)
+            self.whole.usage_by_text.pop(text, None)
+        if dropped:
+            self._log("INFO", f"记忆库：{len(dropped)} 处整段旧译文命中了「我的规则」，本次按规则重新翻译")
 
     def _drop_stale_whole_hits(self) -> None:
         """整段复用的旧译文里没用上句中「始终采用」的词条（多半是词条后来改过），就不复用，

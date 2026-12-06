@@ -525,6 +525,7 @@ status | stop`（源码里 `./.venv/bin/python3 -m cli …`）。`scripts/launch
 | `ui/src/views/settings.ts` | 设置视图 —— 五个子页：模型服务 / 翻译参数 / 外观与语言 / 数据与维护 / 更新与关于 |
 | `ui/src/views/task-terms.ts` | 任务详情里的「记忆库」一节：读结果里的 terms（core/term_session.py 的 finish()） |
 | `ui/src/views/tasks-full-review.ts` | 任务详情里的「全文审校改动」一节（翻译升级工作包 4，细则 9.10） |
+| `ui/src/views/tasks-review-ask.ts` | 复核小窗「按要求重译」的几块：输入栏、回来后的删增标注和说明、「同样的问题」、「以后的文件也这样译吗」卡片、一起改对照单 |
 | `ui/src/views/tasks-review-edit.ts` | 任务详情 ·「复核译文」：逐条看译文、直接改，改完「按修改写回」 |
 | `ui/src/views/tasks-review-position.ts` | 复核表「位置」列的章节写法（后端 core/word_positions.py 给结构化的 position，这里按界面语言拼） |
 | `ui/src/views/tasks-user-rules.ts` | 任务详情「我的规则」一节：这次任务用到的每条规则命中几次、怎么处理的（result.user_rules， 由 core/user_rules/session.RuleSessio… |

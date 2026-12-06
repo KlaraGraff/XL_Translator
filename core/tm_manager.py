@@ -1807,6 +1807,29 @@ def insert_manual_entry_detailed(
     return TmWriteResult(status, False, message)
 
 
+def find_entry(source: str, lang_pair: str) -> dict[str, object] | None:
+    """这条原文在这个语言对里现有的（不带备注的）词条：id、译文、来源、用法、生效范围；没有返回 None。"""
+    normalized = normalize_tm_text_for_storage(source)
+    if not normalized:
+        return None
+    try:
+        with _get_conn() as conn:
+            row = _fetch_entry_by_source(conn, normalized, lang_pair)
+    except sqlite3.Error as exc:
+        logger.debug(f"TM 查词条失败：{exc!r}")
+        return None
+    if row is None:
+        return None
+    return {
+        "id": int(row["id"]),
+        "target": str(row["target_text"] or ""),
+        "origin": entry_origin(row),
+        "usage": str(_row_value(row, "usage", "") or ""),
+        "scope": str(_row_value(row, "scope", "") or ""),
+        "pinned": bool(_row_value(row, "pinned", 0)),
+    }
+
+
 def insert_manual_entry(
     source: str,
     target: str,

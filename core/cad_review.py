@@ -164,6 +164,8 @@ def load_review(batch_manifest: str | Path) -> dict[str, Any]:
             "key": key,
             "name": source.name or output.name,
             "output_name": output.name,
+            # 只在后端用（「按要求重译」定词条的生效范围），复核接口不交给界面。
+            "source_path": str(source),
             "rows": _rows(manifest, edits.get(key, {})),
             "available": True,
             "rewritable": not reason,

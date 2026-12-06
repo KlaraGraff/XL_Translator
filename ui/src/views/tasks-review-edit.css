@@ -29,7 +29,7 @@
 @media (max-width: 1199px) {
   .rve-backdrop { padding: 24px 32px; }
 }
-.rve-close { width: 30px; padding: 0; }
+.rve-close { width: 30px; padding: 0; margin-left: 4px; }
 .rve-head { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
 .rve-title { display: flex; align-items: baseline; gap: 8px; min-width: 0; flex: 0 1 auto; }
 .rve-title h2 { margin: 0; font-size: 17px; font-weight: var(--fw-650); white-space: nowrap; }

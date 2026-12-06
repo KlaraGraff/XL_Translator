@@ -143,6 +143,36 @@ class ReviewEditImportRequest(BaseModel):
     data: str = Field(min_length=1)
 
 
+class ReviewAskRequest(BaseModel):
+    """「按要求重译」一条：用户的一句话。``ui_lang`` 决定模型说明用什么语言写。"""
+
+    file: str = Field(min_length=1)
+    key: str = Field(min_length=1)
+    request: str = Field(default="", max_length=2000)
+    ui_lang: str = "zh"
+
+
+class ReviewAskTarget(BaseModel):
+    file: str = Field(min_length=1)
+    key: str = Field(min_length=1)
+
+
+class ReviewAskPick(BaseModel):
+    """卡片上勾的一行：``scope`` 是生效范围（空 = 所有文件）。"""
+
+    id: str
+    scope: str = Field(default="", max_length=120)
+
+
+class ReviewAskSettleRequest(ReviewAskTarget):
+    accept: bool = False
+    picks: list[ReviewAskPick] = Field(default_factory=list)
+
+
+class ReviewAskAdoptRequest(ReviewAskTarget):
+    items: list[ReviewAskTarget] = Field(default_factory=list)
+
+
 class CadInspectRequest(BaseModel):
     """逐张统计 / 扫描图块名：一次只开一张图（DWG 会转换并缓存给翻译任务用）。"""
 

@@ -155,6 +155,10 @@ OFFICE_CHARTS = "office_charts"
 # 盲评略差，模型照抄参考句式，细则 Q8 实验记录）。maple 2026-12-05 定：保持关，只作程序内部开关，不在界面或设置里
 # 给用户看，不登记批测；以后有新想法再改。
 TM_FUZZY_EXAMPLES = "tm_fuzzy_examples"
+# 「我的规则」命中的句子不直接复用记忆库里自动存的旧整句（「按要求重译」交接单第 6 条，maple 12-06）：我的规则第一期定过
+# 记忆库直接复用的整句不过规则，用户加了新规则再重新翻译时，这些句子可能不按新规则。开着时这种句子交给模型带着规则重新翻；
+# 用户手动维护的整句照用。会改译文：默认关，等批测（docs/VERIFICATION_BATCHES.md）。
+USER_RULES_SKIP_MEMORY = "user_rules_skip_memory"
 
 _DEFAULTS: dict[str, bool] = {
     ORDERED_BATCHING: True,
@@ -192,6 +196,7 @@ _DEFAULTS: dict[str, bool] = {
     PDF_REFLOW_CORE: False,
     OFFICE_CHARTS: True,
     TM_FUZZY_EXAMPLES: False,
+    USER_RULES_SKIP_MEMORY: False,
 }
 
 _TRUE = {"1", "true", "on", "yes"}

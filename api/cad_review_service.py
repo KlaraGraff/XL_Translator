@@ -77,10 +77,10 @@ class CadReviewService:
             saved = save_edits(manifest, key, edits)
         except CadReviewError as exc:
             raise TaskInputError(str(exc)) from exc
-        remembered = self._remember(manifest, saved)
+        remembered = self._remember(manifest, saved, key)
         return {"saved": len(saved), "remembered": remembered}
 
-    def _remember(self, manifest: Path, saved: dict[str, str]) -> int:
+    def _remember(self, manifest: Path, saved: dict[str, str], key: str = "") -> int:
         """改过的译文存进记忆库，下次翻到同样的文字直接用。存不进去不影响这次保存。"""
         if not saved:
             return 0
@@ -93,8 +93,12 @@ class CadReviewService:
         source_lang = str(options.get("source_lang") or "auto")
         # 短的存成始终采用，长句只整段复用（maple 2026-12-05）。以前长句也存成始终采用，会被当成
         # 词条塞进别的句子的提示里。
+        # 短词默认只用于这张图纸所在的文件夹（maple 12-06），不再对所有图纸生效。
+        paths = {str(file.get("key")): str(file.get("source_path") or "") for file in review.get("files") or []}
+        path = paths.get(str(key), "")
         return review_memory.remember(
-            saved.items(), source_lang=source_lang, target_lang=target, max_len=review_memory.current_max_len()
+            ((source, target, path) for source, target in saved.items()),
+            source_lang=source_lang, target_lang=target, max_len=review_memory.current_max_len(),
         )
 
     @staticmethod

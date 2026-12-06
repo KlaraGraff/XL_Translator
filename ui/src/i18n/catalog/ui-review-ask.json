@@ -1,0 +1,286 @@
+{
+  "让模型改这句": {
+    "en": "Ask the model to change this",
+    "fr": "Demander au modèle de modifier"
+  },
+  "用中文说就行，回车发送": {
+    "en": "Plain words are fine. Enter to send",
+    "fr": "En langage courant. Entrée pour envoyer"
+  },
+  "还不满意可以接着说": {
+    "en": "Not quite? Keep asking",
+    "fr": "Pas encore ça ? Continuez"
+  },
+  "比如：garde-corps 都译成「护栏」；公司名 CIVISAFE 不要翻": {
+    "en": "e.g. translate garde-corps as guardrail; don't translate CIVISAFE",
+    "fr": "ex. : traduire railing par garde-corps ; ne pas traduire CIVISAFE"
+  },
+  "比如：「提交给」改成「报送」": {
+    "en": "e.g. use \"submit to\" instead of \"send to\"",
+    "fr": "ex. : « remettre à » plutôt que « envoyer à »"
+  },
+  "重译": {
+    "en": "Redo",
+    "fr": "Refaire"
+  },
+  "正在按「{0}」重译，回来后放进「改成」等你确定": {
+    "en": "Redoing as asked (\"{0}\"). The result goes into Change to for you to confirm",
+    "fr": "Nouvelle traduction en cours (« {0} »). Le résultat ira dans Remplacer par, à confirmer"
+  },
+  "按你的要求重译": {
+    "en": "Redone as you asked",
+    "fr": "Refait à votre demande"
+  },
+  "退回重译前": {
+    "en": "Back to before",
+    "fr": "Revenir à avant"
+  },
+  "译文没有改动。": {
+    "en": "The translation did not change.",
+    "fr": "La traduction n'a pas changé."
+  },
+  "和模型译文比：": {
+    "en": "Compared with the model's: ",
+    "fr": "Par rapport au modèle : "
+  },
+  "模型说明：": {
+    "en": "Model's note: ",
+    "fr": "Note du modèle : "
+  },
+  "「{0}」没有重译成：{1}": {
+    "en": "\"{0}\" was not redone: {1}",
+    "fr": "« {0} » n'a pas été refait : {1}"
+  },
+  "再试一次": {
+    "en": "Try again",
+    "fr": "Réessayer"
+  },
+  "请求模型时出错，这条没有改。可以再试一次。": {
+    "en": "The model request failed, so nothing changed. You can try again.",
+    "fr": "La requête au modèle a échoué ; rien n'a changé. Vous pouvez réessayer."
+  },
+  "没有改成，可以再试一次。": {
+    "en": "Nothing changed. You can try again.",
+    "fr": "Rien n'a changé. Vous pouvez réessayer."
+  },
+  "已一起改 {0} 处，在「已处理」里能逐条看、撤销。": {
+    "en": "Changed {0} more. Check or undo each one under Handled.",
+    "fr": "{0} {0|autre modifiée|autres modifiées}. Vérifiez ou annulez dans Traitées."
+  },
+  "这份文件里还有 {0} 处同样的问题（{1}）。": {
+    "en": "{0} more {0|place has|places have} the same problem ({1}).",
+    "fr": "{0} {0|autre endroit a|autres endroits ont} le même problème ({1})."
+  },
+  "这份文件里还有 {0} 处同样的问题。": {
+    "en": "{0} more {0|place has|places have} the same problem.",
+    "fr": "{0} {0|autre endroit a|autres endroits ont} le même problème."
+  },
+  "正在一起改…": {
+    "en": "Changing them…",
+    "fr": "Modification en cours…"
+  },
+  "看看改成什么样": {
+    "en": "See the changes",
+    "fr": "Voir les changements"
+  },
+  "一起改这 {0} 处": {
+    "en": "Fix these {0} too",
+    "fr": "Corriger ces {0} aussi"
+  },
+  "全部采用（{0} 处）": {
+    "en": "Use all ({0})",
+    "fr": "Tout appliquer ({0})"
+  },
+  "采用所选 {0} 处": {
+    "en": "Use selected ({0})",
+    "fr": "Appliquer la sélection ({0})"
+  },
+  "已按你的要求请模型重译。采用的会放进「已处理」，和手改的一样，最后点「按修改更新译文」写进文件。": {
+    "en": "The model redid these as you asked. The ones you use go to Handled like manual edits; click Update translation to write them to the file.",
+    "fr": "Le modèle les a refaites à votre demande. Celles que vous appliquez vont dans Traitées, comme des modifications manuelles ; cliquez sur Mettre à jour la traduction pour les écrire."
+  },
+  "用于所有文件": {
+    "en": "for all files",
+    "fr": "pour tous les fichiers"
+  },
+  "只用于文件名含「{0}」的文件": {
+    "en": "only files named with \"{0}\"",
+    "fr": "seulement les fichiers nommés « {0} »"
+  },
+  "只用于「{0}」文件夹": {
+    "en": "only the \"{0}\" folder",
+    "fr": "seulement le dossier « {0} »"
+  },
+  "「{0}」保持原文，不翻译": {
+    "en": "Keep \"{0}\" as is",
+    "fr": "Garder « {0} » tel quel"
+  },
+  "译文里不能出现「{0}」": {
+    "en": "Never use \"{0}\" in the translation",
+    "fr": "Ne jamais écrire « {0} »"
+  },
+  "把这句要求存下来：{0}": {
+    "en": "Save this request: {0}",
+    "fr": "Enregistrer cette consigne : {0}"
+  },
+  "以后的文件也这样译吗": {
+    "en": "Do the same in later files?",
+    "fr": "Faire pareil pour les prochains fichiers ?"
+  },
+  "不勾就只改这份文件": {
+    "en": "Unticked = this file only",
+    "fr": "Non coché = ce fichier seulement"
+  },
+  "选了所有文件：以后翻译的每一份文件都会这样译。": {
+    "en": "All files: every file you translate from now on will follow this.",
+    "fr": "Tous les fichiers : chaque fichier traduit désormais suivra cette règle."
+  },
+  "勾上后也只用于这个范围": {
+    "en": "if ticked, only within this scope",
+    "fr": "si coché, seulement dans ce périmètre"
+  },
+  "改范围": {
+    "en": "Change",
+    "fr": "Modifier"
+  },
+  "用于所有文件（以后翻译的所有文件都按它）": {
+    "en": "All files (every file you translate from now on)",
+    "fr": "Tous les fichiers (tout ce que vous traduirez ensuite)"
+  },
+  "会把原来的「{0}」改成「{1}」": {
+    "en": "Replaces the saved \"{0}\" with \"{1}\"",
+    "fr": "Remplace « {0} » enregistré par « {1} »"
+  },
+  "你说了只管这一次，所以都没勾。": {
+    "en": "You said this time only, so nothing is ticked.",
+    "fr": "Vous avez dit « cette fois seulement » : rien n'est coché."
+  },
+  "第 {0} 条重译好了": {
+    "en": "Item {0} is redone",
+    "fr": "L'élément {0} est refait"
+  },
+  "去看看": {
+    "en": "View",
+    "fr": "Voir"
+  },
+  "重译中 {0}": {
+    "en": "Redoing {0}",
+    "fr": "En cours {0}"
+  },
+  "待确定 {0}": {
+    "en": "To confirm {0}",
+    "fr": "À confirmer {0}"
+  },
+  "重译中": {
+    "en": "Redoing",
+    "fr": "En cours"
+  },
+  "待确定": {
+    "en": "To confirm",
+    "fr": "À confirmer"
+  },
+  "还有 {0} 条在重译，等它回来再更新译文。": {
+    "en": "{0} still being redone. Update after it comes back.",
+    "fr": "{0} encore en cours. Mettez à jour quand ce sera fini."
+  },
+  "有 {0} 条重译好了还没确定，更新时不写进文件。": {
+    "en": "{0} redone but not confirmed; they won't be written to the file.",
+    "fr": "{0} refaits mais non confirmés ; ils ne seront pas écrits."
+  },
+  "正在更新译文，等它完成后再让模型改。": {
+    "en": "Updating the translation. Ask the model after it finishes.",
+    "fr": "Mise à jour en cours. Demandez au modèle quand ce sera fini."
+  },
+  "跳过，先看下一条": {
+    "en": "Skip, see next",
+    "fr": "Passer, voir la suivante"
+  },
+  "没有发出去，请重试。": {
+    "en": "Not sent. Please try again.",
+    "fr": "Non envoyé. Veuillez réessayer."
+  },
+  "没有取消成，请重试。": {
+    "en": "Could not cancel. Please try again.",
+    "fr": "Annulation impossible. Veuillez réessayer."
+  },
+  "没有退回成，请重试。": {
+    "en": "Could not go back. Please try again.",
+    "fr": "Retour impossible. Veuillez réessayer."
+  },
+  "记忆库 {0} 条": {
+    "en": "{0} to memory",
+    "fr": "{0} en mémoire"
+  },
+  "已存进{0}。": {
+    "en": "Saved {0}.",
+    "fr": "Enregistré : {0}."
+  },
+  "已撤销刚存的词条和规则。": {
+    "en": "Undid the saved terms and rules.",
+    "fr": "Termes et règles enregistrés annulés."
+  },
+  "模型看过了，这几处不用改。": {
+    "en": "The model checked them; nothing to change.",
+    "fr": "Le modèle les a vérifiés : rien à changer."
+  },
+  "已改 {0} 处，在「已处理」里能逐条看、撤销。": {
+    "en": "Changed {0}. Check or undo each one under Handled.",
+    "fr": "{0} modifiés. Vérifiez ou annulez-les dans Traitées."
+  },
+  "数字和原文对不上：{0}": {
+    "en": "Numbers don't match the source: {0}",
+    "fr": "Les nombres ne correspondent pas : {0}"
+  },
+  "译文和原文一样，没有翻译。": {
+    "en": "Same as the source; not translated.",
+    "fr": "Identique à l'original ; non traduit."
+  },
+  "译文里还有没翻的原文：{0}": {
+    "en": "Untranslated source text left: {0}",
+    "fr": "Texte original non traduit : {0}"
+  },
+  "译文是空的。": {
+    "en": "The translation is empty.",
+    "fr": "La traduction est vide."
+  },
+  "没有用记忆库里设定的译法：{0} → {1}": {
+    "en": "Doesn't use the saved translation: {0} → {1}",
+    "fr": "N'utilise pas la traduction enregistrée : {0} → {1}"
+  },
+  "受保护的片段被改了：{0}": {
+    "en": "A protected fragment changed: {0}",
+    "fr": "Un fragment protégé a changé : {0}"
+  },
+  "没过「我的规则」核对：{0}": {
+    "en": "Failed a My rules check: {0}",
+    "fr": "Échec d'une vérification de Mes règles : {0}"
+  },
+  "模型没有交回能用的译文，这条没有改。可以再试一次，或换个说法。": {
+    "en": "The model gave no usable translation, so nothing changed. Try again or rephrase.",
+    "fr": "Le modèle n'a pas rendu de traduction utilisable ; rien n'a changé. Réessayez ou reformulez."
+  },
+  "请先写下要怎么改。": {
+    "en": "Write what to change first.",
+    "fr": "Écrivez d'abord ce qu'il faut changer."
+  },
+  "这一条正在重译，请等它回来。": {
+    "en": "This one is being redone. Please wait.",
+    "fr": "Celle-ci est en cours. Veuillez patienter."
+  },
+  "这一条正在按要求重译，请等它回来或先取消。": {
+    "en": "This one is being redone. Wait or cancel it first.",
+    "fr": "Celle-ci est en cours. Patientez ou annulez d'abord."
+  },
+  "只用于路径含「{0}」的文件": {
+    "en": "Only files whose path contains “{0}”",
+    "fr": "Uniquement les fichiers dont le chemin contient « {0} »"
+  },
+  "文件夹名或文件名，多个用逗号隔开；留空用于所有文件": {
+    "en": "Folder or file names, separated by commas; leave empty for all files",
+    "fr": "Noms de dossiers ou de fichiers, séparés par des virgules ; vide = tous les fichiers"
+  },
+  "「{0}」": {
+    "en": "“{0}”",
+    "fr": "« {0} »"
+  }
+}

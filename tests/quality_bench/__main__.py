@@ -365,6 +365,10 @@ def main(argv: list[str] | None = None) -> int:
     q4.add_argument("--repeats", type=int, default=2)
     q4.add_argument("--workers", type=int, default=8)
     q4.add_argument("--fake", action="store_true")
+    ra = sub.add_parser("review-ask", help="ask-the-model-to-redo in the review window, 30 requests (tests/quality_bench/review_ask.py)")
+    ra.add_argument("--label", required=True)
+    ra.add_argument("--models", nargs="+", default=["luna", "sol"])
+    ra.add_argument("--fake", action="store_true")
     gl = sub.add_parser("gen-long", help="write the text of the long Q3 sample once (tests/quality_bench/gen_long.py)")
     gl.add_argument("--label", required=True)
     gl.add_argument("--workers", type=int, default=8)
@@ -400,6 +404,11 @@ def main(argv: list[str] | None = None) -> int:
         return _merge(args)
     if args.command == "summary":
         _print_summary(load_run(runs_dir(args.fake) / f"{args.label}.json"), args.half)
+        return 0
+    if args.command == "review-ask":
+        from tests.quality_bench.review_ask import run_review_ask, table as ask_table
+
+        print(ask_table(run_review_ask(args, (SCRATCH if args.fake else RESULTS) / "review_ask")))
         return 0
     conn = _connection(args)
     if args.command == "pdf-routes":
