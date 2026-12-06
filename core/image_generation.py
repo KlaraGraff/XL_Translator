@@ -265,7 +265,9 @@ class OpenAICompatibleImageGenerationClient:
                 raise ImageModelUnavailableError(str(exc)) from exc
             raise
 
-        image_bytes = _extract_image_bytes(response_payload)
+        image_bytes = _extract_image_bytes(response_payload) or _download_first_image(
+            response_payload, timeout_seconds=self.timeout_seconds
+        )
         if not image_bytes:
             raise ImageResponseWithoutImage(
                 "图像生成接口已响应，但没有返回可用图片。",
@@ -342,7 +344,9 @@ def _generate_page_with_images_edit(
             raise ImageModelUnavailableError(str(exc)) from exc
         raise
 
-    image_bytes = _extract_image_bytes(response_payload)
+    image_bytes = _extract_image_bytes(response_payload) or _download_first_image(
+        response_payload, timeout_seconds=timeout_seconds
+    )
     if not image_bytes:
         raise ImageResponseWithoutImage(
             "图像编辑接口已响应，但没有返回可用图片。",
@@ -405,6 +409,28 @@ def _generate_page_with_siliconflow(
             summary=summarize_payload(response_payload),
         )
     return image_bytes
+
+
+def _download_first_image(payload: Any, *, timeout_seconds: float) -> bytes:
+    """接口只给了图片链接（``data[].url``）时去下载它；没有链接或下载到的不是图片就返回空。
+
+    有的中转站对 ``/images/edits`` 也只回链接不回 base64，图已经画好、也已计费，
+    当成「没有图」去重试等于白付一次钱。链接是带签名的临时地址，不带密钥去取。
+    """
+    image_url = _first_image_url(payload)
+    if not image_url:
+        return b""
+    with system_proxy.http_client(timeout=timeout_seconds) as client:
+        download = client.get(image_url)
+        download.raise_for_status()
+        content = download.content
+    return content if _is_image_bytes(content) else b""
+
+
+def _is_image_bytes(content: bytes) -> bool:
+    return content.startswith((b"\x89PNG\r\n\x1a\n", b"\xff\xd8\xff", b"GIF8")) or (
+        content[:4] == b"RIFF" and content[8:12] == b"WEBP"
+    )
 
 
 def _first_image_url(payload: Any) -> str:

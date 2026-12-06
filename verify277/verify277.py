@@ -57,6 +57,27 @@ def main() -> int:
     from core.pdf_image_translation import scan_pdf_sources
     from settings import load_settings
 
+    if not hasattr(ig, "_download_first_image"):
+        # 改前的 main 不会下载 data[].url（中转站现在 /images/edits 只回链接），
+        # 对照时给它补上同样的下载，只比「先读字翻好再画」这一处差别。
+        import httpx
+
+        original_extract = ig._extract_image_bytes
+
+        def extract_or_download(payload: Any) -> bytes:
+            found = original_extract(payload)
+            if found:
+                return found
+            link = ig._first_image_url(payload)
+            if not link:
+                return b""
+            with httpx.Client(timeout=300, trust_env=True) as client:
+                got = client.get(link)
+                got.raise_for_status()
+                return got.content
+
+        ig._extract_image_bytes = extract_or_download  # type: ignore[assignment]
+
     out = Path(a.out) / a.label
     out.mkdir(parents=True, exist_ok=True)
     local = threading.local()
