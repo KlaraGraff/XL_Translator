@@ -20,6 +20,7 @@ import time
 import traceback
 from concurrent.futures import ThreadPoolExecutor, as_completed
 from pathlib import Path
+from typing import Any
 
 HERE = Path(__file__).resolve().parent
 CASES = ["p1.pdf:zh_hant", "p1.pdf:en", "p2.pdf:fr", "p3.pdf:en", "p3.pdf:ar", "p4.pdf:zh",
@@ -107,7 +108,7 @@ def main() -> int:
             raise RuntimeError(f"没扫到文件：{scan.skipped}")
         request = RunnerRequest(files=list(scan.items), settings=settings, source_root=work / "in",
                                 options=TaskOptions(), source_lang="auto", key_overrides={})
-        runner = PdfSurface().build_runner(request)
+        runner: Any = PdfSurface().build_runner(request)
         log = runner._log
         client = runner._image_client
         generate = client.generate_page
