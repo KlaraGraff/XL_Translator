@@ -13,7 +13,7 @@ from app_meta import APP_SAFE_NAME, APP_UPDATE_USER_AGENT, APP_VERSION
 from core import system_proxy
 
 
-GITHUB_REPO = "KlaraGraff/XL_Translator"
+GITHUB_REPO = "OA-Creation/XL_Translator"
 LATEST_RELEASE_API_URL = f"https://api.github.com/repos/{GITHUB_REPO}/releases/latest"
 LATEST_RELEASE_PAGE_URL = f"https://github.com/{GITHUB_REPO}/releases/latest"
 DEFAULT_TIMEOUT_SECONDS = 6.0

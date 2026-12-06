@@ -6,14 +6,14 @@
 
 **Free, open-source document translation: Excel, Word, PowerPoint, PDF, CAD drawings, subtitles and text files, with translations written straight back into the original file. Need another format? Write an extension.**
 
-[![Latest release](https://img.shields.io/github/v/release/KlaraGraff/XL_Translator?label=release&color=C8582F)](https://github.com/KlaraGraff/XL_Translator/releases/latest)
-[![Platforms](https://img.shields.io/badge/platform-macOS%20%7C%20Windows-4A4A4A)](https://github.com/KlaraGraff/XL_Translator/releases/latest)
-[![Downloads](https://img.shields.io/github/downloads/KlaraGraff/XL_Translator/total?label=downloads&color=4A4A4A)](https://github.com/KlaraGraff/XL_Translator/releases)
-[![License](https://img.shields.io/github/license/KlaraGraff/XL_Translator?label=license&color=4A4A4A)](LICENSE)
+[![Latest release](https://img.shields.io/github/v/release/OA-Creation/XL_Translator?label=release&color=C8582F)](https://github.com/OA-Creation/XL_Translator/releases/latest)
+[![Platforms](https://img.shields.io/badge/platform-macOS%20%7C%20Windows-4A4A4A)](https://github.com/OA-Creation/XL_Translator/releases/latest)
+[![Downloads](https://img.shields.io/github/downloads/OA-Creation/XL_Translator/total?label=downloads&color=4A4A4A)](https://github.com/OA-Creation/XL_Translator/releases)
+[![License](https://img.shields.io/github/license/OA-Creation/XL_Translator?label=license&color=4A4A4A)](LICENSE)
 
 [简体中文](README.md) | **English**
 
-[Download for macOS](https://github.com/KlaraGraff/XL_Translator/releases/latest) · [Download for Windows](https://github.com/KlaraGraff/XL_Translator/releases/latest)
+[Download for macOS](https://github.com/OA-Creation/XL_Translator/releases/latest) · [Download for Windows](https://github.com/OA-Creation/XL_Translator/releases/latest)
 
 </div>
 
@@ -119,7 +119,7 @@ Files are read and written on your computer. Only the text to translate (page im
 - macOS (Apple silicon): `Translator_macOS_arm64_<version>.dmg`, macOS 12.0 Monterey or later
 - Windows (x64): `Translator_Windows_x64_<version>_Setup.exe`, Windows 10 or later
 
-Download from the [releases page](https://github.com/KlaraGraff/XL_Translator/releases/latest). The app checks for updates on launch and updates itself from Settings → Updates & about.
+Download from the [releases page](https://github.com/OA-Creation/XL_Translator/releases/latest). The app checks for updates on launch and updates itself from Settings → Updates & about.
 
 ### macOS
 

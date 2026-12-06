@@ -3031,7 +3031,7 @@ function renderAboutPage(host: HTMLElement): void {
   host.append(licenseCard);
 }
 
-const PROJECT_HOME = "https://github.com/KlaraGraff/XL_Translator";
+const PROJECT_HOME = "https://github.com/OA-Creation/XL_Translator";
 
 // 「支持这个项目」：请用户去 GitHub 给项目点 Star。只放在这一页，不弹窗、不在翻译时打扰。
 // GitHub 没有「一键点星」的网址，按钮只能打开仓库，用户在浏览器里登录后自己点；软件也不知道

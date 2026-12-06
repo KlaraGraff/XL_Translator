@@ -51,7 +51,7 @@
     "updater": {
       "pubkey": "dW50cnVzdGVkIGNvbW1lbnQ6IG1pbmlzaWduIHB1YmxpYyBrZXk6IDZFMEEyQzRFRjQ1RUM0RTgKUldUb3hGNzBUaXdLYmpyeVA2QkJGNDRNbndRYmhSUndnUEhRb2JxaTZxYkY5NXg5TFI4QlN4RTMK",
       "endpoints": [
-        "https://github.com/KlaraGraff/XL_Translator/releases/latest/download/latest.json"
+        "https://github.com/OA-Creation/XL_Translator/releases/latest/download/latest.json"
       ],
       "windows": {
         "installMode": "passive"

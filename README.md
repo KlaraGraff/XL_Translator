@@ -6,14 +6,14 @@
 
 **开源免费的文档翻译软件：Excel、Word、PPT、PDF、CAD 图纸、字幕、文本都能翻，译文直接写回原文件。你要的格式不在其中？写个扩展就能加。**
 
-[![最新版本](https://img.shields.io/github/v/release/KlaraGraff/XL_Translator?label=%E6%9C%80%E6%96%B0%E7%89%88%E6%9C%AC&color=C8582F)](https://github.com/KlaraGraff/XL_Translator/releases/latest)
-[![平台](https://img.shields.io/badge/%E5%B9%B3%E5%8F%B0-macOS%20%7C%20Windows-4A4A4A)](https://github.com/KlaraGraff/XL_Translator/releases/latest)
-[![下载量](https://img.shields.io/github/downloads/KlaraGraff/XL_Translator/total?label=%E4%B8%8B%E8%BD%BD%E9%87%8F&color=4A4A4A)](https://github.com/KlaraGraff/XL_Translator/releases)
-[![许可证](https://img.shields.io/github/license/KlaraGraff/XL_Translator?label=%E8%AE%B8%E5%8F%AF%E8%AF%81&color=4A4A4A)](LICENSE)
+[![最新版本](https://img.shields.io/github/v/release/OA-Creation/XL_Translator?label=%E6%9C%80%E6%96%B0%E7%89%88%E6%9C%AC&color=C8582F)](https://github.com/OA-Creation/XL_Translator/releases/latest)
+[![平台](https://img.shields.io/badge/%E5%B9%B3%E5%8F%B0-macOS%20%7C%20Windows-4A4A4A)](https://github.com/OA-Creation/XL_Translator/releases/latest)
+[![下载量](https://img.shields.io/github/downloads/OA-Creation/XL_Translator/total?label=%E4%B8%8B%E8%BD%BD%E9%87%8F&color=4A4A4A)](https://github.com/OA-Creation/XL_Translator/releases)
+[![许可证](https://img.shields.io/github/license/OA-Creation/XL_Translator?label=%E8%AE%B8%E5%8F%AF%E8%AF%81&color=4A4A4A)](LICENSE)
 
 **简体中文** | [English](README.en.md)
 
-[下载 macOS 版](https://github.com/KlaraGraff/XL_Translator/releases/latest) · [下载 Windows 版](https://github.com/KlaraGraff/XL_Translator/releases/latest)
+[下载 macOS 版](https://github.com/OA-Creation/XL_Translator/releases/latest) · [下载 Windows 版](https://github.com/OA-Creation/XL_Translator/releases/latest)
 
 </div>
 
@@ -119,7 +119,7 @@
 - macOS（Apple 芯片）：`Translator_macOS_arm64_<版本>.dmg`，要求 macOS 12.0 Monterey 及以上
 - Windows（x64）：`Translator_Windows_x64_<版本>_Setup.exe`，要求 Windows 10 及以上
 
-从[发布页](https://github.com/KlaraGraff/XL_Translator/releases/latest)下载。应用启动后会自动检查更新，可在「设置 → 更新与关于」中一键更新。
+从[发布页](https://github.com/OA-Creation/XL_Translator/releases/latest)下载。应用启动后会自动检查更新，可在「设置 → 更新与关于」中一键更新。
 
 ### macOS 安装与首次打开
 

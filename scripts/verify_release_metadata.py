@@ -114,7 +114,7 @@ def updater_wiring_errors(
         errors.append("tauri updater config must carry a non-empty pubkey")
     endpoints = updater.get("endpoints")
     expected_endpoint = (
-        "https://github.com/KlaraGraff/XL_Translator/releases/latest/download/latest.json"
+        "https://github.com/OA-Creation/XL_Translator/releases/latest/download/latest.json"
     )
     if not isinstance(endpoints, list) or endpoints != [expected_endpoint]:
         errors.append(

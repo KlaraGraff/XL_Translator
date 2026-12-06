@@ -8,6 +8,10 @@ name: PR checks
 
 on:
   pull_request:
+  # 合并队列：GitHub 把排队的 PR 和最新 main 拼成临时分支 gh-readonly-queue/main/...，
+  # 在上面跑全套检查，过了才合进 main。规则里只要求下面的汇总作业「CI passed」。
+  merge_group:
+    types: [checks_requested]
   push:
     branches:
       - main
@@ -369,3 +373,21 @@ jobs:
           PYTHONIOENCODING: utf-8
           TRANSLATOR_APP_DATA_DIR: ${{ runner.temp }}/translator-socks
         run: python scripts/socks_proxy_smoke.py
+
+  # 汇总检查：规则（ruleset）和合并队列只要求这一项，以后增减上面的检查不用改规则。
+  # 必须 if: always()：前面失败时它若被跳过，跳过会被当成通过。
+  # 被条件跳过的作业（fork PR 的真模型、没改界面的 UI 文字检查）算通过；失败或取消算不通过。
+  # 手动触发才跑的 Mac/安装检查不在这里，它们不挡合并。
+  ci-passed:
+    name: CI passed
+    if: always()
+    needs: [python, live-model, windows-filenames, ui, ui-text-fit]
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: All required checks succeeded or were skipped
+        env:
+          NEEDS: ${{ toJSON(needs) }}
+        run: |
+          echo "$NEEDS" | jq -r 'to_entries[] | "\(.key): \(.value.result)"'
+          echo "$NEEDS" | jq -e 'all(.[]; .result == "success" or .result == "skipped")' > /dev/null
